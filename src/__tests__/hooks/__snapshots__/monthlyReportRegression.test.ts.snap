@@ -1,0 +1,64 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`월별정산·바우처 회귀 스냅샷 > computeDiscrepancies 출력 고정 1`] = `
+{
+  "b1": {
+    "firstMissingRecordDate": "2026-06-02",
+    "issueDates": [
+      "2026-06-02",
+    ],
+    "match": 1,
+    "mismatch": 0,
+    "mismatchDates": [],
+    "missingPlan": 0,
+    "missingPlanDates": [],
+    "missingRecord": 1,
+    "missingRecordDates": [
+      "2026-06-02",
+    ],
+    "missingVoucher": 0,
+    "missingVoucherDates": [],
+  },
+}
+`;
+
+exports[`월별정산·바우처 회귀 스냅샷 > computeReportData 출력 고정 (합계/행) 1`] = `
+{
+  "programTime": 5.5,
+  "rows": [
+    {
+      "dailyCoop": 0,
+      "dailyExternal": 0,
+      "dailyInternal": 5.5,
+      "dailyTrans": 1,
+      "dayStr": "1",
+      "noteText": "특이사항 메모",
+      "planText": "09:00~09:30 송영서비스
+09:30~12:00 계획미술
+12:00~13:00 점심식사
+17:30~18:00 송영서비스",
+      "recordText": "09:00~09:30 송영서비스
+09:30~12:00 미술
+12:00~13:00 점심식사
+13:00~15:00 체육
+17:30~18:00 송영서비스",
+    },
+    {
+      "dailyCoop": 0,
+      "dailyExternal": 0,
+      "dailyInternal": 0,
+      "dailyTrans": 0,
+      "dayStr": "2",
+      "noteText": "",
+      "planText": "",
+      "recordText": "",
+    },
+  ],
+  "totalActivityTime": 6.5,
+  "totalCoopTime": 0,
+  "totalExternalTime": 0,
+  "totalInternalTime": 5.5,
+  "totalPlannedTime": 4.5,
+  "totalTransTime": 1,
+}
+`;

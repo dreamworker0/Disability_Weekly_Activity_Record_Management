@@ -6,22 +6,20 @@
  *
  * 보안 사항:
  * - 시크릿 키는 서버에서만 사용 (절대 클라이언트 노출 금지)
- * - 금액 위변조 방지: 클라이언트가 보낸 amount를 신뢰하지 않고,
- *   서버가 인증 사용자의 orgId로 이용자 수를 직접 세어 기대 금액을 재계산해 대조한다.
- *   (한계: 결제 요청 시점과 승인 시점 사이에 이용자 수가 바뀌면 불일치할 수 있다.
- *    완전한 방어를 위해서는 결제 전 주문(order) 레코드를 서버에서 사전 생성하고
- *    그 확정 금액과 대조하는 패턴이 필요하다 — 별도 과제.)
+ * - 금액 위변조 방지: createOrder 가 사전 생성한 orders/{orderId} 문서의
+ *   확정 금액과 대조한다. 클라이언트가 보낸 amount 도 이 값과 일치해야 한다.
+ *   (이로써 결제 요청~승인 사이 이용자 수 변동과 금액 위조를 모두 방어한다.)
+ * - 중복 승인 방지: 트랜잭션으로 주문 상태를 PENDING → PROCESSING 으로 선점하고,
+ *   승인 성공 시 PAID 로 확정한다. 이미 PAID 인 주문은 멱등 성공으로 응답한다.
  * - Firebase Auth 인증 필수
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineString } from "firebase-functions/params";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
+import type { OrderDoc } from "../utils/payment";
 
 const TOSS_SECRET_KEY = defineString("TOSS_SECRET_KEY");
-
-/** 이용자 1인당 월 이용료 (원). 클라이언트 PaymentPage 와 동일해야 한다. */
-const UNIT_PRICE_PER_BENEFICIARY = 5000;
 
 interface ConfirmPaymentRequest {
     paymentKey: string;
@@ -53,6 +51,7 @@ export const confirmPayment = onCall(
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         }
+        const uid = request.auth.uid;
 
         const { paymentKey, orderId, amount } = request.data as ConfirmPaymentRequest;
 
@@ -63,37 +62,71 @@ export const confirmPayment = onCall(
                 "paymentKey, orderId, amount는 필수입니다."
             );
         }
-
         if (typeof amount !== "number" || amount <= 0) {
             throw new HttpsError("invalid-argument", "amount는 0보다 큰 숫자여야 합니다.");
         }
 
-        // 3. 금액 위변조 검증 — 서버가 직접 기대 금액을 재계산해 대조한다.
         const db = getFirestore();
-        const orgId = request.auth.token.orgId as string | undefined;
-        if (!orgId) {
-            throw new HttpsError("permission-denied", "소속 기관 정보가 없습니다.");
-        }
+        const orderRef = db.collection("orders").doc(orderId);
 
-        const beneficiaryCountSnap = await db
-            .collection("beneficiaries")
-            .where("orgId", "==", orgId)
-            .count()
-            .get();
-        const expectedAmount =
-            beneficiaryCountSnap.data().count * UNIT_PRICE_PER_BENEFICIARY;
+        // 3. 주문 대조 + 상태 선점 (트랜잭션)
+        //    - 주문이 본인 것인지, 만료되지 않았는지, 금액이 확정 금액과 일치하는지 검증
+        //    - 이미 PAID 면 멱등 성공으로 응답, PROCESSING 이면 동시 승인 차단
+        const alreadyPaid = await db.runTransaction(async (tx) => {
+            const snap = await tx.get(orderRef);
+            if (!snap.exists) {
+                throw new HttpsError("not-found", "주문 정보를 찾을 수 없습니다. 다시 시도해 주세요.");
+            }
+            const order = snap.data() as OrderDoc;
 
-        if (amount !== expectedAmount) {
-            log("WARNING", "confirmPayment", "결제 금액 불일치 — 승인 거부", {
-                orgId,
-                clientAmount: amount,
-                expectedAmount,
-                orderId,
-            });
-            throw new HttpsError(
-                "failed-precondition",
-                "결제 금액이 올바르지 않습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요."
-            );
+            if (order.uid !== uid) {
+                throw new HttpsError("permission-denied", "본인의 주문이 아닙니다.");
+            }
+            if (order.amount !== amount) {
+                log("WARNING", "confirmPayment", "결제 금액 불일치 — 승인 거부", {
+                    orderId,
+                    clientAmount: amount,
+                    orderAmount: order.amount,
+                });
+                throw new HttpsError(
+                    "failed-precondition",
+                    "결제 금액이 올바르지 않습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요."
+                );
+            }
+
+            // 이미 승인 완료된 주문 → 멱등 성공
+            if (order.status === "PAID") {
+                return true;
+            }
+            // 다른 요청이 승인 처리 중
+            if (order.status === "PROCESSING") {
+                throw new HttpsError("aborted", "이미 결제가 처리 중입니다. 잠시 후 다시 확인해 주세요.");
+            }
+            // PENDING 상태에서만 만료 검증 후 선점
+            if (order.expiresAt < Date.now()) {
+                throw new HttpsError(
+                    "deadline-exceeded",
+                    "주문 유효 시간이 만료되었습니다. 다시 결제를 시작해 주세요."
+                );
+            }
+
+            tx.update(orderRef, { status: "PROCESSING" });
+            return false;
+        });
+
+        // 이미 결제된 주문이면 토스 재호출 없이 즉시 성공 응답
+        if (alreadyPaid) {
+            const paid = (await db.collection("payments").doc(orderId).get()).data();
+            return {
+                success: true,
+                payment: {
+                    paymentKey: paid?.paymentKey ?? paymentKey,
+                    orderId,
+                    totalAmount: paid?.totalAmount ?? amount,
+                    method: paid?.method ?? "",
+                    status: paid?.status ?? "DONE",
+                },
+            };
         }
 
         // 4. 토스페이먼츠 결제 승인 API 호출
@@ -111,6 +144,8 @@ export const confirmPayment = onCall(
                 body: JSON.stringify({ paymentKey, orderId, amount }),
             });
         } catch (fetchErr) {
+            // 외부 호출 실패 → 주문 상태를 PENDING 으로 되돌려 재시도 허용
+            await orderRef.update({ status: "PENDING" }).catch(() => undefined);
             log("ERROR", "confirmPayment", "토스페이먼츠 API 호출 실패", {
                 error: (fetchErr as Error).message,
             });
@@ -122,8 +157,9 @@ export const confirmPayment = onCall(
             message?: string;
         };
 
-        // 5. 결제 승인 실패 처리
+        // 5. 결제 승인 실패 처리 → 주문 상태 복구
         if (!tossResponse.ok) {
+            await orderRef.update({ status: "PENDING" }).catch(() => undefined);
             log("WARNING", "confirmPayment", "결제 승인 실패", {
                 status: tossResponse.status,
                 code: responseData.code,
@@ -136,11 +172,10 @@ export const confirmPayment = onCall(
             );
         }
 
-        // 6. Firestore에 결제 내역 저장
-        const uid = request.auth.uid;
-
+        // 6. 결제 내역 저장 + 주문 PAID 확정 (배치로 함께 커밋)
         try {
-            await db.collection("payments").doc(orderId).set({
+            const batch = db.batch();
+            batch.set(db.collection("payments").doc(orderId), {
                 paymentKey: responseData.paymentKey,
                 orderId: responseData.orderId,
                 totalAmount: responseData.totalAmount,
@@ -151,6 +186,8 @@ export const confirmPayment = onCall(
                 uid,
                 createdAt: FieldValue.serverTimestamp(),
             });
+            batch.update(orderRef, { status: "PAID", paidAt: FieldValue.serverTimestamp() });
+            await batch.commit();
         } catch (dbErr) {
             // 결제는 이미 승인됐으므로 DB 저장 실패는 로그만 남김
             log("ERROR", "confirmPayment", "결제 내역 Firestore 저장 실패", {

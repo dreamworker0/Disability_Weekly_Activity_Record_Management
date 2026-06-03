@@ -26,7 +26,7 @@ export const ActivityRecordSchema = z.object({
   createdBy: z.string().catch(''),
   createdAt: dateStringOrTimestamp.catch(''),
   updatedAt: dateStringOrTimestamp.catch(''),
-  status: z.enum(['completed', 'hidden', 'pending_review']).nullish().catch(null),
+  status: z.enum(['completed', 'hidden', 'pending_review', 'absent']).nullish().catch(null),
 });
 
 /** 실제 활동기록 타입 */

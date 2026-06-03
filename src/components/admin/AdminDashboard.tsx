@@ -22,6 +22,7 @@ export default function AdminDashboard() {
     const { userData } = useAuth();
     const [stats, setStats] = useState({
         todayPresent: 0,
+        todayAbsent: 0,
         pendingCount: 0,
         voucherWarningCount: 0,
     });
@@ -50,12 +51,18 @@ export default function AdminDashboard() {
             setTodayRecords(today);
 
             // 출석자 수 산정 (등원 시간이 입력된 고유 이용자 수)
+            // 직원 모달은 등원 시각을 startTime에 저장하므로 arrivalTime || startTime 으로 판정한다.
             const presentBeneficiaryIds = new Set(
-                today.filter(r => r.arrivalTime).map(r => r.beneficiaryId)
+                today.filter(r => r.status !== 'absent' && (r.arrivalTime || r.startTime)).map(r => r.beneficiaryId)
+            );
+            // 확정 결석 수 산정 (직원이 명시적으로 결석 등록한 고유 이용자 수)
+            const absentBeneficiaryIds = new Set(
+                today.filter(r => r.status === 'absent').map(r => r.beneficiaryId)
             );
 
             setStats({
                 todayPresent: presentBeneficiaryIds.size,
+                todayAbsent: absentBeneficiaryIds.size,
                 pendingCount: pending.length,
                 voucherWarningCount: 0, // TODO: 추후 바우처 로직 구현 시 반영
             });
@@ -110,24 +117,33 @@ export default function AdminDashboard() {
 
     const statCards = useMemo(() => [
         { label: '오늘 등원 인원', value: `${stats.todayPresent}명 / ${beneficiaries.length}명`, icon: '🏃', color: 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400' },
+        { label: '오늘 결석', value: `${stats.todayAbsent}명`, icon: '🚫', color: stats.todayAbsent > 0 ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-surface-50 dark:bg-surface-800 text-surface-500' },
         { label: '검토 대기 기록', value: `${stats.pendingCount}건`, icon: '⏳', color: stats.pendingCount > 0 ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-surface-50 dark:bg-surface-800 text-surface-500' },
         { label: '바우처 부족 의심', value: `${stats.voucherWarningCount}명`, icon: '💳', color: 'bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400' },
-    ], [stats.todayPresent, stats.pendingCount, stats.voucherWarningCount, beneficiaries.length]);
+    ], [stats.todayPresent, stats.todayAbsent, stats.pendingCount, stats.voucherWarningCount, beneficiaries.length]);
 
-    // 특이사항이 있는 오늘 활동 필터링
-    const specialRecords = useMemo(() => 
-        todayRecords.filter(r => r.specialNote || (r.bodyTemp && parseFloat(r.bodyTemp) >= 37.5)), 
+    // 특이사항이 있는 오늘 활동 필터링 (결석 기록은 별도 패널에서 다루므로 제외)
+    const specialRecords = useMemo(() =>
+        todayRecords.filter(r => r.status !== 'absent' && (r.specialNote || (r.bodyTemp && parseFloat(r.bodyTemp) >= 37.5))),
     [todayRecords]);
-    
-    // 결석/미등원 의심 (현재 시간 10시 이후인데 등원 기록이 없는 이용자)
+
+    // 확정 결석 — 직원이 명시적으로 결석 등록한 기록 (사유 포함)
+    const confirmedAbsentRecords = useMemo(() =>
+        todayRecords.filter(r => r.status === 'absent'),
+    [todayRecords]);
+    const absentBeneficiaryIds = useMemo(() =>
+        new Set(confirmedAbsentRecords.map(r => r.beneficiaryId)),
+    [confirmedAbsentRecords]);
+
+    // 미등원 의심 (10시 이후, 등원 기록도 결석 등록도 없는 이용자)
     const isPast10AM = new Date().getHours() >= 10;
-    const presentIds = useMemo(() => 
-        new Set(todayRecords.filter(r => r.arrivalTime).map(r => r.beneficiaryId)), 
+    const presentIds = useMemo(() =>
+        new Set(todayRecords.filter(r => r.status !== 'absent' && (r.arrivalTime || r.startTime)).map(r => r.beneficiaryId)),
     [todayRecords]);
-    
-    const absentBeneficiaries = useMemo(() => 
-        beneficiaries.filter(b => !presentIds.has(b.id)), 
-    [beneficiaries, presentIds]);
+
+    const absentBeneficiaries = useMemo(() =>
+        beneficiaries.filter(b => !presentIds.has(b.id) && !absentBeneficiaryIds.has(b.id)),
+    [beneficiaries, presentIds, absentBeneficiaryIds]);
 
     return (
         <div className="w-full mx-auto animate-fade-in">
@@ -141,9 +157,9 @@ export default function AdminDashboard() {
             
             {/* 1. Summary Cards */}
             <ErrorBoundary fallback={<div className="glass-card p-6 text-center text-red-500 dark:text-red-400">통계 요약을 불러오지 못했습니다.</div>}>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
                     {loading
-                        ? Array.from({ length: 3 }).map((_, i) => <SkeletonStatCard key={i} />)
+                        ? Array.from({ length: 4 }).map((_, i) => <SkeletonStatCard key={i} />)
                         : statCards.map((stat) => (
                             <div key={stat.label} className="glass-card p-4">
                                 <div className="flex items-center justify-between gap-2">
@@ -215,16 +231,39 @@ export default function AdminDashboard() {
                             <span className="text-xs font-normal text-surface-500">(오늘 기준)</span>
                         </h2>
                         <div className="glass-card overflow-hidden">
-                            {isPast10AM && absentBeneficiaries.length > 0 ? (
-                                <div className="divide-y divide-surface-100 dark:divide-surface-800 max-h-[250px] overflow-y-auto">
-                                    {absentBeneficiaries.map(b => (
-                                        <div key={b.id} className="p-3 flex items-center justify-between">
-                                            <span className="font-medium text-surface-900 dark:text-surface-100">{b.name}</span>
-                                            <span className="text-xs text-rose-500 font-medium flex items-center gap-1">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div> 등원 지연
-                                            </span>
+                            {(confirmedAbsentRecords.length > 0 || (isPast10AM && absentBeneficiaries.length > 0)) ? (
+                                <div className="max-h-[250px] overflow-y-auto">
+                                    {/* 확정 결석 (직원이 결석 등록 — 사유 포함) */}
+                                    {confirmedAbsentRecords.length > 0 && (
+                                        <div className="divide-y divide-surface-100 dark:divide-surface-800">
+                                            {confirmedAbsentRecords.map(rec => (
+                                                <div key={rec.id} className="p-3 flex items-center justify-between gap-3">
+                                                    <div className="min-w-0">
+                                                        <span className="font-medium text-surface-900 dark:text-surface-100">{rec.beneficiaryName}</span>
+                                                        {rec.specialNote && (
+                                                            <p className="text-xs text-surface-500 dark:text-surface-400 line-clamp-1 mt-0.5">{rec.specialNote}</p>
+                                                        )}
+                                                    </div>
+                                                    <span className="shrink-0 text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                                                        결석
+                                                    </span>
+                                                </div>
+                                            ))}
                                         </div>
-                                    ))}
+                                    )}
+                                    {/* 미등원 의심 (등원·결석 기록 모두 없음) */}
+                                    {isPast10AM && absentBeneficiaries.length > 0 && (
+                                        <div className="divide-y divide-surface-100 dark:divide-surface-800 border-t border-surface-100 dark:border-surface-800">
+                                            {absentBeneficiaries.map(b => (
+                                                <div key={b.id} className="p-3 flex items-center justify-between">
+                                                    <span className="font-medium text-surface-900 dark:text-surface-100">{b.name}</span>
+                                                    <span className="text-xs text-rose-500 font-medium flex items-center gap-1">
+                                                        <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div> 등원 지연
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             ) : (
                                 <div className="p-6 text-center">

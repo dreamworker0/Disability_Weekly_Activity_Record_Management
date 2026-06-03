@@ -148,12 +148,9 @@ function ActivityRecordManager() {
           isOpen={managerState.isCommonProgramModalOpen}
           onClose={() => managerState.setIsCommonProgramModalOpen(false)}
           onSubmit={managerState.handleCommonProgramSubmit}
-          fallbackSlots={
-            managerState.orgSettings.dailyPlanTemplate
-              ? managerState.orgSettings.dailyPlanTemplate.map(s => s.name)
-              : ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영']
-          }
-          templates={managerState.dailyPlanTemplatesData || []}
+          groups={managerState.commonProgramGroups}
+          getPreview={managerState.getCommonProgramInsertPreview}
+          dateBounds={managerState.commonProgramDateBounds}
           programs={managerState.programNames}
         />
       </Suspense>

@@ -6,6 +6,7 @@
 import { format, isWeekend } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { calculateDurationHours, assignFundSources, type FlatSlot, type SlotCategory, type CitySplitSlot } from './utils';
+import { getRecordTimeRange, getRecordDurationHours } from '../../lib/activityRecordTime';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -152,12 +153,14 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
         let dailyTotal = 0;
         let hasMissingPlan = false;
         let hasNonAutoSlot = false;
+        const consumedIds = new Set<string>();
         clientTemplate.forEach((slotInfo: { name: string, startTime: string, endTime: string }) => {
           const slot = slotInfo.name;
           const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === clientId);
           const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === clientId);
           const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === groupName && !p.clientId);
 
+          if (record?.id) consumedIds.add(record.id);
           if (!record && !groupPlan && !planRecord) return;
           if (record?.status === 'hidden') return;
 
@@ -177,6 +180,13 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
           const recEndTime = record?.endTime || planEndTime;
 
           dailyTotal += calculateDurationHours(recStartTime, recEndTime);
+        });
+
+        // 템플릿 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)도 활동 시간에 가산
+        dayRecords.forEach(r => {
+          if (r.beneficiaryId !== clientId || r.status === 'hidden' || r.timeSlot === '기타') return;
+          if (r.id && consumedIds.has(r.id)) return;
+          dailyTotal += getRecordDurationHours(r, clientTemplate);
         });
 
         // 활동은 있는데(점심/송영 포함) 비자동 슬롯 계획이 전혀 없으면 계획미비
@@ -253,9 +263,30 @@ export function computeReportData(ctx: ReportDataContext) {
       const dateStr = format(day, 'yyyy-MM-dd');
       const dayPlans = plansByDate.get(dateStr) || [];
       const dayRecords = recordsByDate.get(dateStr) || [];
-      
+
+      // 명시적 결석(직원이 결석 등록) — timeSlot 없는 일 단위 기록.
+      // 슬롯 매칭이 안 되므로 활동/계획 처리보다 먼저 (결) 사유로 표기하고 시간은 0으로 둔다.
+      const absentRecord = dayRecords.find(r => r.beneficiaryId === selectedClient && r.status === 'absent');
+      if (absentRecord) {
+        return {
+          date: day,
+          dayStr: format(day, 'd'),
+          dayOfWeek: format(day, 'EEE', { locale: ko }),
+          provider: assignedStaff?.name || '',
+          planText: '',
+          recordText: '',
+          noteText: `(결) ${absentRecord.specialNote || '결석'}`,
+          dailyInternal: 0,
+          dailyExternal: 0,
+          dailyCoop: 0,
+          dailyTrans: 0,
+          flatPlanSlots: [] as FlatSlot[],
+          flatRecordSlots: [] as FlatSlot[],
+        };
+      }
+
       const holidayName = holidays[dateStr];
-      const hasRealRecord = dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') || 
+      const hasRealRecord = dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') ||
                             dayPlans.some(p => p.clientId === selectedClient && (p.status === 'completed' || p.note));
 
       if (holidayName && !hasRealRecord) {
@@ -423,6 +454,36 @@ export function computeReportData(ctx: ReportDataContext) {
         }
       });
 
+      // 템플릿 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)을 기록 측에 가산
+      const consumedRecordIds = new Set(sortedSlots.map(s => s.record?.id).filter(Boolean) as string[]);
+      const extraRecords = dayRecords.filter(r =>
+        r.beneficiaryId === selectedClient && r.status !== 'hidden' && r.timeSlot !== '기타'
+        && r.id && !consumedRecordIds.has(r.id)
+      );
+      extraRecords.forEach(r => {
+        const { start, end } = getRecordTimeRange(r, clientTemplate);
+        const program = r.programCategory || '';
+        const hrs = calculateDurationHours(start, end);
+        if (!start || !end || !program || hrs <= 0) return;
+        recordTexts.push(`${start}~${end} ${program}`);
+        const cat = getSlotCategory(program) as SlotCategory;
+        if (cat === '송영') dailyTrans += hrs;
+        else if (cat === '외부') dailyExternal += hrs;
+        else if (cat === '협력') dailyCoop += hrs;
+        else if (cat === '내부') dailyInternal += hrs;
+        dayFlatRecordSlots.push({
+          date: dateStr,
+          dayStr: format(day, 'd'),
+          dayOfWeek: format(day, 'EEE', { locale: ko }),
+          provider: r.substituteStaffName || dailyNoteRecord?.substituteStaffName || assignedStaff?.name || '',
+          startTime: start,
+          endTime: end,
+          category: cat,
+          program,
+          hours: hrs,
+        });
+      });
+
       const hasCustomRecord = dayRecords.some(r => r.beneficiaryId === selectedClient && (r.status === 'completed' || r.status === 'hidden'));
 
       if (!hasNote && !hasCustomRecord) {
@@ -434,6 +495,9 @@ export function computeReportData(ctx: ReportDataContext) {
         dayFlatRecordSlots.length = 0;
         dayFlatRecordSlots.push(...dayFlatPlanSlots);
       }
+
+      // 기록 텍스트를 시작 시간순으로 정렬 (기존 슬롯은 이미 시간순 → 변화 없음, 추가 기록만 제자리)
+      recordTexts.sort((a, b) => a.slice(0, 5).localeCompare(b.slice(0, 5)));
 
       tInternal += dailyInternal;
       tExternal += dailyExternal;
@@ -468,7 +532,7 @@ export function computeReportData(ctx: ReportDataContext) {
     const currentMonthlyActivity = monthlyActivities.find(m => m.beneficiaryId === selectedClient);
     const reducedHoursReason = currentMonthlyActivity?.reducedHoursReason || '';
 
-    // === 시비(인천형) 적용자: 슬롯을 국비/시비로 분할 + 카테고리×재원 합계 산출 ===
+    // === 시비 적용자: 슬롯을 국비/시비로 분할 + 카테고리×재원 합계 산출 ===
     const selectedBeneficiary = beneficiaries.find(b => b.id === selectedClient);
     const ym = format(currentMonth, 'yyyy-MM');
     const capInfo = selectedBeneficiary
@@ -493,7 +557,7 @@ export function computeReportData(ctx: ReportDataContext) {
         planSlots: CitySplitSlot[];
         recordSlots: CitySplitSlot[];
       }>;
-      totals: Record<SlotCategory, { 합계: number; 국비: number; 인천형: number }>;
+      totals: Record<SlotCategory, { 합계: number; 국비: number; 시비: number }>;
       programTime: number;
       transTime: number;
       totalActivityTime: number;
@@ -516,9 +580,9 @@ export function computeReportData(ctx: ReportDataContext) {
 
       const cats: SlotCategory[] = ['내부', '외부', '협력', '송영'];
       const totals = cats.reduce((acc, c) => {
-        acc[c] = { 합계: 0, 국비: 0, 인천형: 0 };
+        acc[c] = { 합계: 0, 국비: 0, 시비: 0 };
         return acc;
-      }, {} as Record<SlotCategory, { 합계: number; 국비: number; 인천형: number }>);
+      }, {} as Record<SlotCategory, { 합계: number; 국비: number; 시비: number }>);
 
       allRecord.forEach(s => {
         totals[s.category].합계 += s.hours;
@@ -526,7 +590,7 @@ export function computeReportData(ctx: ReportDataContext) {
       splitRecord.forEach(daySlots => {
         daySlots.forEach(s => {
           if (s.fund === '국') totals[s.category].국비 += s.hours;
-          else totals[s.category].인천형 += s.hours;
+          else totals[s.category].시비 += s.hours;
         });
       });
 

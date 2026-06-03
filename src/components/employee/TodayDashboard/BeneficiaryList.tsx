@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { User, CheckCircle, ChevronUp, ChevronDown, Plus, Lock, Pencil, Trash2, Clock, Users } from 'lucide-react';
+import { User, CheckCircle, XCircle, ChevronUp, ChevronDown, Plus, Lock, Pencil, Trash2, Clock, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { ActivityPlan } from '../../../types/activityPlan';
@@ -98,6 +98,7 @@ export default memo(function BeneficiaryList({
                 const ben = beneficiaries[m.beneficiaryId];
                 const benRecords = (todayRecords ?? []).filter(r => r.beneficiaryId === m.beneficiaryId && !r.timeSlot);
                 const isCompleted = benRecords.length > 0;
+                const hasAbsent = benRecords.some(r => r.status === 'absent');
                 const isExpanded = expandedBenId === m.beneficiaryId;
 
                 const benData = beneficiaries[m.beneficiaryId];
@@ -138,7 +139,9 @@ export default memo(function BeneficiaryList({
                         {ben ? getBeneficiaryEmoji(ben.id, ben.gender || '') : <User className="w-5 h-5 text-surface-400 dark:text-surface-500" />}
                         {isCompleted && (
                           <div className="absolute -bottom-1 -right-1 bg-white dark:bg-surface-900 rounded-full border-2 border-white dark:border-surface-900">
-                            <CheckCircle className="w-4 h-4 text-green-500" />
+                            {hasAbsent
+                              ? <XCircle className="w-4 h-4 text-amber-500" />
+                              : <CheckCircle className="w-4 h-4 text-green-500" />}
                           </div>
                         )}
                       </button>
@@ -160,7 +163,7 @@ export default memo(function BeneficiaryList({
                         <span className="text-xs text-surface-500 mt-0.5 flex items-center gap-1">
                           {isExpanded
                             ? <><ChevronUp className="w-3 h-3" />일정 접기</>
-                            : <><ChevronDown className="w-3 h-3" />{isCompleted ? '오늘 기록 완료됨' : '일정 보기'}</>
+                            : <><ChevronDown className="w-3 h-3" />{hasAbsent ? '결석' : isCompleted ? '오늘 기록 완료됨' : '일정 보기'}</>
                           }
                         </span>
                       </button>
@@ -220,11 +223,16 @@ export default memo(function BeneficiaryList({
                                     }`}
                                   >
                                     <div className="flex items-center gap-2 flex-wrap">
+                                      {rec.status === 'absent' && (
+                                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                                          결석
+                                        </span>
+                                      )}
                                       {(rec.startTime || rec.endTime) && (
                                         <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-700 text-surface-600 dark:text-surface-300">
-                                          🚌 {rec.startTime && rec.endTime 
+                                          🚌 {rec.startTime && rec.endTime
                                             ? `등원 ${rec.startTime} ~ 하원 ${rec.endTime}`
-                                            : rec.startTime 
+                                            : rec.startTime
                                               ? `등원 ${rec.startTime}`
                                               : `하원 ${rec.endTime}`}
                                         </span>
@@ -259,6 +267,11 @@ export default memo(function BeneficiaryList({
                                     {rec.supportContent && (
                                       <p className="text-sm text-surface-700 dark:text-surface-200 leading-relaxed whitespace-pre-wrap">
                                         {rec.supportContent}
+                                      </p>
+                                    )}
+                                    {rec.status === 'absent' && (
+                                      <p className="text-sm text-surface-700 dark:text-surface-200 leading-relaxed whitespace-pre-wrap">
+                                        {rec.specialNote || <span className="text-surface-400 dark:text-surface-500">(사유 미입력)</span>}
                                       </p>
                                     )}
                                   </div>

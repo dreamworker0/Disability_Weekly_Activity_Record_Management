@@ -85,7 +85,11 @@ service cloud.firestore {
                     && request.resource.data.keys().hasAll(['name', 'applicantUid'])
                     && request.resource.data.applicantUid == request.auth.uid;
       allow update: if isOrgAdmin(orgId) || isSuperAdmin()
-                    || (isSignedIn() && resource.data.status == 'pending' && resource.data.applicantUid == request.auth.uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'role']));
+                    || (isSignedIn() 
+                        && resource.data.status == 'pending' 
+                        && resource.data.applicantUid == request.auth.uid 
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt', 'description', 'tel', 'businessNumber', 'applicantEmail'])
+                       );
       allow delete: if isSuperAdmin();
 
       // 커스텀 휴일 (서브컬렉션)
@@ -129,13 +133,26 @@ service cloud.firestore {
         allow read: if isOrgMember(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
+
+      // 공통 프로그램 변경 감사 로그 (서브컬렉션, 쓰기 후 불변)
+      match /programChangeLogs/{logId} {
+        allow read: if isOrgMember(orgId) || isSuperAdmin();
+        allow create: if canWriteMenu(orgId, 'activityRecords')
+                      || canWriteMenu(orgId, 'monthlyActivityReport');
+        allow update, delete: if false;
+      }
     }
 
     // === 이용자 ===
     match /beneficiaries/{docId} {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
-      allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
-      allow update, delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
+      allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
+                    && request.resource.data.name is string
+                    && request.resource.data.orgId is string;
+      allow update: if canWriteMenu(resource.data.orgId, 'beneficiaries')
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['name']) || request.resource.data.name is string)
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['orgId']) || request.resource.data.orgId is string);
+      allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
 
       // 변경 이력 (서브컬렉션)
       match /hourHistories/{historyId} {
@@ -186,7 +203,11 @@ service cloud.firestore {
     match /activityRecords/{docId} {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if isOrgMember(request.resource.data.orgId) || isSuperAdmin();
-      allow update: if (isOrgMember(resource.data.orgId) && request.auth.uid == resource.data.createdBy)
+      allow update: if (
+                         isOrgMember(resource.data.orgId) 
+                         && request.auth.uid == resource.data.createdBy
+                         && request.time < resource.data.get('createdAt', request.time) + duration.value(14, 'd')
+                       )
                        || canWriteMenu(resource.data.orgId, 'activityRecords')
                        || canWriteMenu(resource.data.orgId, 'monthlyActivityReport');
       allow delete: if canWriteMenu(resource.data.orgId, 'activityRecords')
@@ -250,6 +271,13 @@ service cloud.firestore {
     // === 시스템 ===
     match /system/{document} {
       allow read: if isSuperAdmin() || (document == 'holidays' && isSignedIn());
+      allow write: if false; // Cloud Functions에서만 쓰기
+    }
+
+    // === 결제 주문 (서버 사전 생성) ===
+    // 금액 위변조/중복 승인 방지를 위해 createOrder·confirmPayment(Admin SDK)에서만 쓴다.
+    match /orders/{docId} {
+      allow read: if isSignedIn() && (request.auth.uid == resource.data.uid || isSuperAdmin());
       allow write: if false; // Cloud Functions에서만 쓰기
     }
 

@@ -1,19 +1,19 @@
 import { useState, useCallback } from 'react';
 import { getDoc } from 'firebase/firestore';
-import type { 
-    CachedDashboardStats, 
-    CachedDashboardTimeSeries, 
-    CachedDashboardOrgRankings, 
-    OrgStat 
-} from './types';
+import type { OrgStat } from './types';
+import {
+    CachedDashboardStatsSchema,
+    CachedDashboardTimeSeriesSchema,
+    CachedDashboardOrgRankingsSchema,
+} from '../../schemas/dashboardCache';
 
 export function useDashboardCacheState() {
-    const [stats, setStats] = useState<CachedDashboardStats['monthlyStats'] extends infer _ ? {
+    const [stats, setStats] = useState<{
         approvedOrgs: number; totalUsers: number; adminCount: number; employeeCount: number;
         totalLogs: number; totalDistance: number; pendingApps: number;
         themeStats?: { dark: number; light: number; none: number };
         welcomeStats?: { dismissed: number; notDismissed: number; rate: number };
-    } | null : never>(null);
+    } | null>(null);
     const [monthlyStats, setMonthlyStats] = useState<{
         monthLabel: string; logs: number; distance: number; activeUsers: number;
         prevLogs: number; prevDistance: number; prevActiveUsers: number;
@@ -81,7 +81,11 @@ export function useDashboardCacheState() {
         orgRankingsSnap: Awaited<ReturnType<typeof getDoc>> | null,
     ) => {
         if (statsSnap && statsSnap.exists()) {
-            const s = statsSnap.data() as CachedDashboardStats;
+            const parsed = CachedDashboardStatsSchema.safeParse(statsSnap.data());
+            if (!parsed.success) {
+                console.warn('[dashboardCache] dashboardStats 파싱 실패 — 건너뜀', parsed.error);
+            } else {
+            const s = parsed.data;
             setStats({
                 approvedOrgs: s.approvedOrgs,
                 totalUsers: s.totalUsers,
@@ -105,10 +109,15 @@ export function useDashboardCacheState() {
             setHipassRatio(s.hipassRatio);
             setHipassTopOrgs(s.hipassTopOrgs);
             setLastCacheUpdated(s.lastUpdatedAt);
+            }
         }
 
         if (timeSeriesSnap && timeSeriesSnap.exists()) {
-            const ts = timeSeriesSnap.data() as CachedDashboardTimeSeries;
+            const parsed = CachedDashboardTimeSeriesSchema.safeParse(timeSeriesSnap.data());
+            if (!parsed.success) {
+                console.warn('[dashboardCache] dashboardTimeSeries 파싱 실패 — 건너뜀', parsed.error);
+            } else {
+            const ts = parsed.data;
             setInputMethodStats(ts.inputMethodStats);
             setDailyDriveStats(ts.dailyDriveStats);
             setDailyActiveUserStats(ts.dailyActiveUserStats);
@@ -131,10 +140,15 @@ export function useDashboardCacheState() {
             if (ts.recommendationRatio) setRecommendationRatio(ts.recommendationRatio);
             if (ts.reservationTypeStats) setReservationTypeStats(ts.reservationTypeStats);
             if (ts.reservationTypeRatio) setReservationTypeRatio(ts.reservationTypeRatio);
+            }
         }
 
         if (orgRankingsSnap && orgRankingsSnap.exists()) {
-            const r = orgRankingsSnap.data() as CachedDashboardOrgRankings;
+            const parsed = CachedDashboardOrgRankingsSchema.safeParse(orgRankingsSnap.data());
+            if (!parsed.success) {
+                console.warn('[dashboardCache] dashboardOrgRankings 파싱 실패 — 건너뜀', parsed.error);
+            } else {
+            const r = parsed.data;
             const orgs: OrgStat[] = r.topOrgs.map(o => ({
                 ...o,
                 lastDriveDate: o.lastDriveDate ? new Date(o.lastDriveDate) : null,
@@ -142,6 +156,7 @@ export function useDashboardCacheState() {
             setTopOrgs(orgs);
             setOrgAvgDuration(r.orgAvgDuration);
             setFunnelData(r.funnelData);
+            }
         }
     }, []);
 

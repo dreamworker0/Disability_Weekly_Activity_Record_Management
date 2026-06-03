@@ -5,6 +5,9 @@ type CacheItem<T> = {
 
 class LocalMemoryCache {
   private cache: Map<string, CacheItem<unknown>> = new Map();
+  // 무효화 구독자: prefix → 콜백 집합. 마운트된 소비 화면이 다른 화면의 mutation으로
+  // 인한 캐시 무효화를 즉시 감지해 refetch 하도록 한다(예: 계획틀 수정 → 활동계획 관리 화면 갱신).
+  private listeners: Map<string, Set<() => void>> = new Map();
 
   /**
    * 캐시된 데이터를 가져오거나 갱신합니다.
@@ -30,6 +33,7 @@ class LocalMemoryCache {
    */
   invalidate(key: string) {
     this.cache.delete(key);
+    this.notify(key);
   }
 
   /**
@@ -41,6 +45,7 @@ class LocalMemoryCache {
         this.cache.delete(key);
       }
     }
+    this.notify(prefix);
   }
 
   /**
@@ -48,6 +53,43 @@ class LocalMemoryCache {
    */
   clear() {
     this.cache.clear();
+    for (const cbs of this.listeners.values()) {
+      cbs.forEach(cb => cb());
+    }
+  }
+
+  /**
+   * 특정 prefix 캐시의 무효화를 구독합니다. 무효화가 발생하면 콜백이 호출됩니다.
+   * mutation은 같은 탭(동일 JS 런타임)에서 일어나므로 탭 내 화면 간 즉시 동기화에 사용합니다.
+   * (다른 기기/탭의 변경은 전파되지 않음 — 그 경우는 TTL 만료 또는 onSnapshot으로 커버.)
+   * @returns 구독 해제 함수 (useEffect cleanup에서 호출)
+   */
+  subscribe(prefix: string, cb: () => void): () => void {
+    let set = this.listeners.get(prefix);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(prefix, set);
+    }
+    set.add(cb);
+    return () => {
+      const s = this.listeners.get(prefix);
+      if (!s) return;
+      s.delete(cb);
+      if (s.size === 0) this.listeners.delete(prefix);
+    };
+  }
+
+  /**
+   * 무효화된 key/prefix와 겹치는 구독자에게 통지한다.
+   * 한쪽이 다른 쪽의 접두사이면 겹치는 것으로 본다
+   * (예: 무효화 `dailyPlanTemplates_org1` ↔ 구독 `dailyPlanTemplates_org1`).
+   */
+  private notify(invalidated: string) {
+    for (const [prefix, cbs] of this.listeners) {
+      if (invalidated.startsWith(prefix) || prefix.startsWith(invalidated)) {
+        cbs.forEach(cb => cb());
+      }
+    }
   }
 }
 

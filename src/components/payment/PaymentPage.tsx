@@ -11,6 +11,9 @@ import { useAuth } from '../../hooks/useAuth';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 import { ArrowLeft, CreditCard, Building2, Smartphone, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { httpsCallable } from 'firebase/functions';
+import { firebaseFunctions } from '../../lib/firebase';
+import { useToast } from '../../hooks/useToast';
 
 // ─── 타입 선언 ────────────────────────────────────────────────
 declare global {
@@ -44,14 +47,12 @@ const PAYMENT_METHODS = [
 
 type PaymentMethodId = typeof PAYMENT_METHODS[number]['id'];
 
-/** 6~64자 무작위 주문번호 생성 (영문+숫자) */
-function generateOrderId(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  const prefix = 'order_';
-  const randomPart = Array.from(crypto.getRandomValues(new Uint8Array(16)))
-    .map((b) => chars[b % chars.length])
-    .join('');
-  return `${prefix}${randomPart}`;
+/** createOrder Cloud Function 응답 — 서버가 확정한 주문 정보 */
+interface CreateOrderResult {
+  orderId: string;
+  amount: number;
+  orderName: string;
+  beneficiaryCount: number;
 }
 
 const CLIENT_KEY = import.meta.env.VITE_TOSS_CLIENT_KEY as string;
@@ -61,12 +62,14 @@ export default function PaymentPage() {
   const { user, userData } = useAuth();
   const { beneficiaries, loading: benLoading } = useBeneficiaries(userData?.organizationId || undefined);
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const paymentRef = useRef<TossPaymentInstance | null>(null);
 
   const [sdkReady, setSdkReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>('CARD');
-  
+
+  // 표시용 금액 — 실제 결제 금액은 서버(createOrder)가 확정한 값을 사용한다.
   const beneficiaryCount = beneficiaries.length;
   const amount = beneficiaryCount * 5000;
 
@@ -104,20 +107,33 @@ export default function PaymentPage() {
     setLoading(true);
 
     try {
+      // 1. 서버에 주문 사전 생성 요청 — 금액·orderId 를 서버가 확정한다.
+      const createOrderFn = httpsCallable<Record<string, never>, CreateOrderResult>(
+        firebaseFunctions,
+        'createOrder'
+      );
+      const { data: order } = await createOrderFn({});
+
+      // 2. 서버가 확정한 orderId·amount 로 토스 결제 요청
       const origin = window.location.origin;
       await paymentRef.current.requestPayment({
         method: selectedMethod,
-        amount: { value: amount, currency: 'KRW' },
-        orderId: generateOrderId(),
-        orderName: '활동지원 서비스 이용료',
+        amount: { value: order.amount, currency: 'KRW' },
+        orderId: order.orderId,
+        orderName: order.orderName,
         successUrl: `${origin}/payment/success`,
         failUrl: `${origin}/payment/fail`,
         customerEmail: user?.email || undefined,
         customerName: userData?.name || undefined,
       });
     } catch (err) {
-      // 사용자 취소 등
+      // 주문 생성 실패 / 사용자 취소 등
       console.error('[PaymentPage] 결제 요청 실패:', err);
+      const message = err instanceof Error ? err.message : '';
+      // 토스 SDK 의 사용자 취소(코드: USER_CANCEL 등)는 토스트 생략, 그 외만 안내
+      if (message && !/cancel/i.test(message)) {
+        showToast(message || '결제를 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.', 'error');
+      }
       setLoading(false);
     }
   };

@@ -72,6 +72,7 @@ export default function TodayDashboard() {
     notes: '',
     startTime: '',
     endTime: '',
+    attendance: 'present',
   });
 
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
@@ -90,6 +91,7 @@ export default function TodayDashboard() {
       notes: '',
       startTime: '',
       endTime: '',
+      attendance: 'present',
     });
   };
 
@@ -101,6 +103,7 @@ export default function TodayDashboard() {
       recordId: record.id,
       defaultStartTime: record.startTime || '',
       defaultEndTime: record.endTime || '',
+      originalStatus: record.status ?? undefined,
     });
     setRecordData({
       bodyTemp: record.bodyTemp || '36.5',
@@ -108,6 +111,7 @@ export default function TodayDashboard() {
       notes: record.specialNote || '',
       startTime: record.startTime || '',
       endTime: record.endTime || '',
+      attendance: record.status === 'absent' ? 'absent' : 'present',
     });
   };
 
@@ -119,27 +123,46 @@ export default function TodayDashboard() {
       const ben = beneficiaries[activeModal.beneficiaryId];
       const todayStrFormat = format(selectedDate, 'yyyy-MM-dd');
       
+      const isAbsent = recordData.attendance === 'absent';
+
+      // 상태 결정:
+      //  - 결석: 항상 'absent'
+      //  - 출석 신규: 'pending_review'(관리자 검토 대기)
+      //  - 출석 편집 + 기존이 결석: 'pending_review'로 복귀
+      //  - 출석 편집(그 외): 기존 상태 유지(status 미포함)
+      let statusPayload: { status?: 'absent' | 'pending_review' } = {};
+      if (isAbsent) {
+        statusPayload = { status: 'absent' };
+      } else if (activeModal.mode === 'create' || activeModal.originalStatus === 'absent') {
+        statusPayload = { status: 'pending_review' };
+      }
+
       const recordPayload = {
         beneficiaryId: activeModal.beneficiaryId,
         beneficiaryName: ben?.name || '알수없음',
         date: todayStrFormat,
-        startTime: recordData.startTime,
-        endTime: recordData.endTime,
+        // 결석이면 등원/하원·활동내용은 비운다(무의미)
+        startTime: isAbsent ? '' : recordData.startTime,
+        endTime: isAbsent ? '' : recordData.endTime,
         programCategory: '',
-        supportContent: recordData.supportContent,
+        supportContent: isAbsent ? '' : recordData.supportContent,
         bodyTemp: recordData.bodyTemp,
-        specialNote: recordData.notes,
+        specialNote: recordData.notes, // 결석 사유도 여기에 저장
         paymentApproved: false,
         paymentModified: false,
-        ...(activeModal.mode === 'create' && { status: 'pending_review' as const }),
+        ...statusPayload,
       };
+
+      const successMsg = isAbsent
+        ? (activeModal.mode === 'edit' ? '결석 처리가 수정되었습니다.' : '결석으로 등록되었습니다.')
+        : (activeModal.mode === 'edit' ? '활동 일지가 수정되었습니다.' : '활동 일지가 등록되었습니다.');
 
       if (activeModal.mode === 'edit' && activeModal.recordId) {
         await updateActivityRecord(activeModal.recordId, recordPayload);
-        toast.success('활동 일지가 수정되었습니다.');
+        toast.success(successMsg);
       } else {
         await addActivityRecord(userData.organizationId, userData.id, recordPayload);
-        toast.success('활동 일지가 등록되었습니다.');
+        toast.success(successMsg);
       }
       
       refresh();

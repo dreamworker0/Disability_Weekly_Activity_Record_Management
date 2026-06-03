@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { getVoucherPaymentsByYearMonth } from '../../lib/firestore/voucherPayments';
 import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
 import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
@@ -26,7 +25,6 @@ import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyA
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import { userSchema } from '../../schemas/user';
 import { organizationSchema } from '../../schemas/organization';
-import { VoucherPaymentSchema } from '../../types/voucherPayment';
 import { fromFirestore } from '../../schemas/common';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
@@ -53,7 +51,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
         setLoading(true);
         const yearMonth = format(currentMonth, 'yyyy-MM');
         
-        const [planData, recordData, benData, matchData, progData, empData, holidayData, orgData, vSnap, tmplData, monthlyActivitiesData, cityHoursData] = await Promise.all([
+        const [planData, recordData, benData, matchData, progData, empData, holidayData, orgData, voucherData, tmplData, monthlyActivitiesData, cityHoursData] = await Promise.all([
           getActivityPlansByMonth(organizationId, yearMonth),
           getActivityRecordsByMonth(organizationId, yearMonth),
           getBeneficiaries(organizationId),
@@ -62,7 +60,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
           getOrganizationMembers(organizationId),
           fetchPublicHolidays(currentMonth.getFullYear()),
           getOrganization(organizationId),
-          getDocs(query(collection(db, 'voucherPayments'), where('orgId', '==', organizationId), where('yearMonth', '==', yearMonth))),
+          getVoucherPaymentsByYearMonth(organizationId, yearMonth),
           getDailyPlanTemplates(organizationId),
           getBeneficiaryMonthlyActivitiesByMonth(organizationId, yearMonth),
           getCityHoursSettings(organizationId)
@@ -76,7 +74,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
         setEmployees(empData.map(d => fromFirestore(d, userSchema) as AppUser));
         setHolidays(holidayData);
         setOrganization(orgData ? fromFirestore(orgData, organizationSchema) as Organization : null);
-        setVouchers(vSnap.docs.map(d => fromFirestore(d, VoucherPaymentSchema) as VoucherPayment));
+        setVouchers(voucherData);
         setDailyPlanTemplatesData(tmplData);
         setMonthlyActivities(monthlyActivitiesData);
         setCityHoursSettings(cityHoursData);

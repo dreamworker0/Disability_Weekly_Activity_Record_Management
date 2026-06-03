@@ -20,7 +20,7 @@ interface ReportRow {
   dailyTrans: number;
 }
 
-interface CityCategoryTotals { 합계: number; 국비: number; 인천형: number }
+interface CityCategoryTotals { 합계: number; 국비: number; 시비: number }
 interface CityReportRow {
   dayStr: string;
   dayOfWeek: string;
@@ -321,7 +321,7 @@ interface CityBodyProps {
 
 function CityBody({ cityData, client, assignedStaff, currentMonth, organizationName }: CityBodyProps) {
   const { rows, totals, programTime, transTime, totalActivityTime, totalPlannedTime, allottedHours, cityHours, reducedHoursReason } = cityData;
-  const sumFund = (k: '합계' | '국비' | '인천형') =>
+  const sumFund = (k: '합계' | '국비' | '시비') =>
     totals.내부[k] + totals.외부[k] + totals.협력[k] + totals.송영[k];
   const fmt = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
   const pct = (n: number) => (totalActivityTime > 0 ? Math.round((n / totalActivityTime) * 100) : 0);
@@ -355,7 +355,7 @@ function CityBody({ cityData, client, assignedStaff, currentMonth, organizationN
             <td className="border border-black"></td>
             <th className="border border-black bg-gray-100">합계</th>
             <th className="border border-black bg-gray-100">국비</th>
-            <th className="border border-black bg-gray-100">인천형</th>
+            <th className="border border-black bg-gray-100">시비</th>
             <th className="border border-black bg-gray-100">비고</th>
           </tr>
           <tr className="h-7">
@@ -366,8 +366,8 @@ function CityBody({ cityData, client, assignedStaff, currentMonth, organizationN
             <td className="border border-black text-left pl-1">전체프로그램 이용시간</td>
             <td className="border border-black font-bold">{fmt(sumFund('합계'))}</td>
             <td className="border border-black">{fmt(sumFund('국비'))}</td>
-            <td className="border border-black">{fmt(sumFund('인천형'))}</td>
-            <td className="border border-black bg-gray-100">{pct(sumFund('인천형'))}%</td>
+            <td className="border border-black">{fmt(sumFund('시비'))}</td>
+            <td className="border border-black bg-gray-100">{pct(sumFund('시비'))}%</td>
           </tr>
           <tr className="h-7">
             <th className="border border-black bg-gray-100" rowSpan={2}>수급시간</th>
@@ -384,14 +384,14 @@ function CityBody({ cityData, client, assignedStaff, currentMonth, organizationN
             <td className="border border-black text-left pl-1">자체 내부 프로그램 이용시간</td>
             <td className="border border-black">{fmt(totals.내부.합계)}</td>
             <td className="border border-black">{fmt(totals.내부.국비)}</td>
-            <td className="border border-black">{fmt(totals.내부.인천형)}</td>
+            <td className="border border-black">{fmt(totals.내부.시비)}</td>
             <td className="border border-black bg-gray-100">{pct(totals.내부.합계)}%</td>
           </tr>
           <tr className="h-7">
             <td className="border border-black text-left pl-1">자체 외부 프로그램 이용시간</td>
             <td className="border border-black">{fmt(totals.외부.합계)}</td>
             <td className="border border-black">{fmt(totals.외부.국비)}</td>
-            <td className="border border-black">{fmt(totals.외부.인천형)}</td>
+            <td className="border border-black">{fmt(totals.외부.시비)}</td>
             <td className="border border-black bg-gray-100">{pct(totals.외부.합계)}%</td>
           </tr>
           <tr className="h-7">
@@ -402,7 +402,7 @@ function CityBody({ cityData, client, assignedStaff, currentMonth, organizationN
             <td className="border border-black text-left pl-1">협력기관 이용시간</td>
             <td className="border border-black">{fmt(totals.협력.합계)}</td>
             <td className="border border-black">{fmt(totals.협력.국비)}</td>
-            <td className="border border-black">{fmt(totals.협력.인천형)}</td>
+            <td className="border border-black">{fmt(totals.협력.시비)}</td>
             <td className="border border-black bg-gray-100">{pct(totals.협력.합계)}%</td>
           </tr>
           <tr className="h-7">
@@ -413,7 +413,7 @@ function CityBody({ cityData, client, assignedStaff, currentMonth, organizationN
             <td className="border border-black text-left pl-1">송영서비스 이용시간</td>
             <td className="border border-black">{fmt(totals.송영.합계)}</td>
             <td className="border border-black">{fmt(totals.송영.국비)}</td>
-            <td className="border border-black">{fmt(totals.송영.인천형)}</td>
+            <td className="border border-black">{fmt(totals.송영.시비)}</td>
             <td className="border border-black bg-gray-100">{pct(totals.송영.합계)}%</td>
           </tr>
         </tbody>

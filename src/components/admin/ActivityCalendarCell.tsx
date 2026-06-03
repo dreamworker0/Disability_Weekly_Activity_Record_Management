@@ -54,11 +54,13 @@ function ActivityCalendarCell({
       let totalWithPlan = 0;
       const userGroup = getUserGroup(ben.id);
       
+      const consumedIds = new Set<string>();
       dynamicSlots.forEach(slot => {
         const record = dayRecords.find(r => r.timeSlot === slot && r.status !== 'hidden' && r.beneficiaryId === ben.id);
         const personalPlan = dayPlans.find(p => p.timeSlot === slot && p.clientId === ben.id);
         const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === userGroup && !p.clientId);
 
+        if (record?.id) consumedIds.add(record.id);
         const hasHiddenRecord = dayRecords.some(r => r.timeSlot === slot && r.status === 'hidden' && r.beneficiaryId === ben.id);
         if (record || ((personalPlan || groupPlan) && !hasHiddenRecord)) {
           totalWithPlan++;
@@ -66,6 +68,14 @@ function ActivityCalendarCell({
         if (record?.status === 'completed') {
           completedCount++;
         }
+      });
+
+      // 템플릿 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)도 카운트
+      dayRecords.forEach(r => {
+        if (r.beneficiaryId !== ben.id || r.status === 'hidden' || r.timeSlot === '기타') return;
+        if (r.id && consumedIds.has(r.id)) return;
+        totalWithPlan++;
+        if (r.status === 'completed') completedCount++;
       });
 
       const hasPersonalRecord = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden');

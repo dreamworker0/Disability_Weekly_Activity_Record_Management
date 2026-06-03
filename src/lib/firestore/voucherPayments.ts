@@ -1,5 +1,5 @@
 import {
-  collection, getDocs, addDoc, query, where, orderBy, serverTimestamp
+  collection, getDocs, addDoc, query, where, serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { VoucherPayment, VoucherPaymentRow } from '../../types/voucherPayment';
@@ -16,19 +16,6 @@ function fromDoc(id: string, data: Record<string, unknown>): VoucherPayment {
     return VoucherPaymentSchema.parse({ id });
   }
   return parsed.data;
-}
-
-/** 월별 바우처 결제 조회 */
-export async function getVoucherPaymentsByMonth(orgId: string, yearMonth: string): Promise<VoucherPayment[]> {
-  const q = query(
-    collection(db, COL),
-    where('orgId', '==', orgId),
-    where('approvedAt', '>=', `${yearMonth}-01`),
-    where('approvedAt', '<=', `${yearMonth}-31 23:59:59`),
-    orderBy('approvedAt')
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map(d => fromDoc(d.id, d.data()));
 }
 
 /** 엑셀 업로드: 행 배열을 일괄 저장 */

@@ -21,7 +21,7 @@ export const calculateDurationHours = (start: string, end: string) => {
   }
 };
 
-export type FundSource = '국' | '인천형';
+export type FundSource = '국' | '시';
 export type SlotCategory = '내부' | '외부' | '협력' | '송영';
 
 export interface FlatSlot {
@@ -58,7 +58,7 @@ const fromMinutes = (mins: number): string => {
 
 /**
  * 시간순으로 정렬한 슬롯들을 누적하면서 국비 한도(nationalCap)까지는 '국',
- * 초과분은 '인천형'으로 표시한다. 경계를 가로지르는 슬롯은 두 조각으로 분할.
+ * 초과분은 '시'으로 표시한다. 경계를 가로지르는 슬롯은 두 조각으로 분할.
  */
 export function assignFundSources(
   flat: FlatSlot[],
@@ -93,7 +93,7 @@ export function assignFundSources(
     } else if (remaining <= 0) {
       push({
         date: s.date,
-        fund: '인천형',
+        fund: '시',
         category: s.category,
         startTime: s.startTime,
         endTime: s.endTime,
@@ -116,7 +116,7 @@ export function assignFundSources(
       });
       push({
         date: s.date,
-        fund: '인천형',
+        fund: '시',
         category: s.category,
         startTime: splitTime,
         endTime: s.endTime,

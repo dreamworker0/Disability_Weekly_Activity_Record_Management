@@ -1,7 +1,7 @@
  
 import { useState, useMemo, useEffect } from 'react';
 import { getPrograms } from '../lib/firestore/programs';
-import { addActivityRecord, updateActivityRecord } from '../lib/firestore/activityRecords';
+import { addActivityRecord, updateActivityRecord, getActivityRecordById, ActivityRecordConflictError } from '../lib/firestore/activityRecords';
 import toast from 'react-hot-toast';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ActivityRecord, ActivityRecordFormData } from '../types/activityRecord';
@@ -202,9 +202,25 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
         if (field === 'supportContent' || field === 'programCategory') {
           newStatus = 'completed';
         }
-        await updateActivityRecord(record.id, { [field]: value, status: newStatus });
-        setRecords(prev => prev.map(r => r.id === record.id ? { ...r, [field]: value, status: newStatus } : r));
-        toast.success('저장되었습니다.', { id: 'auto-save' });
+        try {
+          // 온라인 동시편집 가드: 내가 본 시점(updatedAt) 이후 남이 먼저 고쳤으면 충돌로 처리
+          const newUpdatedAt = await updateActivityRecord(
+            record.id, { [field]: value, status: newStatus }, record.updatedAt || undefined
+          );
+          setRecords(prev => prev.map(r => r.id === record.id
+            ? { ...r, [field]: value, status: newStatus, updatedAt: typeof newUpdatedAt === 'string' && newUpdatedAt ? newUpdatedAt : r.updatedAt }
+            : r));
+          toast.success('저장되었습니다.', { id: 'auto-save' });
+        } catch (err) {
+          if (err instanceof ActivityRecordConflictError) {
+            // 무음 덮어쓰기 금지 — 최신본으로 갱신하고 사용자에게 알림
+            const fresh = await getActivityRecordById(record.id).catch(() => null);
+            if (fresh) setRecords(prev => prev.map(r => r.id === record.id ? fresh : r));
+            toast.error('다른 사용자가 이 기록을 먼저 수정했어요. 최신 내용으로 새로고침했습니다. 확인 후 다시 저장해 주세요.', { id: 'conflict', duration: 6000 });
+            return;
+          }
+          throw err; // 그 외 오류는 아래 공통 처리로
+        }
       } else {
         if (!organizationId || !userId) return;
         if (!value || value.trim() === '') return;
@@ -287,7 +303,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
 
   const handleSaveAll = async () => {
     try {
-      const promises: Promise<void>[] = [];
+      const promises: Promise<unknown>[] = [];
       const updatedRecords: ActivityRecord[] = [...records];
       
       for (const slot of dynamicSlots) {

@@ -1,7 +1,7 @@
 import {
-  collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
+  collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
   query, where, orderBy, serverTimestamp, getCountFromServer, limit, onSnapshot, startAfter, QueryDocumentSnapshot,
-  writeBatch, type DocumentReference
+  writeBatch, runTransaction
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
@@ -111,14 +111,72 @@ export async function addActivityRecord(
   return ref.id;
 }
 
+/**
+ * 동시 편집 충돌. 다른 사용자가 먼저 수정해 서버 updatedAt 이 기대값과 달라졌을 때 던진다.
+ * 호출 측은 이를 잡아 사용자에게 알리고 최신본으로 갱신해야 한다(무음 덮어쓰기 금지).
+ */
+export class ActivityRecordConflictError extends Error {
+  constructor(public readonly serverUpdatedAt: string) {
+    super('ACTIVITY_RECORD_CONFLICT');
+    this.name = 'ActivityRecordConflictError';
+  }
+}
+
+/** Firestore Timestamp / 문자열 / Date 를 ISO 문자열로 정규화(읽기 스키마와 동일 규칙). */
+function toIsoOrEmpty(v: unknown): string {
+  if (!v) return '';
+  if (typeof v === 'string') return v;
+  if (typeof (v as { toDate?: unknown }).toDate === 'function') return (v as { toDate(): Date }).toDate().toISOString();
+  if (v instanceof Date) return v.toISOString();
+  return '';
+}
+
+/**
+ * 활동기록 수정.
+ *
+ * `expectedUpdatedAt` 를 넘기고 **온라인**이면, 트랜잭션으로 서버 문서를 재읽기해 updatedAt 이
+ * 기대값과 같을 때만 수정한다(낙관적 동시성). 다르면 {@link ActivityRecordConflictError} 를 던져
+ * 다른 사용자의 변경을 무음으로 덮어쓰지 않는다. 성공 시 새 updatedAt(ISO)을 반환한다
+ * (같은 사용자의 연속 편집에서 false-conflict 방지용 토큰 갱신).
+ *
+ * `expectedUpdatedAt` 가 없거나 **오프라인**이면 기존 동작(단순 updateDoc, 네이티브 큐)으로 폴백한다.
+ * 트랜잭션은 오프라인에서 동작하지 않으므로 오프라인 우선 원칙을 유지하기 위함이다.
+ */
 export async function updateActivityRecord(
-  id: string, data: Partial<ActivityRecordFormData>
-): Promise<void> {
+  id: string, data: Partial<ActivityRecordFormData>, expectedUpdatedAt?: string
+): Promise<string | void> {
   const parsedData = ActivityRecordFormDataSchema.partial().parse(data);
-  await updateDoc(doc(db, COL, id), {
-    ...parsedData,
-    updatedAt: serverTimestamp(),
+  const online = typeof navigator === 'undefined' || navigator.onLine;
+
+  if (expectedUpdatedAt === undefined || !online) {
+    await updateDoc(doc(db, COL, id), { ...parsedData, updatedAt: serverTimestamp() });
+    return;
+  }
+
+  const ref = doc(db, COL, id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) {
+      throw new Error('수정하려는 기록을 찾을 수 없습니다. 새로고침 후 다시 시도해 주세요.');
+    }
+    const serverUpdatedAt = toIsoOrEmpty(snap.data()?.updatedAt);
+    // 서버에 updatedAt 이 있고 기대값과 다르면 충돌 (값이 없는 구버전 문서는 검증 생략)
+    if (serverUpdatedAt && serverUpdatedAt !== expectedUpdatedAt) {
+      throw new ActivityRecordConflictError(serverUpdatedAt);
+    }
+    tx.update(ref, { ...parsedData, updatedAt: serverTimestamp() });
   });
+
+  // 저장 성공 후 갱신된 updatedAt 토큰 반환 (연속 편집 false-conflict 방지)
+  const after = await getDoc(ref);
+  return toIsoOrEmpty(after.data()?.updatedAt);
+}
+
+/** 단건 활동기록 조회 (충돌 발생 시 최신본 재로드 등에 사용) */
+export async function getActivityRecordById(id: string): Promise<ActivityRecord | null> {
+  const snap = await getDoc(doc(db, COL, id));
+  if (!snap.exists()) return null;
+  return fromDoc(snap.id, snap.data());
 }
 
 export async function deleteActivityRecord(id: string): Promise<void> {
@@ -274,49 +332,35 @@ export async function getActivityRecordsPaginated(
 }
 
 /**
- * 특정 날짜 + 시간대의 기존 활동기록 programCategory를 일괄 변경하는 배치 함수.
- * 기존 기록만 수정하며, 기록이 없는 이용자에게 새로 생성하지 않는다.
+ * 지정한 활동기록 ID 목록의 programCategory를 일괄 변경하는 배치 함수.
+ * 변경 대상 기록은 호출 측에서 (반 구성원 + 활동 시간대 겹침)으로 미리 선별한다.
+ * 기존 기록만 수정하며, 새로 생성하지 않는다.
+ * @param timeOverride 지정 시 활동 시간(startTime/endTime)도 동일 값으로 일괄 변경. 'HH:mm'
  * @returns 업데이트된 기록 수
  */
-export async function batchUpdateProgramByDateAndSlots(
-  orgId: string,
-  date: string,
-  timeSlots: string[],
-  newProgram: string
+export async function batchUpdateProgramByRecordIds(
+  recordIds: string[],
+  newProgram: string,
+  timeOverride?: { startTime: string; endTime: string }
 ): Promise<number> {
-  if (!timeSlots || timeSlots.length === 0) return 0;
-
-  const refs: DocumentReference[] = [];
-
-  // Firestore 'in' 연산자 최대 10개 제한 → 청크 분할
-  const chunkSize = 10;
-  for (let i = 0; i < timeSlots.length; i += chunkSize) {
-    const slotsChunk = timeSlots.slice(i, i + chunkSize);
-    const q = query(
-      collection(db, COL),
-      where('orgId', '==', orgId),
-      where('date', '==', date),
-      where('timeSlot', 'in', slotsChunk)
-    );
-    const snap = await getDocs(q);
-    snap.docs.forEach(d => refs.push(d.ref));
-  }
-
-  if (refs.length === 0) return 0;
+  if (!recordIds || recordIds.length === 0) return 0;
 
   // 450개씩 배치 처리
   const CHUNK_SIZE = 450;
-  for (let i = 0; i < refs.length; i += CHUNK_SIZE) {
-    const chunk = refs.slice(i, i + CHUNK_SIZE);
+  for (let i = 0; i < recordIds.length; i += CHUNK_SIZE) {
+    const chunk = recordIds.slice(i, i + CHUNK_SIZE);
     const batch = writeBatch(db);
-    chunk.forEach(ref => {
-      batch.update(ref, {
+    chunk.forEach(id => {
+      batch.update(doc(db, COL, id), {
         programCategory: newProgram,
+        ...(timeOverride
+          ? { startTime: timeOverride.startTime, endTime: timeOverride.endTime }
+          : {}),
         updatedAt: serverTimestamp(),
       });
     });
     await batch.commit();
   }
 
-  return refs.length;
+  return recordIds.length;
 }

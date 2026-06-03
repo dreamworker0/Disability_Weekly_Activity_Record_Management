@@ -4,17 +4,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockCollection = vi.fn();
 const mockDoc = vi.fn();
 const mockGetDocs = vi.fn();
+const mockGetDoc = vi.fn();
 const mockAddDoc = vi.fn();
 const mockUpdateDoc = vi.fn();
 const mockQuery = vi.fn();
 const mockWhere = vi.fn();
 const mockOrderBy = vi.fn();
 const mockLimit = vi.fn();
+const mockTxGet = vi.fn();
+const mockTxUpdate = vi.fn();
+const mockRunTransaction = vi.fn(async (_db: any, fn: any) => fn({ get: mockTxGet, update: mockTxUpdate }));
 
 vi.mock('firebase/firestore', () => ({
     collection: (...args: any[]) => mockCollection(...args),
     doc: (...args: any[]) => mockDoc(...args),
     getDocs: (...args: any[]) => mockGetDocs(...args),
+    getDoc: (...args: any[]) => mockGetDoc(...args),
     addDoc: (...args: any[]) => mockAddDoc(...args),
     updateDoc: (...args: any[]) => mockUpdateDoc(...args),
     deleteDoc: vi.fn(),
@@ -22,6 +27,7 @@ vi.mock('firebase/firestore', () => ({
     where: (...args: any[]) => mockWhere(...args),
     orderBy: (...args: any[]) => mockOrderBy(...args),
     limit: (...args: any[]) => mockLimit(...args),
+    runTransaction: (...args: any[]) => mockRunTransaction(...args),
     serverTimestamp: () => 'mocked-server-timestamp',
     Timestamp: {
         now: () => ({ toDate: () => new Date() }),
@@ -48,12 +54,13 @@ vi.mock('../../lib/logger', () => ({
 }));
 
 // 테스트 대상 임포트
-import { 
-    addActivityRecord, 
-    updateActivityRecord, 
+import {
+    addActivityRecord,
+    updateActivityRecord,
     getActivityRecordsByBeneficiariesAndDate,
     confirmActivityRecord,
-    getRecentActivityRecords
+    getRecentActivityRecords,
+    ActivityRecordConflictError
 } from '../../lib/firestore/activityRecords';
 import type { ActivityRecordFormData } from '../../types/activityRecord';
 
@@ -110,6 +117,50 @@ describe('activityRecords lib', () => {
             expect(mockUpdateDoc.mock.calls[0][1]).toMatchObject({
                 supportContent: '수정된 지원내용',
                 updatedAt: 'mocked-server-timestamp'
+            });
+        });
+
+        describe('동시편집 가드 (expectedUpdatedAt)', () => {
+            const SEEN = '2026-01-01T00:00:00.000Z';
+
+            it('서버 updatedAt이 기대값과 같으면 트랜잭션으로 수정하고 새 토큰을 반환한다', async () => {
+                mockTxGet.mockResolvedValue({ exists: () => true, data: () => ({ updatedAt: SEEN }) });
+                mockGetDoc.mockResolvedValue({ data: () => ({ updatedAt: '2026-02-02T00:00:00.000Z' }) });
+
+                const result = await updateActivityRecord('doc1', { supportContent: 'x' }, SEEN);
+
+                expect(mockRunTransaction).toHaveBeenCalledTimes(1);
+                expect(mockTxUpdate).toHaveBeenCalledTimes(1);
+                expect(mockUpdateDoc).not.toHaveBeenCalled();
+                expect(result).toBe('2026-02-02T00:00:00.000Z');
+            });
+
+            it('서버 updatedAt이 기대값과 다르면 ActivityRecordConflictError를 던진다(덮어쓰지 않음)', async () => {
+                mockTxGet.mockResolvedValue({ exists: () => true, data: () => ({ updatedAt: '2026-03-03T00:00:00.000Z' }) });
+
+                await expect(updateActivityRecord('doc1', { supportContent: 'x' }, SEEN))
+                    .rejects.toBeInstanceOf(ActivityRecordConflictError);
+                expect(mockTxUpdate).not.toHaveBeenCalled();
+            });
+
+            it('오프라인이면 가드를 건너뛰고 기존 updateDoc으로 폴백한다', async () => {
+                // navigator.onLine 은 프로토타입 속성이므로 own 속성으로 덮었다가 finally 에서 삭제해 복원
+                Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+                try {
+                    await updateActivityRecord('doc1', { supportContent: 'x' }, SEEN);
+                    expect(mockUpdateDoc).toHaveBeenCalledTimes(1);
+                    expect(mockRunTransaction).not.toHaveBeenCalled();
+                } finally {
+                    delete (navigator as any).onLine;
+                }
+            });
+
+            it('구버전 문서(서버 updatedAt 없음)는 충돌 검증을 생략하고 수정한다', async () => {
+                mockTxGet.mockResolvedValue({ exists: () => true, data: () => ({}) });
+                mockGetDoc.mockResolvedValue({ data: () => ({}) });
+
+                await updateActivityRecord('doc1', { supportContent: 'x' }, SEEN);
+                expect(mockTxUpdate).toHaveBeenCalledTimes(1);
             });
         });
     });

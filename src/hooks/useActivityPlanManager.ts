@@ -26,6 +26,7 @@ import type { ClassMatching } from '../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplateModal';
 import { logger } from '../lib/logger';
+import { localCache } from '../lib/localCache';
 
 export function useActivityPlanManager() {
   const { userData } = useAuth();
@@ -161,6 +162,20 @@ export function useActivityPlanManager() {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMonth, userData?.organizationId]);
+
+  // 계획틀 설정(DailyPlanTemplateManager)에서 템플릿을 수정/추가/삭제하면 localCache가
+  // 무효화된다. 같은 탭에 마운트된 이 화면은 fetchData 의존성이 바뀌지 않아 갱신되지 않으므로,
+  // 무효화 신호를 구독해 템플릿만 즉시 refetch 한다(새로고침 없이 정합성 확보).
+  useEffect(() => {
+    const orgId = userData?.organizationId;
+    if (!orgId) return;
+    const unsub = localCache.subscribe(`dailyPlanTemplates_${orgId}`, () => {
+      getDailyPlanTemplates(orgId)
+        .then(setDailyPlanTemplatesData)
+        .catch(err => logger.error('계획틀 캐시 무효화 후 refetch 실패:', err));
+    });
+    return unsub;
+  }, [userData?.organizationId]);
 
   const handlePrevMonth = () => {
     if (viewType === 'month') setCurrentMonth(subMonths(currentMonth, 1));

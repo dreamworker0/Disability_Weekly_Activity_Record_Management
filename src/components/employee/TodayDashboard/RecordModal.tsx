@@ -8,6 +8,8 @@ export type ModalState = {
   recordId?: string;
   defaultStartTime: string;
   defaultEndTime: string;
+  /** 편집 진입 시점의 기존 상태. 결석↔출석 전환 시 상태 복귀 판단에 사용. */
+  originalStatus?: string;
 };
 
 export interface RecordFormData {
@@ -16,6 +18,8 @@ export interface RecordFormData {
   notes: string;
   startTime: string;
   endTime: string;
+  /** 출결 상태. 'absent'면 등원/하원·활동 대신 결석 사유를 입력한다. */
+  attendance: 'present' | 'absent';
 }
 
 interface RecordModalProps {
@@ -37,6 +41,11 @@ export default function RecordModal({
   setRecordData,
   beneficiaryName,
 }: RecordModalProps) {
+  // 현재 시각을 'HH:mm'으로 반환 ("지금" 버튼용)
+  const nowHHmm = () => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
   return (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in p-0 sm:p-4">
       <div className="bg-white dark:bg-surface-900 rounded-t-2xl sm:rounded-2xl shadow-xl w-full sm:max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-up sm:animate-none">
@@ -63,59 +72,139 @@ export default function RecordModal({
               </div>
             )}
 
-            {/* 등원 / 하원 시간 */}
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1 min-w-0">
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                  🚌 등원 시간
-                </label>
-                <input
-                  type="time"
-                  disabled={isReadOnly}
-                  className={`input w-full ${
-                    isReadOnly
-                      ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
-                      : ''
-                  }`}
-                  value={recordData.startTime}
-                  onChange={e => !isReadOnly && setRecordData({ ...recordData, startTime: e.target.value })}
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                  🏠 하원 시간
-                </label>
-                <input
-                  type="time"
-                  disabled={isReadOnly}
-                  className={`input w-full ${
-                    isReadOnly
-                      ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
-                      : ''
-                  }`}
-                  value={recordData.endTime}
-                  onChange={e => !isReadOnly && setRecordData({ ...recordData, endTime: e.target.value })}
-                />
+            {/* 출결 상태 토글 (출석 / 결석) */}
+            <div>
+              <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                출결 상태
+              </label>
+              <div className="grid grid-cols-2 gap-2 p-1 bg-surface-100 dark:bg-surface-800 rounded-xl">
+                {(['present', 'absent'] as const).map(opt => {
+                  const active = recordData.attendance === opt;
+                  const isAbsentOpt = opt === 'absent';
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      disabled={isReadOnly}
+                      onClick={() => !isReadOnly && setRecordData({ ...recordData, attendance: opt })}
+                      className={`py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+                        active
+                          ? isAbsentOpt
+                            ? 'bg-amber-500 text-white shadow-sm'
+                            : 'bg-white dark:bg-surface-900 text-primary-600 dark:text-primary-400 shadow-sm'
+                          : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200'
+                      } ${isReadOnly ? 'cursor-not-allowed' : ''}`}
+                    >
+                      {isAbsentOpt ? '결석' : '출석'}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* 활동 내용 및 관찰 기록 */}
-            <div className="flex flex-col flex-1 min-h-[200px]">
-              <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                활동 내용 및 관찰 기록
-              </label>
-              <textarea
-                readOnly={isReadOnly}
-                className={`input w-full flex-1 min-h-[200px] resize-none leading-relaxed p-4 text-base ${
-                  isReadOnly
-                    ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
-                    : 'bg-surface-50 dark:bg-surface-800/50'
-                }`}
-                value={recordData.supportContent}
-                onChange={e => !isReadOnly && setRecordData({ ...recordData, supportContent: e.target.value })}
-                placeholder={isReadOnly ? '(기록 없음)' : '당일 활동에 대한 자유로운 의견, 제공한 서비스, 당사자의 건강 및 심리상태 등 다양한 정보를 편하게 남겨주세요.'}
-              />
-            </div>
+            {recordData.attendance === 'absent' ? (
+              /* 결석 사유 (자유 서술) */
+              <div className="flex flex-col flex-1 min-h-[200px]">
+                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  결석 사유
+                </label>
+                <textarea
+                  readOnly={isReadOnly}
+                  className={`input w-full flex-1 min-h-[200px] resize-none leading-relaxed p-4 text-base ${
+                    isReadOnly
+                      ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
+                      : 'bg-amber-50/60 dark:bg-amber-900/10'
+                  }`}
+                  value={recordData.notes}
+                  onChange={e => !isReadOnly && setRecordData({ ...recordData, notes: e.target.value })}
+                  placeholder={isReadOnly ? '(사유 없음)' : '결석 사유를 자유롭게 입력하세요. (예: 병결 — 감기로 결석, 가정 사정 등)'}
+                />
+              </div>
+            ) : (
+              <>
+                {/* 등원 / 하원 시간 (모두 선택 — 필요한 것만 입력) */}
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="flex-1 min-w-0">
+                    <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                      🚌 등원 시간 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="time"
+                        disabled={isReadOnly}
+                        className={`input flex-1 min-w-0 ${
+                          isReadOnly
+                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
+                            : ''
+                        }`}
+                        value={recordData.startTime}
+                        onChange={e => !isReadOnly && setRecordData({ ...recordData, startTime: e.target.value })}
+                      />
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={() => setRecordData({ ...recordData, startTime: nowHHmm() })}
+                          className="shrink-0 px-3 rounded-lg text-sm font-semibold text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors"
+                        >
+                          지금
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                      🏠 하원 시간 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="time"
+                        disabled={isReadOnly}
+                        className={`input flex-1 min-w-0 ${
+                          isReadOnly
+                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
+                            : ''
+                        }`}
+                        value={recordData.endTime}
+                        onChange={e => !isReadOnly && setRecordData({ ...recordData, endTime: e.target.value })}
+                      />
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={() => setRecordData({ ...recordData, endTime: nowHHmm() })}
+                          className="shrink-0 px-3 rounded-lg text-sm font-semibold text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors"
+                        >
+                          지금
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 활동 내용 및 관찰 기록 */}
+                <div className="flex flex-col flex-1 min-h-[200px]">
+                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                    활동 내용 및 관찰 기록 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                  </label>
+                  <textarea
+                    readOnly={isReadOnly}
+                    className={`input w-full flex-1 min-h-[200px] resize-none leading-relaxed p-4 text-base ${
+                      isReadOnly
+                        ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
+                        : 'bg-surface-50 dark:bg-surface-800/50'
+                    }`}
+                    value={recordData.supportContent}
+                    onChange={e => !isReadOnly && setRecordData({ ...recordData, supportContent: e.target.value })}
+                    placeholder={isReadOnly ? '(기록 없음)' : '당일 활동에 대한 자유로운 의견, 제공한 서비스, 당사자의 건강 및 심리상태 등 다양한 정보를 편하게 남겨주세요.'}
+                  />
+                </div>
+
+                {!isReadOnly && (
+                  <p className="text-xs text-surface-500 dark:text-surface-400 -mt-1">
+                    ℹ 필요한 항목만 입력하고 저장해도 됩니다. (예: 등원만 먼저 기록 → 나중에 다시 열어 하원·활동 추가)
+                  </p>
+                )}
+              </>
+            )}
           </div>
 
           <div className="p-5 border-t border-surface-100 dark:border-surface-800 flex justify-end gap-3 safe-area-pb shrink-0 bg-white dark:bg-surface-900 mt-auto">
@@ -124,7 +213,9 @@ export default function RecordModal({
             </button>
             {!isReadOnly && (
               <button type="submit" className="btn btn-primary flex-1 sm:flex-none">
-                {activeModal.mode === 'edit' ? '수정 저장' : '일지 등록 완료'}
+                {recordData.attendance === 'absent'
+                  ? (activeModal.mode === 'edit' ? '결석 수정 저장' : '결석 등록 완료')
+                  : (activeModal.mode === 'edit' ? '수정 저장' : '일지 등록 완료')}
               </button>
             )}
           </div>

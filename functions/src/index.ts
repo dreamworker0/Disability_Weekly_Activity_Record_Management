@@ -33,6 +33,7 @@ export { submitOrgApplication } from "./api/submitOrgApplication";
 export { submitPublicFeedback } from "./api/submitPublicFeedback";
 export { generateFeedbackDraft } from "./api/generateFeedbackDraft";
 export { regenerateFeedbackDraft } from "./api/regenerateFeedbackDraft";
+export { createOrder } from "./api/createOrder";
 export { confirmPayment } from "./api/confirmPayment";
 
 // =======================

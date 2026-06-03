@@ -9,6 +9,7 @@ import { getClassMatchings } from '../../lib/firestore/classMatchings';
 import { getOrganizationMembers } from '../../lib/firestore/users';
 import { getOrganization } from '../../lib/firestore/organizations';
 import { fetchPublicHolidays } from '../../lib/holidayApi';
+import { getRecordDurationHours } from '../../lib/activityRecordTime';
 import { format, isWeekend, parse, differenceInMinutes, eachDayOfInterval, startOfMonth, endOfMonth, parseISO } from 'date-fns';
 import { Search, ClipboardCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -60,23 +61,6 @@ const AutoSizer: React.FC<AutoSizerProps> = ({ children }) => {
     </div>
   );
 };
-
-interface VoucherPayment {
-    id: string;
-    orgId: string;
-    yearMonth: string;
-    approvedAt: string;
-    beneficiaryName: string;
-    serviceType: string;
-    paymentType?: string;
-    usedHours?: number;
-    totalMinutes?: number;
-    amount: number;
-    cardNumber?: string;
-    note?: string;
-    startTime?: string;
-    retroactiveReason?: string;
-}
 
 interface VerificationRow {
     date: string;
@@ -324,22 +308,31 @@ function VoucherVerificationTab() {
                         employeeName = dailyNoteRecord.substituteStaffName;
                     }
 
+                    const consumedIds = new Set<string>();
                     template.forEach((slotInfo: { name: string, startTime: string, endTime: string }) => {
                         const slot = slotInfo.name;
                         const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === clientId);
                         const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === clientId);
                         const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
 
+                        if (record?.id) consumedIds.add(record.id);
                         if (!record && !groupPlan && !planRecord) return;
                         if (record?.status === 'hidden') return;
 
                         const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
                         const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;
-                        
+
                         const recStartTime = record?.startTime || planStartTime;
                         const recEndTime = record?.endTime || planEndTime;
-                        
+
                         dailyTotal += calculateDurationHours(recStartTime, recEndTime);
+                    });
+
+                    // 템플릿 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)도 활동 시간에 가산
+                    dayRecords.forEach(r => {
+                        if (r.beneficiaryId !== clientId || r.status === 'hidden' || r.timeSlot === '기타') return;
+                        if (r.id && consumedIds.has(r.id)) return;
+                        dailyTotal += getRecordDurationHours(r, template);
                     });
 
                     if (dailyTotal > 0) {
