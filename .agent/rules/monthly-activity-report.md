@@ -82,21 +82,22 @@ const hasCitySupport = beneficiary.monthlyCitySupport?.[monthKey] ?? false;
 ## 5. Firestore 쿼리 패턴
 
 ```typescript
-// 선택 달의 첫날~마지막날 범위
-const [year, month] = monthKey.split('-').map(Number);
-const start = new Date(year, month - 1, 1);
-const end = new Date(year, month, 0, 23, 59, 59);
+// 선택 달의 첫날~마지막날 범위 (문자열 'YYYY-MM-DD' 기반)
+const startDate = `${monthKey}-01`;   // '2026-05-01'
+const endDate   = `${monthKey}-31`;   // '2026-05-31' (31일로 고정 — 없는 날짜는 무시됨)
 
 const q = query(
     collection(db, 'activityRecords'),
-    where('organizationId', '==', orgId),
-    where('date', '>=', Timestamp.fromDate(start)),
-    where('date', '<=', Timestamp.fromDate(end)),
+    where('orgId', '==', orgId),           // ⚠️ 필드명: orgId (organizationId 아님)
+    where('date', '>=', startDate),
+    where('date', '<=', endDate),
     orderBy('date', 'asc')
 );
 ```
 
-> `organizationId` + `date` 복합 인덱스가 `firestore.indexes.json`에 반드시 있어야 한다.
+> `orgId` + `date` 복합 인덱스가 `firestore.indexes.json`에 반드시 있어야 한다.
+> Timestamp 기반 쿼리(`Timestamp.fromDate(...)`)는 이 프로젝트에서 **사용하지 않는다.**
+
 
 ---
 

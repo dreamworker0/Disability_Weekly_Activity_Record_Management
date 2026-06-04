@@ -52,7 +52,7 @@ import { onSnapshot, collection, query, where, Unsubscribe } from 'firebase/fire
 import { db } from '../../lib/firebase';
 
 interface ActivityRecordState {
-  records: any[];
+  records: Record<string, unknown>[];
   loading: boolean;
   error: string | null;
   activeUnsubscribe: Unsubscribe | null;
@@ -81,7 +81,7 @@ export const useActivityRecordStore = create<ActivityRecordState>((set, get) => 
 
     const q = query(
       collection(db, 'activityRecords'),
-      where('organizationId', '==', orgId)
+      where('orgId', '==', orgId) // ⚠️ activityRecords 의 org 필드명은 'orgId' ('organizationId' 아님)
     );
 
     try {
@@ -92,7 +92,7 @@ export const useActivityRecordStore = create<ActivityRecordState>((set, get) => 
           const loadedRecords = snapshot.docs.map((doc) => ({
             id: doc.id,
             ...doc.data(),
-          }));
+          } as Record<string, unknown>));
           
           set({
             records: loadedRecords,
@@ -181,7 +181,7 @@ const favoritesStoreSchema = z.object({
 
 interface FavoritesState {
   favorites: z.infer<typeof favoriteBeneficiarySchema>[];
-  addFavorite: (beneficiary: any) => void;
+  addFavorite: (beneficiary: z.infer<typeof favoriteBeneficiarySchema>) => void;
   removeFavorite: (id: string) => void;
 }
 
@@ -212,15 +212,15 @@ export const useFavoritesStore = create<FavoritesState>()(
       version: 2, // 데이터 구조 변경 시 버전을 변경
       
       // 스토리지에서 파싱한 이전 버전 데이터를 검증 및 마이그레이션
-      migrate: (persistedState: any, version: number) => {
+      migrate: (persistedState: unknown, version: number) => {
         if (version < 2) {
-          // v1에서 v2로 마이그레이션 진행: 구조 변경 보정
-          const legacyFavorites = persistedState?.favorites || [];
-          const updatedFavorites = legacyFavorites.map((f: any) => ({
-            id: f.id || f.uid,
-            name: f.name || '알 수 없는 사용자',
-            organizationId: f.organizationId || '',
-            addedAt: f.addedAt || new Date().toISOString(),
+          const legacy = persistedState as { favorites?: Array<Record<string, unknown>> };
+          const legacyFavorites = legacy?.favorites || [];
+          const updatedFavorites = legacyFavorites.map((f) => ({
+            id: (f.id || f.uid || '') as string,
+            name: (f.name || '알 수 없는 사용자') as string,
+            organizationId: (f.organizationId || '') as string,
+            addedAt: (f.addedAt || new Date().toISOString()) as string,
           }));
           return { favorites: updatedFavorites };
         }

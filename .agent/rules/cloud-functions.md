@@ -143,12 +143,14 @@ await sendPushToOrg(
 ```ts
 import { sendApprovalAlimtalk, sendReminderAlimtalk } from "./sendAlimtalk";
 
-// 기관 승인 시 알림톡
-await sendApprovalAlimtalk(phoneNumber, inviteCode);
+// 기관 승인 시 알림톡 (phone, name, centerName, inviteCode)
+await sendApprovalAlimtalk(phone, name, centerName, inviteCode);
 
-// 미활성 기관 리마인드 알림톡
-await sendReminderAlimtalk(phoneNumber, inviteCode);
+// 미활성 기관 리마인드 알림톡 (동일 시그니처)
+await sendReminderAlimtalk(phone, name, centerName, inviteCode);
 ```
+
+> 새 알림톡 템플릿을 추가하는 절차는 [add-alimtalk-template 스킬](../skills/add-alimtalk-template/SKILL.md) 참고.
 
 ### 환경변수
 

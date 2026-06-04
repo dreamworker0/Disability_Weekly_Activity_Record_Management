@@ -77,8 +77,8 @@ const { sidebarOpen, theme } = useUIStore(
 import { persist, createJSONStorage } from 'zustand/middleware';
 
 interface OfflineCacheStore {
-  offlineRecords: any[];
-  addRecordOffline: (record: any) => void;
+  offlineRecords: Record<string, unknown>[];
+  addRecordOffline: (record: Record<string, unknown>) => void;
   _hasHydrated: boolean;
 }
 
@@ -118,7 +118,7 @@ import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
 interface RealtimeStore {
-  records: any[];
+  records: Record<string, unknown>[];
   unsubscribeFn: (() => void) | null;
   subscribeRecords: (orgId: string) => void;
   unsubscribeRecords: () => void;
@@ -132,10 +132,11 @@ export const useRealtimeStore = create<RealtimeStore>((set, get) => ({
     // 이미 존재하는 구독이 있다면 먼저 정리
     get().unsubscribeRecords();
 
-    const q = query(collection(db, 'activityRecords'), where('organizationId', '==', orgId));
-    
+    // ⚠️ activityRecords 컬렉션의 org 필드명은 'orgId' 다 ('organizationId' 아님)
+    const q = query(collection(db, 'activityRecords'), where('orgId', '==', orgId));
+
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Record<string, unknown>));
       set({ records: data });
     });
 

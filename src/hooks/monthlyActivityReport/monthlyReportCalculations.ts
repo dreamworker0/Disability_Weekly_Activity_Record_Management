@@ -265,25 +265,9 @@ export function computeReportData(ctx: ReportDataContext) {
       const dayRecords = recordsByDate.get(dateStr) || [];
 
       // 명시적 결석(직원이 결석 등록) — timeSlot 없는 일 단위 기록.
-      // 슬롯 매칭이 안 되므로 활동/계획 처리보다 먼저 (결) 사유로 표기하고 시간은 0으로 둔다.
+      // 결석이어도 계획(planText)은 유지하되, 기록(recordText)과 시간은 0으로 처리한다.
       const absentRecord = dayRecords.find(r => r.beneficiaryId === selectedClient && r.status === 'absent');
-      if (absentRecord) {
-        return {
-          date: day,
-          dayStr: format(day, 'd'),
-          dayOfWeek: format(day, 'EEE', { locale: ko }),
-          provider: assignedStaff?.name || '',
-          planText: '',
-          recordText: '',
-          noteText: `(결) ${absentRecord.specialNote || '결석'}`,
-          dailyInternal: 0,
-          dailyExternal: 0,
-          dailyCoop: 0,
-          dailyTrans: 0,
-          flatPlanSlots: [] as FlatSlot[],
-          flatRecordSlots: [] as FlatSlot[],
-        };
-      }
+      const isAbsent = !!absentRecord;
 
       const holidayName = holidays[dateStr];
       const hasRealRecord = dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') ||
@@ -498,6 +482,17 @@ export function computeReportData(ctx: ReportDataContext) {
 
       // 기록 텍스트를 시작 시간순으로 정렬 (기존 슬롯은 이미 시간순 → 변화 없음, 추가 기록만 제자리)
       recordTexts.sort((a, b) => a.slice(0, 5).localeCompare(b.slice(0, 5)));
+
+      // 결석인 날: 계획은 유지하되 기록 텍스트와 시간은 0으로 처리
+      if (isAbsent) {
+        recordTexts = [];
+        dailyInternal = 0;
+        dailyExternal = 0;
+        dailyCoop = 0;
+        dailyTrans = 0;
+        dayFlatRecordSlots.length = 0;
+        noteText = `(결) ${absentRecord.specialNote || '결석'}`;
+      }
 
       tInternal += dailyInternal;
       tExternal += dailyExternal;

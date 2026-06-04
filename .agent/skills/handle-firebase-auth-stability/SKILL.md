@@ -61,18 +61,29 @@ export const useHandleAuthError = () => {
 ### 2. Firestore Hooks에서의 에러 바인딩
 
 ```typescript
-// 데이터 패칭 훅에서 onSnapshot 에러 바인딩 예시
-useEffect(() => {
-  const handleError = useHandleAuthError();
-  const unsubscribe = onSnapshot(query, (snapshot) => {
-    // 데이터 처리 로직...
-  }, (error) => {
-    // 임의 리다이렉트를 지양하고 에러 핸들러에 위임
-    handleError(error);
-  });
-  
-  return () => unsubscribe();
-}, []);
+// ⛔ 잘못된 패턴 — useEffect 내부에서 훅 직접 호출 (React Hook 규칙 위반)
+// useEffect(() => {
+//   const handleError = useHandleAuthError();  // ❌ 훅 안에서 훅 호출 불가
+// }, []);
+
+// ✅ 올바른 패턴 — 컴포넌트 레벨에서 훅을 먼저 생성한 후 useEffect 안에서 사용
+function ActivityList({ orgId }: { orgId: string }) {
+  const handleError = useHandleAuthError(); // 컴포넌트 레벨에서 호출
+
+  useEffect(() => {
+    const q = query(/* ... */);
+    const unsubscribe = onSnapshot(q,
+      (snapshot) => {
+        // 데이터 처리 로직...
+      },
+      (error) => {
+        // 임의 리다이렉트를 지양하고 에러 핸들러에 위임
+        handleError(error);
+      }
+    );
+    return () => unsubscribe();
+  }, [orgId, handleError]); // handleError를 의존성 배열에 포함
+}
 ```
 
 ## 에이전트 지침

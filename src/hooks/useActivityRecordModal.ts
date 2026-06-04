@@ -223,7 +223,10 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
         }
       } else {
         if (!organizationId || !userId) return;
-        if (!value || value.trim() === '') return;
+        // 기타 슬롯의 activityNote(일일 종합 특이사항)는 빈 값도 저장 허용
+        // → 사용자가 명시적으로 지운 경우 isExplicitlyCleared가 true가 되어 다음 열기 시 빈 상태 유지
+        const isNoteField = timeSlot === '기타' && field === 'activityNote';
+        if (!isNoteField && (!value || value.trim() === '')) return;
         
         const newStatus = 'completed';
         const defTime = getSlotDefaultTime(timeSlot);

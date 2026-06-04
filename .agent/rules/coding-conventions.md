@@ -38,15 +38,15 @@ src/
 │   ├── constants.ts    ← 공유 상수
 │   ├── dateUtils.ts    ← 날짜 포맷·계산 헬퍼
 │   ├── ocr.ts          ← OCR Cloud Function 호출
-│   ├── pdfExport.ts    ← PDF 내보내기 공통
-│   ├── pdfStyles.ts    ← PDF 공통 스타일
-│   ├── excelExport.ts  ← Excel 내보내기
+│   ├── excel/          ← Excel 내보내기 (도메인별 분리)
+│   │   └── activityPlan.ts ← 활동계획 Excel 내보내기
 │   ├── holidayApi.ts   ← 공휴일 API
 │   ├── holiday.ts      ← 공휴일 헬퍼
 │   ├── inAppBrowser.ts ← 인앱 브라우저 감지·안내
 │   ├── sentry.ts       ← Sentry 초기화
 │   ├── lazyWithRetry.ts← Lazy loading 재시도 유틸
-│   ├── offlineQueue.ts ← 오프라인 큐 (PWA 지원)
+│   ├── offlineSync.ts  ← 오프라인 큐 등록 (PWA 지원)
+│   ├── offlineSyncProcessor.ts ← 오프라인 큐 처리·재전송
 │   ├── tokenRefresh.ts ← 토큰 갱신 유틸
 │   ├── faqData.ts      ← FAQ 데이터
 │   ├── manualSections.ts← 사용 설명서 섹션 데이터
@@ -253,8 +253,21 @@ import { getVehicles, createReservation } from '../../lib/firestore';
 - 비정규화된 필드는 원본 변경 시 함께 업데이트
 
 ### 3.3 조직 격리
-- **모든 쿼리**에 `organizationId` 조건 포함
-- 함수 첫 파라미터로 `orgId` 전달
+- **모든 쿼리**에 조직 격리 필드 조건을 포함한다.
+- 함수 첫 파라미터로 `orgId`(조직 ID 값)를 전달한다.
+
+> ⚠️ **필드명은 컬렉션마다 다르다.** 쿼리를 짜기 전 아래 대조표로 실제 필드명을 확인할 것 (값 자체는 동일한 조직 ID). 새 컬렉션은 가급적 `orgId`로 통일한다.
+
+| 격리 필드 = `orgId` | 격리 필드 = `organizationId` |
+|---|---|
+| `activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, `beneficiaryMonthlyActivities` | `organizations`, `users`, `classMatchings` |
+
+```ts
+// ✅ activityRecords — 'orgId'
+where('orgId', '==', orgId)
+// ✅ users — 'organizationId'
+where('organizationId', '==', orgId)
+```
 
 ### 3.4 에러 처리
 ```jsx
@@ -353,13 +366,57 @@ if (!ok) return;
 > - 텍스트 입력 → 별도 모달 또는 폼 UI 구성
 
 ### 5.5 알림/토스트
+
+프로젝트 전체에서 `react-hot-toast`를 **직접 import** 하여 사용한다.
+
 ```ts
-import { useToast } from '../../hooks/useToast';
-const { showToast } = useToast();
-showToast('저장되었습니다', 'success');  // type: 'success' | 'error' | 'info'
+import { toast } from 'react-hot-toast';
+
+try {
+    await someOp();
+    toast.success('저장되었습니다');
+} catch (err) {
+    toast.error('저장에 실패했습니다.');
+}
+
+// 타입별 사용
+toast.success('성공 메시지');
+toast.error('에러 메시지');
+toast('일반 정보 메시지');   // 기본(info)
 ```
-- 커스텀 훅 `useToast`를 사용 (`hooks/useToast.tsx`)
-- 브라우저 기본 `alert()` 대신 이 훅을 사용한다
+
+> ⚠️ `hooks/useToast` / `store/useToastStore`는 Toast UI **렌더링 전용**으로, 훅을 호출할 수 없는 유틸/라이브러리 레이어(`lib/`)에서는 `react-hot-toast`를 직접 사용한다.
+> ⛔ 브라우저 기본 `alert()` 대신 반드시 `toast`를 사용한다.
+
+---
+
+## 5.6 대시보드 데이터 로딩 패턴
+
+관리자 대시보드(`AdminDashboard`)는 **실시간 리스너(onSnapshot)가 아닌 1회성 쿼리** 방식을 사용한다.
+
+```ts
+// ✅ 현재 패턴 — 페이지 로드 + 모달 닫힘 시 수동 갱신
+const loadData = async () => {
+    const [members, pending, today] = await Promise.all([
+        getOrganizationMembers(orgId),
+        getPendingReviewRecords(orgId),
+        getTodayActivities(orgId),
+    ]);
+    // 데이터 상태 반영 ...
+};
+
+useEffect(() => { loadData(); }, [orgId]);
+
+const handleCloseModal = () => {
+    setSelectedRecordId(null);
+    loadData(); // 모달 닫힐 때 갱신
+};
+```
+
+**이 패턴의 의미:**
+- 직원이 일지를 등록해도 관리자 화면은 **자동으로 갱신되지 않는다.**
+- 관리자가 **페이지를 새로고침**하거나 **모달을 열었다 닫아야** 수치가 최신화된다.
+- 실시간성이 필요한 경우 `subscribeActivityRecordsByMonth` 등 `onSnapshot` 기반 함수를 사용하고, 반드시 `useEffect` cleanup에서 구독 해제한다.
 
 ---
 

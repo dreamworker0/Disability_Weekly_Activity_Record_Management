@@ -1,7 +1,7 @@
  
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { getSlotsForDate } from '../../types/dailyPlanTemplate';
-import { FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { FileSpreadsheet, RefreshCw, CalendarX2 } from 'lucide-react';
 import { useActivityRecordManager } from '../../hooks/useActivityRecordManager';
 import ActivityRecordCalendar from './ActivityRecord/ActivityRecordCalendar';
 import { StaffRecordPopover } from './ActivityRecord/StaffRecordPopover';
@@ -11,9 +11,11 @@ import ErrorBoundary from '../common/ErrorBoundary';
 // ActivityRecordModal is heavy, apply lazy loading
 const ActivityRecordModal = lazy(() => import('./ActivityRecordModal'));
 const ActivityRecordCommonProgramModal = lazy(() => import('./ActivityRecord/ActivityRecordCommonProgramModal'));
+const BulkAbsenceModal = lazy(() => import('./BulkAbsenceModal'));
 
 function ActivityRecordManager() {
   const managerState = useActivityRecordManager();
+  const [isBulkAbsenceOpen, setIsBulkAbsenceOpen] = useState(false);
 
   return (
     <div className="space-y-6 animate-fade-in relative">
@@ -28,6 +30,13 @@ function ActivityRecordManager() {
           </p>
         </div>
         <div className="flex gap-2">
+          <button
+            onClick={() => setIsBulkAbsenceOpen(true)}
+            className="btn btn-outline shadow-sm flex items-center gap-2 whitespace-nowrap text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-800/50 dark:hover:bg-red-900/20"
+          >
+            <CalendarX2 className="w-4 h-4" />
+            연속 결석 등록
+          </button>
           <button
             onClick={() => managerState.setIsCommonProgramModalOpen(true)}
             className="btn btn-outline shadow-sm flex items-center gap-2 whitespace-nowrap"
@@ -152,6 +161,21 @@ function ActivityRecordManager() {
           getPreview={managerState.getCommonProgramInsertPreview}
           dateBounds={managerState.commonProgramDateBounds}
           programs={managerState.programNames}
+        />
+      </Suspense>
+
+      {/* 연속 결석 등록 모달 */}
+      <Suspense fallback={null}>
+        <BulkAbsenceModal
+          isOpen={isBulkAbsenceOpen}
+          onClose={() => setIsBulkAbsenceOpen(false)}
+          beneficiaries={managerState.activeClients}
+          records={managerState.records}
+          setRecords={managerState.setRecords}
+          organizationId={managerState.userData?.organizationId || ''}
+          userId={managerState.userData?.id || ''}
+          holidays={managerState.holidays}
+          templateSlots={managerState.dynamicSlots}
         />
       </Suspense>
 
