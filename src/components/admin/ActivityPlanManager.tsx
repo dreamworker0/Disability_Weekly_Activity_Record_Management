@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Calendar as CalendarIcon, Edit2, FileSpreadsheet, Loader2 } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { Calendar as CalendarIcon, Edit2, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import { useActivityPlanManager } from '../../hooks/useActivityPlanManager';
 import ActivityPlanCalendar from './ActivityPlan/ActivityPlanCalendar';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -10,9 +10,11 @@ const ActivityPlanNewProgramModal = lazy(() => import('./ActivityPlan/ActivityPl
 const ActivityPlanGroupModal = lazy(() => import('./ActivityPlan/ActivityPlanGroupModal'));
 
 const ActivityPlanCommonInputModal = lazy(() => import('./ActivityPlan/ActivityPlanCommonInputModal'));
+const ActivityPlanPrintWrapper = lazy(() => import('./MonthlyActivity/ActivityPlanPrintWrapper'));
 
 export default function ActivityPlanManager() {
   const state = useActivityPlanManager();
+  const [showPlanPrint, setShowPlanPrint] = useState(false);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -26,6 +28,13 @@ export default function ActivityPlanManager() {
         </div>
         
         <div className="flex gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+          <button 
+            onClick={() => setShowPlanPrint(true)} 
+            className="btn btn-outline w-full sm:w-auto shadow-sm flex-shrink-0"
+          >
+            <FileText className="w-4 h-4 mr-2" />
+            활동계획지
+          </button>
           <button 
             onClick={() => state.setIsCommonModalOpen(true)} 
             className="btn btn-outline w-full sm:w-auto shadow-sm flex-shrink-0"
@@ -188,6 +197,15 @@ export default function ActivityPlanManager() {
         <datalist id="program-suggestions">
           {state.programs.map((p: string) => <option key={p} value={p} />)}
         </datalist>
+
+      {/* 활동계획지 미리보기 */}
+      <Suspense fallback={null}>
+        <ActivityPlanPrintWrapper
+          isOpen={showPlanPrint}
+          onClose={() => setShowPlanPrint(false)}
+          initialMonth={state.currentMonth}
+        />
+      </Suspense>
     </div>
   );
 }
