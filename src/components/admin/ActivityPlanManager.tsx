@@ -166,6 +166,9 @@ export default function ActivityPlanManager() {
           holidays={state.holidays}
           REQUIRED_SLOTS={state.REQUIRED_SLOTS}
           plans={state.plans}
+          classMatchings={state.classMatchings}
+          beneficiaryActivities={state.beneficiaryActivities}
+          dailyPlanTemplatesData={state.dailyPlanTemplatesData}
         />
       </Suspense>
 

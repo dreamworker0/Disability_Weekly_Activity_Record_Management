@@ -119,7 +119,8 @@ export async function replaceGroupActivityPlansBatch(
 export async function uploadExcelActivityPlansBatch(
   orgId: string,
   uid: string,
-  plans: ActivityPlanFormData[]
+  plans: ActivityPlanFormData[],
+  _templateLabelToIdMap?: Record<string, string>
 ): Promise<void> {
   const uniquePairs = new Map<string, { date: string; group: string }>();
   plans.forEach(p => {
@@ -148,6 +149,8 @@ export async function uploadExcelActivityPlansBatch(
   });
   plans.forEach(p => {
     const parsedData = ActivityPlanFormDataSchema.parse(p);
+    // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
+    delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
     operations.push({ type: 'set', ref: doc(collection(db, COL)), data: parsedData });
   });
 
