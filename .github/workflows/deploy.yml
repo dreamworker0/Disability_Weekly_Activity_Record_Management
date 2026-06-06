@@ -61,9 +61,14 @@ jobs:
       - name: Build Functions
         run: cd functions && npm run build
 
+      - name: Debug Service Account Email
+        run: |
+          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' | grep -o '"client_email": "[^"]*"'
+
       - name: Deploy Functions & Rules
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > $GOOGLE_APPLICATION_CREDENTIALS
           npx firebase-tools deploy --only functions,firestore:rules --force --project disability-record-app
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+
