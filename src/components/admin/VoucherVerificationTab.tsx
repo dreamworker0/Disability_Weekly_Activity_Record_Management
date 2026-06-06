@@ -11,52 +11,7 @@ import { Search, ClipboardCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
-import * as ReactWindowModule from 'react-window';
-
-const resolveList = (module: any): any => {
-  if (!module) return null;
-  if (module['FixedSizeList']) return module['FixedSizeList'];
-  if (module['default'] && module['default']['FixedSizeList']) return module['default']['FixedSizeList'];
-  if (module['default'] && module['default']['default'] && module['default']['default']['FixedSizeList']) {
-    return module['default']['default']['FixedSizeList'];
-  }
-  if (typeof module === 'function' || (module && module['$$typeof'])) {
-    return module;
-  }
-  return module['FixedSizeList'] || (module['default'] ? module['default']['FixedSizeList'] : module);
-};
-
-const List = resolveList(ReactWindowModule);
-interface AutoSizerProps {
-  children: (size: { width: number; height: number }) => React.ReactNode;
-}
-
-const AutoSizer: React.FC<AutoSizerProps> = ({ children }) => {
-  const [size, setSize] = React.useState({ width: 0, height: 0 });
-  const containerRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (!containerRef.current) return;
-
-    const observer = new ResizeObserver((entries) => {
-      if (!entries || entries.length === 0) return;
-      const { width, height } = entries[0].contentRect;
-      setSize({ width, height });
-    });
-
-    observer.observe(containerRef.current);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-
-  return (
-    <div ref={containerRef} style={{ width: '100%', height: '100%', minHeight: 0 }}>
-      {size.width > 0 && size.height > 0 && children(size)}
-    </div>
-  );
-};
+import { List, type RowComponentProps } from 'react-window';
 
 interface VerificationRow {
     date: string;
@@ -65,6 +20,34 @@ interface VerificationRow {
     activityHours: number;
     status: VerificationStatus;
     employeeName?: string;
+}
+
+interface VoucherRowProps {
+    rows: VerificationRow[];
+    getStatusBadge: (status: VerificationRow['status']) => React.ReactNode;
+}
+
+function VoucherRow({ index, style, rows, getStatusBadge }: RowComponentProps<VoucherRowProps>) {
+    const row = rows[index];
+    return (
+        <div
+            style={style}
+            className="flex items-center text-sm text-surface-600 dark:text-surface-300 border-b border-surface-100 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors"
+        >
+            <div className="px-4 w-32 shrink-0 whitespace-nowrap">{row.date}</div>
+            <div className="px-4 w-32 shrink-0 font-medium text-surface-900 dark:text-surface-100">{row.beneficiaryName}</div>
+            <div className="px-4 flex-1 truncate">{row.employeeName || '-'}</div>
+            <div className="px-4 w-28 text-right shrink-0 font-medium text-primary-600 dark:text-primary-400">
+                {row.voucherHours > 0 ? `${row.voucherHours.toFixed(1)}h` : '-'}
+            </div>
+            <div className="px-4 w-28 text-right shrink-0 font-medium text-emerald-600 dark:text-emerald-400">
+                {row.activityHours > 0 ? `${row.activityHours.toFixed(1)}h` : '-'}
+            </div>
+            <div className="px-4 w-32 text-center shrink-0">
+                {getStatusBadge(row.status)}
+            </div>
+        </div>
+    );
 }
 
 const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
@@ -454,39 +437,13 @@ function VoucherVerificationTab() {
                     </div>
                     
                     <div className="flex-1 relative bg-white dark:bg-surface-900">
-                        <AutoSizer>
-                            {({ height, width }: { height: number; width: number }) => (
-                                <List
-                                    height={height}
-                                    width={width}
-                                    itemCount={filteredRows.length}
-                                    itemSize={48}
-                                >
-                                    {({ index, style }: { index: number; style: React.CSSProperties }) => {
-                                        const row = filteredRows[index];
-                                        return (
-                                            <div 
-                                                style={style} 
-                                                className="flex items-center text-sm text-surface-600 dark:text-surface-300 border-b border-surface-100 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800/30 transition-colors"
-                                            >
-                                                <div className="px-4 w-32 shrink-0 whitespace-nowrap">{row.date}</div>
-                                                <div className="px-4 w-32 shrink-0 font-medium text-surface-900 dark:text-surface-100">{row.beneficiaryName}</div>
-                                                <div className="px-4 flex-1 truncate">{row.employeeName || '-'}</div>
-                                                <div className="px-4 w-28 text-right shrink-0 font-medium text-primary-600 dark:text-primary-400">
-                                                    {row.voucherHours > 0 ? `${row.voucherHours.toFixed(1)}h` : '-'}
-                                                </div>
-                                                <div className="px-4 w-28 text-right shrink-0 font-medium text-emerald-600 dark:text-emerald-400">
-                                                    {row.activityHours > 0 ? `${row.activityHours.toFixed(1)}h` : '-'}
-                                                </div>
-                                                <div className="px-4 w-32 text-center shrink-0">
-                                                    {getStatusBadge(row.status)}
-                                                </div>
-                                            </div>
-                                        );
-                                    }}
-                                </List>
-                            )}
-                        </AutoSizer>
+                        <List
+                            style={{ height: '100%', width: '100%' }}
+                            rowCount={filteredRows.length}
+                            rowHeight={48}
+                            rowComponent={VoucherRow}
+                            rowProps={{ rows: filteredRows, getStatusBadge }}
+                        />
                     </div>
                 </div>
             )}

@@ -48,12 +48,9 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  optimizeDeps: {
-    include: ['react-window', 'react-virtualized-auto-sizer'],
-  },
   build: {
     commonjsOptions: {
-      include: [/react-window/, /react-virtualized-auto-sizer/, /node_modules/],
+      include: [/node_modules/],
     },
     reportCompressedSize: true,
     chunkSizeWarningLimit: 500,

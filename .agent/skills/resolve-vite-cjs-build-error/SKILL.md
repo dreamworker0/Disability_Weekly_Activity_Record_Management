@@ -5,7 +5,9 @@ description: Vite 빌드 시 CommonJS 모듈에서 발생하는 "is not exported
 
 # Vite Rollup CJS 모듈 호환성 빌드 에러 해결 패턴
 
-React + Vite + TypeScript 스택에서 `react-window`, `react-virtualized-auto-sizer`와 같은 **오래된 CommonJS(CJS) 기반 서드파티 라이브러리**를 임포트할 때, 개발 서버에서는 정상 동작하지만 프로덕션 빌드(`npm run build`) 시 Rollup 정적 분석기가 모듈을 제대로 해석하지 못해 아래와 같은 에러가 발생하는 경우가 있습니다.
+> ⚠️ **이 프로젝트의 `react-window`는 v2(2.2.7+, 순수 ESM)로 마이그레이션되었습니다.** v2는 CJS가 아니므로 아래 우회 패턴(`optimizeDeps`/`commonjsOptions`/`['FixedSizeList']` 대괄호 표기법)이 **더 이상 필요하지 않으며, `FixedSizeList` export 자체가 v2에 존재하지 않습니다.** v2 사용법은 이 문서 맨 아래 "react-window v2 사용법" 섹션을 참고하세요. 아래 1~3번 패턴은 **다른 오래된 CJS 라이브러리**를 임포트할 때만 적용하세요.
+
+React + Vite + TypeScript 스택에서 **오래된 CommonJS(CJS) 기반 서드파티 라이브러리**를 임포트할 때, 개발 서버에서는 정상 동작하지만 프로덕션 빌드(`npm run build`) 시 Rollup 정적 분석기가 모듈을 제대로 해석하지 못해 아래와 같은 에러가 발생하는 경우가 있습니다.
 
 **대표적인 에러 메시지:**
 > `"default" is not exported by "node_modules/..."`
@@ -94,3 +96,38 @@ TypeScript는 **"더 이상 에러가 나지 않는데 왜 에러 무시 주석�
 4. 기존에 있던 `// @ts-expect-error` 주석 삭제
 5. `npm run build` 및 `npm run type-check` 로 로컬 검증
 6. `git add`, `git commit`, `git push` 실행
+
+---
+
+## 부록: react-window v2 사용법 (현재 버전)
+
+v1의 `FixedSizeList` + render-prop children + `react-virtualized-auto-sizer` 조합은 v2에서 모두 사라졌습니다. v2는 순수 ESM이라 **named import를 그대로 사용**하면 되고, `List`가 부모 높이를 스스로 측정하므로 별도의 AutoSizer가 필요 없습니다.
+
+```tsx
+import { List, type RowComponentProps } from 'react-window';
+
+interface RowData {
+  rows: MyRow[];
+}
+
+// 행 컴포넌트: { index, style }에 더해 rowProps의 값들을 함께 받습니다.
+function MyRow({ index, style, rows }: RowComponentProps<RowData>) {
+  return <div style={style}>{rows[index].name}</div>;
+}
+
+// 부모가 flex-1 등으로 높이를 가진 컨테이너 안에서:
+<List
+  style={{ height: '100%', width: '100%' }}
+  rowCount={rows.length}
+  rowHeight={48}
+  rowComponent={MyRow}
+  rowProps={{ rows }}   // ⚠️ ariaAttributes/index/style 키는 넣지 말 것
+/>
+```
+
+핵심 변경점:
+- export: `FixedSizeList`/`VariableSizeList` → `List`(+ `Grid`), 그리드/리스트용 ref 훅(`useListRef` 등).
+- props: `itemCount`/`itemSize`/`height`/`width` → `rowCount`/`rowHeight`(+ `style`로 높이 지정).
+- children 렌더 함수 → `rowComponent` + `rowProps`.
+- `react-virtualized-auto-sizer` 불필요 (List가 자체 ResizeObserver로 부모 크기 측정).
+- 적용 예시: [VoucherVerificationTab.tsx](../../../src/components/admin/VoucherVerificationTab.tsx).
