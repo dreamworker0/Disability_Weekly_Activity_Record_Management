@@ -9,7 +9,7 @@ import AdminNotice from './AdminNotice';
 import { useTheme } from '../../hooks/useTheme';
 import useBackButton from '../../hooks/useBackButton';
 import ErrorBoundary from '../common/ErrorBoundary';
-import { ADMIN_MENU_REGISTRY, type AdminMenuDef } from '../../config/adminMenuRegistry';
+import { ADMIN_MENU_REGISTRY, ADMIN_MENU_GROUPS, type AdminMenuDef } from '../../config/adminMenuRegistry';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
 
 const AdminDashboard = lazyWithRetry(() => import('./AdminDashboard'));
@@ -88,14 +88,28 @@ export default function AdminLayout() {
     setSidebarOpen(false);
   };
 
-  const menuItems = useMemo(() => {
-    const source = isEmployeeViewer ? allowedMenus : ADMIN_MENU_REGISTRY;
-    return source.map((m) => ({
+  // 메뉴를 업무 흐름 그룹으로 묶는다. 직원(위임) 뷰는 허용된 항목만 남기고 빈 그룹은 제거한다.
+  const menuGroups = useMemo(() => {
+    const source: AdminMenuDef[] = isEmployeeViewer ? allowedMenus : ADMIN_MENU_REGISTRY;
+    const byKey = new Map(source.map((m) => [m.key, m]));
+    const toItem = (m: AdminMenuDef) => ({
       to: m.to,
       label: m.label,
       icon: m.icon,
       readOnly: isEmployeeViewer && getPermission(m.key) === 'read',
-    }));
+    });
+
+    const groups = ADMIN_MENU_GROUPS.map((g) => ({
+      label: g.label,
+      items: g.keys.map((k) => byKey.get(k)).filter((m): m is AdminMenuDef => !!m).map(toItem),
+    })).filter((g) => g.items.length > 0);
+
+    // 어느 그룹에도 속하지 않은 항목(향후 신규 메뉴 등)은 마지막 '기타'로 모은다.
+    const grouped = new Set(ADMIN_MENU_GROUPS.flatMap((g) => g.keys));
+    const leftovers = source.filter((m) => !grouped.has(m.key)).map(toItem);
+    if (leftovers.length > 0) groups.push({ label: '기타', items: leftovers });
+
+    return groups;
   }, [isEmployeeViewer, allowedMenus, getPermission]);
 
 
@@ -114,9 +128,16 @@ export default function AdminLayout() {
             </div>
           </div>
         </div>
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="관리자 메뉴">
-          {menuItems.map((item) => (
-            <NavItem key={item.to} {...item} onClick={handleNavClick} />
+        <nav className="flex-1 p-3 space-y-4 overflow-y-auto" aria-label="관리자 메뉴">
+          {menuGroups.map((group) => (
+            <div key={group.label} className="space-y-0.5">
+              <p className="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-400 dark:text-surface-500">
+                {group.label}
+              </p>
+              {group.items.map((item) => (
+                <NavItem key={item.to} {...item} onClick={handleNavClick} />
+              ))}
+            </div>
           ))}
         </nav>
         <div className="p-3 border-t border-surface-100 dark:border-surface-700 space-y-1">

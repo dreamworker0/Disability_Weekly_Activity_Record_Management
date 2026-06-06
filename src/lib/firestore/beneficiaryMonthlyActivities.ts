@@ -75,6 +75,28 @@ export async function getBeneficiaryMonthlyActivitiesByMonth(
 }
 
 /**
+ * 특정 당사자의 모든 월별 활동 데이터를 조회합니다 (월 무관, 전체 이력).
+ * 시비 적용 타임라인 등 당사자 단위 조회에 사용합니다.
+ */
+export async function getBeneficiaryMonthlyActivitiesByBeneficiary(
+  orgId: string,
+  beneficiaryId: string
+): Promise<BeneficiaryMonthlyActivity[]> {
+  try {
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('beneficiaryId', '==', beneficiaryId)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map(d => fromDoc(d.id, d.data() as Record<string, unknown>));
+  } catch (err) {
+    logger.error('[beneficiaryMonthlyActivities] getBeneficiaryMonthlyActivitiesByBeneficiary error', err);
+    return [];
+  }
+}
+
+/**
  * 당사자의 월별 활동 데이터를 생성하거나 덮어씁니다 (upsert).
  * 문서 ID는 `{orgId}_{beneficiaryId}_{yearMonth}` 형식으로 결정론적으로 생성합니다.
  */

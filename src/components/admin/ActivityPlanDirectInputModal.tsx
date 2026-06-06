@@ -2,8 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { format, eachDayOfInterval, isWeekend, startOfMonth, endOfMonth } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, Loader2, Save, Trash2 } from 'lucide-react';
-import { TimeSlot, ActivityPlan, ActivityPlanFormData } from '../../types/activityPlan';
+import { TimeSlot, ActivityPlan } from '../../types/activityPlan';
 import { uploadExcelActivityPlansBatch } from '../../lib/firestore/activityPlans';
+import { buildFanoutPlans } from '../../lib/activityPlanDirectInputFanout';
 import type { DailyPlanTemplate, Weekday } from '../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ClassMatching } from '../../types/classMatching';
@@ -255,26 +256,17 @@ export default function ActivityPlanDirectInputModal({
       // 계획틀이 지정된 행은 같은 반·같은 계획틀에 속한 이용자 각각에게 fan-out 저장한다.
       // (직원 화면·그룹 편집과 동일한 이용자 단위 형식으로 통일 — beneficiaryId 포함)
       // 계획틀 미지정 행, 또는 해당 계획틀 멤버가 없는 행은 반(group) 공통으로 저장한다.
-      const plansToUpload: ActivityPlanFormData[] = [];
-      validRows.forEach(r => {
-        const base = {
+      const plansToUpload = buildFanoutPlans(
+        validRows.map(r => ({
           date: r.date,
           group: r.group,
           timeSlot: r.timeSlot as TimeSlot,
           program: r.program.trim(),
-        };
-        const members = r.templateId
-          ? classMatchings.filter(m =>
-              m.group === r.group &&
-              beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId === r.templateId
-            )
-          : [];
-        if (members.length > 0) {
-          members.forEach(m => plansToUpload.push({ ...base, beneficiaryId: m.beneficiaryId }));
-        } else {
-          plansToUpload.push(base);
-        }
-      });
+          templateId: r.templateId,
+        })),
+        classMatchings,
+        beneficiaryActivities,
+      );
 
       await uploadExcelActivityPlansBatch(organizationId, userId, plansToUpload);
       toast.success(`${validRows.length}건의 일정이 일괄 저장되었습니다.`);

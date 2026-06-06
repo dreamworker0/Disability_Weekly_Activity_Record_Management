@@ -9,6 +9,7 @@ import { getOrganizationMembers, getOrganization } from '../../lib/firestore';
 import { SkeletonStatCard } from '../common/Skeleton';
 import type { Organization } from '../../types/organization';
 import AdminOnboardingWizard from './AdminOnboardingWizard';
+import AdminWorkflowGuide from './AdminWorkflowGuide';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 import { getPendingReviewRecords, getTodayActivities } from '../../lib/firestore/activityRecords';
 import type { ActivityRecord } from '../../types/activityRecord';
@@ -153,6 +154,11 @@ export default function AdminDashboard() {
                     onDismiss={() => setShowOnboarding(false)}
                 />
             )}
+            <AdminWorkflowGuide
+                organizationId={userData?.organizationId}
+                beneficiaryCount={beneficiaries.length}
+                hidden={showOnboarding}
+            />
             <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-6">대시보드</h1>
             
             {/* 1. Summary Cards */}

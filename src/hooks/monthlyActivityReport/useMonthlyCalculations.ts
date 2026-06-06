@@ -12,6 +12,7 @@ import type { Organization } from '../../types/organization';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
+import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 
 export interface CalculationParams {
   currentMonth: Date;
@@ -25,7 +26,7 @@ export interface CalculationParams {
   holidays: Record<string, string>;
   organization: Organization | null;
   vouchers: VoucherPayment[];
-  dailyPlanTemplatesData?: any[];
+  dailyPlanTemplatesData?: DailyPlanTemplate[];
   monthlyActivities?: BeneficiaryMonthlyActivity[];
   cityHoursSettings?: CityHoursSetting[];
 }
@@ -55,6 +56,8 @@ export function useMonthlyCalculations({
   const client = beneficiaries.find(b => b.id === selectedClient);
   const matching = classMatchings.find(m => m.beneficiaryId === selectedClient);
   const assignedStaff = employees.find(e => e.id === matching?.staffId);
+  // 출력 헤더(작성자·담당 제공인력)용: 등록 직원이 없으면 미등록 담당자명으로 폴백
+  const assignedStaffName = assignedStaff?.name || matching?.staffNameOverride || '';
 
   const daysInMonth = useMemo(() => eachDayOfInterval({
     start: startOfMonth(currentMonth),
@@ -132,6 +135,7 @@ export function useMonthlyCalculations({
     activeClients,
     client,
     assignedStaff,
+    assignedStaffName,
     discrepancies,
     reportData
   };

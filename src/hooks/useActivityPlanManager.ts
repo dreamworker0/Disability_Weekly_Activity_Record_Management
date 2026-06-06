@@ -1,16 +1,10 @@
 import { useState, useEffect } from 'react';
-import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, parseISO, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { useAuth } from './useAuth';
-import { getActivityPlansByMonth, addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch } from '../lib/firestore/activityPlans';
-import { getBeneficiaries } from '../lib/firestore/beneficiaries';
+import { addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch } from '../lib/firestore/activityPlans';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
-import { getClassMatchings } from '../lib/firestore/classMatchings';
-import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
-import { getOrganizationMembers } from '../lib/firestore/users';
-import { getCustomHolidays } from '../lib/firestore';
-import { getOrganization } from '../lib/firestore/organizations';
-import { getPrograms } from '../lib/firestore/programs';
-import { fetchPublicHolidays } from '../lib/holidayApi';
+import { fetchMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
+import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
 import { useConfirmStore } from '../store/useConfirmStore';
 import toast from 'react-hot-toast';
@@ -18,7 +12,6 @@ import toast from 'react-hot-toast';
 import type { ActivityPlan, ActivityPlanFormData, TimeSlot } from '../types/activityPlan';
 import type { Beneficiary } from '../types/beneficiary';
 import type { User as AppUser } from '../types/user';
-import type { Organization } from '../types/organization';
 import type { Program } from '../types/program';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import { getSlotsForDate } from '../types/dailyPlanTemplate';
@@ -32,7 +25,6 @@ export function useActivityPlanManager() {
   const { userData } = useAuth();
   const confirm = useConfirmStore(state => state.confirm);
 
-  const [currentMonth, setCurrentMonth] = useState(new Date());
   const [plans, setPlans] = useState<ActivityPlan[]>([]);
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [allGroups, setAllGroups] = useState<string[]>([]);
@@ -51,7 +43,11 @@ export function useActivityPlanManager() {
   }>({ excludeWeekends: true, excludeHolidays: true });
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
-  const [viewType, setViewType] = useState<'month' | 'week' | 'day'>('month');
+
+  // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — 공용 훅 재사용 (이 화면은 focusMonth 없음 → null)
+  const {
+    currentMonth, setCurrentMonth, viewType, setViewType, displayDays, handlePrevMonth, handleNextMonth,
+  } = useActivityCalendarView(null, orgSettings.excludeWeekends);
 
   const dailyPlanTemplate = orgSettings.dailyPlanTemplate || [];
   const REQUIRED_SLOTS = dailyPlanTemplate.map(t => t.name);
@@ -109,13 +105,23 @@ export function useActivityPlanManager() {
     try {
       setLoading(true);
       const yearMonth = format(currentMonth, 'yyyy-MM');
-      const planData = await getActivityPlansByMonth(userData.organizationId, yearMonth);
-      setPlans(planData);
-      
-      const benData = await getBeneficiaries(userData.organizationId);
-      setBeneficiaries(benData.filter((b: { isActive?: boolean; [key: string]: unknown }) => b.isActive));
 
-      const orgData = await getOrganization(userData.organizationId) as Organization;
+      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, {
+        plans: true,
+        beneficiaries: true,
+        organization: true,
+        templates: true,
+        classMatchings: true,
+        monthlyActivities: true,
+        members: true,
+        customHolidays: true,
+        programs: true,
+      });
+
+      setPlans(data.plans ?? []);
+      setBeneficiaries((data.beneficiaries ?? []).filter(b => b.isActive));
+
+      const orgData = data.organization;
       const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
       setAllGroups(currentGroups);
       setOrgSettings({
@@ -124,31 +130,15 @@ export function useActivityPlanManager() {
         dailyPlanTemplate: orgData?.dailyPlanTemplate,
       });
 
-      const [tmplData, matchingData, activitiesData] = await Promise.all([
-        getDailyPlanTemplates(userData.organizationId),
-        getClassMatchings(userData.organizationId, yearMonth),
-        getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonth),
-      ]);
-      setDailyPlanTemplatesData(tmplData);
-      setClassMatchings(matchingData);
-      setBeneficiaryActivities(activitiesData);
+      setDailyPlanTemplatesData(data.templates ?? []);
+      setClassMatchings(data.classMatchings ?? []);
+      setBeneficiaryActivities(data.monthlyActivities ?? []);
+      setEmployees((data.members ?? []).filter(e => !e.disabledAt));
+      setHolidays(data.holidays ?? {});
 
-      const empData = await getOrganizationMembers(userData.organizationId);
-      setEmployees((empData as unknown as AppUser[]).filter(e => !e.disabledAt));
-
-      const year = currentMonth.getFullYear();
-      const [publicHolidays, customHolidays, programsData] = await Promise.all([
-        fetchPublicHolidays(year),
-        getCustomHolidays(userData.organizationId),
-        getPrograms(userData.organizationId)
-      ]);
-      
-      const holidayMap: Record<string, string> = { ...publicHolidays };
-      (customHolidays as unknown as { date: string; name: string }[]).forEach(h => { holidayMap[h.date] = h.name; });
-      setHolidays(holidayMap);
-
-      setProgramObjects(programsData.filter((p: { isActive?: boolean; [key: string]: unknown }) => p.isActive));
-      const progNames = Array.from(new Set(programsData.filter((p: { isActive?: boolean; subCategory?: string; [key: string]: unknown }) => p.isActive).map((p: { subCategory: string; [key: string]: unknown }) => p.subCategory)));
+      const programsData = data.programs ?? [];
+      setProgramObjects(programsData.filter(p => p.isActive));
+      const progNames = Array.from(new Set(programsData.filter(p => p.isActive).map(p => p.subCategory)));
       setPrograms(progNames);
     } catch (error) {
       logger.error('Error fetching data:', error);
@@ -176,41 +166,6 @@ export function useActivityPlanManager() {
     });
     return unsub;
   }, [userData?.organizationId]);
-
-  const handlePrevMonth = () => {
-    if (viewType === 'month') setCurrentMonth(subMonths(currentMonth, 1));
-    else if (viewType === 'week') setCurrentMonth(subWeeks(currentMonth, 1));
-    else setCurrentMonth(subDays(currentMonth, 1));
-  };
-
-  const handleNextMonth = () => {
-    if (viewType === 'month') setCurrentMonth(addMonths(currentMonth, 1));
-    else if (viewType === 'week') setCurrentMonth(addWeeks(currentMonth, 1));
-    else setCurrentMonth(addDays(currentMonth, 1));
-  };
-
-  const getDisplayDays = () => {
-    let startDay, endDay;
-    if (viewType === 'month') {
-      startDay = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
-      endDay = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 0 });
-    } else if (viewType === 'week') {
-      startDay = startOfWeek(currentMonth, { weekStartsOn: 0 });
-      endDay = endOfWeek(currentMonth, { weekStartsOn: 0 });
-    } else {
-      startDay = currentMonth;
-      endDay = currentMonth;
-    }
-    
-    const days = eachDayOfInterval({ start: startDay, end: endDay });
-    return days.filter(day => {
-      if (orgSettings.excludeWeekends) {
-        const dayOfWeek = day.getDay();
-        return dayOfWeek !== 0 && dayOfWeek !== 6;
-      }
-      return true;
-    });
-  };
 
   const getPlansForDay = (date: Date) => {
     const dateStr = format(date, 'yyyy-MM-dd');
@@ -484,7 +439,7 @@ export function useActivityPlanManager() {
     isCommonModalOpen, setIsCommonModalOpen,
     newProgramModalOpen, setNewProgramModalOpen, pendingNewPrograms, setPendingNewPrograms,
     submitCallback, setSubmitCallback,
-    fetchData, handlePrevMonth, handleNextMonth, getDisplayDays, getPlansForDay, getStaffName,
+    fetchData, handlePrevMonth, handleNextMonth, displayDays, getPlansForDay, getStaffName,
     handleGroupClick, handleGroupSubmit, handleGroupClear, handleCommonInputSubmit, handleEditPlan, handleDeletePlan, handleSubmit,
     REQUIRED_SLOTS
   };

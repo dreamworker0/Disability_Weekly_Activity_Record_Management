@@ -1,16 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { getVoucherPaymentsByYearMonth } from '../../lib/firestore';
-import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
-import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
-import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
-import { getClassMatchings } from '../../lib/firestore/classMatchings';
-import { getOrganizationMembers } from '../../lib/firestore/users';
-import { getOrganization } from '../../lib/firestore/organizations';
-import { fetchPublicHolidays } from '../../lib/holidayApi';
-import { getRecordDurationHours } from '../../lib/activityRecordTime';
-import { format, isWeekend, parse, differenceInMinutes, eachDayOfInterval, startOfMonth, endOfMonth, parseISO } from 'date-fns';
+import { fetchMonthlyOrgData } from '../../lib/firestore/monthlyOrgData';
+import { resolveVoucherDateKey } from '../../lib/voucherDate';
+import { computeVoucherHours } from '../../lib/voucherHours';
+import { classifyVerificationStatus, type VerificationStatus } from '../../lib/voucherVerificationStatus';
+import { computeDayActivityHours } from '../../lib/dayActivityHours';
+import { format, isWeekend, eachDayOfInterval, startOfMonth, endOfMonth, parseISO } from 'date-fns';
 import { Search, ClipboardCheck } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
@@ -67,7 +63,7 @@ interface VerificationRow {
     beneficiaryName: string;
     voucherHours: number;
     activityHours: number;
-    status: 'MATCH' | 'MISMATCH' | 'MISSING_RECORD' | 'MISSING_VOUCHER';
+    status: VerificationStatus;
     employeeName?: string;
 }
 
@@ -79,18 +75,6 @@ const DEFAULT_TIMES: Record<string, { start: string, end: string }> = {
   '오후1': { start: '13:00', end: '15:00' },
   '오후2': { start: '15:00', end: '17:30' },
   '오후송영': { start: '17:30', end: '18:00' }
-};
-
-const calculateDurationHours = (start?: string, end?: string) => {
-  if (!start || !end) return 0;
-  try {
-    const s = parse(start, 'HH:mm', new Date());
-    const e = parse(end, 'HH:mm', new Date());
-    const diff = differenceInMinutes(e, s);
-    return diff > 0 ? diff / 60 : 0;
-  } catch {
-    return 0;
-  }
 };
 
 function getYearMonth() {
@@ -191,22 +175,25 @@ function VoucherVerificationTab() {
         if (!orgId) return;
         setLoading(true);
         try {
-            // 1. 바우처 데이터 로드
-            const vouchers = await getVoucherPaymentsByYearMonth(orgId, yearMonth);
+            const data = await fetchMonthlyOrgData(orgId, yearMonth, {
+                vouchers: true,
+                plans: true,
+                records: true,
+                beneficiaries: true,
+                classMatchings: true,
+                members: true,
+                publicHolidays: true,
+                organization: true,
+            });
+            const vouchers = data.vouchers ?? [];
+            const plans = data.plans ?? [];
+            const records = data.records ?? [];
+            const beneficiaries = data.beneficiaries ?? [];
+            const classMatchings = data.classMatchings ?? [];
+            const employees = data.members ?? [];
+            const holidays = data.holidays ?? {};
 
-            // 2. Activity Plans 기반 데이터 로드
-            const yYear = parseInt(yearMonth.split('-')[0]);
-            const [plans, records, beneficiaries, classMatchings, employees, holidays, orgData] = await Promise.all([
-                getActivityPlansByMonth(orgId, yearMonth),
-                getActivityRecordsByMonth(orgId, yearMonth),
-                getBeneficiaries(orgId),
-                getClassMatchings(orgId, yearMonth),
-                getOrganizationMembers(orgId),
-                fetchPublicHolidays(yYear),
-                getOrganization(orgId)
-            ]);
-
-            const template = (orgData as { dailyPlanTemplate?: Array<{ name: string, startTime: string, endTime: string }> })?.dailyPlanTemplate || [
+            const template = data.organization?.dailyPlanTemplate || [
                 { name: '오전송영', startTime: '09:00', endTime: '09:30' },
                 { name: '오전', startTime: '09:30', endTime: '12:00' },
                 { name: '점심', startTime: '12:00', endTime: '13:00' },
@@ -222,24 +209,8 @@ function VoucherVerificationTab() {
 
             // 3-1. 바우처 기준 맵 구성
             vouchers.forEach(v => {
-                let startDateStr = '';
-                if (v.startTime) {
-                    const stStr = String(v.startTime).trim();
-                    const numVal = Number(stStr);
-                    // 엑셀 숫자 포맷인 경우 (예: 45000.123)
-                    if (!isNaN(numVal) && numVal > 20000) {
-                        const excelEpoch = new Date(Date.UTC(1899, 11, 30));
-                        const dt = new Date(excelEpoch.getTime() + numVal * 86400000);
-                        startDateStr = dt.toISOString().split('T')[0];
-                    } else {
-                        // 구분자를 '-'로 통일
-                        startDateStr = stStr.substring(0, 10).replace(/[\\/.]/g, '-');
-                    }
-                }
-                const isDate = /^\d{4}-\d{2}-\d{2}/.test(startDateStr);
-                // startTime 파싱 실패 시 approvedAt 사용 (승인일시도 첫 10자리만 추출)
-                const dateKey = isDate ? startDateStr : (v.approvedAt ? v.approvedAt.substring(0, 10).replace(/[\\/.]/g, '-') : '');
-                
+                const dateKey = resolveVoucherDateKey(v.startTime, v.approvedAt);
+
                 const bName = v.beneficiaryName.trim();
                 const key = `${dateKey}_${bName}`;
                 
@@ -255,19 +226,7 @@ function VoucherVerificationTab() {
                 const row = map.get(key)!;
                 
                 // Excel formula: +정상결제 +소급결제 -승인취소 -매입취소 -인정결제(serviceType)
-                const baseMins = Math.abs(v.totalMinutes || (v.usedHours ? v.usedHours * 60 : 0));
-                const baseHours = baseMins / 60;
-                let hours = 0;
-                if (v.paymentType === '정상결제' || v.paymentType === '소급결제') {
-                    hours += baseHours;
-                } else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') {
-                    hours -= baseHours;
-                }
-                if (v.serviceType === '인정결제') {
-                    hours -= baseHours;
-                }
-
-                row.voucherHours += hours;
+                row.voucherHours += computeVoucherHours(v);
             });
 
             // 3-2. 해당 월의 모든 수급자별, 일자별 일지 활동시간 산출
@@ -301,39 +260,13 @@ function VoucherVerificationTab() {
                         return; // 주말/공휴일인데 실제 기록 없으면 패스
                     }
 
-                    let dailyTotal = 0;
                     let employeeName = '';
                     const dailyNoteRecord = dayRecords.find(r => r.timeSlot === '기타' && r.beneficiaryId === clientId);
                     if (dailyNoteRecord?.substituteStaffName) {
                         employeeName = dailyNoteRecord.substituteStaffName;
                     }
 
-                    const consumedIds = new Set<string>();
-                    template.forEach((slotInfo: { name: string, startTime: string, endTime: string }) => {
-                        const slot = slotInfo.name;
-                        const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === clientId);
-                        const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === clientId);
-                        const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
-
-                        if (record?.id) consumedIds.add(record.id);
-                        if (!record && !groupPlan && !planRecord) return;
-                        if (record?.status === 'hidden') return;
-
-                        const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
-                        const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;
-
-                        const recStartTime = record?.startTime || planStartTime;
-                        const recEndTime = record?.endTime || planEndTime;
-
-                        dailyTotal += calculateDurationHours(recStartTime, recEndTime);
-                    });
-
-                    // 템플릿 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)도 활동 시간에 가산
-                    dayRecords.forEach(r => {
-                        if (r.beneficiaryId !== clientId || r.status === 'hidden' || r.timeSlot === '기타') return;
-                        if (r.id && consumedIds.has(r.id)) return;
-                        dailyTotal += getRecordDurationHours(r, template);
-                    });
+                    const dailyTotal = computeDayActivityHours(clientId, matching?.group, dayRecords, dayPlans, template);
 
                     if (dailyTotal > 0) {
                         if (!map.has(key)) {
@@ -357,17 +290,7 @@ function VoucherVerificationTab() {
 
             // 4. 상태 판별
             const resultList = Array.from(map.values()).map(r => {
-                const diff = Math.abs(r.voucherHours - r.activityHours);
-                
-                if (r.voucherHours > 0 && r.activityHours === 0) {
-                    r.status = 'MISSING_RECORD';
-                } else if (r.voucherHours === 0 && r.activityHours > 0) {
-                    r.status = 'MISSING_VOUCHER';
-                } else if (diff < 0.1) { // 약간의 분 단위 오차는 MATCH로 처리
-                    r.status = 'MATCH';
-                } else {
-                    r.status = 'MISMATCH';
-                }
+                r.status = classifyVerificationStatus(r.voucherHours, r.activityHours);
                 return r;
             });
 

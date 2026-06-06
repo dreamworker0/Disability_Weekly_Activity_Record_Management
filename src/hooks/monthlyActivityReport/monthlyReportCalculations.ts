@@ -30,7 +30,7 @@ export interface DiscrepancyContext {
   recordsByDate: Map<string, ActivityRecord[]>;
   holidays: Record<string, string>;
   activeTemplate: TemplateSlot[];
-  dailyPlanTemplatesData?: any[];
+  dailyPlanTemplatesData?: DailyPlanTemplate[];
   monthlyActivities: BeneficiaryMonthlyActivity[];
 }
 
@@ -45,7 +45,7 @@ export interface ReportDataContext {
   assignedStaff: AppUser | undefined;
   getSlotCategory: (programName: string) => string;
   beneficiaries: Beneficiary[];
-  dailyPlanTemplatesData?: any[];
+  dailyPlanTemplatesData?: DailyPlanTemplate[];
   discrepancies: ReturnType<typeof computeDiscrepancies>;
   monthlyActivities: BeneficiaryMonthlyActivity[];
   cityHoursSettings: CityHoursSetting[];
@@ -144,7 +144,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
         let clientTemplate = activeTemplate;
         const beneficiaryActivity = monthlyActivities.find(m => m.beneficiaryId === clientId);
         if (beneficiaryActivity?.dailyPlanTemplateId && dailyPlanTemplatesData) {
-          const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === beneficiaryActivity.dailyPlanTemplateId) as DailyPlanTemplate | undefined;
+          const customTemplate = dailyPlanTemplatesData.find(t => t.id === beneficiaryActivity.dailyPlanTemplateId);
           if (customTemplate && customTemplate.slots) {
             clientTemplate = getSlotsForDate(customTemplate, day);
           }
@@ -251,6 +251,8 @@ export function computeReportData(ctx: ReportDataContext) {
     matching, assignedStaff, getSlotCategory, beneficiaries, dailyPlanTemplatesData,
     discrepancies, monthlyActivities, cityHoursSettings, currentMonth,
   } = ctx;
+    // 등록 직원이 없으면 반편성의 미등록 담당자명(퇴사자 등)을 출력 담당자명으로 사용
+    const providerName = assignedStaff?.name || matching?.staffNameOverride || '';
     let tPlanned = 0;
     let tInternal = 0;
     let tExternal = 0;
@@ -278,7 +280,7 @@ export function computeReportData(ctx: ReportDataContext) {
           date: day,
           dayStr: format(day, 'd'),
           dayOfWeek: format(day, 'EEE', { locale: ko }),
-          provider: assignedStaff?.name || '',
+          provider: providerName,
           planText: '',
           recordText: '',
           noteText: `(결)${holidayName}`,
@@ -293,20 +295,20 @@ export function computeReportData(ctx: ReportDataContext) {
       let clientTemplate = activeTemplate;
       const selectedBeneficiaryActivity = monthlyActivities.find(m => m.beneficiaryId === selectedClient);
       if (selectedBeneficiaryActivity?.dailyPlanTemplateId && dailyPlanTemplatesData) {
-        const customTemplate = dailyPlanTemplatesData.find((t: any) => t.id === selectedBeneficiaryActivity.dailyPlanTemplateId) as DailyPlanTemplate | undefined;
+        const customTemplate = dailyPlanTemplatesData.find(t => t.id === selectedBeneficiaryActivity.dailyPlanTemplateId);
         if (customTemplate && customTemplate.slots) {
           clientTemplate = getSlotsForDate(customTemplate, day);
         }
       }
       
-      const hasAnyPlanOrRecord = clientTemplate.some((slotInfo: any) => {
+      const hasAnyPlanOrRecord = clientTemplate.some((slotInfo) => {
         const slot = slotInfo.name;
         return dayRecords.some(r => r.timeSlot === slot && r.beneficiaryId === selectedClient) ||
                dayPlans.some(p => p.timeSlot === slot && p.clientId === selectedClient) ||
                dayPlans.some(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
       });
 
-      const sortedSlots = clientTemplate.map((slotInfo: any) => {
+      const sortedSlots = clientTemplate.map((slotInfo) => {
         const slot = slotInfo.name;
         const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === selectedClient);
         const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === selectedClient);
@@ -317,7 +319,7 @@ export function computeReportData(ctx: ReportDataContext) {
       const hiddenSlots = dayRecords.filter(r => r.beneficiaryId === selectedClient && r.status === 'hidden');
       const times = hiddenSlots.map(record => {
         const plan = dayPlans.find(p => p.timeSlot === record.timeSlot && p.clientId === selectedClient);
-        const slotInfo = clientTemplate.find((t: any) => t.name === record.timeSlot);
+        const slotInfo = clientTemplate.find((t) => t.name === record.timeSlot);
         const defaultTime = slotInfo ? { start: slotInfo.startTime, end: slotInfo.endTime } : { start: '09:00', end: '10:00' };
         const startTime = (record.startTime?.includes(':') ? record.startTime : (plan?.startTime?.includes(':') ? plan.startTime : defaultTime.start)) || defaultTime.start;
         const endTime = (record.endTime?.includes(':') ? record.endTime : (plan?.endTime?.includes(':') ? plan.endTime : defaultTime.end)) || defaultTime.end;
@@ -397,7 +399,7 @@ export function computeReportData(ctx: ReportDataContext) {
             date: dateStr,
             dayStr: format(day, 'd'),
             dayOfWeek: format(day, 'EEE', { locale: ko }),
-            provider: assignedStaff?.name || '',
+            provider: providerName,
             startTime: planStartTime,
             endTime: planEndTime,
             category: cat,
@@ -428,7 +430,7 @@ export function computeReportData(ctx: ReportDataContext) {
             date: dateStr,
             dayStr: format(day, 'd'),
             dayOfWeek: format(day, 'EEE', { locale: ko }),
-            provider: record?.substituteStaffName || dailyNoteRecord?.substituteStaffName || assignedStaff?.name || '',
+            provider: record?.substituteStaffName || dailyNoteRecord?.substituteStaffName || providerName,
             startTime: recStartTime,
             endTime: recEndTime,
             category: cat,
@@ -459,7 +461,7 @@ export function computeReportData(ctx: ReportDataContext) {
           date: dateStr,
           dayStr: format(day, 'd'),
           dayOfWeek: format(day, 'EEE', { locale: ko }),
-          provider: r.substituteStaffName || dailyNoteRecord?.substituteStaffName || assignedStaff?.name || '',
+          provider: r.substituteStaffName || dailyNoteRecord?.substituteStaffName || providerName,
           startTime: start,
           endTime: end,
           category: cat,
@@ -508,7 +510,7 @@ export function computeReportData(ctx: ReportDataContext) {
         date: day,
         dayStr: format(day, 'd'),
         dayOfWeek: format(day, 'EEE', { locale: ko }),
-        provider: dailyNoteRecord?.substituteStaffName || assignedStaff?.name || '',
+        provider: dailyNoteRecord?.substituteStaffName || providerName,
         planText: planTexts.join('\n'),
         recordText: recordTexts.join('\n'),
         noteText: noteText,

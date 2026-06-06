@@ -44,6 +44,8 @@ interface CityReportData {
 interface Props {
   client: Beneficiary;
   assignedStaff?: AppUser;
+  /** 등록 직원이 없을 때 출력 담당자명(반편성 미등록 담당자명 폴백 포함) */
+  assignedStaffName?: string;
   currentMonth: Date;
   reportData: {
     rows: ReportRow[];
@@ -68,6 +70,7 @@ export default function MonthlyActivityPrintView({
 
   client,
   assignedStaff,
+  assignedStaffName,
   currentMonth,
   reportData,
   handlePdfDownload,
@@ -151,6 +154,7 @@ export default function MonthlyActivityPrintView({
                   cityData={cityReportData}
                   client={client}
                   assignedStaff={assignedStaff}
+                  assignedStaffName={assignedStaffName}
                   currentMonth={currentMonth}
                   organizationName={organizationName}
                 />
@@ -170,7 +174,7 @@ export default function MonthlyActivityPrintView({
                 <tbody>
                   <tr className="h-8">
                     <th className="border border-black bg-gray-100 font-semibold">작성자</th>
-                    <td className="border border-black">{assignedStaff?.name || ''}</td>
+                    <td className="border border-black">{assignedStaffName || assignedStaff?.name || ''}</td>
                     <th className="border border-black bg-gray-100 font-semibold">작성일자</th>
                     <td className="border border-black">{format(new Date(), 'yyyy-MM-dd')}</td>
                     <td className="border border-black bg-gray-100" colSpan={3}>{format(currentMonth, 'yyyy-MM')}</td>
@@ -179,7 +183,7 @@ export default function MonthlyActivityPrintView({
                     <th className="border border-black bg-gray-100 font-semibold">수급자(성명)</th>
                     <td className="border border-black">{client.name}</td>
                     <th className="border border-black bg-gray-100 font-semibold">담당 제공인력</th>
-                    <td className="border border-black" colSpan={4}>{assignedStaff?.name || ''}</td>
+                    <td className="border border-black" colSpan={4}>{assignedStaffName || assignedStaff?.name || ''}</td>
                   </tr>
                   <tr className="h-8">
                     <th className="border border-black bg-gray-100 font-semibold" rowSpan={2}>수급시간</th>
@@ -192,13 +196,6 @@ export default function MonthlyActivityPrintView({
                         <div>
                           {client.allottedHours === 176 ? '■' : '□'} 월 176시간
                         </div>
-                        {client.cityHours != null && (
-                          <>
-                            <div className="border-t border-gray-300 w-full my-0.5" />
-                            <div className="font-semibold text-[9px] text-orange-600">시비</div>
-                            <div className="text-orange-700">■ {client.cityHours}시간</div>
-                          </>
-                        )}
                       </div>
                     </td>
                     <th className="border border-black bg-orange-100 font-bold" colSpan={2}>총 활동시간</th>
@@ -315,11 +312,12 @@ interface CityBodyProps {
   cityData: CityReportData;
   client: Beneficiary;
   assignedStaff?: AppUser;
+  assignedStaffName?: string;
   currentMonth: Date;
   organizationName?: string;
 }
 
-function CityBody({ cityData, client, assignedStaff, currentMonth, organizationName }: CityBodyProps) {
+function CityBody({ cityData, client, assignedStaff, assignedStaffName, currentMonth, organizationName }: CityBodyProps) {
   const { rows, totals, programTime, transTime, totalActivityTime, totalPlannedTime, allottedHours, cityHours, reducedHoursReason } = cityData;
   const sumFund = (k: '합계' | '국비' | '시비') =>
     totals.내부[k] + totals.외부[k] + totals.협력[k] + totals.송영[k];
@@ -349,7 +347,7 @@ function CityBody({ cityData, client, assignedStaff, currentMonth, organizationN
         <tbody>
           <tr className="h-7">
             <th className="border border-black bg-gray-100">작성자</th>
-            <td className="border border-black" colSpan={2}>{assignedStaff?.name || ''}</td>
+            <td className="border border-black" colSpan={2}>{assignedStaffName || assignedStaff?.name || ''}</td>
             <th className="border border-black bg-gray-100">작성일자</th>
             <td className="border border-black" colSpan={2}>{format(new Date(), 'yyyy. MM. dd.')}</td>
             <td className="border border-black"></td>
@@ -362,7 +360,7 @@ function CityBody({ cityData, client, assignedStaff, currentMonth, organizationN
             <th className="border border-black bg-gray-100">수급자(성명)</th>
             <td className="border border-black" colSpan={2}>{client.name}</td>
             <th className="border border-black bg-gray-100">담당 제공인력</th>
-            <td className="border border-black" colSpan={2}>{assignedStaff?.name || ''}</td>
+            <td className="border border-black" colSpan={2}>{assignedStaffName || assignedStaff?.name || ''}</td>
             <td className="border border-black text-left pl-1">전체프로그램 이용시간</td>
             <td className="border border-black font-bold">{fmt(sumFund('합계'))}</td>
             <td className="border border-black">{fmt(sumFund('국비'))}</td>

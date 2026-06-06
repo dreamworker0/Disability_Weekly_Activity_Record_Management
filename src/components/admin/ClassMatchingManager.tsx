@@ -41,6 +41,8 @@ function ClassMatchingManager() {
     assignToGroup,
     removeFromGroup,
     setGroupStaffs,
+    getGroupStaffNameOverride,
+    setGroupStaffNameOverride,
     getBeneficiaryName,
     prevMonth,
     nextMonth,
@@ -292,6 +294,14 @@ function ClassMatchingManager() {
                             value={groupStaffIds}
                             staffs={staffs}
                             onChange={(newIds) => setGroupStaffs(group, newIds)}
+                          />
+                          <input
+                            type="text"
+                            value={getGroupStaffNameOverride(group)}
+                            onChange={(e) => setGroupStaffNameOverride(group, e.target.value)}
+                            placeholder="미등록 담당자명 (예: 퇴사 직원)"
+                            className="w-full text-xs py-1.5 px-2 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-800 dark:text-surface-100 placeholder:text-surface-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            title="등록된 직원이 없을 때, 출력지 담당 제공인력 칸에 표시할 이름"
                           />
                         </div>
                       );

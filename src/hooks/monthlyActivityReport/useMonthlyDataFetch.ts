@@ -1,17 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { format } from 'date-fns';
-import { getVoucherPaymentsByYearMonth } from '../../lib/firestore/voucherPayments';
-import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
-import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
-import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
-import { getOrganizationMembers } from '../../lib/firestore/users';
-import { getPrograms } from '../../lib/firestore/programs';
-import { getClassMatchings } from '../../lib/firestore/classMatchings';
-import { getOrganization } from '../../lib/firestore/organizations';
-import { getDailyPlanTemplates } from '../../lib/firestore/dailyPlanTemplates';
-import { getBeneficiaryMonthlyActivitiesByMonth } from '../../lib/firestore/beneficiaryMonthlyActivities';
-import { getCityHoursSettings } from '../../lib/firestore/cityHoursSettings';
-import { fetchPublicHolidays } from '../../lib/holidayApi';
+import { fetchMonthlyOrgData } from '../../lib/firestore/monthlyOrgData';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -23,9 +12,6 @@ import type { VoucherPayment } from '../../types/voucherPayment';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
-import { userSchema } from '../../schemas/user';
-import { organizationSchema } from '../../schemas/organization';
-import { fromFirestore } from '../../schemas/common';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
@@ -44,50 +30,54 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
   const [cityHoursSettings, setCityHoursSettings] = useState<CityHoursSetting[]>([]);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    const fetchData = async () => {
+  const fetchData = useCallback(async () => {
       if (!organizationId) return;
       try {
         setLoading(true);
         const yearMonth = format(currentMonth, 'yyyy-MM');
-        
-        const [planData, recordData, benData, matchData, progData, empData, holidayData, orgData, voucherData, tmplData, monthlyActivitiesData, cityHoursData] = await Promise.all([
-          getActivityPlansByMonth(organizationId, yearMonth),
-          getActivityRecordsByMonth(organizationId, yearMonth),
-          getBeneficiaries(organizationId),
-          getClassMatchings(organizationId, yearMonth),
-          getPrograms(organizationId),
-          getOrganizationMembers(organizationId),
-          fetchPublicHolidays(currentMonth.getFullYear()),
-          getOrganization(organizationId),
-          getVoucherPaymentsByYearMonth(organizationId, yearMonth),
-          getDailyPlanTemplates(organizationId),
-          getBeneficiaryMonthlyActivitiesByMonth(organizationId, yearMonth),
-          getCityHoursSettings(organizationId)
-        ]);
-        
-        setPlans(planData);
-        setRecords(recordData);
-        setBeneficiaries(benData.filter(b => b.isActive));
-        setClassMatchings(matchData);
-        setPrograms(progData);
-        setEmployees(empData.map(d => fromFirestore(d, userSchema) as AppUser));
-        setHolidays(holidayData);
-        setOrganization(orgData ? fromFirestore(orgData, organizationSchema) as Organization : null);
-        setVouchers(voucherData);
-        setDailyPlanTemplatesData(tmplData);
-        setMonthlyActivities(monthlyActivitiesData);
-        setCityHoursSettings(cityHoursData);
+
+        const data = await fetchMonthlyOrgData(organizationId, yearMonth, {
+          plans: true,
+          records: true,
+          beneficiaries: true,
+          classMatchings: true,
+          programs: true,
+          members: true,
+          publicHolidays: true,
+          organization: true,
+          vouchers: true,
+          templates: true,
+          monthlyActivities: true,
+          cityHours: true,
+        });
+
+        setPlans(data.plans ?? []);
+        setRecords(data.records ?? []);
+        // 과거 월 기록지 출력을 위해 비활성(탈퇴) 이용자도 포함한다.
+        // 단, 해당 월보다 나중에 등록된 이용자는 그 달에 존재하지 않았으므로 제외.
+        setBeneficiaries((data.beneficiaries ?? []).filter(b => {
+          if (b.isActive) return true;
+          if (!b.registrationDate) return true;
+          return b.registrationDate.substring(0, 7) <= yearMonth;
+        }));
+        setClassMatchings(data.classMatchings ?? []);
+        setPrograms(data.programs ?? []);
+        setEmployees(data.members ?? []);
+        setHolidays(data.holidays ?? {});
+        setOrganization(data.organization ?? null);
+        setVouchers(data.vouchers ?? []);
+        setDailyPlanTemplatesData(data.templates ?? []);
+        setMonthlyActivities(data.monthlyActivities ?? []);
+        setCityHoursSettings(data.cityHoursSettings ?? []);
       } catch (error) {
-        { logger.error('Error fetching data:', error); toast.error('Error fetching data:'); };
+        logger.error('Error fetching data:', error);
         toast.error('데이터를 불러오지 못했습니다.');
       } finally {
         setLoading(false);
       }
-    };
-
-    fetchData();
   }, [currentMonth, organizationId]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   return {
     plans,
@@ -103,6 +93,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
     dailyPlanTemplatesData,
     monthlyActivities,
     cityHoursSettings,
-    loading
+    loading,
+    refetch: fetchData
   };
 }

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
-import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Printer, FileSpreadsheet } from 'lucide-react';
 import type { Beneficiary } from '../../../types/beneficiary';
 
 interface Props {
@@ -17,6 +17,7 @@ interface Props {
   templates: { id: string, name: string }[];
   selectedTemplate: string;
   setSelectedTemplate: (templateId: string) => void;
+  onBulkUpload?: () => void;
 }
 
 export default function MonthlyActivityReportHeader({
@@ -32,7 +33,8 @@ export default function MonthlyActivityReportHeader({
   setSelectedGroup,
   templates,
   selectedTemplate,
-  setSelectedTemplate
+  setSelectedTemplate,
+  onBulkUpload
 }: Props) {
   const [searchTerm, setSearchTerm] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
@@ -93,12 +95,24 @@ export default function MonthlyActivityReportHeader({
 
   return (
     <>
-      <div className="mb-6 flex flex-col gap-1 print:hidden">
-        <h1 className="text-2xl font-bold text-surface-900 dark:text-white flex items-center gap-2">
-          <Printer className="w-6 h-6 text-primary-500" />
-          활동 기록지
-        </h1>
-        <p className="text-surface-500 text-sm">월별 활동기록지를 검수하고 출력합니다.</p>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold text-surface-900 dark:text-white flex items-center gap-2">
+            <Printer className="w-6 h-6 text-primary-500" />
+            활동 기록지
+          </h1>
+          <p className="text-surface-500 text-sm">월별 활동기록지를 검수하고 출력합니다.</p>
+        </div>
+        {onBulkUpload && (
+          <button
+            type="button"
+            onClick={onBulkUpload}
+            className="btn btn-outline shadow-sm flex-shrink-0 self-start sm:self-auto"
+          >
+            <FileSpreadsheet className="w-4 h-4 mr-2" />
+            실제기록 일괄 업로드
+          </button>
+        )}
       </div>
 
       <div className="print:hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-surface-900 p-4 rounded-xl shadow-sm border border-surface-200 dark:border-surface-800">
@@ -178,13 +192,16 @@ export default function MonthlyActivityReportHeader({
                         setShowDropdown(false);
                         setSelectedIndex(-1);
                       }}
-                      className={`px-4 py-2 cursor-pointer text-sm transition-colors ${
-                        selectedIndex === index 
-                          ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100' 
+                      className={`px-4 py-2 cursor-pointer text-sm transition-colors flex items-center gap-1.5 ${
+                        selectedIndex === index
+                          ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100'
                           : 'hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-900 dark:text-surface-100'
                       }`}
                     >
                       {c.name}
+                      {!c.isActive && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-200 dark:bg-surface-600 text-surface-600 dark:text-surface-300">탈퇴</span>
+                      )}
                     </li>
                   ))}
                 </ul>

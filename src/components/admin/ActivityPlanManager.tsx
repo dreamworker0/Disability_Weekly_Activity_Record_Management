@@ -72,7 +72,7 @@ export default function ActivityPlanManager() {
             toggleFilter={state.toggleFilter}
             handlePrevMonth={state.handlePrevMonth}
             handleNextMonth={state.handleNextMonth}
-            displayDays={state.getDisplayDays()}
+            displayDays={state.displayDays}
             orgSettings={state.orgSettings}
             loading={state.loading}
             holidays={state.holidays}

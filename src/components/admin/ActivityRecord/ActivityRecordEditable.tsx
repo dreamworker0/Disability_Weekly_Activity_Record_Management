@@ -5,6 +5,7 @@ import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import type { Program } from '../../../types/program';
 import type { User as AppUser } from '../../../types/user';
+import { mergeTimeIntervals, formatTimeIntervals } from '../../../lib/timeIntervalMerge';
 
 interface ActivityRecordEditableProps {
   dynamicSlots: string[];
@@ -374,22 +375,9 @@ export function ActivityRecordEditable({
               }
             });
             
-            times.sort((a, b) => a.start.localeCompare(b.start));
-            const mergedTimes: {start: string, end: string}[] = [];
-            times.forEach(t => {
-              if (mergedTimes.length === 0) {
-                mergedTimes.push(t);
-              } else {
-                const last = mergedTimes[mergedTimes.length - 1];
-                if (t.start <= last.end) {
-                  if (t.end > last.end) last.end = t.end;
-                } else {
-                  mergedTimes.push(t);
-                }
-              }
-            });
+            const mergedTimes = mergeTimeIntervals(times);
 
-            const hiddenSlotTimesStr = mergedTimes.map(t => `${t.start}~${t.end}`).join(', ');
+            const hiddenSlotTimesStr = formatTimeIntervals(mergedTimes);
             const placeholderText = "종합 특이사항 또는 결석 사유를 입력하세요.";
             
             const savedNote = dailyNoteRecord?.activityNote ?? dailyNotePlan?.note ?? '';

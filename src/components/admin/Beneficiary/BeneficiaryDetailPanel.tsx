@@ -1,9 +1,12 @@
 import { Edit2 } from 'lucide-react';
 import type { Dispatch, SetStateAction, FormEvent } from 'react';
 import { getBeneficiaryEmoji, FEMALE_EMOJIS, MALE_EMOJIS } from '../../../lib/emojiUtils';
+import { getBeneficiaryHoursForMonth } from '../../../lib/beneficiaryUtils';
+import { useBeneficiaryMonthlyActivities } from '../../../hooks/useBeneficiaryMonthlyActivities';
 import type { Beneficiary, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../../../types/beneficiary';
 
 interface Props {
+  orgId: string;
   selectedBeneficiaryId: string;
   beneficiaries: Beneficiary[];
   setSelectedBeneficiaryId: (id: string | null) => void;
@@ -24,6 +27,7 @@ interface Props {
 
 /** 선택된 당사자의 상세 패널(기본정보/추가정보/이력 타임라인). BeneficiaryManager에서 추출. */
 export default function BeneficiaryDetailPanel({
+  orgId,
   selectedBeneficiaryId,
   beneficiaries,
   setSelectedBeneficiaryId,
@@ -41,8 +45,19 @@ export default function BeneficiaryDetailPanel({
   handleSaveAdditional,
   cityHoursDefault,
 }: Props) {
+  const { monthlyActivities } = useBeneficiaryMonthlyActivities(orgId, selectedBeneficiaryId);
   const selectedB = beneficiaries.find(b => b.id === selectedBeneficiaryId);
   if (!selectedB) return null;
+
+  // 시비 적용 타임라인: 월별 활동 기록이 있는 달 전체를 시간순으로, 적용/미적용 여부와 함께 표시
+  const cityTimeline = monthlyActivities
+    .filter(m => m.yearMonth)
+    .map(m => ({
+      ym: m.yearMonth,
+      enabled: m.cityHoursEnabled,
+      cityHours: getBeneficiaryHoursForMonth(selectedB, m.yearMonth).cityHours,
+    }))
+    .sort((a, b) => b.ym.localeCompare(a.ym));
 
   const usedEmojisBasic = new Set(
     beneficiaries
@@ -280,6 +295,10 @@ export default function BeneficiaryDetailPanel({
                         const currentHistoryCityHours = sortedHistory[0]?.cityHours;
                         // 이력 기반 값 우선, 없으면 문서 필드 폴백
                         const effectiveCityHours = currentHistoryCityHours ?? selectedB.cityHours;
+                        const hasCityHours = effectiveCityHours != null && effectiveCityHours > 0;
+                        // 시비 "값"과 별개로, 이번 달 실제 시비 적용 여부(월별 토글)를 확인
+                        const currentMonthEnabled =
+                          monthlyActivities.find(m => m.yearMonth === currentYM)?.cityHoursEnabled ?? false;
 
                         return (
                         <div className="grid grid-cols-2 gap-4 bg-surface-50/50 dark:bg-surface-900/30 p-3.5 rounded-xl border border-surface-200/60 dark:border-surface-800/50">
@@ -288,12 +307,20 @@ export default function BeneficiaryDetailPanel({
                             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.allottedHours}시간</p>
                           </div>
                           <div>
-                            <p className="font-semibold text-surface-400 text-xs mb-0.5">시비 시간</p>
-                            <p className="text-surface-800 dark:text-surface-100 font-medium">
-                              {effectiveCityHours != null && effectiveCityHours > 0
-                                ? <span className="text-orange-600 dark:text-orange-400 font-semibold">{effectiveCityHours}시간/일</span>
-                                : <span className="text-surface-400">미신청</span>}
-                            </p>
+                            <p className="font-semibold text-surface-400 text-xs mb-0.5">시비 시간 <span className="font-normal text-surface-400">({currentYM} 기준)</span></p>
+                            {!hasCityHours ? (
+                              <p className="text-surface-800 dark:text-surface-100 font-medium"><span className="text-surface-400">미신청</span></p>
+                            ) : currentMonthEnabled ? (
+                              <p className="text-surface-800 dark:text-surface-100 font-medium">
+                                <span className="text-orange-600 dark:text-orange-400 font-semibold">{effectiveCityHours}시간/월</span>
+                                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-450 border border-emerald-200/50 dark:border-emerald-800/30 align-middle">이번 달 적용</span>
+                              </p>
+                            ) : (
+                              <p className="text-surface-800 dark:text-surface-100 font-medium">
+                                <span className="text-surface-400">이번 달 미적용</span>
+                                <span className="ml-1 text-[11px] text-surface-400">(등록값 {effectiveCityHours}시간/월)</span>
+                              </p>
+                            )}
                           </div>
                           <div>
                             <p className="font-semibold text-surface-400 text-xs mb-0.5">상태</p>
@@ -318,6 +345,38 @@ export default function BeneficiaryDetailPanel({
                       <div className="space-y-1.5">
                         <p className="font-semibold text-surface-400 text-xs">특이사항</p>
                         <p className="text-surface-800 dark:text-surface-100 font-medium bg-surface-50/50 dark:bg-surface-900/30 p-3 rounded-xl whitespace-pre-wrap border border-surface-200/60 dark:border-surface-800/50">{selectedB.note}</p>
+                      </div>
+                    )}
+
+                    {/* 섹션: 시비 적용 타임라인 (월별 토글 기준, 적용/미적용 전체) */}
+                    {editingAdditionalId !== selectedB.id && cityTimeline.length > 0 && (
+                      <div className="border-t border-surface-200 dark:border-surface-700 pt-6">
+                        <h5 className="font-bold text-xs text-orange-600 dark:text-orange-400 uppercase tracking-wider mb-4">시비 적용 타임라인</h5>
+                        <div className="flex flex-col gap-2">
+                          {cityTimeline.map(m => (
+                            <div
+                              key={m.ym}
+                              className={`flex items-center justify-between px-3 py-2 rounded-lg border ${
+                                m.enabled
+                                  ? 'bg-orange-50/60 dark:bg-orange-900/15 border-orange-200/50 dark:border-orange-800/40'
+                                  : 'bg-surface-50 dark:bg-surface-800/30 border-surface-200/60 dark:border-surface-700/50'
+                              }`}
+                            >
+                              <span className="text-xs font-semibold text-surface-700 dark:text-surface-200">{m.ym}</span>
+                              {m.enabled ? (
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-orange-600 dark:text-orange-400">
+                                  시비 적용
+                                  {m.cityHours != null && m.cityHours > 0 && (
+                                    <span className="font-semibold">· {m.cityHours}시간/월</span>
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-medium text-surface-400">미적용</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <p className="mt-2 text-[10px] text-surface-400">※ 반별 매칭 화면에서 월별 활동을 저장한 달의 시비 적용/미적용 내역입니다.</p>
                       </div>
                     )}
 

@@ -156,6 +156,7 @@ function BeneficiaryManager() {
             </div>
           ) : selectedBeneficiaryId ? (
             <BeneficiaryDetailPanel
+              orgId={userData?.organizationId || ''}
               selectedBeneficiaryId={selectedBeneficiaryId}
               beneficiaries={beneficiaries}
               setSelectedBeneficiaryId={setSelectedBeneficiaryId}

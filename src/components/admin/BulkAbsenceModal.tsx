@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ActivityRecord } from '../../types/activityRecord';
 import { bulkCreateAbsenceRecords, bulkDeleteAbsenceRecords } from '../../lib/firestore/bulkAbsence';
+import { computeBulkAbsenceTargetInfo } from '../../lib/bulkAbsenceDates';
 import { logger } from '../../lib/logger';
 
 interface BulkAbsenceModalProps {
@@ -67,37 +68,10 @@ export default function BulkAbsenceModal({
   const selectedBeneficiary = beneficiaries.find(b => b.id === selectedBeneficiaryId);
 
   // 확인 단계: 대상 날짜 계산
-  const targetInfo = useMemo(() => {
-    if (!startDate || !endDate || startDate > endDate) return null;
-
-    const allDays = eachDayOfInterval({
-      start: parseISO(startDate),
-      end: parseISO(endDate)
-    });
-
-    const weekdays = allDays.filter(d => !isWeekend(d) && !holidays[format(d, 'yyyy-MM-dd')]);
-    const weekdayStrings = weekdays.map(d => format(d, 'yyyy-MM-dd'));
-
-    // 기존 기록 확인
-    const datesWithExisting = weekdayStrings.filter(dateStr =>
-      records.some(r =>
-        r.beneficiaryId === selectedBeneficiaryId &&
-        r.date === dateStr &&
-        (r.status === 'completed' || r.status === 'pending_review' || r.status === 'absent')
-      )
-    );
-
-    const newDates = weekdayStrings.filter(d => !datesWithExisting.includes(d));
-
-    return {
-      allWeekdays: weekdayStrings,
-      weekdays,
-      datesWithExisting,
-      newDates,
-      totalDays: allDays.length,
-      weekendCount: allDays.length - weekdays.length,
-    };
-  }, [startDate, endDate, holidays, records, selectedBeneficiaryId]);
+  const targetInfo = useMemo(
+    () => computeBulkAbsenceTargetInfo(startDate, endDate, holidays, records, selectedBeneficiaryId),
+    [startDate, endDate, holidays, records, selectedBeneficiaryId]
+  );
 
   const handlePresetClick = (preset: string) => {
     setReason(preset);

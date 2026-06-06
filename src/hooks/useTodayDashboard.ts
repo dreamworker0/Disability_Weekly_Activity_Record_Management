@@ -1,18 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { format } from 'date-fns';
-import { getActivityPlansByMonth } from '../lib/firestore/activityPlans';
-import { getBeneficiaries } from '../lib/firestore/beneficiaries';
-import { getClassMatchings } from '../lib/firestore/classMatchings';
-import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
+import { fetchMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { Beneficiary } from '../types/beneficiary';
 import type { ClassMatching } from '../types/classMatching';
 import type { ActivityRecord } from '../types/activityRecord';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import { getActivityRecordsByBeneficiariesAndDate } from '../lib/firestore/activityRecords';
-import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
-import { fetchPublicHolidays } from '../lib/holidayApi';
 import { getOrganizationMembers } from '../lib/firestore/users';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
@@ -57,16 +52,24 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       const todayStr = targetDateStr;
       const yearMonthStr = targetDateStr.substring(0, 7);
       
-      const targetYear = parseInt(targetDateStr.substring(0, 4), 10);
-      const [allPlans, benList, matchings, holidayMap, templateList, members, monthlyActs] = await Promise.all([
-        getActivityPlansByMonth(userData.organizationId, yearMonthStr),
-        getBeneficiaries(userData.organizationId),
-        getClassMatchings(userData.organizationId, yearMonthStr),
-        fetchPublicHolidays(targetYear),
-        getDailyPlanTemplates(userData.organizationId),
+      // members 는 대시보드 전용 5분 캐시(getCachedMembers)를 유지하기 위해 헬퍼와 분리해 병렬 실행한다.
+      const [data, members] = await Promise.all([
+        fetchMonthlyOrgData(userData.organizationId, yearMonthStr, {
+          plans: true,
+          beneficiaries: true,
+          classMatchings: true,
+          publicHolidays: true,
+          templates: true,
+          monthlyActivities: true,
+        }),
         getCachedMembers(userData.organizationId),
-        getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonthStr)
       ]);
+      const allPlans = data.plans ?? [];
+      const benList = data.beneficiaries ?? [];
+      const matchings = data.classMatchings ?? [];
+      const holidayMap = data.holidays ?? {};
+      const templateList = data.templates ?? [];
+      const monthlyActs = data.monthlyActivities ?? [];
 
       setTemplates(templateList);
       setHolidays(holidayMap);

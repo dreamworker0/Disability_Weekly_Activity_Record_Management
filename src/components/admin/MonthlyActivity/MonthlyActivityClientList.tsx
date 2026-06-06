@@ -65,6 +65,9 @@ export default function MonthlyActivityClientList({
                   <span className="font-bold text-base text-surface-900 dark:text-surface-100 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
                     {c.name}
                   </span>
+                  {!c.isActive && (
+                    <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-200 dark:bg-surface-600 text-surface-600 dark:text-surface-300 align-middle">탈퇴</span>
+                  )}
                 </td>
                 <td className="py-4 px-6">
                   {hasNoData ? (

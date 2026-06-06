@@ -10,6 +10,7 @@ export const ClassMatchingSchema = z.object({
   beneficiaryId: z.string().catch(''),
   staffId: z.string().catch(''),       // 하위 호환용 (첫 번째 담당인력)
   staffIds: z.array(z.string()).optional().catch(undefined),   // 복수 담당인력 목록
+  staffNameOverride: z.string().optional().catch(undefined),   // 미등록(퇴사 등) 담당자 이름 — 등록 직원이 없을 때 출력 담당자명으로 사용
   reasonForReducedHours: z.string().optional().catch(undefined),
   authorName: z.string().optional().catch(undefined),
   createdAt: z.string().optional().catch(undefined),

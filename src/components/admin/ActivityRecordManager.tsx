@@ -1,7 +1,7 @@
  
 import { lazy, Suspense, useState } from 'react';
 import { getSlotsForDate } from '../../types/dailyPlanTemplate';
-import { FileSpreadsheet, RefreshCw, CalendarX2 } from 'lucide-react';
+import { FileSpreadsheet, RefreshCw, CalendarX2, Upload } from 'lucide-react';
 import { useActivityRecordManager } from '../../hooks/useActivityRecordManager';
 import ActivityRecordCalendar from './ActivityRecord/ActivityRecordCalendar';
 import { StaffRecordPopover } from './ActivityRecord/StaffRecordPopover';
@@ -12,10 +12,12 @@ import ErrorBoundary from '../common/ErrorBoundary';
 const ActivityRecordModal = lazy(() => import('./ActivityRecordModal'));
 const ActivityRecordCommonProgramModal = lazy(() => import('./ActivityRecord/ActivityRecordCommonProgramModal'));
 const BulkAbsenceModal = lazy(() => import('./BulkAbsenceModal'));
+const ActivityRecordBulkUploadModal = lazy(() => import('./ActivityRecord/ActivityRecordBulkUploadModal'));
 
 function ActivityRecordManager() {
   const managerState = useActivityRecordManager();
   const [isBulkAbsenceOpen, setIsBulkAbsenceOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
 
   return (
     <div className="space-y-6 animate-fade-in relative">
@@ -43,6 +45,13 @@ function ActivityRecordManager() {
           >
             <RefreshCw className="w-4 h-4" />
             공통 프로그램 변경
+          </button>
+          <button
+            onClick={() => setIsBulkUploadOpen(true)}
+            className="btn btn-primary shadow-sm flex items-center gap-2 whitespace-nowrap"
+          >
+            <Upload className="w-4 h-4" />
+            실제기록 일괄 업로드
           </button>
         </div>
       </div>
@@ -176,6 +185,17 @@ function ActivityRecordManager() {
           userId={managerState.userData?.id || ''}
           holidays={managerState.holidays}
           templateSlots={managerState.dynamicSlots}
+        />
+      </Suspense>
+
+      {/* 실제기록 일괄 업로드 모달 */}
+      <Suspense fallback={null}>
+        <ActivityRecordBulkUploadModal
+          isOpen={isBulkUploadOpen}
+          onClose={() => setIsBulkUploadOpen(false)}
+          onSuccess={managerState.fetchData}
+          organizationId={managerState.userData?.organizationId || ''}
+          userId={managerState.userData?.id || ''}
         />
       </Suspense>
 

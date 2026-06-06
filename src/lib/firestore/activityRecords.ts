@@ -1,7 +1,7 @@
 import {
   collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
   query, where, orderBy, serverTimestamp, getCountFromServer, limit, onSnapshot, startAfter, QueryDocumentSnapshot,
-  writeBatch, runTransaction
+  writeBatch, runTransaction, DocumentReference
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
@@ -363,4 +363,73 @@ export async function batchUpdateProgramByRecordIds(
   }
 
   return recordIds.length;
+}
+
+/**
+ * 과거 실제 활동기록을 엑셀로 일괄 업로드(덮어쓰기)하는 배치 함수.
+ *
+ * 멱등성: 업로드에 포함된 (날짜 + 이용자) 조합의 **기존 기록을 모두 삭제한 뒤** 새로 삽입한다.
+ * 즉 어떤 이용자의 특정 날짜 기록을 다시 올리면 그 날짜의 기존 기록(다른 시간대 포함)은 교체된다.
+ * 1~5월 과거 데이터 이관 용도이며, 재업로드 시 중복이 쌓이지 않도록 하기 위함이다.
+ *
+ * `uploadExcelActivityPlansBatch`(activityPlans.ts)와 동일한 패턴을 따른다.
+ * @returns 삽입된 기록 수
+ */
+export async function uploadActivityRecordsBatch(
+  orgId: string,
+  uid: string,
+  records: ActivityRecordFormData[]
+): Promise<number> {
+  // 1. 삭제 대상 키(날짜 + 이용자) 수집
+  const uniquePairs = new Map<string, { date: string; beneficiaryId: string }>();
+  records.forEach(r => {
+    if (r.date && r.beneficiaryId) {
+      uniquePairs.set(`${r.date}_${r.beneficiaryId}`, { date: r.date, beneficiaryId: r.beneficiaryId });
+    }
+  });
+
+  const docsToDelete: DocumentReference[] = [];
+  for (const pair of uniquePairs.values()) {
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('date', '==', pair.date),
+      where('beneficiaryId', '==', pair.beneficiaryId)
+    );
+    const snap = await getDocs(q);
+    snap.docs.forEach(d => docsToDelete.push(d.ref));
+  }
+
+  // 2. 삭제 + 삽입 작업 목록 구성
+  const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: ActivityRecordFormData }[] = [];
+  docsToDelete.forEach(ref => operations.push({ type: 'delete', ref }));
+  records.forEach(r => {
+    const parsedData = ActivityRecordFormDataSchema.parse(r);
+    operations.push({ type: 'set', ref: doc(collection(db, COL)), data: parsedData });
+  });
+
+  // 3. Firestore 배치 제한(500)을 고려하여 450개씩 처리
+  const CHUNK_SIZE = 450;
+  for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
+    const chunk = operations.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    chunk.forEach(op => {
+      if (op.type === 'delete') {
+        batch.delete(op.ref);
+      } else {
+        batch.set(op.ref, {
+          ...op.data,
+          orgId,
+          // yearMonth: 목록형 뷰(getActivityRecordsPaginated)의 쿼리 키로도 사용된다
+          yearMonth: op.data?.date ? op.data.date.substring(0, 7) : '',
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+    await batch.commit();
+  }
+
+  return records.length;
 }

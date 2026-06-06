@@ -1,23 +1,15 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, parseISO, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
+import { format } from 'date-fns';
 import { useAuth } from './useAuth';
-import { getActivityPlansByMonth } from '../lib/firestore/activityPlans';
-import { getOrganizationMembers } from '../lib/firestore/users';
-import { getOrganization } from '../lib/firestore/organizations';
-import { getCustomHolidays } from '../lib/firestore';
-import { getClassMatchings } from '../lib/firestore/classMatchings';
-import { getVoucherPaymentsByYearMonth } from '../lib/firestore/voucherPayments';
-import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
-import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
-import { fetchPublicHolidays } from '../lib/holidayApi';
+import { fetchMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
 import { useMonthlyActivityRecords } from './firestore/useActivityRecords';
 import { useBeneficiaries } from './firestore/useBeneficiaries';
+import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
+import { useActivityRecordPopovers } from './activityRecord/useActivityRecordPopovers';
 import { confirmActivityRecord, unconfirmActivityRecord, addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../lib/firestore/activityRecords';
 import { addProgramChangeLog } from '../lib/firestore/programChangeLogs';
-import { getSlotsForDate } from '../types/dailyPlanTemplate';
-import { getRecordTimeRange } from '../lib/activityRecordTime';
-import { overlapsWindow, windowRemainders, type RecordPiece } from '../lib/activityRecordSplit';
+import { planCommonProgramInsert } from '../lib/commonProgramInsert';
 import type { ActivityRecordFormData } from '../types/activityRecord';
 import toast from 'react-hot-toast';
 import type { ActivityPlan } from '../types/activityPlan';
@@ -25,8 +17,6 @@ import type { ClassMatching } from '../types/classMatching';
 import type { User as AppUser } from '../types/user';
 import type { VoucherPayment } from '../types/voucherPayment';
 import type { ActivityRecord } from '../types/activityRecord';
-import type { Organization } from '../types/organization';
-import type { StaffPopoverInfo } from '../components/admin/ActivityCalendarCell';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import { logger } from '../lib/logger';
 
@@ -59,15 +49,6 @@ export function useActivityRecordManager() {
   const focusMonth = searchParams.get('month');
   const openModalDate = searchParams.get('openDate');
   
-  const [currentMonth, setCurrentMonth] = useState(() => {
-    if (focusMonth) {
-      const parsedDate = parseISO(focusMonth + '-01');
-      if (!isNaN(parsedDate.getTime())) {
-        return parsedDate;
-      }
-    }
-    return new Date();
-  });
   const [plans, setPlans] = useState<ActivityPlan[]>([]);
   const [classMatchings, setClassMatchings] = useState<ClassMatching[]>([]);
   const [employees, setEmployees] = useState<AppUser[]>([]);
@@ -78,6 +59,12 @@ export function useActivityRecordManager() {
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — orgSettings.excludeWeekends 에 의존
+  const {
+    currentMonth, setCurrentMonth, viewType, setViewType, displayDays, WEEKDAYS,
+    gridColsClass, colsCount, commonProgramDateBounds, handlePrevMonth, handleNextMonth,
+  } = useActivityCalendarView(focusMonth, orgSettings.excludeWeekends);
+
   const yearMonth = format(currentMonth, 'yyyy-MM');
   const { records, setRecords } = useMonthlyActivityRecords(userData?.organizationId || undefined, yearMonth);
   const { beneficiaries: rawBeneficiaries } = useBeneficiaries(userData?.organizationId || undefined);
@@ -87,7 +74,6 @@ export function useActivityRecordManager() {
 
   // pending_review 기록 총 건수 (탭 뱃지용)
   const pendingReviewCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden').length;
-  const [viewType, setViewType] = useState<'month' | 'week' | 'day'>('month');
 
   const toggleFilter = (id: string) => {
     if (id === 'all') {
@@ -106,69 +92,55 @@ export function useActivityRecordManager() {
     }
   };
 
-  // 기록 입력 모달
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState('');
-  const [selectedClient, setSelectedClient] = useState('');
-
   // 공통 프로그램 변경 모달
   const [isCommonProgramModalOpen, setIsCommonProgramModalOpen] = useState(false);
 
-  // 이용자 선택 팝오버
-  const [popoverDate, setPopoverDate] = useState<string | null>(null);
-  const [popoverAnchor, setPopoverAnchor] = useState<{ top: number; left: number } | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const popoverRef = useRef<HTMLDivElement>(null);
-
-  // 직원 기록 팝오버
-  const [staffPopover, setStaffPopover] = useState<StaffPopoverInfo | null>(null);
-  // 달력 콘테이너 ref (팝오버 우측 경계 제한용)
-  const calendarContainerRef = useRef<HTMLDivElement>(null);
+  // 모달·팝오버 UI 상태 (기록 입력 모달, 이용자/직원 팝오버, 달력 ref)
+  const {
+    isModalOpen, setIsModalOpen, selectedDate, setSelectedDate, selectedClient, setSelectedClient,
+    popoverDate, setPopoverDate, popoverAnchor, setPopoverAnchor, searchTerm, setSearchTerm,
+    popoverRef, staffPopover, setStaffPopover, calendarContainerRef,
+    openModal, handleStaffRecordClick, handleCellClick,
+  } = useActivityRecordPopovers({ openModalDate, focusUserId, searchParams, setSearchParams });
 
   const fetchData = async () => {
     if (!userData?.organizationId) return;
     try {
       setLoading(true);
       const yearMonth = format(currentMonth, 'yyyy-MM');
-      const [planData, voucherData, tmplData, monthlyActivitiesData] = await Promise.all([
-        getActivityPlansByMonth(userData.organizationId, yearMonth),
-        getVoucherPaymentsByYearMonth(userData.organizationId, yearMonth),
-        getDailyPlanTemplates(userData.organizationId),
-        getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonth)
-      ]);
-      
-      setVoucherPayments(voucherData);
-      setDailyPlanTemplatesData(tmplData);
-      setMonthlyActivities(monthlyActivitiesData);
 
-      const matchingData = await getClassMatchings(userData.organizationId, yearMonth);
-      setClassMatchings(matchingData);
+      // records 는 별도 실시간 구독(useMonthlyActivityRecords)이 담당하므로 여기서 제외한다.
+      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, {
+        plans: true,
+        vouchers: true,
+        templates: true,
+        monthlyActivities: true,
+        classMatchings: true,
+        organization: true,
+        members: true,
+        customHolidays: true,
+      });
 
-      const orgData = await getOrganization(userData.organizationId) as Organization;
+      setVoucherPayments(data.vouchers ?? []);
+      setDailyPlanTemplatesData(data.templates ?? []);
+      setMonthlyActivities(data.monthlyActivities ?? []);
+      setClassMatchings(data.classMatchings ?? []);
+
+      const orgData = data.organization;
       setOrgSettings({
         excludeWeekends: orgData?.excludeWeekends ?? true,
         excludeHolidays: orgData?.excludeHolidays ?? true,
         dailyPlanTemplate: orgData?.dailyPlanTemplate,
       });
 
-      const empData = await getOrganizationMembers(userData.organizationId);
-      setEmployees((empData as unknown as AppUser[]).filter(e => !e.disabledAt));
+      setEmployees((data.members ?? []).filter(e => !e.disabledAt));
+      setHolidays(data.holidays ?? {});
 
-      const year = currentMonth.getFullYear();
-      const [publicHolidays, customHolidays] = await Promise.all([
-        fetchPublicHolidays(year),
-        getCustomHolidays(userData.organizationId)
-      ]);
-      
-      const holidayMap: Record<string, string> = { ...publicHolidays };
-      customHolidays.forEach((h) => { holidayMap[h.date] = h.name; });
-      setHolidays(holidayMap);
-
+      const planData = [...(data.plans ?? [])];
       planData.sort((a, b) => {
         if (a.startTime !== b.startTime) return (a.startTime || '').localeCompare(b.startTime || '');
         return (a.timeSlot || '').localeCompare(b.timeSlot || '');
       });
-
       setPlans(planData);
     } catch (error) {
       logger.error('Error fetching data:', error);
@@ -183,48 +155,6 @@ export function useActivityRecordManager() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMonth, userData?.organizationId]);
 
-  useEffect(() => {
-    if (focusMonth) {
-      const parsedDate = parseISO(focusMonth + '-01');
-      if (!isNaN(parsedDate.getTime()) && !isSameMonth(parsedDate, currentMonth)) {
-        setCurrentMonth(parsedDate);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusMonth]);
-
-  useEffect(() => {
-    if (openModalDate && focusUserId && !isModalOpen) {
-      setSelectedDate(openModalDate);
-      setSelectedClient(focusUserId);
-      setIsModalOpen(true);
-      
-      searchParams.delete('openDate');
-      setSearchParams(searchParams, { replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openModalDate, focusUserId]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setPopoverDate(null);
-      }
-    };
-    if (popoverDate) document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [popoverDate]);
-
-  const handlePrevMonth = () => {
-    if (viewType === 'month') setCurrentMonth(subMonths(currentMonth, 1));
-    else if (viewType === 'week') setCurrentMonth(subWeeks(currentMonth, 1));
-    else setCurrentMonth(subDays(currentMonth, 1));
-  };
-  const handleNextMonth = () => {
-    if (viewType === 'month') setCurrentMonth(addMonths(currentMonth, 1));
-    else if (viewType === 'week') setCurrentMonth(addWeeks(currentMonth, 1));
-    else setCurrentMonth(addDays(currentMonth, 1));
-  };
 
   /** 월별 그룹(반) 목록 — classMatchings 기준 */
   const commonProgramGroups = useMemo(() => {
@@ -233,88 +163,21 @@ export function useActivityRecordManager() {
     ).sort((a, b) => a.localeCompare(b));
   }, [classMatchings]);
 
-  // 공통 프로그램(일정 삽입) 모달의 날짜 입력 범위 (로드된 월 = records 커버 범위)
-  const commonProgramDateBounds = useMemo(() => ({
-    min: format(startOfMonth(currentMonth), 'yyyy-MM-dd'),
-    max: format(endOfMonth(currentMonth), 'yyyy-MM-dd'),
-  }), [currentMonth]);
-
-  /** 구성원의 그 날 계획틀 슬롯 해석 (시간 폴백용) */
-  const resolveMemberSlots = (beneficiaryId: string, date: string) => {
-    const tmplId = monthlyActivities.find(a => a.beneficiaryId === beneficiaryId)?.dailyPlanTemplateId;
-    const tmpl = tmplId ? dailyPlanTemplatesData.find(t => t.id === tmplId) : undefined;
-    const resolved = tmpl ?? dailyPlanTemplatesData[0];
-    return resolved ? getSlotsForDate(resolved, date) : (orgSettings.dailyPlanTemplate ?? []);
-  };
-
   /**
-   * 한 구성원에 대한 일정 삽입/분할 계획 (firestore 미실행, 순수 계산).
-   *
-   * 그 날의 "실효 일정"을 기록(record) + 계획(plan) 슬롯으로 구성하고, 시간 창과 겹치는 블록을 쪼갠다.
-   * - 단일 삽입 블록 [winStart, winEnd] = 프로그램 P (1건만 생성)
-   * - 겹친 블록의 비겹침 잔여(앞/뒤)는 원 프로그램 유지:
-   *   · 기록 블록 → 잔여로 update(첫 잔여)/create(나머지), 완전 포함이면 delete(삽입이 대체)
-   *   · 계획 블록 → 잔여를 기록으로 생성(materialize)
+   * 한 구성원에 대한 일정 삽입/분할 계획. 순수 계산 로직은 lib/commonProgramInsert 로 분리되어 있고,
+   * 여기서는 그 달의 데이터(records/plans/monthlyActivities/templates)를 묶어 전달만 한다.
    */
-  const planMemberInsert = (beneficiaryId: string, group: string, date: string, winStart: string, winEnd: string, program: string) => {
-    const slots = resolveMemberSlots(beneficiaryId, date);
-    const memberRecords = records.filter(r =>
-      r.date === date && r.beneficiaryId === beneficiaryId && r.status !== 'hidden' && r.timeSlot !== '기타'
+  const planMemberInsert = (beneficiaryId: string, group: string, date: string, winStart: string, winEnd: string, program: string) =>
+    planCommonProgramInsert(
+      { beneficiaryId, group, date, winStart, winEnd, program },
+      {
+        records,
+        plans,
+        monthlyActivities,
+        dailyPlanTemplatesData,
+        fallbackTemplate: orgSettings.dailyPlanTemplate ?? [],
+      },
     );
-    const recordSlotNames = new Set(memberRecords.map(r => r.timeSlot).filter(Boolean));
-
-    type Block =
-      | { kind: 'record'; id: string; timeSlot: string; program: string; start: string; end: string }
-      | { kind: 'plan'; timeSlot: string; program: string; start: string; end: string };
-    const blocks: Block[] = [];
-
-    for (const r of memberRecords) {
-      const { start, end } = getRecordTimeRange(r, slots);
-      if (!start || !end) continue;
-      blocks.push({ kind: 'record', id: r.id, timeSlot: r.timeSlot || '', program: r.programCategory || '', start, end });
-    }
-    // 기록이 없는 계획틀 슬롯 → 계획 블록 (화면에 표시되는 계획 일정)
-    for (const s of slots) {
-      if (!s.name || recordSlotNames.has(s.name)) continue;
-      const indiv = plans.find(p => p.date === date && p.timeSlot === s.name && p.clientId === beneficiaryId);
-      const grp = plans.find(p => p.date === date && p.timeSlot === s.name && p.group === group && !p.clientId);
-      let prog = indiv?.program || indiv?.planTitle || grp?.program || grp?.planTitle || '';
-      if (!prog && s.name.includes('송영')) prog = '송영서비스';
-      else if (!prog && s.name.includes('점심')) prog = '점심식사';
-      const start = indiv?.startTime || grp?.startTime || s.startTime;
-      const end = indiv?.endTime || grp?.endTime || s.endTime;
-      if (!start || !end) continue;
-      blocks.push({ kind: 'plan', timeSlot: s.name, program: prog, start, end });
-    }
-
-    const overlapping = blocks.filter(b => overlapsWindow({ start: b.start, end: b.end }, winStart, winEnd));
-
-    const creates: RecordPiece[] = [];
-    const updates: { id: string; piece: RecordPiece }[] = [];
-    const deletes: string[] = [];
-
-    // 단일 삽입 블록 (항상 1건)
-    creates.push({ timeSlot: program, startTime: winStart, endTime: winEnd, programCategory: program });
-
-    for (const b of overlapping) {
-      const remainders = windowRemainders({ start: b.start, end: b.end }, winStart, winEnd);
-
-      if (b.kind === 'record') {
-        if (remainders.length === 0) {
-          deletes.push(b.id); // 창에 완전 포함 → 삽입이 대체
-        } else {
-          const [first, ...rest] = remainders;
-          updates.push({ id: b.id, piece: { timeSlot: b.timeSlot, startTime: first.startTime, endTime: first.endTime, programCategory: b.program } });
-          rest.forEach(rm => creates.push({ timeSlot: b.timeSlot, startTime: rm.startTime, endTime: rm.endTime, programCategory: b.program }));
-        }
-      } else {
-        // 계획 블록: 잔여를 기록으로 생성 (중간은 삽입 블록이 대체)
-        remainders.forEach(rm => creates.push({ timeSlot: b.timeSlot, startTime: rm.startTime, endTime: rm.endTime, programCategory: b.program }));
-      }
-    }
-
-    return { kind: overlapping.length === 0 ? ('create' as const) : ('split' as const), creates, updates, deletes, overlapCount: overlapping.length };
-  };
 
   /** 일정 삽입 미리보기 — 반 구성원별 적용 결과 요약 */
   const getCommonProgramInsertPreview = (group: string, date: string, winStart: string, winEnd: string, program: string): CommonProgramInsertPreview[] => {
@@ -435,36 +298,12 @@ export function useActivityRecordManager() {
   };
 
   /** 기존 기록에서 프로그램명 고유 목록 추출 (자동완성용) */
-  const programNames = Array.from(
-    new Set(records.filter(r => r.programCategory).map(r => r.programCategory))
+  const programNames = useMemo(
+    () => Array.from(
+      new Set(records.filter(r => r.programCategory).map(r => r.programCategory))
+    ),
+    [records]
   );
-
-  const displayDays = useMemo(() => {
-    let startDay, endDay;
-    if (viewType === 'month') {
-      startDay = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
-      endDay = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 0 });
-    } else if (viewType === 'week') {
-      startDay = startOfWeek(currentMonth, { weekStartsOn: 0 });
-      endDay = endOfWeek(currentMonth, { weekStartsOn: 0 });
-    } else {
-      startDay = currentMonth;
-      endDay = currentMonth;
-    }
-    
-    const days = eachDayOfInterval({ start: startDay, end: endDay });
-    return days.filter(day => {
-      if (orgSettings.excludeWeekends) {
-        const dayOfWeek = day.getDay();
-        return dayOfWeek !== 0 && dayOfWeek !== 6;
-      }
-      return true;
-    });
-  }, [currentMonth, viewType, orgSettings.excludeWeekends]);
-
-  const WEEKDAYS = orgSettings.excludeWeekends ? ['월', '화', '수', '목', '금'] : ['일', '월', '화', '수', '목', '금', '토'];
-  const gridColsClass = orgSettings.excludeWeekends ? 'grid-cols-5' : 'grid-cols-7';
-  const colsCount = orgSettings.excludeWeekends ? 5 : 7;
 
   const plansByDate = useMemo(() => {
     const map: Record<string, ActivityPlan[]> = {};
@@ -504,25 +343,6 @@ export function useActivityRecordManager() {
       : REQUIRED_SLOTS;
   }, [orgSettings.dailyPlanTemplate]);
 
-  const openModal = (dateStr: string, clientId: string) => {
-    setSelectedDate(dateStr);
-    setSelectedClient(clientId);
-    setPopoverDate(null);
-    setIsModalOpen(true);
-  };
-
-  const handleStaffRecordClick = (info: StaffPopoverInfo) => {
-    let maxRight: number | undefined;
-    if (calendarContainerRef.current) {
-      maxRight = calendarContainerRef.current.getBoundingClientRect().right;
-    }
-    setStaffPopover(maxRight !== undefined ? { ...info, maxRight } as StaffPopoverInfo & { maxRight: number } : info);
-    setSelectedDate(info.dateStr);
-    setSelectedClient(info.clientId);
-    setPopoverDate(null);
-    setIsModalOpen(true);
-  };
-
   const handlePopoverToggleConfirm = async (recordId: string, currentStatus: string) => {
     try {
       if (currentStatus === 'completed') {
@@ -538,14 +358,6 @@ export function useActivityRecordManager() {
       logger.error(err);
         toast.error('상태 변경에 실패했습니다.');
     }
-  };
-
-  const handleCellClick = (e: React.MouseEvent<HTMLDivElement>, dateStr: string) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    setPopoverDate(dateStr);
-    setPopoverAnchor({ top: rect.bottom + window.scrollY + 4, left: rect.left + window.scrollX });
-    setSearchTerm('');
   };
 
   return {
@@ -609,6 +421,7 @@ export function useActivityRecordManager() {
     commonProgramGroups,
     getCommonProgramInsertPreview,
     commonProgramDateBounds,
-    programNames
+    programNames,
+    fetchData
   };
 }

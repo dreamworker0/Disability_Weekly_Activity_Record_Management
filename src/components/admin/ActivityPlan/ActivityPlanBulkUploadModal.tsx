@@ -3,7 +3,8 @@ import { useAuth } from '../../../hooks/useAuth';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { X, FileSpreadsheet, Upload, Download, Loader2, AlertTriangle } from 'lucide-react';
 import { uploadExcelActivityPlansBatch } from '../../../lib/firestore/activityPlans';
-import type { ActivityPlanFormData, ActivityPlan, TimeSlot } from '../../../types/activityPlan';
+import type { ActivityPlan } from '../../../types/activityPlan';
+import { parseActivityPlanBulkUploadRows, type ActivityPlanBulkUploadRow } from '../../../lib/activityPlanBulkUpload';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
@@ -146,36 +147,10 @@ export default function ActivityPlanBulkUploadModal({
         return;
       }
 
-      const newPlans: ActivityPlanFormData[] = [];
-      const errors: string[] = [];
-
-      for (let i = 0; i < rawData.length; i++) {
-        const row = rawData[i] as Record<string, string | number>;
-        const rowNum = i + 2; // 엑셀 기준 (헤더가 1행)
-        const dateStr = row['날짜'] ? String(row['날짜']).substring(0, 10) : undefined;
-        const group = row['배정반'] ? String(row['배정반']) : undefined;
-        const templateLabel = row['하루계획틀'] ? String(row['하루계획틀']) : undefined;
-        const timeSlot = row['오전/오후'] ? String(row['오전/오후']) : undefined;
-        const program = row['프로그램'] ? String(row['프로그램']) : undefined;
-        
-        if (!dateStr || !group || !timeSlot || !program) continue;
-
-        // 하루 계획틀 이름 검증
-        if (templateLabel && templateLabel !== '(기본)') {
-          if (!templateLabelToIdMap[templateLabel]) {
-            errors.push(`${rowNum}행: 하루계획틀 "${templateLabel}"을 찾을 수 없습니다.`);
-            continue;
-          }
-        }
-
-        newPlans.push({
-          date: dateStr,
-          group,
-          dailyPlanTemplateLabel: templateLabel || null,
-          timeSlot: timeSlot as TimeSlot,
-          program,
-        });
-      }
+      const { newPlans, errors } = parseActivityPlanBulkUploadRows(
+        rawData as ActivityPlanBulkUploadRow[],
+        templateLabelToIdMap,
+      );
 
       if (errors.length > 0) {
         setUploadErrors(errors);

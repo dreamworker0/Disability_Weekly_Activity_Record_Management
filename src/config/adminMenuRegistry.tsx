@@ -124,3 +124,17 @@ export const ADMIN_MENU_REGISTRY: AdminMenuDef[] = [
 
 export const ADMIN_MENU_BY_KEY: Record<AdminMenuKey, AdminMenuDef> =
     ADMIN_MENU_REGISTRY.reduce((acc, m) => { acc[m.key] = m; return acc; }, {} as Record<AdminMenuKey, AdminMenuDef>);
+
+/** 사이드바 메뉴 그룹 — 업무 흐름 순서대로 묶는다 (현황 → 기초 설정 → 활동 기록 → 정산 → 설정). */
+export interface AdminMenuGroup {
+    label: string;
+    keys: AdminMenuKey[];
+}
+
+export const ADMIN_MENU_GROUPS: AdminMenuGroup[] = [
+    { label: '현황', keys: ['dashboard', 'analytics'] },
+    { label: '기초 설정', keys: ['beneficiaries', 'classMatching', 'dailyPlanTemplates', 'programs', 'employees'] },
+    { label: '활동 기록', keys: ['activityPlans', 'activityRecords', 'monthlyActivityReport'] },
+    { label: '바우처·정산', keys: ['vouchers', 'voucherVerification', 'payment'] },
+    { label: '설정', keys: ['settings'] },
+];

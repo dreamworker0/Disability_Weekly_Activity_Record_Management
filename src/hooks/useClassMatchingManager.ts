@@ -172,7 +172,7 @@ export function useClassMatchingManager() {
         groupHistory
       );
       toast.success('모든 변경사항이 저장되었습니다.');
-      fetchData(); // fetchData 내부에서 savedMatchings도 갱신됨
+      await fetchData(); // fetchData 내부에서 savedMatchings도 갱신됨
     } catch (err) {
       logger.error('Error in handleSaveAll transaction', err);
       toast.error('저장에 실패했습니다.');
@@ -207,6 +207,14 @@ export function useClassMatchingManager() {
     setMatchings(prev => prev.map(m => m.group === group ? { ...m, staffIds: newStaffIds, staffId } : m));
   };
 
+  // 반의 미등록 담당자명(퇴사자 등) 조회/변경 — 등록 직원이 없을 때 출력 담당자명으로 사용
+  const getGroupStaffNameOverride = (group: string): string =>
+    matchings.find(m => m.group === group)?.staffNameOverride || '';
+
+  const setGroupStaffNameOverride = (group: string, name: string) => {
+    setMatchings(prev => prev.map(m => m.group === group ? { ...m, staffNameOverride: name } : m));
+  };
+
   const getBeneficiaryName = (id: string) => beneficiaries.find(b => b.id === id)?.name || id;
 
   const prevMonth = () => { if (selectedMonth === 1) { setSelectedYear(y => y - 1); setSelectedMonth(12); } else setSelectedMonth(m => m - 1); };
@@ -225,6 +233,7 @@ export function useClassMatchingManager() {
       group: m.group,
       staffId: m.staffId,
       staffIds: [...(m.staffIds ?? [])].sort(),
+      staffNameOverride: m.staffNameOverride ?? '',
     });
     const currentKeys = new Set(matchings.map(toKey));
     const savedKeys = new Set(savedMatchings.map(toKey));
@@ -265,6 +274,8 @@ export function useClassMatchingManager() {
     assignToGroup,
     removeFromGroup,
     setGroupStaffs,
+    getGroupStaffNameOverride,
+    setGroupStaffNameOverride,
     getBeneficiaryName,
     prevMonth,
     nextMonth,

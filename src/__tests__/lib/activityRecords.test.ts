@@ -14,6 +14,10 @@ const mockLimit = vi.fn();
 const mockTxGet = vi.fn();
 const mockTxUpdate = vi.fn();
 const mockRunTransaction = vi.fn(async (_db: any, fn: any) => fn({ get: mockTxGet, update: mockTxUpdate }));
+const mockBatchSet = vi.fn();
+const mockBatchDelete = vi.fn();
+const mockBatchCommit = vi.fn().mockResolvedValue(undefined);
+const mockWriteBatch = vi.fn(() => ({ set: mockBatchSet, delete: mockBatchDelete, commit: mockBatchCommit }));
 
 vi.mock('firebase/firestore', () => ({
     collection: (...args: any[]) => mockCollection(...args),
@@ -28,6 +32,7 @@ vi.mock('firebase/firestore', () => ({
     orderBy: (...args: any[]) => mockOrderBy(...args),
     limit: (...args: any[]) => mockLimit(...args),
     runTransaction: (...args: any[]) => mockRunTransaction(...args),
+    writeBatch: (...args: any[]) => mockWriteBatch(...args),
     serverTimestamp: () => 'mocked-server-timestamp',
     Timestamp: {
         now: () => ({ toDate: () => new Date() }),
@@ -60,7 +65,8 @@ import {
     getActivityRecordsByBeneficiariesAndDate,
     confirmActivityRecord,
     getRecentActivityRecords,
-    ActivityRecordConflictError
+    ActivityRecordConflictError,
+    uploadActivityRecordsBatch
 } from '../../lib/firestore/activityRecords';
 import type { ActivityRecordFormData } from '../../types/activityRecord';
 
@@ -197,5 +203,60 @@ describe('activityRecords lib', () => {
         });
     });
 
+    describe('uploadActivityRecordsBatch', () => {
+        const rec = (date: string, beneficiaryId: string): ActivityRecordFormData => ({
+            beneficiaryId,
+            beneficiaryName: `이름-${beneficiaryId}`,
+            date,
+            timeSlot: '오전',
+            programCategory: '미술',
+            supportContent: '지원',
+            paymentApproved: false,
+            paymentModified: false,
+        });
+
+        it('(날짜+이용자) 고유 조합마다 한 번씩 기존 문서를 조회한다', async () => {
+            mockGetDocs.mockResolvedValue({ docs: [] });
+            // (2026-01-02, b1) 2건 + (2026-01-03, b1) 1건 + (2026-01-02, b2) 1건 = 고유 3쌍
+            const records = [
+                rec('2026-01-02', 'b1'),
+                rec('2026-01-02', 'b1'),
+                rec('2026-01-03', 'b1'),
+                rec('2026-01-02', 'b2'),
+            ];
+
+            const count = await uploadActivityRecordsBatch('org1', 'user1', records);
+
+            expect(count).toBe(4);
+            expect(mockGetDocs).toHaveBeenCalledTimes(3);
+        });
+
+        it('각 기록마다 orgId·yearMonth·createdBy를 포함해 batch.set을 호출한다', async () => {
+            mockGetDocs.mockResolvedValue({ docs: [] });
+
+            await uploadActivityRecordsBatch('org1', 'user1', [rec('2026-03-15', 'b1')]);
+
+            expect(mockBatchSet).toHaveBeenCalledTimes(1);
+            expect(mockBatchSet.mock.calls[0][1]).toMatchObject({
+                beneficiaryId: 'b1',
+                date: '2026-03-15',
+                orgId: 'org1',
+                yearMonth: '2026-03',
+                createdBy: 'user1',
+                createdAt: 'mocked-server-timestamp',
+            });
+            expect(mockBatchCommit).toHaveBeenCalled();
+        });
+
+        it('같은 날짜·이용자의 기존 문서를 삭제(덮어쓰기)한다', async () => {
+            mockGetDocs.mockResolvedValue({ docs: [{ ref: 'old-ref-1' }, { ref: 'old-ref-2' }] });
+
+            await uploadActivityRecordsBatch('org1', 'user1', [rec('2026-01-02', 'b1')]);
+
+            expect(mockBatchDelete).toHaveBeenCalledTimes(2);
+            expect(mockBatchDelete).toHaveBeenCalledWith('old-ref-1');
+            expect(mockBatchDelete).toHaveBeenCalledWith('old-ref-2');
+        });
+    });
 
 });

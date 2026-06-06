@@ -23,6 +23,11 @@ export const restoreUser = onCall(
         if (!organizationId) {
             throw new HttpsError("invalid-argument", "기관 ID가 필요합니다.");
         }
+        // 권한 상승 방지: 이 경로로 복원 가능한 역할은 admin/employee 로 제한
+        const ALLOWED_RESTORE_ROLES = ["admin", "employee"] as const;
+        if (role && !ALLOWED_RESTORE_ROLES.includes(role)) {
+            throw new HttpsError("invalid-argument", "복원 가능한 역할은 관리자 또는 직원만 가능합니다.");
+        }
 
         const db = getFirestore();
         const auth = getAuth();

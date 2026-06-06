@@ -4,6 +4,8 @@ import { useMonthlyActivityReport } from '../../hooks/useMonthlyActivityReport';
 
 import MonthlyActivityReportHeader from './MonthlyActivity/MonthlyActivityReportHeader';
 import MonthlyActivityClientList from './MonthlyActivity/MonthlyActivityClientList';
+import MonthlyReportReadinessPanel from './MonthlyActivity/MonthlyReportReadinessPanel';
+import { computeReportReadiness } from '../../hooks/monthlyActivityReport/reportReadiness';
 import ActivityRecordModal from './ActivityRecordModal';
 import ErrorBoundary from '../common/ErrorBoundary';
 
@@ -28,6 +30,7 @@ export default function MonthlyActivityReport() {
     activeClients,
     client,
     assignedStaff,
+    assignedStaffName,
     discrepancies,
     reportData,
     handlePdfDownload,
@@ -52,8 +55,14 @@ export default function MonthlyActivityReport() {
   }, [classMatchings]);
 
   const availableTemplates = React.useMemo(() => {
-    return dailyPlanTemplatesData ? dailyPlanTemplatesData.map((t: any) => ({ id: t.id, name: t.label })) : [];
+    return dailyPlanTemplatesData ? dailyPlanTemplatesData.map(t => ({ id: t.id, name: t.label })) : [];
   }, [dailyPlanTemplatesData]);
+
+  // 출력 점검: 기록지가 비거나 누락되는 구조적 원인(반편성/담당/계획)을 사전 탐지 (순수 함수)
+  const readiness = React.useMemo(
+    () => computeReportReadiness({ beneficiaries, classMatchings, records, employees, plans, activeClients }),
+    [beneficiaries, classMatchings, records, employees, activeClients, plans]
+  );
 
   const displayClients = React.useMemo(() => {
     return activeClients.filter(client => {
@@ -133,6 +142,13 @@ export default function MonthlyActivityReport() {
       {loading ? (
         <div className="print:hidden flex items-center justify-center py-20"><div className="w-8 h-8 spinner" /></div>
       ) : (
+        <>
+        <MonthlyReportReadinessPanel
+          unassignedWithRecords={readiness.unassignedWithRecords}
+          unassignedActive={readiness.unassignedActive}
+          noStaffClients={readiness.noStaffClients}
+          noPlanWithRecords={readiness.noPlanWithRecords}
+        />
         <ErrorBoundary fallback={<div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl p-8 text-center text-red-500 dark:text-red-400 print:hidden">클라이언트 리스트를 불러오는 중 문제가 발생했습니다.</div>}>
           <div className="print:hidden bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl p-8">
             <div className="flex flex-col xl:flex-row gap-6 items-start">
@@ -183,6 +199,7 @@ export default function MonthlyActivityReport() {
             )}
           </div>
         </ErrorBoundary>
+        </>
       )}
 
       {/* Modal Preview */}
@@ -192,6 +209,7 @@ export default function MonthlyActivityReport() {
             <MonthlyActivityPrintView
               client={client}
               assignedStaff={assignedStaff}
+              assignedStaffName={assignedStaffName}
               currentMonth={currentMonth}
               reportData={reportData}
               handlePdfDownload={() => handlePdfDownload(printRef)}

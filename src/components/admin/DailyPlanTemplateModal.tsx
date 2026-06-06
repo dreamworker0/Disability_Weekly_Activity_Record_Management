@@ -7,6 +7,7 @@ import ModalShell from '../common/ModalShell';
 import DailyPlanSlotList from './DailyPlanTemplate/DailyPlanSlotList';
 import CopyFromDayDropdown from './DailyPlanTemplate/CopyFromDayDropdown';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, type Weekday } from '../../types/dailyPlanTemplate';
+import { normalizeDailyPlanSlots } from '../../lib/dailyPlanTemplateNormalize';
 
 export interface DailyPlanTemplateItem {
   id: string;
@@ -185,17 +186,9 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
     w => w !== activeTab && Array.isArray(weekdaySlots[w]) && weekdaySlots[w]!.length > 0
   );
 
-  const normalize = (items: DailyPlanTemplateItem[]): DailyPlanTemplateItem[] =>
-    items.map(t => ({
-      id: t.id,
-      name: t.name.trim() === '' && t.placeholderText ? t.placeholderText : t.name.trim(),
-      startTime: t.startTime,
-      endTime: t.endTime,
-    }));
-
   const handleSave = async () => {
     if (mode === 'common') {
-      const normalizedBase = normalize(baseSlots).filter(t => t.name !== '');
+      const normalizedBase = normalizeDailyPlanSlots(baseSlots).filter(t => t.name !== '');
       if (normalizedBase.length === 0) {
         toast.error('공통 시간표에 최소 1개 이상의 항목명을 입력해주세요.');
         return;
@@ -221,7 +214,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
       for (const w of WEEKDAY_ORDER) {
         const arr = weekdaySlots[w];
         if (!arr) continue;
-        const cleaned = normalize(arr).filter(t => t.name !== '');
+        const cleaned = normalizeDailyPlanSlots(arr).filter(t => t.name !== '');
         if (cleaned.length === 0) continue;
         if (cleaned.some(t => !t.startTime || !t.endTime)) {
           toast.error(`${WEEKDAY_LABELS[w]}요일 시간표의 모든 항목에 시작/종료 시간을 입력해주세요.`);
