@@ -3,12 +3,12 @@
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getStorage } from "firebase-admin/storage";
-import { defineString } from "firebase-functions/params";
+import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { RATE_LIMITS, MAX_BASE64_SIZE } from "../utils/constants";
 
-const geminiApiKey = defineString("GEMINI_API_KEY");
+const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 interface OcrResult {
     orgName: string | null;
@@ -72,6 +72,7 @@ export const ocrDocument = onCall(
         enforceAppCheck: true,
         minInstances: 1,
         concurrency: 5,
+        secrets: [geminiApiKey],
     },
     async (request) => {
         if (!request.auth) {

@@ -43,6 +43,12 @@ export const createOrder = onCall(
             throw new HttpsError("permission-denied", "소속 기관 정보가 없습니다.");
         }
 
+        // 결제(요금 정산)는 기관 관리 책임 — admin/superAdmin 만 주문 생성 가능
+        const role = request.auth.token.role as string | undefined;
+        if (role !== "admin" && role !== "superAdmin") {
+            throw new HttpsError("permission-denied", "결제는 기관 관리자만 진행할 수 있습니다.");
+        }
+
         // 2. 서버에서 이용자 수를 세어 결제 금액 확정
         const db = getFirestore();
         const beneficiaryCountSnap = await db

@@ -70,33 +70,7 @@ export const joinOrganization = onCall(
             const orgId = orgDoc.id;
             const orgData = orgDoc.data();
 
-            // 4. 이미 가입된 사용자인지 확인
-            const existingUser = await db
-                .collection("users")
-                .doc(uid)
-                .get();
-
-            if (
-                existingUser.exists &&
-                existingUser.data()?.organizationId
-            ) {
-                throw new HttpsError(
-                    "already-exists",
-                    "이미 기관에 소속되어 있습니다."
-                );
-            }
-
-            // 5. 기존 멤버 목록에서 이메일 매칭 (이름 가져오기)
-            const membersSnap = await db
-                .collection("users")
-                .where("organizationId", "==", orgId)
-                .get();
-
-            const matchedMember = membersSnap.docs.find(
-                (d) => d.data().email === email
-            );
-
-            // 6. preRegistered 서브컬렉션에서 이메일 매칭
+            // 6. preRegistered 서브컬렉션에서 이메일 매칭 (race 무관 — 트랜잭션 밖에서 조회)
             let preRegName = "";
             let preRegDocId = "";
             const preRegSnap = await db
@@ -112,27 +86,43 @@ export const joinOrganization = onCall(
                 preRegDocId = preRegDoc.id;
             }
 
-            // 7. admin 존재 여부 확인
-            const hasAdmin = membersSnap.docs.some(
-                (d) => d.data().role === "admin"
-            );
-            const role = hasAdmin ? "employee" : "admin";
+            // 4~8. 가입 여부 확인 → admin 선출 → 사용자 문서 생성을 트랜잭션으로 묶는다.
+            // 신규 기관에 두 사용자가 동시에 가입할 때 둘 다 admin 으로 선출되는
+            // race 를 막기 위함 — 멤버 쿼리 결과가 바뀌면 트랜잭션이 재시도된다.
+            const userRef = db.collection("users").doc(uid);
+            const role = await db.runTransaction(async (t) => {
+                const existingUser = await t.get(userRef);
+                if (existingUser.exists && existingUser.data()?.organizationId) {
+                    throw new HttpsError(
+                        "already-exists",
+                        "이미 기관에 소속되어 있습니다."
+                    );
+                }
 
-            // 8. 사용자 문서 생성
-            const finalName =
-                matchedMember?.data().name || preRegName || displayName || "";
+                const membersSnap = await t.get(
+                    db.collection("users").where("organizationId", "==", orgId)
+                );
 
-            await db
-                .collection("users")
-                .doc(uid)
-                .set({
+                const matchedMember = membersSnap.docs.find(
+                    (d) => d.data().email === email
+                );
+                const hasAdmin = membersSnap.docs.some(
+                    (d) => d.data().role === "admin"
+                );
+                const assignedRole = hasAdmin ? "employee" : "admin";
+                const finalName =
+                    matchedMember?.data().name || preRegName || displayName || "";
+
+                t.set(userRef, {
                     email,
                     name: finalName,
-                    role,
+                    role: assignedRole,
                     organizationId: orgId,
                     phone: "",
                     createdAt: new Date(),
                 });
+                return assignedRole;
+            });
 
             // Claims를 즉시 설정 (onDocumentWritten 트리거 대기 없이)
             // → 클라이언트의 getIdToken(true)에서 최신 Claims를 받을 수 있도록

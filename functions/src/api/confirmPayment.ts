@@ -14,12 +14,13 @@
  * - Firebase Auth 인증 필수
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineString } from "firebase-functions/params";
+import { defineSecret } from "firebase-functions/params";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
 import type { OrderDoc } from "../utils/payment";
 
-const TOSS_SECRET_KEY = defineString("TOSS_SECRET_KEY");
+// 결제 비밀키 — Secret Manager 로 관리. 배포 전 `firebase functions:secrets:set TOSS_SECRET_KEY` 필요.
+const TOSS_SECRET_KEY = defineSecret("TOSS_SECRET_KEY");
 
 interface ConfirmPaymentRequest {
     paymentKey: string;
@@ -45,6 +46,7 @@ export const confirmPayment = onCall(
         memory: "256MiB",
         enforceAppCheck: false,
         cors: true,
+        secrets: [TOSS_SECRET_KEY],
     },
     async (request) => {
         // 1. 인증 검증

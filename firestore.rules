@@ -93,10 +93,19 @@ service cloud.firestore {
       allow create: if isSignedIn()
                     && request.resource.data.keys().hasAll(['name', 'applicantUid'])
                     && request.resource.data.applicantUid == request.auth.uid;
-      allow update: if isOrgAdmin(orgId) || isSuperAdmin()
-                    || (isSignedIn() 
-                        && resource.data.status == 'pending' 
-                        && resource.data.applicantUid == request.auth.uid 
+      // 기관 admin은 운영 필드만 수정 가능. 승인 상태(status)·생명주기 타임스탬프·
+      // OCR 검증 결과(aiVerified 등)·신청자 식별값은 플랫폼/Cloud Functions 전용이므로
+      // 테넌트 admin 이 위변조(자가 승인, 삭제 해제, 검증 위조)하지 못하도록 차단한다.
+      allow update: if (isOrgAdmin(orgId)
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                              'status', 'applicantUid', 'aiVerified', 'aiVerifyDetail',
+                              'approvedAt', 'rejectedAt', 'deletedAt', 'createdAt',
+                              'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays'
+                           ]))
+                    || isSuperAdmin()
+                    || (isSignedIn()
+                        && resource.data.status == 'pending'
+                        && resource.data.applicantUid == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt', 'description', 'tel', 'businessNumber', 'applicantEmail'])
                        );
       allow delete: if isSuperAdmin();
@@ -275,7 +284,14 @@ service cloud.firestore {
     // === 피드백 ===
     match /feedbacks/{feedbackId} {
       allow read: if isSuperAdmin();
-      allow create: if isSignedIn();
+      // 작성자(authorUid)를 본인 uid로 고정하고 허용 필드만 받아
+      // 타인 사칭/임의 필드 주입을 차단한다. (읽기는 superAdmin 전용)
+      allow create: if isSignedIn()
+                    && request.resource.data.authorUid == request.auth.uid
+                    && request.resource.data.keys().hasOnly([
+                         'message', 'imageUrls', 'userEmail', 'userName',
+                         'organizationId', 'authorUid', 'type', 'status', 'createdAt'
+                       ]);
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
     }

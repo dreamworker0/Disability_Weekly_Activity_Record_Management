@@ -79,8 +79,9 @@ export default function ActivityPlanTab() {
       // 일단 전체 활성 사용자 보여주되, 배정된 사람을 상단에 올리는 방식도 가능. 여기서는 활성 사용자만 필터링.
       setBeneficiaries(data.filter(b => b.isActive));
     } catch (error) {
-      logger.error('Error fetching beneficiaries:', error);
-        toast.error('Error fetching beneficiaries:');}
+      logger.error('이용자 목록 로드 실패:', error);
+      toast.error('이용자 목록을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
+    }
   };
 
   useEffect(() => {

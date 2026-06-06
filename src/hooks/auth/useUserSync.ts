@@ -4,6 +4,7 @@ import { db } from '../../lib/firebase';
 import { refreshTokenSilently, refreshToken } from '../../lib/tokenRefresh';
 import { logout } from '../../lib/auth';
 import { setSentryUser } from '../../lib/sentry';
+import { userSchema } from '../../schemas/user';
 import type { User as UserDoc } from '../../types/user';
 import { User as FirebaseUser } from 'firebase/auth';
 import { logger } from '../../lib/logger';
@@ -72,7 +73,13 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                 doc(db, 'users', firebaseUser.uid),
                 (docSnap) => {
                     if (docSnap.exists()) {
-                        const data = { id: docSnap.id, ...docSnap.data() } as UserDoc;
+                        // 인증 핵심 문서 — safeParse 로 안전 바인딩(role/status 등 폴백).
+                        // 단, createdAt 의 Timestamp 는 아래 신규가입 판정에 쓰이므로 원본을 따로 보존한다.
+                        const raw = docSnap.data();
+                        const parsed = userSchema.safeParse({ id: docSnap.id, ...raw });
+                        const data: UserDoc = (parsed.success
+                            ? { ...parsed.data, createdAt: raw.createdAt }
+                            : { id: docSnap.id, ...raw }) as UserDoc;
                         setUserData(data);
                         
                         // Sentry 사용자 컨텍스트 설정 (에러 추적 시 역할/기관 파악)

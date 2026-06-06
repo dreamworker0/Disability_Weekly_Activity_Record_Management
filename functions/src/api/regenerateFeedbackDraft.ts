@@ -1,10 +1,10 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
-import { defineString } from "firebase-functions/params";
+import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
 import { buildFaqPromptText } from "../utils/faqData";
 
-const geminiApiKey = defineString("GEMINI_API_KEY");
+const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
 
 /** 최근 답변 완료된 피드백을 조회하여 few-shot example 텍스트 생성 */
@@ -53,7 +53,7 @@ function parseAiResponse(text: string): {
 }
 
 export const regenerateFeedbackDraft = onCall(
-    { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true },
+    { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true, secrets: [geminiApiKey] },
     async (request) => {
         // 인증 확인
         if (!request.auth) {

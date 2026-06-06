@@ -1,17 +1,6 @@
 /// <reference lib="webworker" />
 declare let self: ServiceWorkerGlobalScope;
 
-interface SyncEvent extends ExtendableEvent {
-    readonly lastChance: boolean;
-    readonly tag: string;
-}
-
-declare global {
-    interface ServiceWorkerGlobalScopeEventMap {
-        sync: SyncEvent;
-    }
-}
-
 import { precacheAndRoute, cleanupOutdatedCaches, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies';
@@ -86,36 +75,23 @@ registerRoute(
     })
 );
 
-// 4. Background Sync 이벤트 리스너 등록
-self.addEventListener('sync', (event: ExtendableEvent & { tag: string }) => {
-    if (event.tag === 'sync-offline-actions') {
-        console.log('[SW] Background Sync 이벤트 수신: sync-offline-actions');
-        event.waitUntil(processBackgroundSync());
-    }
-});
+// 무거운 on-demand 청크(PDF/엑셀/차트/엑셀파서/이미지압축)는 precache 대신 런타임 캐싱한다.
+// (vite.config.js의 globIgnores로 precache에서 제외됨) 첫 사용 시 네트워크에서 받아 캐시하고
+// 이후 오프라인에서도 재사용 — 초기 SW 설치 다운로드 용량(모바일/종량제)을 크게 줄인다.
+registerRoute(
+    ({ url, request }) =>
+        request.destination === 'script' &&
+        url.origin === self.location.origin &&
+        /\/assets\/(pdf|excel|recharts|xlsx|image)-[^/]+\.js$/.test(url.pathname),
+    new StaleWhileRevalidate({
+        cacheName: 'heavy-chunks',
+        plugins: [
+            new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true }),
+        ],
+    })
+);
 
-// 백그라운드 동기화 처리 로직
-async function processBackgroundSync() {
-    // 1. 현재 열려있는 창(클라이언트 앱)이 있는지 확인합니다.
-    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    
-    if (clients && clients.length > 0) {
-        // 창이 활성화되어 있으면 무거운 처리를 메인 스레드로 넘깁니다. (UI 반영 및 배터리 세이브)
-        console.log('[SW] 활성 클라이언트 감지, FLUSH_OFFLINE_QUEUE 메시지 전송');
-        clients[0].postMessage({ type: 'FLUSH_OFFLINE_QUEUE' });
-        return;
-    }
-
-    // 2. 창이 모두 닫힌 상태라면 다음 클라이언트 활성화 시 처리하도록 재시도를 예약합니다.
-    // offlineSyncProcessor를 import하면 Firebase Auth SDK가 함께 로드되어
-    // window.localStorage를 비동기 polling으로 참조하게 되고, 이는 Service Worker 환경에서
-    // catch할 수 없는 unhandled rejection을 발생시킵니다.
-    // 따라서 SW에서는 직접 큐 처리를 시도하지 않고, 에러를 던져 브라우저가 다음에 재시도하도록 합니다.
-    console.log('[SW] 활성 클라이언트 없음 — 다음 클라이언트 활성화 시 큐 처리 예정 (Background Sync 재시도 예약)');
-    throw new Error('NO_ACTIVE_CLIENT');
-}
-
-// 5. 업데이트 시 새 워커 활성화 메세지 처리
+// 4. 업데이트 시 새 워커 활성화 메세지 처리
 self.addEventListener('message', (event) => {
     if (event.data && event.data.type === 'SKIP_WAITING') {
         self.skipWaiting();

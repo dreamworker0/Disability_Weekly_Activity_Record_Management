@@ -6,12 +6,12 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
-import { defineString } from "firebase-functions/params";
+import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
 import { buildFaqPromptText } from "../utils/faqData";
 import { sendDiscordAlert } from "../utils/discord";
 
-const geminiApiKey = defineString("GEMINI_API_KEY");
+const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
 
 /** 최근 답변 완료된 피드백을 조회하여 few-shot example 텍스트 생성 */
@@ -65,6 +65,7 @@ export const generateFeedbackDraft = onDocumentCreated(
         region: "asia-northeast3",
         timeoutSeconds: 90,
         memory: "512MiB",
+        secrets: [geminiApiKey],
     },
     async (event) => {
         const snap = event.data;

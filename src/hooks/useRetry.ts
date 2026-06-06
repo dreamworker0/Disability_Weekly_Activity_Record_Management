@@ -79,7 +79,8 @@ export default function useRetry({ maxRetries = 2, retryLabel = '재시도' } = 
                 console.warn(`[useRetry:${key}] ${err.message}`);
             } else {
                 logger.error(`[useRetry:${key}]`, err);
-        toast.error(`[useRetry:${key}]`);captureError(err, { key, retryCount: retryCountRef.current.get(key) || 0, context: 'useRetry' });
+                toast.error('요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.');
+                captureError(err, { key, retryCount: retryCountRef.current.get(key) || 0, context: 'useRetry' });
             }
 
             const handled = opts.onError ? opts.onError(err) : false;

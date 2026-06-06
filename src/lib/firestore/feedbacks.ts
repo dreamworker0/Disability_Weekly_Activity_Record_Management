@@ -12,13 +12,22 @@ import { FeedbackSchema, type Feedback, type CreateFeedbackData } from '../../ty
 import { fromFirestore } from '../../schemas/common';
 
 // 피드백 생성
+// 보안 규칙(feedbacks create)이 authorUid==본인 + 허용 키만 통과시키므로,
+// 임의 스프레드 대신 허용 필드만 명시적으로 구성해 규칙 거부/사칭을 원천 차단한다.
 export const createFeedback = async (data: CreateFeedbackData) => {
     try {
-        return await addDoc(collection(db, 'feedbacks'), {
-            ...data,
+        const payload: Record<string, unknown> = {
+            message: data.message,
+            imageUrls: data.imageUrls ?? [],
+            userEmail: data.userEmail,
+            userName: data.userName,
+            organizationId: data.organizationId,
+            authorUid: data.authorUid,
             status: 'unread',
             createdAt: serverTimestamp(),
-        });
+        };
+        if (data.type !== undefined) payload.type = data.type;
+        return await addDoc(collection(db, 'feedbacks'), payload);
     } catch (error) {
         captureError(error as Error, { context: 'createFeedback', data });
         throw error;

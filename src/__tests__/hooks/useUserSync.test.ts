@@ -18,6 +18,9 @@ const mockUnsubscribeUser = vi.fn();
 const mockUnsubscribeOrg = vi.fn();
 
 vi.mock('firebase/firestore', () => ({
+    // userSchema → common.ts(timestampSchema) 가 z.instanceof(Timestamp) 를 참조하므로 mock 에 포함
+    Timestamp: class Timestamp { toDate() { return new Date(); } },
+    clearIndexedDbPersistence: vi.fn().mockResolvedValue(undefined),
     doc: vi.fn((_db, collection, _id) => ({ _collection: collection })),
     onSnapshot: vi.fn((docRef, callback, errCallback) => {
         onSnapshotCallCount++;

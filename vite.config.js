@@ -32,7 +32,16 @@ export default defineConfig(({ mode }) => ({
       filename: 'sw.ts',
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webp}'],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // 특정 라우트/액션에서만 쓰는 무거운 청크는 precache에서 제외하고 sw.ts에서 런타임 캐싱한다.
+        // (초기 SW 설치 시 ~2MB 가량의 불필요한 선다운로드 제거 — 모바일/종량제 최적화)
+        globIgnores: [
+          '**/pdf-*.js',
+          '**/excel-*.js',
+          '**/recharts-*.js',
+          '**/xlsx-*.js',
+          '**/image-*.js',
+        ],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),
   ],

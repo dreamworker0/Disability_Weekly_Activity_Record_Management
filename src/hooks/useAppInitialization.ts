@@ -5,7 +5,6 @@ import { useAuth } from './useAuth';
 import { useOrientationLock } from './useOrientationLock';
 import { updateUser } from '../lib/firestore/users';
 import { logger } from '../lib/logger';
-import { mountOfflineQueueProcessor } from '../lib/offlineSyncProcessor';
 import { toast } from 'react-hot-toast';
 
 export function useAppInitialization() {
@@ -54,11 +53,7 @@ export function useAppInitialization() {
     root.classList.add(`font-${fontSize}`);
   }, [fontSize]);
 
-  // 앱 전역 단위에서 마운트하여 네트워크가 연결될 때마다 오프라인 큐 처리
-  useEffect(() => {
-    const cleanup = mountOfflineQueueProcessor();
-    return cleanup;
-  }, []);
+  // (오프라인 쓰기는 Firestore 네이티브 영속성으로 처리 — 명시적 큐 인프라는 제거됨)
 
   // Firestore DB <-> 로컬 테마 상태 양방향 동기화
   const isThemeFirstSynced = useRef(false);
@@ -83,7 +78,7 @@ export function useAppInitialization() {
       if (userData.theme !== theme) {
         updateUser(user.uid, { theme }).catch(err => {
           logger.error('테마 설정 DB 동기화 실패:', err);
-          toast.error('테마 설정 DB 동기화 실패:');
+          toast.error('테마 설정을 저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
         });
         // 테마가 없던 사용자가 처음 설정한 경우에도 이후엔 동기화된 것으로 간주
         if (!isThemeFirstSynced.current) isThemeFirstSynced.current = true;

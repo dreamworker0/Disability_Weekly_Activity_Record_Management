@@ -5,12 +5,12 @@
  * Gemini flash-lite로 사용자 질문에 답변한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineString } from "firebase-functions/params";
+import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
 import { buildFaqPromptText } from "../utils/faqData";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 
-const geminiApiKey = defineString("GEMINI_API_KEY");
+const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 /**
  * 사용 설명서 요약 텍스트 (manualSections.ts의 핵심 내용을 축약)
@@ -43,6 +43,7 @@ export const askAI = onCall(
         memory: "256MiB",
         enforceAppCheck: true,
         cors: true,
+        secrets: [geminiApiKey],
     },
     async (request) => {
         // 인증 확인
