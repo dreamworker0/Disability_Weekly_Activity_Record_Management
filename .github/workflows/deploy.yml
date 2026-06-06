@@ -66,9 +66,12 @@ jobs:
           echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' | grep -o '"client_email": "[^"]*"'
 
       - name: Deploy Functions & Rules
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > $GOOGLE_APPLICATION_CREDENTIALS
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
           npx firebase-tools deploy --only functions,firestore:rules --force --project disability-record-app
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
