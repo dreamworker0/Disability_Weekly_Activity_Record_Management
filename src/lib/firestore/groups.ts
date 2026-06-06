@@ -5,19 +5,12 @@ import {
 import { db } from '../firebase';
 import type { Group, GroupFormData } from '../../types/group';
 import { GroupSchema } from '../../types/group';
-import { logger } from '../logger';
+import { createDocParser } from './parseDoc';
 
 const COL = 'groups';
 
 // Timestamp→ISO 변환 및 필드별 폴백은 GroupSchema 가 담당한다.
-function fromDoc(id: string, data: Record<string, unknown>): Group {
-  const parsed = GroupSchema.safeParse({ ...data, id });
-  if (!parsed.success) {
-    logger.error(`[Zod Validation Error] Group ID: ${id}`, parsed.error.format());
-    return GroupSchema.parse({ id });
-  }
-  return parsed.data;
-}
+const fromDoc = createDocParser(GroupSchema, 'Group');
 
 /** 월별 반 목록 조회 */
 export async function getGroupsByMonth(orgId: string, yearMonth: string): Promise<Group[]> {

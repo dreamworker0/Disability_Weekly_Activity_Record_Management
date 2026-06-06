@@ -8,7 +8,7 @@ import { collection, doc, getDocs, addDoc, deleteDoc, serverTimestamp } from 'fi
 import { z } from 'zod';
 import { db } from '../firebase';
 import { dateStringOrTimestamp } from '../../schemas/common';
-import { logger } from '../logger';
+import { createDocParser } from './parseDoc';
 
 const SUB_COL = 'preRegistered';
 
@@ -22,14 +22,7 @@ export const PreRegisteredSchema = z.object({
 
 export type PreRegistered = z.infer<typeof PreRegisteredSchema>;
 
-function fromDoc(id: string, data: Record<string, unknown>): PreRegistered {
-  const parsed = PreRegisteredSchema.safeParse({ ...data, id });
-  if (!parsed.success) {
-    logger.error(`[Zod Validation Error] PreRegistered ID: ${id}`, parsed.error.format());
-    return PreRegisteredSchema.parse({ id });
-  }
-  return parsed.data;
-}
+const fromDoc = createDocParser(PreRegisteredSchema, 'PreRegistered');
 
 /** 기관의 사전 등록 직원 전체 조회 (이름 오름차순) */
 export async function getPreRegistered(orgId: string): Promise<PreRegistered[]> {

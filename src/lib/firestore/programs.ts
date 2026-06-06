@@ -6,19 +6,12 @@ import { db } from '../firebase';
 import type { Program, ProgramFormData } from '../../types/program';
 import { ProgramSchema, ProgramFormDataSchema } from '../../types/program';
 import { logger } from '../logger';
+import { createDocParser } from './parseDoc';
 
 const COL = 'programs';
 
 // Timestamp→ISO 변환 및 필드별 폴백은 ProgramSchema 가 담당한다.
-function fromDoc(id: string, data: Record<string, unknown>): Program {
-  const parsed = ProgramSchema.safeParse({ ...data, id });
-  if (!parsed.success) {
-    // 필드별 .catch 폴백이 모두 존재하므로, 여기 도달은 data 자체가 객체가 아닌 경우뿐.
-    logger.error(`[Zod Validation Error] Program ID: ${id}`, parsed.error.format());
-    return ProgramSchema.parse({ id });
-  }
-  return parsed.data;
-}
+const fromDoc = createDocParser(ProgramSchema, 'Program');
 
 export async function getPrograms(orgId: string): Promise<Program[]> {
   const q = query(

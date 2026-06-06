@@ -214,7 +214,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
         } catch (err) {
           if (err instanceof ActivityRecordConflictError) {
             // 무음 덮어쓰기 금지 — 최신본으로 갱신하고 사용자에게 알림
-            const fresh = await getActivityRecordById(record.id).catch(() => null);
+            const fresh = organizationId ? await getActivityRecordById(organizationId, record.id).catch(() => null) : null;
             if (fresh) setRecords(prev => prev.map(r => r.id === record.id ? fresh : r));
             toast.error('다른 사용자가 이 기록을 먼저 수정했어요. 최신 내용으로 새로고침했습니다. 확인 후 다시 저장해 주세요.', { id: 'conflict', duration: 6000 });
             return;

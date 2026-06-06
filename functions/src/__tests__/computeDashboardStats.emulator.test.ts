@@ -23,7 +23,10 @@ describe("Integration Test: computeDashboardStats", () => {
         // 1. 테스트용 Mock 데이터 세팅
         const orgId = "test-org-123";
         const now = new Date();
-        
+        // 활동기록은 최근 30일 윈도우(`where("date", ">=", ...)`)로 조회되므로
+        // 집계에 포함되려면 date 필드(로컬 YYYY-MM-DD)가 필요하다.
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
         // 기관 세팅 (approved 상태)
         await db.collection("organizations").doc(orgId).set({
             name: "테스트 복지센터",
@@ -50,6 +53,7 @@ describe("Integration Test: computeDashboardStats", () => {
         await db.collection("activityRecords").doc("log-1").set({
             organizationId: orgId,
             driverUid: "user-1",
+            date: todayStr,
             createdAt: now,
             startKm: 100,
             endKm: 115,  // distance 15

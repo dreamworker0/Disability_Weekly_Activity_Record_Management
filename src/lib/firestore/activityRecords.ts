@@ -6,19 +6,13 @@ import {
 import { db } from '../firebase';
 import type { ActivityRecord, ActivityRecordFormData } from '../../types/activityRecord';
 import { ActivityRecordSchema } from '../../types/activityRecord';
+import { createDocParser } from './parseDoc';
+import { logger } from '../logger';
 
 const COL = 'activityRecords';
 
 // Timestamp→ISO 변환 및 필드별 폴백은 ActivityRecordSchema 가 담당한다.
-function fromDoc(id: string, data: Record<string, unknown>): ActivityRecord {
-  const parsed = ActivityRecordSchema.safeParse({ ...data, id });
-  if (!parsed.success) {
-    // 필드별 .catch 폴백이 모두 존재하므로, 여기 도달은 data 자체가 객체가 아닌 경우뿐.
-    logger.error(`[Zod Validation Error] ActivityRecord ID: ${id}`, parsed.error.format());
-    return ActivityRecordSchema.parse({ id });
-  }
-  return parsed.data;
-}
+const fromDoc = createDocParser(ActivityRecordSchema, 'ActivityRecord');
 
 /** 월별 이용자 활동기록 조회 (기관 전체) */
 export async function getActivityRecordsByMonth(orgId: string, yearMonth: string): Promise<ActivityRecord[]> {
@@ -95,7 +89,6 @@ export async function getActivityRecordsByBeneficiary(
 }
 
 import { ActivityRecordFormDataSchema } from '../../types/activityRecord';
-import { logger } from '../logger';
 
 export async function addActivityRecord(
   orgId: string, uid: string, data: ActivityRecordFormData
@@ -173,10 +166,17 @@ export async function updateActivityRecord(
 }
 
 /** 단건 활동기록 조회 (충돌 발생 시 최신본 재로드 등에 사용) */
-export async function getActivityRecordById(id: string): Promise<ActivityRecord | null> {
+export async function getActivityRecordById(orgId: string, id: string): Promise<ActivityRecord | null> {
   const snap = await getDoc(doc(db, COL, id));
   if (!snap.exists()) return null;
-  return fromDoc(snap.id, snap.data());
+  const record = fromDoc(snap.id, snap.data());
+  // 방어적 조직 격리: firestore.rules 가 1차로 교차조직 읽기를 차단하지만,
+  // 규칙이 변경/회귀하더라도 코드 레벨에서 다른 기관 문서가 새어 나가지 않도록 재확인한다.
+  if (record.orgId !== orgId) {
+    logger.warn(`[org-isolation] getActivityRecordById: orgId 불일치 (요청=${orgId}, 문서=${record.orgId}, id=${id})`);
+    return null;
+  }
+  return record;
 }
 
 export async function deleteActivityRecord(id: string): Promise<void> {

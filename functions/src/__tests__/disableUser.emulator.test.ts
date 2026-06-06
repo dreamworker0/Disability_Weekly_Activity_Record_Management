@@ -1,6 +1,6 @@
 import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers } from "./emulator.setup";
-import * as fft from "firebase-functions-test";
-import { disableUser } from "../api/disableUser"; 
+import fft from "firebase-functions-test";
+import { disableUser } from "../api/disableUser";
 
 // Firebase Functions Test SDK 초기화
 const testEnv = fft({ projectId: "demo-vehicle-log" });
@@ -41,11 +41,11 @@ describe("Integration Test: disableUser API", () => {
             status: "active" 
         });
 
-        // 2. 래핑된 disableUser 호출 (request.auth 객체를 모의로 주입)
-        const result = await wrappedDisableUser(
-            { uid: targetUid }, 
-            { auth: { uid: adminUid, token: {} as any } }
-        );
+        // 2. 래핑된 disableUser 호출 (v2 onCall: 단일 CallableRequest 객체로 data/auth 주입)
+        const result = await wrappedDisableUser({
+            data: { uid: targetUid },
+            auth: { uid: adminUid, token: {} as any },
+        });
 
         // 3. 실행 결과 검증
         expect(result.success).toBe(true);
@@ -75,10 +75,10 @@ describe("Integration Test: disableUser API", () => {
 
         // 에러를 내뱉어야(reject) 통과
         await expect(
-            wrappedDisableUser(
-                { uid: targetUid }, 
-                { auth: { uid: employeeUid, token: {} as any } }
-            )
+            wrappedDisableUser({
+                data: { uid: targetUid },
+                auth: { uid: employeeUid, token: {} as any },
+            })
         ).rejects.toThrow("관리자만 직원을 비활성화할 수 있습니다.");
     });
     
@@ -97,10 +97,10 @@ describe("Integration Test: disableUser API", () => {
         });
 
         await expect(
-            wrappedDisableUser(
-                { uid: targetUid }, 
-                { auth: { uid: adminUid, token: {} as any } }
-            )
+            wrappedDisableUser({
+                data: { uid: targetUid },
+                auth: { uid: adminUid, token: {} as any },
+            })
         ).rejects.toThrow("다른 기관의 직원을 비활성화할 수 없습니다.");
     });
 });

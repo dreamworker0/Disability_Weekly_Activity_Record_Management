@@ -14,18 +14,12 @@ import type {
 } from '../../types/beneficiaryMonthlyActivity';
 import { BeneficiaryMonthlyActivitySchema } from '../../types/beneficiaryMonthlyActivity';
 import { logger } from '../logger';
+import { createDocParser } from './parseDoc';
 
 const COL = 'beneficiaryMonthlyActivities';
 
 // Timestamp→ISO 변환 및 필드별 폴백은 BeneficiaryMonthlyActivitySchema 가 담당한다.
-function fromDoc(id: string, data: Record<string, unknown>): BeneficiaryMonthlyActivity {
-  const parsed = BeneficiaryMonthlyActivitySchema.safeParse({ ...data, id });
-  if (!parsed.success) {
-    logger.error(`[Zod Validation Error] BeneficiaryMonthlyActivity ID: ${id}`, parsed.error.format());
-    return BeneficiaryMonthlyActivitySchema.parse({ id });
-  }
-  return parsed.data;
-}
+const fromDoc = createDocParser(BeneficiaryMonthlyActivitySchema, 'BeneficiaryMonthlyActivity');
 
 /**
  * 특정 당사자의 특정 월 활동 데이터를 조회합니다.

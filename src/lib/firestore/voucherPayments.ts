@@ -5,18 +5,12 @@ import { db } from '../firebase';
 import type { VoucherPayment, VoucherPaymentRow } from '../../types/voucherPayment';
 import { VoucherPaymentSchema } from '../../types/voucherPayment';
 import { logger } from '../logger';
+import { createDocParser } from './parseDoc';
 
 const COL = 'voucherPayments';
 
 // 모든 필드 변환·검증·폴백(Timestamp→ISO, 엑셀 시리얼 처리 등)은 VoucherPaymentSchema 가 담당한다.
-function fromDoc(id: string, data: Record<string, unknown>): VoucherPayment {
-  const parsed = VoucherPaymentSchema.safeParse({ ...data, id });
-  if (!parsed.success) {
-    logger.error(`[Zod Validation Error] VoucherPayment ID: ${id}`, parsed.error.format());
-    return VoucherPaymentSchema.parse({ id });
-  }
-  return parsed.data;
-}
+const fromDoc = createDocParser(VoucherPaymentSchema, 'VoucherPayment');
 
 /** 엑셀 업로드: 행 배열을 일괄 저장 */
 export async function uploadVoucherPayments(

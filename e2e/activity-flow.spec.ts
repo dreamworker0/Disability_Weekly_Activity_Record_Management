@@ -14,6 +14,10 @@ test.describe('장애인활동지원앱 핵심 워크플로우 E2E', () => {
         await expect(loginButton).toBeVisible({ timeout: 15000 });
     });
 
+    // 참고: "활동 기록 작성 → status: completed" 핵심 로직은 통합 테스트로 커버된다.
+    //   src/__tests__/hooks/useActivityRecordModal.test.ts
+    // 아래 브라우저 레벨 E2E 는 앱에 에뮬레이터 연결(VITE_USE_EMULATOR) + Auth 세션 주입
+    // 인프라가 갖춰지면 활성화한다.
     test.fixme('인증 후 대상자 할당 및 활동 기록 작성 (Emulator Auth 필요)', async ({ page }) => {
         // [TODO] 1. 인증된 상태(Cookie/Token 설정 등)로 캘린더 페이지 진입
         await page.goto('/calendar');

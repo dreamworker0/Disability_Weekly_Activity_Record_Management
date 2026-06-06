@@ -6,19 +6,12 @@ import {
 import { db } from '../firebase';
 import type { ActivityPlan, ActivityPlanFormData } from '../../types/activityPlan';
 import { ActivityPlanSchema } from '../../types/activityPlan';
+import { createDocParser } from './parseDoc';
 
 const COL = 'activityPlans';
 
 // Timestamp→ISO 변환 및 필드별 폴백은 ActivityPlanSchema 가 담당한다.
-function fromDoc(id: string, data: Record<string, unknown>): ActivityPlan {
-  const parsed = ActivityPlanSchema.safeParse({ ...data, id });
-  if (!parsed.success) {
-    // 필드별 .catch 폴백이 모두 존재하므로, 여기 도달은 data 자체가 객체가 아닌 경우뿐.
-    logger.error(`[Zod Validation Error] ActivityPlan ID: ${id}`, parsed.error.format());
-    return ActivityPlanSchema.parse({ id });
-  }
-  return parsed.data;
-}
+const fromDoc = createDocParser(ActivityPlanSchema, 'ActivityPlan');
 
 /** 월별 활동계획 조회 */
 export async function getActivityPlansByMonth(orgId: string, yearMonth: string): Promise<ActivityPlan[]> {
@@ -62,7 +55,6 @@ export async function deleteActivityPlan(id: string): Promise<void> {
 }
 
 import { writeBatch } from 'firebase/firestore';
-import { logger } from '../logger';
 
 /** 특정 날짜 + 특정 반의 활동계획 조회 */
 export async function getActivityPlansByDateAndGroup(

@@ -6,21 +6,14 @@ import { db } from '../firebase';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
 import { BeneficiarySchema, BeneficiaryFormDataSchema } from '../../types/beneficiary';
 import { localCache } from '../localCache';
+import { createDocParser } from './parseDoc';
 import { logger } from '../logger';
 
 const COL = 'beneficiaries';
 
 // 모든 필드 변환·검증·폴백은 BeneficiarySchema 가 담당한다(Timestamp→ISO 변환,
 // 필드별 .catch 폴백 포함). 여기서는 raw 데이터를 그대로 스키마에 통과시킨다.
-function fromDoc(id: string, data: Record<string, unknown>): Beneficiary {
-  const parsed = BeneficiarySchema.safeParse({ ...data, id });
-  if (!parsed.success) {
-    // 필드별 .catch 폴백이 모두 존재하므로, 여기 도달은 data 자체가 객체가 아닌 경우뿐.
-    logger.error(`[Zod Validation Error] Beneficiary ID: ${id}`, parsed.error.format());
-    return BeneficiarySchema.parse({ id });
-  }
-  return parsed.data;
-}
+const fromDoc = createDocParser(BeneficiarySchema, 'Beneficiary');
 
 export async function getBeneficiaries(orgId: string): Promise<Beneficiary[]> {
   const cacheKey = `${COL}_${orgId}`;
@@ -35,10 +28,17 @@ export async function getBeneficiaries(orgId: string): Promise<Beneficiary[]> {
   }, 60000); // 1분 캐시
 }
 
-export async function getBeneficiary(id: string): Promise<Beneficiary | null> {
+export async function getBeneficiary(orgId: string, id: string): Promise<Beneficiary | null> {
   const snap = await getDoc(doc(db, COL, id));
   if (!snap.exists()) return null;
-  return fromDoc(snap.id, snap.data());
+  const beneficiary = fromDoc(snap.id, snap.data());
+  // 방어적 조직 격리: firestore.rules 가 1차로 교차조직 읽기를 차단하지만,
+  // 규칙이 변경/회귀하더라도 코드 레벨에서 다른 기관 문서가 새어 나가지 않도록 재확인한다.
+  if (beneficiary.orgId !== orgId) {
+    logger.warn(`[org-isolation] getBeneficiary: orgId 불일치 (요청=${orgId}, 문서=${beneficiary.orgId}, id=${id})`);
+    return null;
+  }
+  return beneficiary;
 }
 
 export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): Promise<string> {

@@ -71,6 +71,18 @@ describe('activityRecords — ownership-based update', () => {
     );
   });
 
+  it('employee CANNOT create record with a forged createdBy (another user)', async () => {
+    await seedOrg(ORG_A);
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'activityRecords', 'rec-forge'), {
+        orgId: ORG_A,
+        createdBy: OTHER_EMP.uid, // 타인 명의로 작성권/자가수정 창 위조 시도
+        content: 'forged',
+      }),
+    );
+  });
+
   it('record owner can update own record without explicit permission', async () => {
     await seedOrg(ORG_A);
     await seedRecord('rec-1', ORG_A, EMP_A.uid);

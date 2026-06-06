@@ -5,7 +5,7 @@ import {
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import { ADMIN_A, EMP_A, ORG_A, SUPER, authed, createTestEnv } from './setup';
+import { ADMIN_A, EMP_A, ORG_A, ORG_B, SUPER, authed, createTestEnv } from './setup';
 
 let env: RulesTestEnvironment;
 
@@ -64,6 +64,30 @@ describe('users — role/orgId immutability for self-edit', () => {
   });
 
   it('orgAdmin can update user within their org', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { role: 'admin' }),
+    );
+  });
+
+  it('orgAdmin CANNOT escalate a member to superAdmin', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { role: 'superAdmin' }),
+    );
+  });
+
+  it('orgAdmin CANNOT move a member into another org', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { organizationId: ORG_B }),
+    );
+  });
+
+  it('orgAdmin can toggle a member between admin and employee', async () => {
     await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
     const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
     await assertSucceeds(
