@@ -96,10 +96,12 @@ export default function BulkAbsenceModal({
       // 간단히 refetch를 트리거하는 대신, 생성된 날짜에 대한 빈 레코드를 추가
       const nowIso = new Date().toISOString();
       const newRecords: ActivityRecord[] = [];
+      let tempIdCounter = 0;
       for (const dateStr of result.createdDates) {
         for (const slot of templateSlots) {
+          tempIdCounter++;
           newRecords.push({
-            id: `bulk_${dateStr}_${slot}_${Date.now()}`,
+            id: `bulk_${dateStr}_${slot}_${tempIdCounter}`,
             orgId: organizationId,
             beneficiaryId: selectedBeneficiaryId,
             beneficiaryName: selectedBeneficiary.name,
@@ -118,8 +120,9 @@ export default function BulkAbsenceModal({
           } as ActivityRecord);
         }
         // absent 레코드
+        tempIdCounter++;
         newRecords.push({
-          id: `bulk_${dateStr}_absent_${Date.now()}`,
+          id: `bulk_${dateStr}_absent_${tempIdCounter}`,
           orgId: organizationId,
           beneficiaryId: selectedBeneficiaryId,
           beneficiaryName: selectedBeneficiary.name,
