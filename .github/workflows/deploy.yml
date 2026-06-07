@@ -66,10 +66,6 @@ jobs:
       - name: Build Functions
         run: cd functions && npm run build
 
-      - name: Debug Service Account Email
-        run: |
-          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' | grep -o '"client_email": "[^"]*"'
-
       - name: Deploy Functions & Rules
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
