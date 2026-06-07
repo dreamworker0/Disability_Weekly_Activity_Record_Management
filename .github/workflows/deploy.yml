@@ -34,12 +34,17 @@ jobs:
 
       - name: Create .env files
         run: |
+          # 프론트엔드 빌드용 .env 생성 (전체 포함)
           echo "${{ secrets.ENV_FILE }}" > .env
           echo "EMAILJS_PRIVATE_KEY=${{ secrets.EMAILJS_PRIVATE_KEY }}" >> .env
           echo "HOLIDAY_API_KEY=${{ secrets.HOLIDAY_API_KEY }}" >> .env
           echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" >> .env
           echo "TOSS_SECRET_KEY=${{ secrets.TOSS_SECRET_KEY }}" >> .env
-          cp .env functions/.env
+          
+          # 백엔드(functions)용 .env 생성 (Secret Manager를 사용하는 키 제외)
+          echo "${{ secrets.ENV_FILE }}" > functions/.env
+          echo "EMAILJS_PRIVATE_KEY=${{ secrets.EMAILJS_PRIVATE_KEY }}" >> functions/.env
+          echo "HOLIDAY_API_KEY=${{ secrets.HOLIDAY_API_KEY }}" >> functions/.env
 
       - name: Build
         run: npm run build
