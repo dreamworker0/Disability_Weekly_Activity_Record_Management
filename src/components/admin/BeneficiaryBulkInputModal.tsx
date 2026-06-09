@@ -34,7 +34,6 @@ interface BeneficiaryBulkInputModalProps {
 function BeneficiaryBulkInputModal({
   isOpen,
   onClose,
-  existingBeneficiaries,
   organizationId,
   onSuccess
 }: BeneficiaryBulkInputModalProps) {

@@ -1,6 +1,6 @@
 import { format, isSameMonth, isSameDay } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
@@ -39,8 +39,7 @@ export default function ActivityPlanCalendar({
   currentMonth, setCurrentMonth, viewType, setViewType, filterTypes, toggleFilter,
   handlePrevMonth, handleNextMonth, displayDays, orgSettings, loading,
   holidays, allGroups, getPlansForDay, classMatchings, REQUIRED_SLOTS,
-  dailyPlanTemplatesData, beneficiaries, handleGroupClick, handleEditPlan,
-  handleDeletePlan, getStaffName, beneficiaryActivities
+  dailyPlanTemplatesData, handleGroupClick, beneficiaryActivities
 }: ActivityPlanCalendarProps) {
   
   const WEEKDAYS = orgSettings.excludeWeekends ? ['월', '화', '수', '목', '금'] : ['일', '월', '화', '수', '목', '금', '토'];
@@ -219,7 +218,6 @@ export default function ActivityPlanCalendar({
                             isOk = REQUIRED_SLOTS.length > 0 && !hasMissing;
                           } else {
                             isOk = true;
-                            const legacyPlans = groupPlans.filter(p => !p.beneficiaryId);
                             
                             for (const m of members) {
                               const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
@@ -232,11 +230,10 @@ export default function ActivityPlanCalendar({
                               }
                               
                               const userPlans = groupPlans.filter(p => p.beneficiaryId === m.beneficiaryId);
-                              const plansToCheck = userPlans.length > 0 ? userPlans : legacyPlans;
                               
                               const counts: Record<string, number> = {};
                               requiredSlotsForUser.forEach((s: string) => counts[s] = 0);
-                              plansToCheck.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
+                              userPlans.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
                               
                               const uMissing = requiredSlotsForUser.some((s: string) => counts[s] === 0);
                               

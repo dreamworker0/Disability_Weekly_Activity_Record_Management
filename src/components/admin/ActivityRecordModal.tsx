@@ -150,7 +150,7 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
                     }}
                     className="inline-flex items-center gap-0.5 text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium underline-offset-2 hover:underline transition-all"
                   >
-                    바우처 결제 메뉴로 이동 <ChevronRight className="w-3 h-3" />
+                    바우처 대조 검수 메뉴로 이동 <ChevronRight className="w-3 h-3" />
                   </button>
                 )}
               </div>

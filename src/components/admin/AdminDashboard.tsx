@@ -13,7 +13,6 @@ import AdminWorkflowGuide from './AdminWorkflowGuide';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 import { getPendingReviewRecords, getTodayActivities } from '../../lib/firestore/activityRecords';
 import type { ActivityRecord } from '../../types/activityRecord';
-import type { Beneficiary } from '../../types/beneficiary';
 import ActivityRecordModal from './ActivityRecordModal';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { toast } from 'react-hot-toast';

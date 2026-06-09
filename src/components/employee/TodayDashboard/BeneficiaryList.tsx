@@ -101,32 +101,38 @@ export default memo(function BeneficiaryList({
                 const hasAbsent = benRecords.some(r => r.status === 'absent');
                 const isExpanded = expandedBenId === m.beneficiaryId;
 
-                const benData = beneficiaries[m.beneficiaryId];
                 const monthlyAct = monthlyActivities.find(act => act.beneficiaryId === m.beneficiaryId);
                 const tplId = monthlyAct?.dailyPlanTemplateId;
                 const tpl = tplId ? templates.find(t => t.id === tplId) : null;
-                // 요일별 슬롯(slotsByWeekday)을 쓰는 계획틀은 공통 slots가 비어 있을 수 있으므로
-                // 반드시 해당 날짜의 적용 슬롯을 기준으로 허용 슬롯명을 계산한다.
-                const allowedSlotNames = tpl ? new Set(getSlotsForDate(tpl, targetDateStr).map(s => s.name)) : null;
 
                 const personalPlans = filteredPlans.filter(p => p.beneficiaryId === m.beneficiaryId);
-                const coveredSlots = new Set(personalPlans.map(p => p.timeSlot ?? ''));
-                const groupCommonPlans = filteredPlans.filter(p => {
-                  if (p.beneficiaryId) return false;
-                  if (p.group !== groupName) return false;
-                  if (coveredSlots.has(p.timeSlot ?? '')) return false;
-                  if (allowedSlotNames === null) return true;
-                  return allowedSlotNames.has(p.timeSlot ?? '');
-                });
-
-                const rawUserPlans = [...personalPlans, ...groupCommonPlans];
                 const seenSlots = new Set<string>();
-                const userPlans = rawUserPlans.filter(p => {
-                  const key = p.timeSlot ?? p.id;
-                  if (seenSlots.has(key)) return false;
-                  seenSlots.add(key);
-                  return true;
-                });
+                const userPlans = personalPlans
+                  .filter(p => {
+                    const key = p.timeSlot ?? p.id;
+                    if (seenSlots.has(key)) return false;
+                    seenSlots.add(key);
+                    return true;
+                  })
+                  // 표시할 시작/종료 시간을 미리 계산(계획 입력값 > 템플릿 슬롯 > 시간대 기본값)
+                  .map(plan => {
+                    let templateSlot = null;
+                    if (tpl && plan.date) {
+                      templateSlot = getSlotsForDate(tpl, plan.date).find(s => s.name === plan.timeSlot);
+                    } else if (tpl) {
+                      templateSlot = tpl.slots.find(s => s.name === plan.timeSlot);
+                    }
+                    const defaultTime = getTimeSlotDefault(plan.timeSlot ?? undefined);
+                    const startT = plan.startTime || templateSlot?.startTime || defaultTime.start;
+                    const endT = plan.endTime || templateSlot?.endTime || defaultTime.end;
+                    return { plan, startT, endT };
+                  })
+                  // 시작 시간(HH:mm) 오름차순. 시간 미정은 뒤로.
+                  .sort((a, b) => {
+                    if (!a.startT) return 1;
+                    if (!b.startT) return -1;
+                    return a.startT.localeCompare(b.startT);
+                  });
 
                 return (
                   <div key={m.id} className={`flex flex-col transition-colors ${isExpanded ? 'bg-primary-50/20 dark:bg-primary-900/10' : ''}`}>
@@ -295,19 +301,7 @@ export default memo(function BeneficiaryList({
                             </div>
                           ) : (
                             <div className="flex flex-col">
-                              {userPlans.map((plan, idx) => {
-                                let templateSlot = null;
-                                if (tpl && plan.date) {
-                                  const slots = getSlotsForDate(tpl, plan.date);
-                                  templateSlot = slots.find(s => s.name === plan.timeSlot);
-                                } else if (tpl) {
-                                  templateSlot = tpl.slots.find(s => s.name === plan.timeSlot);
-                                }
-                                
-                                const defaultTime = getTimeSlotDefault(plan.timeSlot ?? undefined);
-                                const startT = plan.startTime || templateSlot?.startTime || defaultTime.start;
-                                const endT = plan.endTime || templateSlot?.endTime || defaultTime.end;
-                                
+                              {userPlans.map(({ plan, startT, endT }, idx) => {
                                 let isCurrentSlot = false;
                                 if (isTodayDate && startT && endT) {
                                   const [startHour, startMin] = startT.split(':').map(Number);

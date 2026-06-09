@@ -55,7 +55,7 @@ export const fetchPublicHolidays = async (year: number) => {
         });
 
         if (!res.ok) {
-            { logger.error('공휴일 API 응답 오류:', res.status); toast.error('공휴일 API 응답 오류:'); };
+            logger.warn('공휴일 API 응답 오류:', res.status);
             return map;
         }
 
@@ -78,7 +78,7 @@ export const fetchPublicHolidays = async (year: number) => {
         // 메모리 캐시 저장
         cache[year] = map;
     } catch (err) {
-        { logger.error('공휴일 API 호출 실패:', err); toast.error('공휴일 API 호출 실패:'); };
+        logger.warn('공휴일 API 호출 실패:', err);
     }
 
     return map;

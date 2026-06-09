@@ -2,7 +2,7 @@
  * DailyPlanTemplateManager — 하루 계획틀 관리 페이지
  */
 import { useState, useEffect, useCallback } from 'react';
-import { Clock, Plus, Pencil, Trash2, Users } from 'lucide-react';
+import { Clock, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth';
 import {
@@ -15,8 +15,8 @@ import {
 } from '../../lib/firestore';
 import { getBeneficiaryMonthlyActivitiesByMonth } from '../../lib/firestore/beneficiaryMonthlyActivities';
 import { format } from 'date-fns';
-import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday, Weekday } from '../../types/dailyPlanTemplate';
-import { WEEKDAY_LABELS, WEEKDAY_ORDER, hasWeekdayOverrides } from '../../types/dailyPlanTemplate';
+import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday } from '../../types/dailyPlanTemplate';
+import { WEEKDAY_ORDER } from '../../types/dailyPlanTemplate';
 import DailyPlanTemplateModal, {
   type DailyPlanTemplateItem,
   type SlotsByWeekdayItems,

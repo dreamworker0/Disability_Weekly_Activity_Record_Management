@@ -205,30 +205,21 @@ export function useActivityPlanManager() {
       if (act?.dailyPlanTemplateId) usedTemplateIds.add(act.dailyPlanTemplateId);
     });
 
-    if (usedTemplateIds.size === 0) {
-      const fallbackKey = '__legacy__';
-      initData[fallbackKey] = {};
-      REQUIRED_SLOTS.forEach(slot => {
-        const p = dayPlans.find(x => x.timeSlot === slot && !x.beneficiaryId);
-        initData[fallbackKey][slot] = p?.program || '';
+    usedTemplateIds.forEach(tmplId => {
+      const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
+      if (!tmpl) return;
+      // members/firstBenId은 슬롯과 무관하게 동일 → 템플릿당 1회만 계산
+      const members = groupMembers.filter(m => {
+        const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
+        return act?.dailyPlanTemplateId === tmplId;
       });
-    } else {
-      usedTemplateIds.forEach(tmplId => {
-        const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
-        if (!tmpl) return;
-        initData[tmplId] = {};
-        getSlotsForDate(tmpl, date).forEach(slot => {
-          const members = groupMembers.filter(m => {
-            const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
-            return act?.dailyPlanTemplateId === tmplId;
-          });
-          const firstBenId = members[0]?.beneficiaryId;
-          let p = dayPlans.find(x => x.timeSlot === slot.name && x.beneficiaryId === firstBenId);
-          if (!p) p = dayPlans.find(x => x.timeSlot === slot.name && !x.beneficiaryId);
-          initData[tmplId][slot.name] = p?.program || '';
-        });
+      const firstBenId = members[0]?.beneficiaryId;
+      initData[tmplId] = {};
+      getSlotsForDate(tmpl, date).forEach(slot => {
+        const p = dayPlans.find(x => x.timeSlot === slot.name && x.beneficiaryId === firstBenId);
+        initData[tmplId][slot.name] = p?.program || '';
       });
-    }
+    });
 
     setSelectedGroupModal({ date, group });
     setGroupFormData(initData);
@@ -264,26 +255,22 @@ export function useActivityPlanManager() {
     const groupMembers = classMatchings.filter(m => m.group === group);
 
     Object.entries(groupFormData).forEach(([tmplId, slotMap]) => {
-      if (tmplId === '__legacy__') {
-        Object.entries(slotMap).forEach(([slot, program]) => {
-          if (program.trim()) newPlans.push({ date: dateStr, group, timeSlot: slot as TimeSlot, program: program.trim() });
+      const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
+      if (!tmpl) return;
+      const members = groupMembers.filter(m => {
+        const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
+        return act?.dailyPlanTemplateId === tmplId;
+      });
+      // 슬롯 목록은 멤버와 무관 → 템플릿당 1회만 계산
+      const slots = getSlotsForDate(tmpl, dateStr);
+      members.forEach(m => {
+        slots.forEach(slot => {
+          const program = slotMap[slot.name];
+          if (program && program.trim()) {
+            newPlans.push({ date: dateStr, group, beneficiaryId: m.beneficiaryId, timeSlot: slot.name as TimeSlot, program: program.trim() });
+          }
         });
-      } else {
-        const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
-        if (!tmpl) return;
-        const members = groupMembers.filter(m => {
-          const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
-          return act?.dailyPlanTemplateId === tmplId;
-        });
-        members.forEach(m => {
-          getSlotsForDate(tmpl, dateStr).forEach(slot => {
-            const program = slotMap[slot.name];
-            if (program && program.trim()) {
-              newPlans.push({ date: dateStr, group, beneficiaryId: m.beneficiaryId, timeSlot: slot.name as TimeSlot, program: program.trim() });
-            }
-          });
-        });
-      }
+      });
     });
 
     const exec = async () => {
@@ -307,9 +294,6 @@ export function useActivityPlanManager() {
     // 선택된 템플릿에 해당하는 당사자만 필터링
     const targetMatchings = classMatchings.filter(m => {
       const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
-      if (templateId === '__fallback__') {
-        return !act?.dailyPlanTemplateId;
-      }
       return act?.dailyPlanTemplateId === templateId;
     });
 

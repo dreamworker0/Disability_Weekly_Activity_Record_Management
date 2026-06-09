@@ -43,7 +43,7 @@ interface ActivityPlanDirectInputModalProps {
 }
 
 export default function ActivityPlanDirectInputModal({
-  isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, allTemplates, beneficiaries, classMatchings, beneficiaryActivities
+  isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, allTemplates, classMatchings, beneficiaryActivities
 }: ActivityPlanDirectInputModalProps) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');

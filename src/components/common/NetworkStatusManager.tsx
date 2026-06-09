@@ -1,14 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 
 export default function NetworkStatusManager() {
-    const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
-
     useEffect(() => {
         if (typeof window === 'undefined') return;
 
         const handleOnline = () => {
-            setIsOnline(true);
             toast.success('네트워크가 다시 연결되었습니다. 데이터가 동기화됩니다.', {
                 id: 'network-status',
                 duration: 4000,
@@ -16,7 +13,6 @@ export default function NetworkStatusManager() {
         };
 
         const handleOffline = () => {
-            setIsOnline(false);
             toast.error('오프라인 상태입니다. 변경사항은 로컬에 임시 저장됩니다.', {
                 id: 'network-status',
                 duration: 5000,

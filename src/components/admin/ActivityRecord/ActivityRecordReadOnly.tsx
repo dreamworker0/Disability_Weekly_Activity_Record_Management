@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertCircle, Clock, FileText, UserPlus } from 'lucide-react';
+import { CheckCircle2, AlertCircle, FileText, UserPlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';

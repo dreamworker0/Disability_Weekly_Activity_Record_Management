@@ -13,7 +13,6 @@ function BeneficiaryManager() {
   const {
     userData,
     beneficiaries,
-    organization,
     loading,
     searchTerm,
     setSearchTerm,
@@ -33,7 +32,6 @@ function BeneficiaryManager() {
     setBasicFormData,
     additionalFormData,
     setAdditionalFormData,
-    handleEditBeneficiary,
     handleEditBasic,
     handleCancelBasic,
     handleSaveBasic,

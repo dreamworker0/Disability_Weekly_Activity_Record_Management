@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useMyRecords } from '../../hooks/useMyRecords';
 import MyStatsSummary from './MyStatsSummary';
 import { Clock, User, CalendarDays } from 'lucide-react';
@@ -16,14 +17,26 @@ function formatDateWithDay(dateStr: string) {
 export default function MyRecords() {
     const { thisMonthRecords, lastMonthRecords, isLoading } = useMyRecords();
 
-    const groupedRecords = thisMonthRecords.reduce((acc, record) => {
-        const date = record.date || 'unknown';
-        if (!acc[date]) acc[date] = [];
-        acc[date].push(record);
-        return acc;
-    }, {} as Record<string, typeof thisMonthRecords>);
+    const { groupedRecords, sortedDates } = useMemo(() => {
+        const grouped = thisMonthRecords.reduce((acc, record) => {
+            const date = record.date || 'unknown';
+            if (!acc[date]) acc[date] = [];
+            acc[date].push(record);
+            return acc;
+        }, {} as Record<string, typeof thisMonthRecords>);
 
-    const sortedDates = Object.keys(groupedRecords).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+        // 날짜 그룹 내부는 시작 시간(HH:mm) 오름차순으로 정렬. 시간 없는 기록은 뒤로.
+        Object.values(grouped).forEach(records => {
+            records.sort((a, b) => {
+                if (!a.startTime) return 1;
+                if (!b.startTime) return -1;
+                return a.startTime.localeCompare(b.startTime);
+            });
+        });
+
+        const dates = Object.keys(grouped).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+        return { groupedRecords: grouped, sortedDates: dates };
+    }, [thisMonthRecords]);
 
     return (
         <div className="max-w-lg mx-auto animate-fade-in pb-20">

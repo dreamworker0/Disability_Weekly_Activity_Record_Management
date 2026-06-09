@@ -39,17 +39,23 @@ export function buildFanoutPlans(
       timeSlot: r.timeSlot,
       program: r.program,
     };
-    const members = r.templateId
+    // 1단계: 계획틀이 지정된 경우, 해당 반이면서 해당 계획틀을 쓰는 이용자 필터링
+    let members = r.templateId
       ? classMatchings.filter(m =>
           m.group === r.group &&
           beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId === r.templateId
         )
       : [];
-    if (members.length > 0) {
-      members.forEach(m => plansToUpload.push({ ...base, beneficiaryId: m.beneficiaryId }));
-    } else {
-      plansToUpload.push(base);
+
+    // 2단계: 계획틀이 없거나, 계획틀을 지정했으나 매칭되는 멤버가 없는 경우 -> 해당 반의 모든 이용자로 fan-out 대상 지정
+    if (members.length === 0) {
+      members = classMatchings.filter(m => m.group === r.group);
     }
+
+    // 3단계: 도출된 대상자 각각에 대해 일정을 추가
+    members.forEach(m => {
+      plansToUpload.push({ ...base, beneficiaryId: m.beneficiaryId });
+    });
   });
   return plansToUpload;
 }

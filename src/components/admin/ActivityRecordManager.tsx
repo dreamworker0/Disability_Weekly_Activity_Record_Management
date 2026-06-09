@@ -69,9 +69,6 @@ function ActivityRecordManager() {
           }>
             {(() => {
               let currentTemplate = managerState.orgSettings.dailyPlanTemplate;
-              const matchingBeneficiary = managerState.selectedClient 
-                ? managerState.beneficiaries.find(b => b.id === managerState.selectedClient)
-                : undefined;
               
               const monthlyActivity = managerState.monthlyActivities?.find(a => a.beneficiaryId === managerState.selectedClient);
 

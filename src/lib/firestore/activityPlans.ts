@@ -4,6 +4,7 @@ import {
   type DocumentReference
 } from 'firebase/firestore';
 import { db } from '../firebase';
+import { logger } from '../logger';
 import type { ActivityPlan, ActivityPlanFormData } from '../../types/activityPlan';
 import { ActivityPlanSchema } from '../../types/activityPlan';
 import { createDocParser } from './parseDoc';
@@ -111,8 +112,7 @@ export async function replaceGroupActivityPlansBatch(
 export async function uploadExcelActivityPlansBatch(
   orgId: string,
   uid: string,
-  plans: ActivityPlanFormData[],
-  _templateLabelToIdMap?: Record<string, string>
+  plans: ActivityPlanFormData[]
 ): Promise<void> {
   const uniquePairs = new Map<string, { date: string; group: string }>();
   plans.forEach(p => {
@@ -140,6 +140,10 @@ export async function uploadExcelActivityPlansBatch(
     operations.push({ type: 'delete', ref });
   });
   plans.forEach(p => {
+    if (!p.beneficiaryId) {
+      logger.warn('Warning: Attempted to save activity plan without beneficiaryId. Skipped.', p);
+      return;
+    }
     const parsedData = ActivityPlanFormDataSchema.parse(p);
     // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
     delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
@@ -196,20 +200,17 @@ export async function upsertCommonSlotActivityPlansBatch(
   const snap = await getDocs(q);
 
   const targetBenIds = new Set(classMatchings.map(m => m.beneficiaryId));
-  const targetGroups = new Set(classMatchings.map(m => m.group));
 
-  // 2. 삭제 대상 필터링 (선택된 시간대 + 대상 당사자 또는 해당 반 공통 일정)
+  // 2. 삭제 대상 필터링 (선택된 시간대 + 대상 당사자)
   snap.docs.forEach(d => {
     const data = d.data();
     const slot = data.timeSlot;
     const benId = data.beneficiaryId;
-    const grp = data.group;
 
     if (timeSlots.includes(slot)) {
       const isTargetBeneficiary = benId && targetBenIds.has(benId);
-      const isTargetCommonGroup = !benId && grp && targetGroups.has(grp);
 
-      if (isTargetBeneficiary || isTargetCommonGroup) {
+      if (isTargetBeneficiary) {
         operations.push({ type: 'delete', ref: d.ref });
       }
     }

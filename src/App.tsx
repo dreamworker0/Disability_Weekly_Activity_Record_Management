@@ -26,7 +26,6 @@ const ReleaseNotesPage = lazyWithRetry(() => import('./components/auth/ReleaseNo
 const FAQPage = lazyWithRetry(() => import('./components/auth/FAQPage'));
 
 // 결제 페이지
-const PaymentPage = lazyWithRetry(() => import('./components/payment/PaymentPage'));
 const PaymentSuccess = lazyWithRetry(() => import('./components/payment/PaymentSuccess'));
 const PaymentFail = lazyWithRetry(() => import('./components/payment/PaymentFail'));
 

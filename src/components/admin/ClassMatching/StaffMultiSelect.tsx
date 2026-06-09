@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { UserPlus, Plus, X } from 'lucide-react';
+import { useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import type { User } from '../../../types/user';
 
 export default function StaffMultiSelect({

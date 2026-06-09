@@ -3,8 +3,9 @@ import { useAuth } from '../../../hooks/useAuth';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { X, FileSpreadsheet, Upload, Download, Loader2, AlertTriangle } from 'lucide-react';
 import { uploadExcelActivityPlansBatch } from '../../../lib/firestore/activityPlans';
-import type { ActivityPlan } from '../../../types/activityPlan';
+import type { ActivityPlan, TimeSlot } from '../../../types/activityPlan';
 import { parseActivityPlanBulkUploadRows, type ActivityPlanBulkUploadRow } from '../../../lib/activityPlanBulkUpload';
+import { buildFanoutPlans } from '../../../lib/activityPlanDirectInputFanout';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
@@ -162,8 +163,28 @@ export default function ActivityPlanBulkUploadModal({
         return;
       }
       
-      await uploadExcelActivityPlansBatch(userData.organizationId, userData.id, newPlans, templateLabelToIdMap);
-      toast.success(`${newPlans.length}건의 일정이 업로드되었습니다.`);
+      // 2. 파싱된 newPlans를 buildFanoutPlans 입력 형태로 가공하여 fan-out 적용
+      const fanoutInput = newPlans.map(p => ({
+        date: p.date,
+        group: p.group || '',
+        timeSlot: p.timeSlot as TimeSlot,
+        program: p.program?.trim() || '',
+        templateId: p.dailyPlanTemplateLabel ? templateLabelToIdMap[p.dailyPlanTemplateLabel] : undefined,
+      }));
+
+      const plansToUpload = buildFanoutPlans(
+        fanoutInput,
+        classMatchings,
+        beneficiaryActivities
+      );
+
+      if (plansToUpload.length === 0) {
+        toast.error('업로드할 이용자 일정이 없습니다. 반에 배정된 이용자가 있는지 확인해주세요.');
+        return;
+      }
+
+      await uploadExcelActivityPlansBatch(userData.organizationId, userData.id, plansToUpload);
+      toast.success(`${plansToUpload.length}건의 일정이 업로드되었습니다.`);
       onClose();
       setSelectedFile(null);
       setUploadErrors([]);
