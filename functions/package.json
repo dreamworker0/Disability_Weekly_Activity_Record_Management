@@ -23,14 +23,13 @@
         "@sentry/node": "^10.45.0",
         "firebase-admin": "^13.0.0",
         "firebase-functions": "^7.2.5",
-        "googleapis": "^144.0.0",
-        "nodemailer": "^8.0.1"
+        "nodemailer": "^8.0.1",
+        "uuid": "^11.1.1"
     },
     "devDependencies": {
         "@types/jest": "^30.0.0",
         "@types/node": "^22.0.0",
         "@types/nodemailer": "^6.4.0",
-        "@types/uuid": "^10.0.0",
         "firebase-functions-test": "^3.1.0",
         "jest": "^29.7.0",
         "rollup-plugin-visualizer": "^7.0.1",
@@ -51,6 +50,7 @@
     },
     "private": true,
     "overrides": {
-        "minimatch": ">=9.0.5"
+        "minimatch": ">=9.0.5",
+        "uuid": "$uuid"
     }
 }

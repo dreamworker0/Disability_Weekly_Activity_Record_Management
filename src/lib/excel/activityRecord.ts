@@ -129,7 +129,7 @@ export async function downloadMonthlyActivityRecordExcel(
         return false;
     }
 
-    const XLSX = await import('xlsx');
+    const XLSX = await import('@e965/xlsx');
 
     const summaryRows = [
         ['월별 활동계획 및 기록지'],

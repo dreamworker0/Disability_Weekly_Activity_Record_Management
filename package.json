@@ -25,6 +25,7 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@e965/xlsx": "^0.20.3",
     "@sentry/react": "^10.51.0",
     "browser-image-compression": "^2.0.2",
     "date-fns": "^4.1.0",
@@ -41,7 +42,6 @@
     "react-window": "^2.2.7",
     "recharts": "^3.8.0",
     "web-vitals": "^5.2.0",
-    "xlsx": "^0.18.5",
     "zod": "^4.4.3",
     "zustand": "^5.0.12"
   },
@@ -87,7 +87,9 @@
     "workbox-strategies": "^7.4.0",
     "workbox-window": "^7.4.0"
   },
-  "overrides": {},
+  "overrides": {
+    "uuid": ">=11.1.1"
+  },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [
       "eslint --fix --max-warnings=0 --no-warn-ignored",

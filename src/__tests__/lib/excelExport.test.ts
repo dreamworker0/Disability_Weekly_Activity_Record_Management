@@ -7,7 +7,7 @@ const mockAoaToSheet = vi.fn().mockReturnValue({});
 const mockBookNew = vi.fn().mockReturnValue({});
 const mockBookAppendSheet = vi.fn();
 
-vi.mock('xlsx', () => ({
+vi.mock('@e965/xlsx', () => ({
     utils: {
         aoa_to_sheet: mockAoaToSheet,
         book_new: mockBookNew,

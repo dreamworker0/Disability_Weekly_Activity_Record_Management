@@ -9,7 +9,7 @@ export async function downloadProgramsExcel(
     records: ExcelProgram[],
     filename = '프로그램_분류표'
 ) {
-    const XLSX = await import('xlsx');
+    const XLSX = await import('@e965/xlsx');
 
     let rows: any[] = [];
     if (records.length === 0) {
