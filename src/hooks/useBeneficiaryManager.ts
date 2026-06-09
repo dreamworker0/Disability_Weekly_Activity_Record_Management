@@ -3,6 +3,7 @@ import { useAuth } from './useAuth';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
 import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
+import { toLocalDateStr } from '../lib/dateUtils';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
 import { useConfirmStore } from '../store/useConfirmStore';
@@ -38,7 +39,7 @@ export function useBeneficiaryManager() {
 
   const now = new Date();
   const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const today = now.toISOString().split('T')[0];
+  const today = toLocalDateStr(now);
 
   const [basicFormData, setBasicFormData] = useState<BeneficiaryBasicFormData>({
     name: '',

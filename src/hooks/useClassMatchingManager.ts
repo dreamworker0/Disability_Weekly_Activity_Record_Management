@@ -6,6 +6,7 @@ import { getClassMatchings, saveClassMatchingsAndGroups, deleteClassMatching } f
 import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
+import { toLocalDateStr } from '../lib/dateUtils';
 import type { Beneficiary } from '../types/beneficiary';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import type { User } from '../types/user';
@@ -48,7 +49,7 @@ export function useClassMatchingManager() {
 
   // 반별 일정 입력 패널
   const [selectedGroupForPlan, setSelectedGroupForPlan] = useState<string | null>(null);
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = toLocalDateStr();
   const [planDate, setPlanDate] = useState<string>(todayStr);
 
   const fetchData = async () => {
@@ -91,8 +92,8 @@ export function useClassMatchingManager() {
         const existing = matchingData.find(m => m.beneficiaryId === ben.id);
         if (existing) return existing;
         const prev = prevMatchingData.find(m => m.beneficiaryId === ben.id);
-        if (prev) return { ...prev, id: `temp-${Date.now()}-${ben.id}-${Math.random().toString(36).substring(2,9)}`, yearMonth, createdAt: new Date().toISOString().split('T')[0] } as ClassMatching;
-        return { id: `temp-${Date.now()}-${ben.id}-${Math.random().toString(36).substring(2,9)}`, organizationId: userData.organizationId, yearMonth, group: '', beneficiaryId: ben.id, staffId: '', reasonForReducedHours: '', authorName: userData.name || userData.email || '', createdAt: new Date().toISOString().split('T')[0] } as ClassMatching;
+        if (prev) return { ...prev, id: `temp-${Date.now()}-${ben.id}-${Math.random().toString(36).substring(2,9)}`, yearMonth, createdAt: toLocalDateStr() } as ClassMatching;
+        return { id: `temp-${Date.now()}-${ben.id}-${Math.random().toString(36).substring(2,9)}`, organizationId: userData.organizationId, yearMonth, group: '', beneficiaryId: ben.id, staffId: '', reasonForReducedHours: '', authorName: userData.name || userData.email || '', createdAt: toLocalDateStr() } as ClassMatching;
       });
 
       const inactiveMatchings = matchingData.filter(m => {

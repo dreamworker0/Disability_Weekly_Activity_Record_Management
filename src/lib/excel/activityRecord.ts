@@ -1,5 +1,6 @@
 import { toast } from 'react-hot-toast';
 import { logger } from '../logger';
+import { toLocalDateStr } from '../dateUtils';
 
 export interface ExcelMonthlyActivityRecordRow {
     date: Date;
@@ -32,14 +33,8 @@ export interface ExcelMonthlyActivityRecordData {
 // 요일 한글 약어 (일~토). getDay() 인덱스(0=일)와 일치한다.
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
-/**
- * Date 를 로컬 타임존 기준 'YYYY-MM-DD' 로 변환한다.
- * (toISOString 은 UTC 기준이므로 getTimezoneOffset 으로 로컬 자정에 맞춘다.)
- */
-export function toLocalYmd(date: Date): string {
-    const offset = date.getTimezoneOffset() * 60000;
-    return new Date(date.getTime() - offset).toISOString().split('T')[0];
-}
+/** Date → 로컬 'YYYY-MM-DD'. 공용 dateUtils.toLocalDateStr 로 일원화 (기존 import 호환 위해 재노출). */
+export const toLocalYmd = toLocalDateStr;
 
 /**
  * 월별 활동기록지의 데이터 행 1건을, 엑셀 시트에 넣을 셀 배열로 변환한다.

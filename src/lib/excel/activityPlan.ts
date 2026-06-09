@@ -1,5 +1,6 @@
 import { toast } from 'react-hot-toast';
 import { logger } from '../logger';
+import { toLocalDateStr } from '../dateUtils';
 
 /** 하루계획틀에서 요일별 슬롯을 가져오는 헬퍼 함수 */
 function getTemplateSlotsForDate(
@@ -74,8 +75,7 @@ export async function downloadActivityPlanTemplateExcel(
                         const day = currentDate.getDay();
                         const isWeekend = day === 0 || day === 6;
 
-                        const offset = currentDate.getTimezoneOffset() * 60000;
-                        const dateYMD = new Date(currentDate.getTime() - offset).toISOString().split('T')[0];
+                        const dateYMD = toLocalDateStr(currentDate);
                         const isHoliday = !!holidays[dateYMD];
 
                         const skipWeekend = excludeWeekends && isWeekend;
@@ -120,8 +120,7 @@ export async function downloadActivityPlanTemplateExcel(
                     const day = currentDate.getDay();
                     const isWeekend = day === 0 || day === 6;
                     
-                    const offset = currentDate.getTimezoneOffset() * 60000;
-                    const dateYMD = new Date(currentDate.getTime() - offset).toISOString().split('T')[0];
+                    const dateYMD = toLocalDateStr(currentDate);
                     const isHoliday = !!holidays[dateYMD];
 
                     const skipWeekend = excludeWeekends && isWeekend;
