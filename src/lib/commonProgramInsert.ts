@@ -94,9 +94,7 @@ export function planCommonProgramInsert(
     if (!s.name || recordSlotNames.has(s.name)) continue;
     const indiv = plans.find(p => p.date === date && p.timeSlot === s.name && p.clientId === beneficiaryId);
     const grp = plans.find(p => p.date === date && p.timeSlot === s.name && p.group === group && !p.clientId);
-    let prog = indiv?.program || indiv?.planTitle || grp?.program || grp?.planTitle || '';
-    if (!prog && s.name.includes('송영')) prog = '송영서비스';
-    else if (!prog && s.name.includes('점심')) prog = '점심식사';
+    const prog = indiv?.program || indiv?.planTitle || grp?.program || grp?.planTitle || '';
     const start = indiv?.startTime || grp?.startTime || s.startTime;
     const end = indiv?.endTime || grp?.endTime || s.endTime;
     if (!start || !end) continue;

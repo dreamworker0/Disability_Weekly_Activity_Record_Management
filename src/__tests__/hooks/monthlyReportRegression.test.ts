@@ -91,18 +91,16 @@ describe('월별정산·바우처 회귀 스냅샷', () => {
     };
     const report = computeReportData(reportCtx);
     const d1 = report.rows[0] as any;
-    // 추가 기록이 시간순(체육 13:00 → 영화 15:00 → 오후송영 17:30) 위치에 삽입
+    // 자동 주입 제거: 송영/점심은 계획·기록이 없으면 표시되지 않음.
+    // 추가 기록(영화 15:00)이 시간순(미술 09:30 → 체육 13:00 → 영화 15:00) 위치에 삽입
     expect(d1.recordText.split('\n')).toEqual([
-      '09:00~09:30 송영서비스',
       '09:30~12:00 미술',
-      '12:00~13:00 점심식사',
       '13:00~15:00 체육',
       '15:00~16:00 영화',
-      '17:30~18:00 송영서비스',
     ]);
-    // 총 활동시간이 기존(6.5h) + 추가(1h) = 7.5h
-    expect(report.totalActivityTime).toBe(7.5);
-    expect(d1.dailyInternal).toBe(6.5); // 5.5 + 영화 1h(내부)
+    // 총 활동시간 = 미술(2.5) + 체육(2) + 영화(1) = 5.5h (송영/점심 phantom 제거)
+    expect(report.totalActivityTime).toBe(5.5);
+    expect(d1.dailyInternal).toBe(5.5); // 4.5 + 영화 1h(내부)
   });
 
   it('computeReportData 출력 고정 (합계/행)', () => {

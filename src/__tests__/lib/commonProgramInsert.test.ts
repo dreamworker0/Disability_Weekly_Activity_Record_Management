@@ -117,14 +117,15 @@ describe('planCommonProgramInsert', () => {
     ]);
   });
 
-  it('송영/점심 슬롯은 기본 프로그램명으로 잔여를 채운다', () => {
+  it('송영/점심 슬롯도 계획이 없으면 자동 프로그램명을 넣지 않는다', () => {
     const fallbackTemplate: TemplateSlot[] = [{ name: '오전송영', startTime: '09:00', endTime: '09:30' }];
     const result = planCommonProgramInsert(
       { beneficiaryId: BID, group: 'A', date: DATE, winStart: '09:15', winEnd: '09:45', program: '특강' },
       dataWith({ fallbackTemplate }),
     );
     const remainder = result.creates.find(c => c.timeSlot === '오전송영');
-    expect(remainder?.programCategory).toBe('송영서비스');
+    // 자동 주입 제거: 계획에 program이 없으면 다른 슬롯과 동일하게 빈 문자열
+    expect(remainder?.programCategory).toBe('');
   });
 
   it('계획에 지정된 프로그램명을 잔여에 사용한다', () => {

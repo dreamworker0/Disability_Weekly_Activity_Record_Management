@@ -301,20 +301,13 @@ export function computeReportData(ctx: ReportDataContext) {
         }
       }
       
-      const hasAnyPlanOrRecord = clientTemplate.some((slotInfo) => {
-        const slot = slotInfo.name;
-        return dayRecords.some(r => r.timeSlot === slot && r.beneficiaryId === selectedClient) ||
-               dayPlans.some(p => p.timeSlot === slot && p.clientId === selectedClient) ||
-               dayPlans.some(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
-      });
-
       const sortedSlots = clientTemplate.map((slotInfo) => {
         const slot = slotInfo.name;
         const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === selectedClient);
         const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === selectedClient);
         const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
         return { slot, slotInfo, record, planRecord, groupPlan };
-      }).filter(s => s.record || s.planRecord || s.groupPlan || (hasAnyPlanOrRecord && (s.slot.includes('송영') || s.slot.includes('점심'))));
+      }).filter(s => s.record || s.planRecord || s.groupPlan);
 
       const hiddenSlots = dayRecords.filter(r => r.beneficiaryId === selectedClient && r.status === 'hidden');
       const times = hiddenSlots.map(record => {
@@ -371,17 +364,11 @@ export function computeReportData(ctx: ReportDataContext) {
       const dayFlatPlanSlots: FlatSlot[] = [];
       const dayFlatRecordSlots: FlatSlot[] = [];
 
-      sortedSlots.forEach(({ slot, slotInfo, record, planRecord, groupPlan }) => {
+      sortedSlots.forEach(({ slotInfo, record, planRecord, groupPlan }) => {
         const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
         const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;
-        let planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.planTitle || '';
-        
-        if (!planProgram && slot.includes('송영')) {
-          planProgram = '송영서비스';
-        } else if (!planProgram && slot.includes('점심')) {
-          planProgram = '점심식사';
-        }
-        
+        const planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.planTitle || '';
+
         const planTimeStr = (planStartTime && planEndTime) ? `${planStartTime}~${planEndTime}` : '';
         const planHours = calculateDurationHours(planStartTime, planEndTime);
         
