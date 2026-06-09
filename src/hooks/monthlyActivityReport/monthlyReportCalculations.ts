@@ -5,7 +5,7 @@
  */
 import { format, isWeekend } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { calculateDurationHours, assignFundSources, type FlatSlot, type SlotCategory, type CitySplitSlot } from './utils';
+import { calculateDurationHours, assignFundSources, mergeContiguousByProgram, type FlatSlot, type SlotCategory, type CitySplitSlot } from './utils';
 import { getRecordTimeRange, getRecordDurationHours } from '../../lib/activityRecordTime';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
@@ -498,8 +498,8 @@ export function computeReportData(ctx: ReportDataContext) {
         dayStr: format(day, 'd'),
         dayOfWeek: format(day, 'EEE', { locale: ko }),
         provider: dailyNoteRecord?.substituteStaffName || providerName,
-        planText: planTexts.join('\n'),
-        recordText: recordTexts.join('\n'),
+        planText: mergeContiguousByProgram(planTexts).join('\n'),
+        recordText: mergeContiguousByProgram(recordTexts).join('\n'),
         noteText: noteText,
         dailyInternal,
         dailyExternal,

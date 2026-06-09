@@ -21,6 +21,32 @@ export const calculateDurationHours = (start: string, end: string) => {
   }
 };
 
+/**
+ * 출력용 텍스트 줄("HH:MM~HH:MM 프로그램")에서 시간이 인접·중복하고 프로그램명이 같은
+ * 항목을 한 구간으로 병합한다. 예) 계획틀 슬롯별로 쪼개진 동일 프로그램 6줄
+ * (09:00~09:30 시무식 … 17:30~18:00 시무식) → 09:00~18:00 시무식 한 줄.
+ * 중간에 시간 공백이 있으면 잇지 않는다(잘못된 병합 방지). 표시 전용 — 시간 합계엔 영향 없음.
+ * 시간 형식이 'HH:MM~HH:MM '(11자 + 공백)으로 고정이라 slice 파싱이 안전하다
+ * (프로그램명에 '~'/공백이 있어도 무관).
+ */
+export function mergeContiguousByProgram(lines: string[]): string[] {
+  const parsed = lines
+    .map(l => ({ start: l.slice(0, 5), end: l.slice(6, 11), program: l.slice(12) }))
+    .filter(p => p.start && p.end)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const out: { start: string; end: string; program: string }[] = [];
+  for (const e of parsed) {
+    const last = out[out.length - 1];
+    // 같은 프로그램이고 인접(끝=시작)하거나 겹치면(시작<=직전끝) 구간 확장 — 공백이 있으면 새 줄
+    if (last && last.program === e.program && e.start <= last.end) {
+      if (e.end > last.end) last.end = e.end;
+    } else {
+      out.push({ ...e });
+    }
+  }
+  return out.map(p => `${p.start}~${p.end} ${p.program}`);
+}
+
 export type FundSource = '국' | '시';
 export type SlotCategory = '내부' | '외부' | '협력' | '송영';
 
