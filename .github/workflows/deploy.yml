@@ -3,6 +3,11 @@ name: Deploy — 프로덕션 배포
 on:
   push:
     branches: [master]
+    # 워크플로/문서만 바뀐 커밋은 프로덕션 배포를 트리거하지 않는다.
+    # (필요 시 workflow_dispatch로 수동 배포 가능)
+    paths-ignore:
+      - '.github/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
