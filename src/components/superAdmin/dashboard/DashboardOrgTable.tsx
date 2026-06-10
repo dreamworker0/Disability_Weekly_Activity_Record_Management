@@ -1,13 +1,9 @@
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import { useToast } from '../../../hooks/useToast';
 import { doc, updateDoc } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db } from '../../../lib/firebase';
-import app from '../../../lib/firebase';
 import { ORG_PAGE_SIZE } from './dashboardUtils';
 import type { OrgData, SortKey } from './dashboardUtils';
-
-const OrgMapView = lazy(() => import('../OrgMapView'));
 
 interface Props {
     topOrgs: OrgData[];
@@ -127,8 +123,6 @@ function DashboardOrgTable({
                 </div>
             </div>
 
-            {/* ── 기관 위치 지도 (제거됨) ── */}
-
             {/* 좌표 없는 기관 리스트 + 수동 입력 */}
             {topOrgs.filter(o => o.address && (!o.lat || !o.lng) && !hiddenOrgIds.has(o.id)).length > 0 && (
                 <div className="glass-card p-5">
@@ -136,27 +130,6 @@ function DashboardOrgTable({
                         <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">
                             📡 좌표 미등록 기관 ({topOrgs.filter(o => o.address && (!o.lat || !o.lng) && !hiddenOrgIds.has(o.id)).length}개)
                         </h2>
-                        <button
-                            className="px-3 py-1.5 text-xs font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors disabled:opacity-50"
-                            onClick={async (e) => {
-                                const btn = e.currentTarget;
-                                btn.disabled = true;
-                                btn.textContent = '변환 중...';
-                                try {
-                                    const functions = getFunctions(app, 'asia-northeast3');
-                                    const backfill = httpsCallable(functions, 'backfillOrgCoords');
-                                    const result = await backfill() as { data: { updated: number } };
-                                    btn.textContent = `✅ ${result.data.updated}개 완료`;
-                                    setTimeout(() => window.location.reload(), 2000);
-                                } catch (err: unknown) {
-                                    btn.textContent = '❌ 실패';
-                                    showToast('자동 변환 실패: ' + (err instanceof Error ? err.message : '알 수 없는 오류'), 'error');
-                                    btn.disabled = false;
-                                }
-                            }}
-                        >
-                            전체 자동 변환
-                        </button>
                     </div>
                     <div className="space-y-3">
                         {topOrgs.filter(o => o.address && (!o.lat || !o.lng) && !hiddenOrgIds.has(o.id)).map(org => (

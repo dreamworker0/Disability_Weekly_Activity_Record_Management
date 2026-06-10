@@ -136,9 +136,8 @@ Firestore 백업에서 복구가 필요한 경우:
 
 | 키 | 갱신 주기 | 갱신 방법 |
 |----|----------|----------|
-| `GEMINI_API_KEY` | API 키 변경 시 | `functions/.env` 수정 → `firebase deploy --only functions` |
+| `GEMINI_API_KEY` | API 키 변경 시 | Secret Manager: `firebase functions:secrets:set GEMINI_API_KEY` → `firebase deploy --only functions` (`.env`에 두면 배포 충돌) |
 | `EMAILJS_*` | 키 만료 시 | EmailJS 대시보드에서 재발급 → `.env` 수정 |
-| `VITE_TMAP_APP_KEY` | 키 만료 시 | 티맵 개발자센터에서 재발급 → `.env` 수정 → 빌드+배포 |
 | `VITE_SENTRY_DSN` | 프로젝트 변경 시 | Sentry 대시보드 → `.env` 수정 → 빌드+배포 |
 
 ### 5.2 Firebase 보안 규칙

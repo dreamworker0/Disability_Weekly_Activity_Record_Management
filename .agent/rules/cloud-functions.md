@@ -23,7 +23,7 @@ description: Cloud Functions 코딩 컨벤션. functions/ 디렉터리의 코드
 
 ### 2.1 모듈 분리 원칙
 
-- **1개 파일 = 1개 기능 영역**: 파일 이름이 기능을 대표 (예: `ocrDocument.ts`, `tmapProxy.ts`)
+- **1개 파일 = 1개 기능 영역**: 파일 이름이 기능을 대표 (예: `ocrDocument.ts`, `holidayProxy.ts`)
 - **index.ts는 등록만**: 비즈니스 로직 없이 `import` + `export` 만 작성
 - **헬퍼 모듈**: 여러 함수에서 공유하는 로직은 별도 파일로 분리 (예: `calendarSync.ts`, `helpers.ts`)
 
@@ -108,14 +108,18 @@ try {
 
 ```bash
 # functions/.env (배포 시 자동 적용)
-TMAP_API_KEY=...
-GOOGLE_GENAI_API_KEY=...
+HOLIDAY_API_KEY=...
+ALIMTALK_PROXY_TOKEN=...
 ```
 
 ```ts
 // 사용
-const apiKey = process.env.TMAP_API_KEY;
+const apiKey = process.env.HOLIDAY_API_KEY;
 ```
+
+> ⚠️ Secret Manager(defineSecret)로 이전된 키(GEMINI_API_KEY, TOSS_SECRET_KEY)는 `.env`에 두면
+> 배포 시 "Secret environment variable overlaps non secret environment variable" 에러가 난다.
+> 에뮬레이터용 값은 `functions/.secret.local`에 둔다.
 
 > ⚠️ `.env` 파일은 `.gitignore`에 등록되어 있다. 새 환경변수 추가 시 팀원에게 공유 필요.
 

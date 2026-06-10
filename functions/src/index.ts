@@ -115,8 +115,3 @@ export const computeDashboardStats = onSchedule(
     }
 );
 export { refreshDashboardStats } from "./caching/refreshDashboardStats";
-
-// =======================
-// 6. Scripts (일회성 & 수동 마이그레이션)
-// =======================
-export { backfillOrgCoords } from "./scripts/backfillOrgCoords";
