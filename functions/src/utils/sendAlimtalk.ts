@@ -15,6 +15,12 @@ interface AlimtalkResult {
 
 const SERVICE_URL = "https://disability-record-app.web.app";
 
+// 전화번호는 개인정보 — Cloud Logging 에 평문으로 남기지 않는다 (프로젝트 Viewer 도 로그 열람 가능)
+function maskPhone(phone: string): string {
+    const clean = phone.replace(/-/g, "");
+    return clean.length >= 7 ? `${clean.slice(0, 3)}****${clean.slice(-2)}` : "***";
+}
+
 /**
  * 승인 알림톡 발송 (Cafe24 프록시 경유)
  */
@@ -86,7 +92,7 @@ export async function sendApprovalAlimtalk(
         console.log(`[Alimtalk] 프록시 응답: ${JSON.stringify(result)}`);
 
         if (result.success) {
-            console.log(`[Alimtalk] ✅ 알림톡 발송 성공: ${phone} (${name})`);
+            console.log(`[Alimtalk] ✅ 알림톡 발송 성공: ${maskPhone(phone)}`);
         } else {
             console.error(`[Alimtalk] ❌ 알림톡 발송 실패: code=${result.code}, message=${result.message}`);
         }
@@ -165,7 +171,7 @@ export async function sendReminderAlimtalk(
         console.log(`[Alimtalk] 리마인드 프록시 응답: ${JSON.stringify(result)}`);
 
         if (result.success) {
-            console.log(`[Alimtalk] ✅ 리마인드 발송 성공: ${phone} (${name})`);
+            console.log(`[Alimtalk] ✅ 리마인드 발송 성공: ${maskPhone(phone)}`);
         } else {
             console.error(`[Alimtalk] ❌ 리마인드 발송 실패: code=${result.code}, message=${result.message}`);
         }

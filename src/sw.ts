@@ -102,8 +102,19 @@ self.addEventListener('message', (event) => {
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
     event.notification.close();
     
-    // 알림을 발생시킬 때 data에 넣은 click_action URL 가져오기
-    const urlToOpen = event.notification.data?.click_action || '/';
+    // click_action 은 알림 페이로드(외부 입력)에서 오므로 same-origin 만 허용 —
+    // 외부 URL 로의 오픈 리다이렉트(피싱) 차단
+    const urlToOpen = (() => {
+        const raw = event.notification.data?.click_action;
+        if (typeof raw !== 'string' || raw === '') return '/';
+        try {
+            const url = new URL(raw, self.location.origin);
+            if (url.origin === self.location.origin) return url.toString();
+        } catch {
+            // 파싱 불가한 URL 은 기본 경로로 폴백
+        }
+        return '/';
+    })();
 
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {

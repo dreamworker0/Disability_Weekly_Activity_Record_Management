@@ -64,6 +64,7 @@ ui-debug.log
 
 # Secrets — never commit these
 functions/.env
+functions/.secret.local
 *.pem
 *.key
 

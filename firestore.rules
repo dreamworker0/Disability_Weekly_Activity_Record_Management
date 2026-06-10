@@ -50,6 +50,14 @@ service cloud.firestore {
       return isOrgAdmin(orgId) || isSuperAdmin() || employeeMenuWrite(orgId, menuKey);
     }
 
+    // org 격리 필드(orgId/organizationId)는 update 로 변경 불가.
+    // 권한 검사는 기존 orgId(resource.data) 기준이므로, 이를 막지 않으면
+    // 자기 기관 문서의 격리 필드를 타 기관으로 바꿔 그 기관의 쿼리 결과에
+    // 데이터를 주입할 수 있다. 기관 이전이 필요하면 Cloud Functions(admin SDK)로 처리한다.
+    function orgFieldUnchanged(field) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([field]);
+    }
+
     // === 사용자 ===
     match /users/{userId} {
       // 자기 자신 + superAdmin + 같은 기관 멤버만 읽기 가능
@@ -169,14 +177,16 @@ service cloud.firestore {
                     && request.resource.data.orgId is string;
       allow update: if canWriteMenu(resource.data.orgId, 'beneficiaries')
                     && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['name']) || request.resource.data.name is string)
-                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['orgId']) || request.resource.data.orgId is string);
+                    && orgFieldUnchanged('orgId');
       allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
 
       // 변경 이력 (서브컬렉션)
       match /hourHistories/{historyId} {
         allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
         allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
-        allow update, delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
+        allow update: if canWriteMenu(resource.data.orgId, 'beneficiaries')
+                      && orgFieldUnchanged('orgId');
+        allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
       }
     }
 
@@ -184,7 +194,9 @@ service cloud.firestore {
     match /beneficiaryMonthlyActivities/{docId} {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
-      allow update, delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
+      allow update: if canWriteMenu(resource.data.orgId, 'beneficiaries')
+                    && orgFieldUnchanged('orgId');
+      allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
     }
 
     // === 반 편성 (이용자 관리 또는 반별 매칭 메뉴) ===
@@ -192,29 +204,38 @@ service cloud.firestore {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
                     || canWriteMenu(request.resource.data.orgId, 'classMatching');
-      allow update, delete: if canWriteMenu(resource.data.orgId, 'beneficiaries')
-                            || canWriteMenu(resource.data.orgId, 'classMatching');
+      allow update: if (canWriteMenu(resource.data.orgId, 'beneficiaries')
+                        || canWriteMenu(resource.data.orgId, 'classMatching'))
+                    && orgFieldUnchanged('orgId');
+      allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries')
+                    || canWriteMenu(resource.data.orgId, 'classMatching');
     }
 
     // === 반별 매칭 ===
     match /classMatchings/{docId} {
       allow read: if isOrgMember(resource.data.organizationId) || isSuperAdmin();
       allow create: if canWriteMenu(request.resource.data.organizationId, 'classMatching');
-      allow update, delete: if canWriteMenu(resource.data.organizationId, 'classMatching');
+      allow update: if canWriteMenu(resource.data.organizationId, 'classMatching')
+                    && orgFieldUnchanged('organizationId');
+      allow delete: if canWriteMenu(resource.data.organizationId, 'classMatching');
     }
 
     // === 프로그램 분류표 ===
     match /programs/{docId} {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if canWriteMenu(request.resource.data.orgId, 'programs');
-      allow update, delete: if canWriteMenu(resource.data.orgId, 'programs');
+      allow update: if canWriteMenu(resource.data.orgId, 'programs')
+                    && orgFieldUnchanged('orgId');
+      allow delete: if canWriteMenu(resource.data.orgId, 'programs');
     }
 
     // === 월간 활동계획 ===
     match /activityPlans/{docId} {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if canWriteMenu(request.resource.data.orgId, 'activityPlans');
-      allow update, delete: if canWriteMenu(resource.data.orgId, 'activityPlans');
+      allow update: if canWriteMenu(resource.data.orgId, 'activityPlans')
+                    && orgFieldUnchanged('orgId');
+      allow delete: if canWriteMenu(resource.data.orgId, 'activityPlans');
     }
 
     // === 실제 활동기록 — 직원 작성 가능, 관리자도 수정 가능 ===
@@ -225,12 +246,18 @@ service cloud.firestore {
                         && request.resource.data.createdBy == request.auth.uid)
                     || isSuperAdmin();
       allow update: if (
-                         isOrgMember(resource.data.orgId)
-                         && request.auth.uid == resource.data.createdBy
-                         && request.time < resource.data.get('createdAt', request.time) + duration.value(14, 'd')
+                         (
+                           isOrgMember(resource.data.orgId)
+                           && request.auth.uid == resource.data.createdBy
+                           && request.time < resource.data.get('createdAt', request.time) + duration.value(14, 'd')
+                           // 작성자·작성시각 위변조 차단 — createdAt 을 갱신해 14일 자가수정 창을
+                           // 무한 연장하는 행위 방지 (관리자 경로는 canWriteMenu 로 허용됨)
+                           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt'])
+                         )
+                         || canWriteMenu(resource.data.orgId, 'activityRecords')
+                         || canWriteMenu(resource.data.orgId, 'monthlyActivityReport')
                        )
-                       || canWriteMenu(resource.data.orgId, 'activityRecords')
-                       || canWriteMenu(resource.data.orgId, 'monthlyActivityReport');
+                       && orgFieldUnchanged('orgId');
       allow delete: if canWriteMenu(resource.data.orgId, 'activityRecords')
                     || canWriteMenu(resource.data.orgId, 'monthlyActivityReport');
     }
@@ -239,14 +266,18 @@ service cloud.firestore {
     match /voucherPayments/{docId} {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if canWriteMenu(request.resource.data.orgId, 'vouchers');
-      allow update, delete: if canWriteMenu(resource.data.orgId, 'vouchers');
+      allow update: if canWriteMenu(resource.data.orgId, 'vouchers')
+                    && orgFieldUnchanged('orgId');
+      allow delete: if canWriteMenu(resource.data.orgId, 'vouchers');
     }
 
     // === 대체인력 관리 ===
     match /substituteStaff/{docId} {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if isOrgAdmin(request.resource.data.orgId) || isSuperAdmin();
-      allow update, delete: if isOrgAdmin(resource.data.orgId) || isSuperAdmin();
+      allow update: if (isOrgAdmin(resource.data.orgId) || isSuperAdmin())
+                    && orgFieldUnchanged('orgId');
+      allow delete: if isOrgAdmin(resource.data.orgId) || isSuperAdmin();
     }
 
     // === 알림 ===

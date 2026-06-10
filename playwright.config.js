@@ -15,5 +15,9 @@ export default defineConfig({
         command: isCI ? 'npx vite preview --port 4173' : 'npm run dev',
         port: isCI ? 4173 : 5173,
         reuseExistingServer: !isCI,
+        // E2E mock auth(useAuth.tsx)는 VITE_E2E_MOCK=true 빌드에서만 활성화.
+        // 로컬은 dev 서버가 이 env 를 읽고, CI 는 빌드 단계(ci.yml)에서 주입한다.
+        // 배포 빌드에는 이 플래그가 없어 mock 경로가 번들에서 제거된다.
+        env: { VITE_E2E_MOCK: 'true' },
     },
 });

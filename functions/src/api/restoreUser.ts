@@ -82,7 +82,8 @@ export const restoreUser = onCall(
                 createdAt: FieldValue.serverTimestamp(),
             });
 
-            console.log(`계정 복원 완료: ${email} (uid: ${authUser.uid}, 호출자: ${request.auth.uid})`);
+            // 이메일은 개인정보 — 로그에는 uid 만 남긴다
+            console.log(`계정 복원 완료: uid=${authUser.uid}, 호출자=${request.auth.uid}`);
             return {
                 success: true,
                 uid: authUser.uid,
