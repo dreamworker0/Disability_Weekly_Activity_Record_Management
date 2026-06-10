@@ -6,7 +6,6 @@ import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { User as AppUser } from '../../types/user';
-import type { VoucherPayment } from '../../types/voucherPayment';
 import ErrorBoundary from '../common/ErrorBoundary';
 
 import { ActivityRecordReadOnly } from './ActivityRecord/ActivityRecordReadOnly';
@@ -27,7 +26,6 @@ interface ActivityRecordModalProps {
   organizationId: string;
   userId: string;
   dailyPlanTemplate?: { id: string; name: string; startTime: string; endTime: string; }[];
-  voucherPayments?: VoucherPayment[];
   issueDates?: string[];
   onNavigateDate?: (date: string) => void;
   onNavigatePrevClient?: () => void;
@@ -133,27 +131,6 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
                 </button>
               </div>
               <span className="shrink-0 font-medium text-surface-700 dark:text-surface-300">의 {selectedDate}({getDayOfWeek(selectedDate)})</span>
-              <div className="flex items-center gap-2">
-                <span className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold ${modalState.todayVoucherMinutes > 0 ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' : 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400'}`}>
-                  {modalState.todayVoucherMinutes > 0 ? `바우처 결제 ${formatMinutes(modalState.todayVoucherMinutes)}` : '바우처 결제 내역 없음'}
-                </span>
-                {modalState.todayVoucherMinutes === 0 && records.length > 0 && (
-                  <button
-                    onClick={() => {
-                      onClose();
-                      navigate('/admin/voucher-verification', {
-                        state: {
-                          clientName: modalState.selectedClientName,
-                          yearMonth: selectedDate.substring(0, 7)
-                        }
-                      });
-                    }}
-                    className="inline-flex items-center gap-0.5 text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium underline-offset-2 hover:underline transition-all"
-                  >
-                    바우처 대조 검수 메뉴로 이동 <ChevronRight className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
             </div>
 
             {issueDates && issueDates.length > 0 && (

@@ -23,7 +23,6 @@ export function useMonthlyActivityReport(organizationId?: string) {
     employees,
     holidays,
     organization,
-    vouchers,
     dailyPlanTemplatesData,
     monthlyActivities,
     cityHoursSettings,
@@ -49,7 +48,6 @@ export function useMonthlyActivityReport(organizationId?: string) {
     employees,
     holidays,
     organization,
-    vouchers,
     dailyPlanTemplatesData,
     monthlyActivities,
     cityHoursSettings
@@ -93,7 +91,6 @@ export function useMonthlyActivityReport(organizationId?: string) {
     beneficiaries,
     employees,
     organization,
-    vouchers,
     dailyPlanTemplatesData,
     monthlyActivities,
     refetch

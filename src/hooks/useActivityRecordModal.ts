@@ -8,7 +8,7 @@ import type { ActivityRecord, ActivityRecordFormData } from '../types/activityRe
 import type { Beneficiary } from '../types/beneficiary';
 import type { User as AppUser } from '../types/user';
 import type { Program } from '../types/program';
-import type { VoucherPayment } from '../types/voucherPayment';
+
 import { logger } from '../lib/logger';
 
 const DEFAULT_TIMES: Record<string, { start: string, end: string }> = {
@@ -35,7 +35,6 @@ interface UseActivityRecordModalProps {
   organizationId: string;
   userId: string;
   dailyPlanTemplate?: { id: string; name: string; startTime: string; endTime: string; }[];
-  voucherPayments?: VoucherPayment[];
 }
 
 export function useActivityRecordModal(props: UseActivityRecordModalProps) {
@@ -50,8 +49,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     beneficiaries,
     organizationId,
     userId,
-    dailyPlanTemplate,
-    voucherPayments
+    dailyPlanTemplate
   } = props;
 
   const [programs, setPrograms] = useState<Program[]>([]);
@@ -78,52 +76,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       .map(r => r.timeSlot as string);
   }, [isOpen, records, selectedDate, selectedClient]);
 
-  const todayVoucherMinutes = useMemo(() => {
-    if (!voucherPayments || !selectedClientName || !selectedDate) return 0;
-    
-    return voucherPayments
-      .filter(vp => {
-        const nameMatch = vp.beneficiaryName?.replace(/\s/g, '') === selectedClientName.replace(/\s/g, '');
-        if (!nameMatch) return false;
-        
-        let startDateStr = '';
-        if (vp.startTime) {
-            const stStr = String(vp.startTime).trim();
-            const numVal = Number(stStr);
-            if (!isNaN(numVal) && numVal > 20000) {
-                const excelEpoch = new Date(Date.UTC(1899, 11, 30));
-                const dt = new Date(excelEpoch.getTime() + numVal * 86400000);
-                startDateStr = dt.toISOString().split('T')[0];
-            } else {
-                startDateStr = stStr.substring(0, 10).replace(/[\\/.]/g, '-');
-            }
-        }
-        
-        const isDate = /^\d{4}-\d{2}-\d{2}/.test(startDateStr);
-        let dateKey = isDate ? startDateStr : (vp.approvedAt ? String(vp.approvedAt).substring(0, 10).replace(/[\\/.]/g, '-') : '');
-        
-        if (/^\d{8}$/.test(dateKey)) {
-            dateKey = `${dateKey.slice(0, 4)}-${dateKey.slice(4, 6)}-${dateKey.slice(6, 8)}`;
-        }
-        
-        return dateKey === selectedDate;
-      })
-      .reduce((sum, vp) => {
-        const vpRecord = vp as VoucherPayment & { usedHours?: number };
-        const baseMins = Math.abs(vpRecord.totalMinutes || (vpRecord.usedHours ? vpRecord.usedHours * 60 : 0));
 
-        let contribution = 0;
-        if (vp.paymentType === '정상결제' || vp.paymentType === '소급결제') {
-            contribution += baseMins;
-        } else if (vp.paymentType === '승인취소' || vp.paymentType === '매입취소') {
-            contribution -= baseMins;
-        }
-        if (vp.serviceType === '인정결제') {
-            contribution -= baseMins;
-        }
-        return sum + contribution;
-      }, 0);
-  }, [voucherPayments, selectedClientName, selectedDate]);
 
   useEffect(() => {
     if (isOpen) {
@@ -382,7 +335,6 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     selectedClientName,
     dynamicSlots,
     hiddenSlots,
-    todayVoucherMinutes,
     getSlotDefaultTime,
     handleSlotDelete,
     handleSlotRestore,

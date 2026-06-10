@@ -15,7 +15,7 @@ import toast from 'react-hot-toast';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ClassMatching } from '../types/classMatching';
 import type { User as AppUser } from '../types/user';
-import type { VoucherPayment } from '../types/voucherPayment';
+
 import type { ActivityRecord } from '../types/activityRecord';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import { logger } from '../lib/logger';
@@ -54,7 +54,7 @@ export function useActivityRecordManager() {
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [orgSettings, setOrgSettings] = useState<{ excludeWeekends: boolean; excludeHolidays: boolean; dailyPlanTemplate?: { id: string; name: string; startTime: string; endTime: string; }[] }>({ excludeWeekends: true, excludeHolidays: true });
-  const [voucherPayments, setVoucherPayments] = useState<VoucherPayment[]>([]);
+
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<import('../types/dailyPlanTemplate').DailyPlanTemplate[]>([]);
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [loading, setLoading] = useState(false);
@@ -112,7 +112,7 @@ export function useActivityRecordManager() {
       // records 는 별도 실시간 구독(useMonthlyActivityRecords)이 담당하므로 여기서 제외한다.
       const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, {
         plans: true,
-        vouchers: true,
+
         templates: true,
         monthlyActivities: true,
         classMatchings: true,
@@ -121,7 +121,7 @@ export function useActivityRecordManager() {
         customHolidays: true,
       });
 
-      setVoucherPayments(data.vouchers ?? []);
+
       setDailyPlanTemplatesData(data.templates ?? []);
       setMonthlyActivities(data.monthlyActivities ?? []);
       setClassMatchings(data.classMatchings ?? []);
@@ -372,7 +372,7 @@ export function useActivityRecordManager() {
     employees,
     holidays,
     orgSettings,
-    voucherPayments,
+
     loading,
     records,
     setRecords,

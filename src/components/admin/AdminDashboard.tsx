@@ -24,7 +24,6 @@ export default function AdminDashboard() {
         todayPresent: 0,
         todayAbsent: 0,
         pendingCount: 0,
-        voucherWarningCount: 0,
     });
     
     const [pendingRecords, setPendingRecords] = useState<ActivityRecord[]>([]);
@@ -64,7 +63,6 @@ export default function AdminDashboard() {
                 todayPresent: presentBeneficiaryIds.size,
                 todayAbsent: absentBeneficiaryIds.size,
                 pendingCount: pending.length,
-                voucherWarningCount: 0, // TODO: 추후 바우처 로직 구현 시 반영
             });
 
             setMemberCount(members.length);
@@ -119,8 +117,7 @@ export default function AdminDashboard() {
         { label: '오늘 등원 인원', value: `${stats.todayPresent}명 / ${beneficiaries.length}명`, icon: '🏃', color: 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400' },
         { label: '오늘 결석', value: `${stats.todayAbsent}명`, icon: '🚫', color: stats.todayAbsent > 0 ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-surface-50 dark:bg-surface-800 text-surface-500' },
         { label: '검토 대기 기록', value: `${stats.pendingCount}건`, icon: '⏳', color: stats.pendingCount > 0 ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400' : 'bg-surface-50 dark:bg-surface-800 text-surface-500' },
-        { label: '바우처 부족 의심', value: `${stats.voucherWarningCount}명`, icon: '💳', color: 'bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400' },
-    ], [stats.todayPresent, stats.todayAbsent, stats.pendingCount, stats.voucherWarningCount, beneficiaries.length]);
+    ], [stats.todayPresent, stats.todayAbsent, stats.pendingCount, beneficiaries.length]);
 
     // 특이사항이 있는 오늘 활동 필터링 (결석 기록은 별도 패널에서 다루므로 제외)
     const specialRecords = useMemo(() =>

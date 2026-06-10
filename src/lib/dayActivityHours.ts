@@ -1,11 +1,9 @@
 /**
- * 바우처 검수의 활동 측 시간 집계 (순수 함수).
+ * 활동기록측 시간 집계 (순수 함수).
  *
  * 한 이용자의 하루 활동기록 시간 합계(시간 단위)를 계산한다.
  * - 계획틀(template)의 각 명명 슬롯에 대해: 기록 > 개인계획 > 반계획 > 슬롯 기본값 순으로 시간을 해석해 합산
  * - 계획틀 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)도 가산 (단, 이미 합산한 기록·hidden·'기타'는 제외)
- *
- * VoucherVerificationTab 의 인라인 dailyTotal 계산을 분리한 것으로 동작은 동일하다.
  */
 import { calculateDurationHours } from '../hooks/monthlyActivityReport/utils';
 import { getRecordDurationHours, type SlotTimes } from './activityRecordTime';

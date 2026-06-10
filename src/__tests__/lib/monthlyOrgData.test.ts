@@ -8,7 +8,6 @@ vi.mock('../../lib/firestore/classMatchings', () => ({ getClassMatchings: vi.fn(
 vi.mock('../../lib/firestore/programs', () => ({ getPrograms: vi.fn() }));
 vi.mock('../../lib/firestore/users', () => ({ getOrganizationMembers: vi.fn() }));
 vi.mock('../../lib/firestore/organizations', () => ({ getOrganization: vi.fn() }));
-vi.mock('../../lib/firestore/voucherPayments', () => ({ getVoucherPaymentsByYearMonth: vi.fn() }));
 vi.mock('../../lib/firestore/dailyPlanTemplates', () => ({ getDailyPlanTemplates: vi.fn() }));
 vi.mock('../../lib/firestore/beneficiaryMonthlyActivities', () => ({ getBeneficiaryMonthlyActivitiesByMonth: vi.fn() }));
 vi.mock('../../lib/firestore/cityHoursSettings', () => ({ getCityHoursSettings: vi.fn() }));
@@ -23,7 +22,6 @@ import { getClassMatchings } from '../../lib/firestore/classMatchings';
 import { getPrograms } from '../../lib/firestore/programs';
 import { getOrganizationMembers } from '../../lib/firestore/users';
 import { getOrganization } from '../../lib/firestore/organizations';
-import { getVoucherPaymentsByYearMonth } from '../../lib/firestore/voucherPayments';
 import { getDailyPlanTemplates } from '../../lib/firestore/dailyPlanTemplates';
 import { getBeneficiaryMonthlyActivitiesByMonth } from '../../lib/firestore/beneficiaryMonthlyActivities';
 import { getCityHoursSettings } from '../../lib/firestore/cityHoursSettings';
@@ -43,7 +41,6 @@ beforeEach(() => {
   vi.mocked(getPrograms).mockResolvedValue([]);
   vi.mocked(getOrganizationMembers).mockResolvedValue([] as never);
   vi.mocked(getOrganization).mockResolvedValue(null as never);
-  vi.mocked(getVoucherPaymentsByYearMonth).mockResolvedValue([]);
   vi.mocked(getDailyPlanTemplates).mockResolvedValue([]);
   vi.mocked(getBeneficiaryMonthlyActivitiesByMonth).mockResolvedValue([]);
   vi.mocked(getCityHoursSettings).mockResolvedValue([]);
@@ -122,17 +119,14 @@ describe('fetchMonthlyOrgData', () => {
 
   it('여러 블록을 함께 요청하면 모두 페칭해 매핑한다', async () => {
     vi.mocked(getActivityPlansByMonth).mockResolvedValue([{ id: 'p1' }] as never);
-    vi.mocked(getVoucherPaymentsByYearMonth).mockResolvedValue([{ id: 'v1' }] as never);
     vi.mocked(getDailyPlanTemplates).mockResolvedValue([{ id: 't1' }] as never);
 
     const result = await fetchMonthlyOrgData(ORG, YM, {
       plans: true,
-      vouchers: true,
       templates: true,
     });
 
     expect(result.plans).toEqual([{ id: 'p1' }]);
-    expect(result.vouchers).toEqual([{ id: 'v1' }]);
     expect(result.templates).toEqual([{ id: 't1' }]);
     // 요청하지 않은 블록은 undefined
     expect(result.beneficiaries).toBeUndefined();

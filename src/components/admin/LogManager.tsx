@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
-import { getVoucherPaymentsByYearMonth } from '../../lib/firestore/voucherPayments';
 import { getProgramChangeLogsByMonth } from '../../lib/firestore/programChangeLogs';
 import type { ActivityRecord } from '../../types/activityRecord';
-import type { VoucherPayment } from '../../types/voucherPayment';
 import type { ProgramChangeLog } from '../../schemas/programChangeLog';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
@@ -12,14 +10,13 @@ import ErrorBoundary from '../common/ErrorBoundary';
 
 function LogManager() {
     const { userData } = useAuth();
-    const [activeTab, setActiveTab] = useState<'activity' | 'voucher' | 'program'>('activity');
+    const [activeTab, setActiveTab] = useState<'activity' | 'program'>('activity');
     const [yearMonth, setYearMonth] = useState(() => {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     });
     
     const [activities, setActivities] = useState<ActivityRecord[]>([]);
-    const [vouchers, setVouchers] = useState<VoucherPayment[]>([]);
     const [programLogs, setProgramLogs] = useState<ProgramChangeLog[]>([]);
     const [loading, setLoading] = useState(false);
 
@@ -31,9 +28,6 @@ function LogManager() {
                 if (activeTab === 'activity') {
                     const data = await getActivityRecordsByMonth(userData.organizationId as string, yearMonth);
                     setActivities(data);
-                } else if (activeTab === 'voucher') {
-                    const data = await getVoucherPaymentsByYearMonth(userData.organizationId as string, yearMonth);
-                    setVouchers(data);
                 } else {
                     const data = await getProgramChangeLogsByMonth(userData.organizationId as string, yearMonth);
                     setProgramLogs(data);
@@ -59,12 +53,7 @@ function LogManager() {
                     >
                         활동기록 조회
                     </button>
-                    <button
-                        onClick={() => setActiveTab('voucher')}
-                        className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'voucher' ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-primary-400 shadow' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
-                    >
-                        바우처 결제내역
-                    </button>
+
                     <button
                         onClick={() => setActiveTab('program')}
                         className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'program' ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-primary-400 shadow' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
@@ -118,40 +107,6 @@ function LogManager() {
                             </table>
                         ) : (
                             <div className="p-10 text-center text-surface-500">해당 월의 활동기록이 없습니다.</div>
-                        )
-                    ) : activeTab === 'voucher' ? (
-                        vouchers.length > 0 ? (
-                            <table className="w-full text-sm text-left">
-                                <thead className="text-xs text-surface-500 dark:text-surface-400 uppercase bg-surface-50 dark:bg-surface-800/50">
-                                    <tr>
-                                        <th className="px-4 py-3">승인일시</th>
-                                        <th className="px-4 py-3">결제유형</th>
-                                        <th className="px-4 py-3">이용자</th>
-                                        <th className="px-4 py-3">제공인력</th>
-                                        <th className="px-4 py-3 text-right">결제금액</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
-                                    {vouchers.map(v => (
-                                        <tr key={v.id} className="hover:bg-surface-50 dark:hover:bg-surface-800/50">
-                                            <td className="px-4 py-3">
-                                                <div>{v.approvedAt.split(' ')[0]}</div>
-                                                <div className="text-xs text-surface-500">{v.approvedAt.split(' ')[1] || ''}</div>
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <span className="bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 px-2 py-0.5 rounded-full text-xs">
-                                                    {v.paymentType}
-                                                </span>
-                                            </td>
-                                            <td className="px-4 py-3 font-medium text-surface-900 dark:text-surface-100">{v.beneficiaryName}</td>
-                                            <td className="px-4 py-3">{v.staffName}</td>
-                                            <td className="px-4 py-3 text-right font-medium">{v.amount.toLocaleString()}원</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        ) : (
-                            <div className="p-10 text-center text-surface-500">해당 월의 바우처 결제내역이 없습니다.</div>
                         )
                     ) : (
                         programLogs.length > 0 ? (

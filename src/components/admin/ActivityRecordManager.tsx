@@ -94,7 +94,6 @@ function ActivityRecordManager() {
                   organizationId={managerState.userData?.organizationId || ''}
                   userId={managerState.userData?.id || ''}
                   dailyPlanTemplate={currentTemplate}
-                  voucherPayments={managerState.voucherPayments}
                 />
               );
             })()}

@@ -32,15 +32,7 @@ export default memo(function TrendChart({ data, isDark, currentYearMonth }: Tren
                     tickLine={false}
                     tickFormatter={(v) => `${v}h`}
                 />
-                <YAxis
-                    yAxisId="rate"
-                    orientation="right"
-                    tick={{ fill: tickColor, fontSize: 12 }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(v) => `${v}%`}
-                    domain={[0, 100]}
-                />
+
                 <Tooltip
                     contentStyle={{
                         borderRadius: '12px',
@@ -54,9 +46,7 @@ export default memo(function TrendChart({ data, isDark, currentYearMonth }: Tren
                     formatter={(value: unknown, name: unknown) => {
                         const v = value as number;
                         const n = name as string;
-                        if (n === '결제 시간') return [`${v.toLocaleString()}h`, '결제 시간 (바우처)'];
                         if (n === '활동 시간') return [`${v.toLocaleString()}h`, '기록된 활동 시간'];
-                        if (n === '달성률') return [`${v}%`, '기록 달성률'];
                         return [v, n];
                     }}
                     labelFormatter={(label, payload) => {
@@ -68,15 +58,7 @@ export default memo(function TrendChart({ data, isDark, currentYearMonth }: Tren
                     wrapperStyle={{ paddingTop: '16px', fontSize: '12px' }}
                     formatter={(value) => <span style={{ color: tickColor }}>{value}</span>}
                 />
-                <Bar
-                    yAxisId="hours"
-                    dataKey="voucherHours"
-                    name="결제 시간"
-                    fill="#6366f1"
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={40}
-                    opacity={0.85}
-                />
+
                 <Bar
                     yAxisId="hours"
                     dataKey="activityHours"
@@ -86,16 +68,7 @@ export default memo(function TrendChart({ data, isDark, currentYearMonth }: Tren
                     maxBarSize={40}
                     opacity={0.85}
                 />
-                <Line
-                    yAxisId="rate"
-                    type="monotone"
-                    dataKey="achievementRate"
-                    name="달성률"
-                    stroke="#f59e0b"
-                    strokeWidth={2.5}
-                    dot={{ fill: '#f59e0b', r: 4, strokeWidth: 0 }}
-                    activeDot={{ r: 6, strokeWidth: 0 }}
-                />
+
             </ComposedChart>
         </ResponsiveContainer>
     );

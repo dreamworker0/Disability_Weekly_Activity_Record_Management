@@ -109,6 +109,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
     const context = useContext(AuthContext);
+
+    // E2E 테스트를 위한 Mock Auth 처리 (localStorage 기반으로 변경)
+    if (typeof window !== 'undefined' && localStorage.getItem('E2E_MOCK_AUTH') === 'true') {
+        return {
+            user: { uid: 'e2e-mock-user-id', email: 'e2e@example.com' } as any,
+            userData: { id: 'e2e-mock-user-id', role: 'admin', status: 'active', organizationId: 'e2e-mock-org' } as any,
+            loading: false,
+            isSuperAdmin: false,
+            orgDeleted: false,
+            refreshUserData: async () => {},
+        };
+    }
+
     if (!context) {
         throw new Error('useAuth는 AuthProvider 내부에서 사용해야 합니다');
     }

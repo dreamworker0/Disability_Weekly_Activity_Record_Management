@@ -6,6 +6,7 @@ import { useAuth } from './useAuth';
 import { useToast } from './useToast';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
+import { isNativeApp } from '../lib/env';
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 
@@ -32,6 +33,47 @@ export default function useNotification() {
 
     // FCM 토큰 요청
     const requestPermission = useCallback(async () => {
+        if (isNativeApp()) {
+            try {
+                const { PushNotifications } = await import('@capacitor/push-notifications');
+                let permStatus = await PushNotifications.checkPermissions();
+                if (permStatus.receive === 'prompt') {
+                    permStatus = await PushNotifications.requestPermissions();
+                }
+
+                if (permStatus.receive !== 'granted') {
+                    showToast('알림 권한이 거부되었습니다.', 'warning');
+                    return null;
+                }
+
+                return new Promise<string | null>((resolve) => {
+                    PushNotifications.addListener('registration', async (tokenData) => {
+                        const nativeToken = tokenData.value;
+                        setToken(nativeToken);
+                        if (user?.uid) {
+                            await updateUser(user.uid, { fcmToken: nativeToken });
+                        }
+                        showToast('알림이 활성화되었습니다.', 'success');
+                        PushNotifications.removeAllListeners();
+                        resolve(nativeToken);
+                    });
+
+                    PushNotifications.addListener('registrationError', (error) => {
+                        logger.error('Native FCM 토큰 발급 실패:', error);
+                        showToast('푸시 토큰 발급에 실패했습니다.', 'error');
+                        PushNotifications.removeAllListeners();
+                        resolve(null);
+                    });
+
+                    PushNotifications.register();
+                });
+            } catch (err) {
+                logger.error('Native 푸시 권한 요청 실패:', err);
+                showToast('알림 설정 중 오류가 발생했습니다.', 'error');
+                return null;
+            }
+        }
+
         const Notif = getNotificationAPI();
         if (!Notif) {
             showToast('이 브라우저에서는 푸시 알림을 지원하지 않습니다.', 'warning');

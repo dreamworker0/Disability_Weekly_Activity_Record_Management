@@ -8,7 +8,7 @@ import type { User as AppUser } from '../../types/user';
 import type { Program } from '../../types/program';
 import type { ClassMatching } from '../../types/classMatching';
 import type { Organization } from '../../types/organization';
-import type { VoucherPayment } from '../../types/voucherPayment';
+
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
@@ -24,7 +24,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [organization, setOrganization] = useState<Organization | null>(null);
-  const [vouchers, setVouchers] = useState<VoucherPayment[]>([]);
+
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<DailyPlanTemplate[]>([]);
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [cityHoursSettings, setCityHoursSettings] = useState<CityHoursSetting[]>([]);
@@ -45,7 +45,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
           members: true,
           publicHolidays: true,
           organization: true,
-          vouchers: true,
+
           templates: true,
           monthlyActivities: true,
           cityHours: true,
@@ -65,7 +65,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
         setEmployees(data.members ?? []);
         setHolidays(data.holidays ?? {});
         setOrganization(data.organization ?? null);
-        setVouchers(data.vouchers ?? []);
+
         setDailyPlanTemplatesData(data.templates ?? []);
         setMonthlyActivities(data.monthlyActivities ?? []);
         setCityHoursSettings(data.cityHoursSettings ?? []);
@@ -89,7 +89,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
     employees,
     holidays,
     organization,
-    vouchers,
+
     dailyPlanTemplatesData,
     monthlyActivities,
     cityHoursSettings,

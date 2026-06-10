@@ -1,4 +1,6 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import ConfirmModal from './components/common/ConfirmModal';
 import { useConfirmStore } from './store/useConfirmStore';
@@ -86,6 +88,23 @@ const legalRoutes = [
 
 export default function App() {
   useAppInitialization();
+
+  useEffect(() => {
+    const syncStatusBar = async () => {
+      if (Capacitor.isNativePlatform()) {
+        try {
+          const isDark = document.documentElement.classList.contains('dark');
+          await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
+          if (Capacitor.getPlatform() === 'android') {
+            await StatusBar.setBackgroundColor({ color: isDark ? '#020617' : '#f8fafc' });
+          }
+        } catch (err) {
+          console.warn('StatusBar sync failed:', err);
+        }
+      }
+    };
+    syncStatusBar();
+  }, []);
 
   const open = useConfirmStore(state => state.open);
   const options = useConfirmStore(state => state.options);

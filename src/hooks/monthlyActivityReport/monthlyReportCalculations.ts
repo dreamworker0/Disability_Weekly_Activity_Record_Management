@@ -12,7 +12,7 @@ import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { User as AppUser } from '../../types/user';
 import type { ClassMatching } from '../../types/classMatching';
-import type { VoucherPayment } from '../../types/voucherPayment';
+
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
@@ -22,7 +22,6 @@ type TemplateSlot = { name: string; startTime: string; endTime: string };
 
 export interface DiscrepancyContext {
   activeClients: Beneficiary[];
-  vouchers: VoucherPayment[];
   clientMapByName: Map<string, Beneficiary>;
   matchingsByClient: Map<string, string>;
   daysInMonth: Date[];
@@ -55,7 +54,7 @@ export interface ReportDataContext {
 /** 이용자별 바우처-활동기록 불일치 통계 (기존 discrepancies useMemo 본문) */
 export function computeDiscrepancies(ctx: DiscrepancyContext) {
   const {
-    activeClients, vouchers, clientMapByName, matchingsByClient, daysInMonth,
+    activeClients, clientMapByName, matchingsByClient, daysInMonth,
     plansByDate, recordsByDate, holidays, activeTemplate, dailyPlanTemplatesData, monthlyActivities,
   } = ctx;
     const stats: Record<string, {
@@ -78,52 +77,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
       stats[c.id] = { match: 0, mismatch: 0, missingRecord: 0, missingVoucher: 0, missingPlan: 0, issueDates: [], mismatchDates: [], missingRecordDates: [], missingVoucherDates: [], missingPlanDates: [] };
     });
 
-    const map = new Map<string, { voucherHours: number, activityHours: number, clientId: string }>();
-
-    vouchers.forEach(v => {
-      let startDateStr = '';
-      if (v.startTime) {
-        const stStr = String(v.startTime).trim();
-        const numVal = Number(stStr);
-        if (!isNaN(numVal) && numVal > 20000) {
-          const excelEpoch = new Date(Date.UTC(1899, 11, 30));
-          const dt = new Date(excelEpoch.getTime() + numVal * 86400000);
-          startDateStr = dt.toISOString().split('T')[0];
-        } else {
-          startDateStr = stStr.substring(0, 10).replace(/[\\/.]/g, '-');
-        }
-      }
-      const isDate = /^\d{4}-\d{2}-\d{2}/.test(startDateStr);
-      let dateKey = isDate ? startDateStr : (v.approvedAt ? String(v.approvedAt).substring(0, 10).replace(/[\\/.]/g, '-') : '');
-      
-      if (/^\d{8}$/.test(dateKey)) {
-        dateKey = `${dateKey.slice(0, 4)}-${dateKey.slice(4, 6)}-${dateKey.slice(6, 8)}`;
-      }
-      
-      const bName = String(v.beneficiaryName || '').replace(/\s/g, '');
-      
-      const c = clientMapByName.get(bName);
-      if (!c) return;
-
-      const key = `${dateKey}_${c.id}`;
-      if (!map.has(key)) {
-        map.set(key, { voucherHours: 0, activityHours: 0, clientId: c.id });
-      }
-      
-      const vRecord = v as VoucherPayment & { usedHours?: number };
-      const baseMins = Math.abs(vRecord.totalMinutes || (vRecord.usedHours ? vRecord.usedHours * 60 : 0));
-      const baseHours = baseMins / 60;
-      let hours = 0;
-      if (v.paymentType === '정상결제' || v.paymentType === '소급결제') {
-        hours += baseHours;
-      } else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') {
-        hours -= baseHours;
-      }
-      if (v.serviceType === '인정결제') {
-        hours -= baseHours;
-      }
-      map.get(key)!.voucherHours += hours;
-    });
+    const map = new Map<string, { plannedHours: number, activityHours: number, clientId: string }>();
 
     activeClients.forEach(c => {
       const clientId = c.id;
@@ -151,6 +105,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
         }
 
         let dailyTotal = 0;
+        let dailyPlanTotal = 0;
         let hasMissingPlan = false;
         let hasNonAutoSlot = false;
         const consumedIds = new Set<string>();
@@ -179,7 +134,13 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
           const recStartTime = record?.startTime || planStartTime;
           const recEndTime = record?.endTime || planEndTime;
 
-          dailyTotal += calculateDurationHours(recStartTime, recEndTime);
+          const pProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.planTitle || '';
+          if (pProgram) {
+            dailyPlanTotal += calculateDurationHours(planStartTime, planEndTime);
+          }
+          if (record?.status === 'completed') {
+            dailyTotal += calculateDurationHours(recStartTime, recEndTime);
+          }
         });
 
         // 템플릿 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)도 활동 시간에 가산
@@ -201,28 +162,24 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
           if (!stats[clientId].missingPlanDates.includes(dateStr)) stats[clientId].missingPlanDates.push(dateStr);
         }
 
-        if (dailyTotal > 0) {
+        if (dailyTotal > 0 || dailyPlanTotal > 0) {
           if (!map.has(key)) {
-            map.set(key, { voucherHours: 0, activityHours: 0, clientId });
+            map.set(key, { plannedHours: 0, activityHours: 0, clientId });
           }
           map.get(key)!.activityHours += dailyTotal;
+          map.get(key)!.plannedHours += dailyPlanTotal;
         }
       });
     });
 
     Array.from(map.entries()).forEach(([key, r]) => {
       const dateStr = key.split('_')[0];
-      const diff = Math.abs(r.voucherHours - r.activityHours);
-      if (r.voucherHours > 0 && r.activityHours === 0) {
+      const diff = Math.abs(r.plannedHours - r.activityHours);
+      if (r.plannedHours > 0 && r.activityHours === 0) {
         stats[r.clientId].missingRecord++;
         if (!stats[r.clientId].firstMissingRecordDate) stats[r.clientId].firstMissingRecordDate = dateStr;
         if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
         if (!stats[r.clientId].missingRecordDates.includes(dateStr)) stats[r.clientId].missingRecordDates.push(dateStr);
-      } else if (r.voucherHours === 0 && r.activityHours > 0) {
-        stats[r.clientId].missingVoucher++;
-        if (!stats[r.clientId].firstMissingVoucherDate) stats[r.clientId].firstMissingVoucherDate = dateStr;
-        if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
-        if (!stats[r.clientId].missingVoucherDates.includes(dateStr)) stats[r.clientId].missingVoucherDates.push(dateStr);
       } else if (diff === 0) {
         stats[r.clientId].match++;
       } else {

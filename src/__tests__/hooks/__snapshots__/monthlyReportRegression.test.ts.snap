@@ -1,28 +1,28 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`월별정산·바우처 회귀 스냅샷 > computeDiscrepancies 출력 고정 1`] = `
+exports[`월별정산 회귀 스냅샷 > computeDiscrepancies 출력 고정 1`] = `
 {
   "b1": {
-    "firstMissingRecordDate": "2026-06-02",
+    "firstMismatchDate": "2026-06-01",
     "issueDates": [
-      "2026-06-02",
+      "2026-06-01",
     ],
-    "match": 1,
-    "mismatch": 0,
-    "mismatchDates": [],
+    "match": 0,
+    "mismatch": 1,
+    "mismatchDates": [
+      "2026-06-01",
+    ],
     "missingPlan": 0,
     "missingPlanDates": [],
-    "missingRecord": 1,
-    "missingRecordDates": [
-      "2026-06-02",
-    ],
+    "missingRecord": 0,
+    "missingRecordDates": [],
     "missingVoucher": 0,
     "missingVoucherDates": [],
   },
 }
 `;
 
-exports[`월별정산·바우처 회귀 스냅샷 > computeReportData 출력 고정 (합계/행) 1`] = `
+exports[`월별정산 회귀 스냅샷 > computeReportData 출력 고정 (합계/행) 1`] = `
 {
   "programTime": 4.5,
   "rows": [

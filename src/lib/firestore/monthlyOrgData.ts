@@ -18,7 +18,6 @@ import { getClassMatchings } from './classMatchings';
 import { getPrograms } from './programs';
 import { getOrganizationMembers } from './users';
 import { getOrganization } from './organizations';
-import { getVoucherPaymentsByYearMonth } from './voucherPayments';
 import { getDailyPlanTemplates } from './dailyPlanTemplates';
 import { getBeneficiaryMonthlyActivitiesByMonth } from './beneficiaryMonthlyActivities';
 import { getCityHoursSettings } from './cityHoursSettings';
@@ -32,7 +31,6 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { Program } from '../../types/program';
 import type { User } from '../../types/user';
 import type { Organization } from '../../types/organization';
-import type { VoucherPayment } from '../../types/voucherPayment';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
@@ -50,7 +48,6 @@ export interface MonthlyOrgDataOptions {
   /** 커스텀 휴일까지 병합 (publicHolidays 도 자동 포함) */
   customHolidays?: boolean;
   organization?: boolean;
-  vouchers?: boolean;
   templates?: boolean;
   monthlyActivities?: boolean;
   cityHours?: boolean;
@@ -67,7 +64,6 @@ export interface MonthlyOrgData {
   /** 'YYYY-MM-DD' → 휴일명 */
   holidays?: Record<string, string>;
   organization?: Organization | null;
-  vouchers?: VoucherPayment[];
   templates?: DailyPlanTemplate[];
   monthlyActivities?: BeneficiaryMonthlyActivity[];
   cityHoursSettings?: CityHoursSetting[];
@@ -94,7 +90,6 @@ export async function fetchMonthlyOrgData(
     programs,
     members,
     organization,
-    vouchers,
     templates,
     monthlyActivities,
     cityHoursSettings,
@@ -108,7 +103,6 @@ export async function fetchMonthlyOrgData(
     options.programs ? getPrograms(orgId) : undefined,
     options.members ? getOrganizationMembers(orgId) : undefined,
     options.organization ? getOrganization(orgId) : undefined,
-    options.vouchers ? getVoucherPaymentsByYearMonth(orgId, yearMonth) : undefined,
     options.templates ? getDailyPlanTemplates(orgId) : undefined,
     options.monthlyActivities ? getBeneficiaryMonthlyActivitiesByMonth(orgId, yearMonth) : undefined,
     options.cityHours ? getCityHoursSettings(orgId) : undefined,
@@ -124,7 +118,6 @@ export async function fetchMonthlyOrgData(
   if (options.programs) result.programs = programs;
   if (options.members) result.members = members as unknown as User[];
   if (options.organization) result.organization = organization ?? null;
-  if (options.vouchers) result.vouchers = vouchers;
   if (options.templates) result.templates = templates;
   if (options.monthlyActivities) result.monthlyActivities = monthlyActivities;
   if (options.cityHours) result.cityHoursSettings = cityHoursSettings;

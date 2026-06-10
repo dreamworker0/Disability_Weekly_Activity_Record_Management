@@ -42,7 +42,6 @@ export default function MonthlyActivityReport() {
     beneficiaries,
     employees,
     organization,
-    vouchers,
     dailyPlanTemplatesData,
     monthlyActivities
   } = useMonthlyActivityReport(userData?.organizationId ?? undefined);
@@ -187,7 +186,6 @@ export default function MonthlyActivityReport() {
                   organizationId={userData?.organizationId || ''}
                   userId={userData?.id || ''}
                   dailyPlanTemplate={currentTemplate}
-                  voucherPayments={vouchers}
                 />
               </div>
             </div>

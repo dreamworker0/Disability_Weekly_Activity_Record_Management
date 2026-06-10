@@ -3,6 +3,7 @@ import type { AuthError } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import { toast } from 'react-hot-toast';
 import { logger } from './logger';
+import { isNativeApp } from './env';
 
 /**
  * Google 로그인.
@@ -14,12 +15,20 @@ import { logger } from './logger';
  */
 export const signInWithGoogle = async () => {
     try {
-        console.info('[Auth] Google 로그인 - signInWithPopup 시도');
-        await signInWithPopup(auth, googleProvider);
+        if (isNativeApp()) {
+            console.info('[Auth] Google 로그인 - Native Capacitor 시도');
+            const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+            const result = await FirebaseAuthentication.signInWithGoogle();
+            return result.user;
+        } else {
+            console.info('[Auth] Google 로그인 - signInWithPopup 시도');
+            await signInWithPopup(auth, googleProvider);
+        }
     } catch (error) {
         const authErr = error as AuthError;
-        logger.error('Google 로그인 실패:', authErr.code, authErr.message, error);
-        toast.error('Google 로그인 실패:');throw error;
+        logger.error('Google 로그인 실패:', authErr?.code, authErr?.message, error);
+        toast.error('Google 로그인 실패:');
+        throw error;
     }
 };
 
@@ -47,9 +56,16 @@ export const handleRedirectResult = async () => {
 
 export const logout = async () => {
     try {
-        await signOut(auth);
+        if (isNativeApp()) {
+            console.info('[Auth] 로그아웃 - Native Capacitor 시도');
+            const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+            await FirebaseAuthentication.signOut();
+        } else {
+            await signOut(auth);
+        }
     } catch (error) {
         logger.error('로그아웃 실패:', error);
-        toast.error('로그아웃 실패:');throw error;
+        toast.error('로그아웃 실패:');
+        throw error;
     }
 };

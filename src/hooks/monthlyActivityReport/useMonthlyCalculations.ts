@@ -9,7 +9,7 @@ import type { User as AppUser } from '../../types/user';
 import type { Program } from '../../types/program';
 import type { ClassMatching } from '../../types/classMatching';
 import type { Organization } from '../../types/organization';
-import type { VoucherPayment } from '../../types/voucherPayment';
+
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
@@ -25,7 +25,7 @@ export interface CalculationParams {
   employees: AppUser[];
   holidays: Record<string, string>;
   organization: Organization | null;
-  vouchers: VoucherPayment[];
+
   dailyPlanTemplatesData?: DailyPlanTemplate[];
   monthlyActivities?: BeneficiaryMonthlyActivity[];
   cityHoursSettings?: CityHoursSetting[];
@@ -42,7 +42,7 @@ export function useMonthlyCalculations({
   employees,
   holidays,
   organization,
-  vouchers,
+
   dailyPlanTemplatesData,
   monthlyActivities = [],
   cityHoursSettings = []
@@ -104,9 +104,9 @@ export function useMonthlyCalculations({
   }, [classMatchings]);
 
   const discrepancies = useMemo(() => computeDiscrepancies({
-    activeClients, vouchers, clientMapByName, matchingsByClient, daysInMonth,
+    activeClients, clientMapByName, matchingsByClient, daysInMonth,
     plansByDate, recordsByDate, holidays, activeTemplate, dailyPlanTemplatesData, monthlyActivities,
-  }), [vouchers, activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate, dailyPlanTemplatesData, monthlyActivities]);
+  }), [activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate, dailyPlanTemplatesData, monthlyActivities]);
 
   const getSlotCategory = useCallback((programName: string) => {
     if (!programName) return '내부';

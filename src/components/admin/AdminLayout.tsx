@@ -1,4 +1,4 @@
-﻿import React, { useState, Suspense, startTransition, useEffect, useMemo } from 'react';
+import React, { useState, Suspense, startTransition, useEffect, useMemo } from 'react';
 import { Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { useAuth } from '../../hooks/useAuth';
@@ -19,8 +19,7 @@ const AnalyticsDashboard = lazyWithRetry(() => import('./AnalyticsDashboard'));
 const BeneficiaryManager = lazyWithRetry(() => import('./BeneficiaryManager'));
 const ActivityPlanManager = lazyWithRetry(() => import('./ActivityPlanManager'));
 const ActivityRecordManager = lazyWithRetry(() => import('./ActivityRecordManager'));
-const VoucherUploadTab = lazyWithRetry(() => import('./VoucherUploadTab'));
-const VoucherVerificationTab = lazyWithRetry(() => import('./VoucherVerificationTab'));
+
 const ProgramManager = lazyWithRetry(() => import('./ProgramManager'));
 const ClassMatchingManager = lazyWithRetry(() => import('./ClassMatchingManager'));
 const MonthlyActivityReport = lazyWithRetry(() => import('./MonthlyActivityReport'));
@@ -203,9 +202,7 @@ export default function AdminLayout() {
                 <Route path="daily-plan-templates" element={<DailyPlanTemplateManager />} />
                 <Route path="activity-plans" element={<ActivityPlanManager />} />
                 <Route path="activity-records" element={<ActivityRecordManager />} />
-                <Route path="vouchers" element={<VoucherUploadTab />} />
                 <Route path="monthly-activity-report" element={<MonthlyActivityReport />} />
-                <Route path="voucher-verification" element={<VoucherVerificationTab />} />
                 <Route path="payment" element={<PaymentHistoryPage />} />
                 <Route path="payment/checkout" element={<PaymentPage />} />
                 <Route path="analytics" element={<AnalyticsDashboard />} />

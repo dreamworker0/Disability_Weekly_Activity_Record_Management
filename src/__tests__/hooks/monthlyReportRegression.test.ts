@@ -1,5 +1,5 @@
 /**
- * 회귀 안전망 (Phase 0): 활동기록 "시간 기반" 전환 전/후 월별정산·바우처 집계 결과가
+ * 회귀 안전망 (Phase 0): 활동기록 "시간 기반" 전환 전/후 월별정산 집계 결과가
  * 동일해야 함을 스냅샷으로 고정한다. Phase 1 에서 슬롯 기반 합산을 기록-시간 합산으로
  * 바꾼 뒤에도 이 스냅샷이 그대로 통과해야 정산 정확성이 보장된다.
  *
@@ -7,7 +7,6 @@
  *  - 명시적 시간이 있는 기록 / 시간이 없어 템플릿 폴백되는 기록
  *  - hidden 기록(집계 제외) / '기타' 일일 메모
  *  - 그룹 계획 + 개인 계획
- *  - 정상결제 바우처(매칭/불일치) / 기록 없는 날의 바우처(missingRecord)
  */
 import { describe, it, expect } from 'vitest';
 import { computeDiscrepancies, computeReportData } from '../../hooks/monthlyActivityReport/monthlyReportCalculations';
@@ -36,10 +35,7 @@ const plansByDate = new Map<string, any[]>([
   ]],
 ]);
 
-const vouchers: any[] = [
-  { id: 'v1', beneficiaryName: '홍길동', startTime: D1, totalMinutes: 270, paymentType: '정상결제', approvedAt: D1 }, // 4.5h = 오전(2.5)+오후1(2)
-  { id: 'v2', beneficiaryName: '홍길동', startTime: D2, totalMinutes: 120, paymentType: '정상결제', approvedAt: D2 }, // 기록 없음 → missingRecord
-];
+const vouchers: any[] = [];
 
 const discrepancyCtx: any = {
   activeClients: [b1],
@@ -57,7 +53,7 @@ const discrepancyCtx: any = {
 
 const getSlotCategory = (program: string) => (program.includes('송영') ? '송영' : '내부');
 
-describe('월별정산·바우처 회귀 스냅샷', () => {
+describe('월별정산 회귀 스냅샷', () => {
   it('computeDiscrepancies 출력 고정', () => {
     const stats = computeDiscrepancies(discrepancyCtx);
     expect(stats).toMatchSnapshot();

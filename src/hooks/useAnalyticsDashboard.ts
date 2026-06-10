@@ -9,9 +9,7 @@ import { logger } from '../lib/logger';
 export interface MonthlyTrend {
   month: string;
   yearMonth: string;
-  voucherHours: number;
   activityHours: number;
-  achievementRate: number;
 }
 
 export interface WeekdayPattern {
@@ -30,17 +28,11 @@ export interface GroupAchievement {
 export interface BeneficiaryMissing {
   beneficiaryId: string;
   beneficiaryName: string;
-  voucherHours: number;
   activityHours: number;
-  missingHours: number;
-  missingRate: number;
 }
 
 export interface MonthStats {
-  voucherHours: number;
   activityHours: number;
-  missingHours: number;
-  achievementRate: number;
 }
 
 // ─── 유틸리티 ─────────────────────────────────────────────────────────────────
@@ -67,35 +59,16 @@ function getPast6Months(currentYearMonth: string): string[] {
 const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
 
 // ─── 단일 달 통계 조회 ────────────────────────────────────────────────────────
-async function fetchMonthStats(orgId: string, ym: string): Promise<{ vHours: number; aHours: number; docs: import('firebase/firestore').QueryDocumentSnapshot[] }> {
+async function fetchMonthStats(orgId: string, ym: string): Promise<{ aHours: number; docs: import('firebase/firestore').QueryDocumentSnapshot[] }> {
   const startDate = `${ym}-01`;
   const endDate = `${ym}-31`;
 
-  const [vSnap, aSnap] = await Promise.all([
-    getDocs(query(
-      collection(db, 'voucherPayments'),
-      where('orgId', '==', orgId),
-      where('approvedAt', '>=', startDate),
-      where('approvedAt', '<=', `${endDate} 23:59:59`),
-    )),
-    getDocs(query(
-      collection(db, 'activityRecords'),
-      where('orgId', '==', orgId),
-      where('date', '>=', startDate),
-      where('date', '<=', endDate),
-    )),
-  ]);
-
-  let vHours = 0;
-  vSnap.docs.forEach(d => {
-    const data = d.data();
-    // totalMinutes 또는 usedHours 필드 지원
-    if (data.totalMinutes) {
-      vHours += Number(data.totalMinutes) / 60;
-    } else if (data.usedHours) {
-      vHours += Number(data.usedHours);
-    }
-  });
+  const aSnap = await getDocs(query(
+    collection(db, 'activityRecords'),
+    where('orgId', '==', orgId),
+    where('date', '>=', startDate),
+    where('date', '<=', endDate),
+  ));
 
   let aHours = 0;
   aSnap.docs.forEach(d => {
@@ -103,7 +76,7 @@ async function fetchMonthStats(orgId: string, ym: string): Promise<{ vHours: num
     aHours += calcHours(data.startTime as string, data.endTime as string);
   });
 
-  return { vHours, aHours, docs: aSnap.docs };
+  return { aHours, docs: aSnap.docs };
 }
 
 // ─── 메인 훅 ──────────────────────────────────────────────────────────────────
@@ -111,7 +84,7 @@ async function fetchMonthStats(orgId: string, ym: string): Promise<{ vHours: num
 export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
   const [loading, setLoading] = useState(false);
   const [monthStats, setMonthStats] = useState<MonthStats>({
-    voucherHours: 0, activityHours: 0, missingHours: 0, achievementRate: 0,
+    activityHours: 0,
   });
   const [trendData, setTrendData] = useState<MonthlyTrend[]>([]);
   const [weekdayData, setWeekdayData] = useState<WeekdayPattern[]>([]);
@@ -133,23 +106,18 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
       const trend: MonthlyTrend[] = past6.map((ym, idx) => {
         const result = trendSettled[idx];
         if (result.status === 'fulfilled') {
-          const { vHours, aHours } = result.value;
-          const achievementRate = vHours > 0 ? Math.min(100, Math.round((aHours / vHours) * 100)) : 0;
+          const { aHours } = result.value;
           return {
             month: `${ym.split('-')[1]}월`,
             yearMonth: ym,
-            voucherHours: Math.round(vHours * 10) / 10,
             activityHours: Math.round(aHours * 10) / 10,
-            achievementRate,
           };
         }
         // 실패한 달은 0으로 표시
         return {
           month: `${ym.split('-')[1]}월`,
           yearMonth: ym,
-          voucherHours: 0,
           activityHours: 0,
-          achievementRate: 0,
         };
       });
       setTrendData(trend);
@@ -157,10 +125,7 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
       // ── 2. 현재 달 요약 통계 ─────────────────────────────────────────────
       const currentTrend = trend.find(t => t.yearMonth === yearMonth);
       setMonthStats({
-        voucherHours: currentTrend?.voucherHours ?? 0,
         activityHours: currentTrend?.activityHours ?? 0,
-        missingHours: Math.max(0, Math.round(((currentTrend?.voucherHours ?? 0) - (currentTrend?.activityHours ?? 0)) * 10) / 10),
-        achievementRate: currentTrend?.achievementRate ?? 0,
       });
 
       // ── 3. 현재 달 활동기록 (요일별 + 반별 분석용) ────────────────────────
@@ -229,25 +194,8 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
         setGroupData([]);
       }
 
-      // ── 6. 수혜자별 누락 랭킹 ─────────────────────────────────────────────
-      // 현재 달 바우처 (orderedBy 없이 단순 조회)
+      // ── 6. 수혜자별 기록 랭킹 ─────────────────────────────────────────────
       try {
-        const vSnap = await getDocs(query(
-          collection(db, 'voucherPayments'),
-          where('orgId', '==', orgId),
-          where('approvedAt', '>=', `${yearMonth}-01`),
-          where('approvedAt', '<=', `${yearMonth}-31 23:59:59`),
-        ));
-
-        const beneficiaryVoucherMap: Record<string, number> = {};
-        vSnap.docs.forEach(d => {
-          const data = d.data();
-          const name = data.beneficiaryName as string;
-          if (!name) return;
-          const hours = data.totalMinutes ? Number(data.totalMinutes) / 60 : Number(data.usedHours || 0);
-          beneficiaryVoucherMap[name] = (beneficiaryVoucherMap[name] ?? 0) + hours;
-        });
-
         const beneficiaryActivityMap: Record<string, number> = {};
         currentDocs.forEach(d => {
           const data = d.data();
@@ -260,23 +208,17 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
         const beneficiaries = beneficiariesResult.status === 'fulfilled' ? beneficiariesResult.value : [];
 
         const ranking: BeneficiaryMissing[] = [];
-        Object.entries(beneficiaryVoucherMap).forEach(([name, vHours]) => {
-          if (vHours <= 0) return;
+        Object.entries(beneficiaryActivityMap).forEach(([name, aHours]) => {
+          if (aHours <= 0) return;
           const beneficiary = beneficiaries.find(b => b.name === name);
-          const aHours = beneficiaryActivityMap[name] ?? 0;
-          const missingHours = Math.max(0, vHours - aHours);
-          if (missingHours <= 0) return;
           ranking.push({
             beneficiaryId: beneficiary?.id ?? name,
             beneficiaryName: name,
-            voucherHours: Math.round(vHours * 10) / 10,
             activityHours: Math.round(aHours * 10) / 10,
-            missingHours: Math.round(missingHours * 10) / 10,
-            missingRate: Math.round((missingHours / vHours) * 100),
           });
         });
 
-        ranking.sort((a, b) => b.missingHours - a.missingHours);
+        ranking.sort((a, b) => b.activityHours - a.activityHours);
         setBeneficiaryRanking(ranking.slice(0, 10));
       } catch (e) {
         logger.error('[useAnalyticsDashboard] 누락 랭킹 로드 실패:', e);
