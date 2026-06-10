@@ -13,6 +13,7 @@ import type { Organization } from '../../types/organization';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
+import type { VoucherPayment } from '../../types/voucherPayment';
 
 export interface CalculationParams {
   currentMonth: Date;
@@ -29,6 +30,7 @@ export interface CalculationParams {
   dailyPlanTemplatesData?: DailyPlanTemplate[];
   monthlyActivities?: BeneficiaryMonthlyActivity[];
   cityHoursSettings?: CityHoursSetting[];
+  vouchers?: VoucherPayment[];
 }
 
 export function useMonthlyCalculations({
@@ -45,7 +47,8 @@ export function useMonthlyCalculations({
 
   dailyPlanTemplatesData,
   monthlyActivities = [],
-  cityHoursSettings = []
+  cityHoursSettings = [],
+  vouchers = []
 }: CalculationParams) {
   // 반별 매칭된 이용자 목록
   const activeClients = useMemo(() => {
@@ -106,7 +109,8 @@ export function useMonthlyCalculations({
   const discrepancies = useMemo(() => computeDiscrepancies({
     activeClients, clientMapByName, matchingsByClient, daysInMonth,
     plansByDate, recordsByDate, holidays, activeTemplate, dailyPlanTemplatesData, monthlyActivities,
-  }), [activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate, dailyPlanTemplatesData, monthlyActivities]);
+    vouchers,
+  }), [activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate, dailyPlanTemplatesData, monthlyActivities, vouchers]);
 
   const getSlotCategory = useCallback((programName: string) => {
     if (!programName) return '내부';

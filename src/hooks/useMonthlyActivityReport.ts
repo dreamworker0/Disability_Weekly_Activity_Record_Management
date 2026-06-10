@@ -26,6 +26,7 @@ export function useMonthlyActivityReport(organizationId?: string) {
     dailyPlanTemplatesData,
     monthlyActivities,
     cityHoursSettings,
+    vouchers,
     loading,
     refetch
   } = useMonthlyDataFetch(organizationId, currentMonth);
@@ -50,7 +51,8 @@ export function useMonthlyActivityReport(organizationId?: string) {
     organization,
     dailyPlanTemplatesData,
     monthlyActivities,
-    cityHoursSettings
+    cityHoursSettings,
+    vouchers
   });
 
   const { handlePdfDownload } = useMonthlyDownloads({

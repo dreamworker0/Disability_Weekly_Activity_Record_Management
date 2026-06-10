@@ -12,6 +12,7 @@ import type { Organization } from '../../types/organization';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
+import type { VoucherPayment } from '../../types/voucherPayment';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
@@ -28,6 +29,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<DailyPlanTemplate[]>([]);
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [cityHoursSettings, setCityHoursSettings] = useState<CityHoursSetting[]>([]);
+  const [vouchers, setVouchers] = useState<VoucherPayment[]>([]);
   const [loading, setLoading] = useState(false);
 
   const fetchData = useCallback(async () => {
@@ -49,6 +51,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
           templates: true,
           monthlyActivities: true,
           cityHours: true,
+          vouchers: true,
         });
 
         setPlans(data.plans ?? []);
@@ -69,6 +72,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
         setDailyPlanTemplatesData(data.templates ?? []);
         setMonthlyActivities(data.monthlyActivities ?? []);
         setCityHoursSettings(data.cityHoursSettings ?? []);
+        setVouchers(data.vouchers ?? []);
       } catch (error) {
         logger.error('Error fetching data:', error);
         toast.error('데이터를 불러오지 못했습니다.');
@@ -93,6 +97,7 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
     dailyPlanTemplatesData,
     monthlyActivities,
     cityHoursSettings,
+    vouchers,
     loading,
     refetch: fetchData
   };

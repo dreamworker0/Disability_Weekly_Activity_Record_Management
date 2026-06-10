@@ -17,8 +17,21 @@ import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyA
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
+import type { VoucherPayment } from '../../types/voucherPayment';
+import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 
 type TemplateSlot = { name: string; startTime: string; endTime: string };
+
+/** 바우처 결제 1건의 시간(시간 단위)을 결제구분 부호와 함께 계산한다. */
+function computeVoucherHours(v: VoucherPayment): number {
+  const baseMins = Math.abs(v.totalMinutes || ((v.usedHours ?? 0) * 60));
+  const baseHours = baseMins / 60;
+  let hours = 0;
+  if (v.paymentType === '정상결제' || v.paymentType === '소급결제') hours += baseHours;
+  else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') hours -= baseHours;
+  if (v.serviceType === '인정결제') hours -= baseHours;
+  return hours;
+}
 
 export interface DiscrepancyContext {
   activeClients: Beneficiary[];
@@ -31,6 +44,8 @@ export interface DiscrepancyContext {
   activeTemplate: TemplateSlot[];
   dailyPlanTemplatesData?: DailyPlanTemplate[];
   monthlyActivities: BeneficiaryMonthlyActivity[];
+  /** 바우처 결제 내역 (활동 기록지 대조용). P열 시작시간 날짜로 매칭한다. */
+  vouchers?: VoucherPayment[];
 }
 
 export interface ReportDataContext {
@@ -56,7 +71,20 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
   const {
     activeClients, clientMapByName, matchingsByClient, daysInMonth,
     plansByDate, recordsByDate, holidays, activeTemplate, dailyPlanTemplatesData, monthlyActivities,
+    vouchers = [],
   } = ctx;
+
+    // 바우처 결제 시간을 (서비스일자 P열 × 이용자)별로 합산한다.
+    // 활동 기록지 대조 기준 날짜는 A열(승인일시)이 아니라 P열(시작시간)이다.
+    const voucherHoursByKey = new Map<string, number>();
+    vouchers.forEach(v => {
+      const serviceDate = resolveVoucherServiceDate(v.startTime, v.approvedAt);
+      if (!/^\d{4}-\d{2}-\d{2}/.test(serviceDate)) return;
+      const client = clientMapByName.get(String(v.beneficiaryName || '').replace(/\s/g, ''));
+      if (!client) return;
+      const key = `${serviceDate}_${client.id}`;
+      voucherHoursByKey.set(key, (voucherHoursByKey.get(key) ?? 0) + computeVoucherHours(v));
+    });
     const stats: Record<string, {
       match: number;
       mismatch: number;
@@ -77,7 +105,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
       stats[c.id] = { match: 0, mismatch: 0, missingRecord: 0, missingVoucher: 0, missingPlan: 0, issueDates: [], mismatchDates: [], missingRecordDates: [], missingVoucherDates: [], missingPlanDates: [] };
     });
 
-    const map = new Map<string, { plannedHours: number, activityHours: number, clientId: string }>();
+    const map = new Map<string, { plannedHours: number, activityHours: number, voucherHours: number, clientId: string }>();
 
     activeClients.forEach(c => {
       const clientId = c.id;
@@ -164,10 +192,11 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
 
         if (dailyTotal > 0 || dailyPlanTotal > 0) {
           if (!map.has(key)) {
-            map.set(key, { plannedHours: 0, activityHours: 0, clientId });
+            map.set(key, { plannedHours: 0, activityHours: 0, voucherHours: 0, clientId });
           }
           map.get(key)!.activityHours += dailyTotal;
           map.get(key)!.plannedHours += dailyPlanTotal;
+          map.get(key)!.voucherHours = voucherHoursByKey.get(key) ?? 0;
         }
       });
     });
@@ -187,6 +216,15 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
         if (!stats[r.clientId].firstMismatchDate) stats[r.clientId].firstMismatchDate = dateStr;
         if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
         if (!stats[r.clientId].mismatchDates.includes(dateStr)) stats[r.clientId].mismatchDates.push(dateStr);
+      }
+
+      // 바우처 대조: 활동기록은 있는데 해당 서비스일자(P열)에 바우처 결제 내역이 없으면 결제누락.
+      // (바우처를 업로드한 경우에만 점검한다 — 미업로드 시 전부 누락으로 잡히는 노이즈 방지)
+      if (vouchers.length > 0 && r.activityHours > 0 && r.voucherHours <= 0) {
+        stats[r.clientId].missingVoucher++;
+        if (!stats[r.clientId].firstMissingVoucherDate) stats[r.clientId].firstMissingVoucherDate = dateStr;
+        if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
+        if (!stats[r.clientId].missingVoucherDates.includes(dateStr)) stats[r.clientId].missingVoucherDates.push(dateStr);
       }
     });
 

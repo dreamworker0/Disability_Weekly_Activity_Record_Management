@@ -21,6 +21,7 @@ import { getOrganization } from './organizations';
 import { getDailyPlanTemplates } from './dailyPlanTemplates';
 import { getBeneficiaryMonthlyActivitiesByMonth } from './beneficiaryMonthlyActivities';
 import { getCityHoursSettings } from './cityHoursSettings';
+import { getVoucherPaymentsByYearMonth } from './voucherPayments';
 import { getCustomHolidays } from './holidays';
 import { fetchPublicHolidays } from '../holidayApi';
 
@@ -34,6 +35,7 @@ import type { Organization } from '../../types/organization';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
+import type { VoucherPayment } from '../../types/voucherPayment';
 
 /** 가져올 데이터 블록 선택 옵션 (요청한 블록만 페칭/반환된다) */
 export interface MonthlyOrgDataOptions {
@@ -51,6 +53,8 @@ export interface MonthlyOrgDataOptions {
   templates?: boolean;
   monthlyActivities?: boolean;
   cityHours?: boolean;
+  /** 바우처 결제 내역 (활동 기록지 대조용) */
+  vouchers?: boolean;
 }
 
 /** 요청한 블록만 정의된다. 정의되지 않은 필드는 요청하지 않은 것이다. */
@@ -67,6 +71,7 @@ export interface MonthlyOrgData {
   templates?: DailyPlanTemplate[];
   monthlyActivities?: BeneficiaryMonthlyActivity[];
   cityHoursSettings?: CityHoursSetting[];
+  vouchers?: VoucherPayment[];
 }
 
 /**
@@ -93,6 +98,7 @@ export async function fetchMonthlyOrgData(
     templates,
     monthlyActivities,
     cityHoursSettings,
+    vouchers,
     publicHolidays,
     customHolidays,
   ] = await Promise.all([
@@ -106,6 +112,7 @@ export async function fetchMonthlyOrgData(
     options.templates ? getDailyPlanTemplates(orgId) : undefined,
     options.monthlyActivities ? getBeneficiaryMonthlyActivitiesByMonth(orgId, yearMonth) : undefined,
     options.cityHours ? getCityHoursSettings(orgId) : undefined,
+    options.vouchers ? getVoucherPaymentsByYearMonth(orgId, yearMonth) : undefined,
     wantHolidays ? fetchPublicHolidays(year) : undefined,
     options.customHolidays ? getCustomHolidays(orgId) : undefined,
   ]);
@@ -121,6 +128,7 @@ export async function fetchMonthlyOrgData(
   if (options.templates) result.templates = templates;
   if (options.monthlyActivities) result.monthlyActivities = monthlyActivities;
   if (options.cityHours) result.cityHoursSettings = cityHoursSettings;
+  if (options.vouchers) result.vouchers = vouchers;
 
   if (wantHolidays) {
     const map: Record<string, string> = { ...(publicHolidays ?? {}) };

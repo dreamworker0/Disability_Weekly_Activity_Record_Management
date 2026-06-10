@@ -94,4 +94,5 @@ export * from './activityRecords';
 export * from './programChangeLogs';
 export * from './dailyPlanTemplates';
 export * from './payments';
+export * from './voucherPayments';
 
