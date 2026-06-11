@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useAuth } from './useAuth';
-import { addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch } from '../lib/firestore/activityPlans';
+import { addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch, getActivityPlansByDate } from '../lib/firestore/activityPlans';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
-import { fetchMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
+import { fetchMonthlyOrgData, peekMonthlyOrgData, invalidateMonthlyOrgDataSnapshot } from '../lib/firestore/monthlyOrgData';
+import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../lib/firestore/monthlyOrgData';
 import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
 import { useConfirmStore } from '../store/useConfirmStore';
@@ -20,6 +21,18 @@ import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActi
 import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplateModal';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';
+
+const FETCH_OPTIONS: MonthlyOrgDataOptions = {
+  plans: true,
+  beneficiaries: true,
+  organization: true,
+  templates: true,
+  classMatchings: true,
+  monthlyActivities: true,
+  members: true,
+  customHolidays: true,
+  programs: true,
+};
 
 export function useActivityPlanManager() {
   const { userData } = useAuth();
@@ -100,24 +113,19 @@ export function useActivityPlanManager() {
     }
   };
 
-  const fetchData = async () => {
+  // 월 빠른 전환 등으로 페칭이 겹칠 때 늦게 도착한 이전 응답이 상태를 덮지 않도록 한다.
+  const fetchSeqRef = useRef(0);
+
+  /**
+   * @param opts.skipSnapshot mutation 직후 재조회 시 true.
+   *   스냅샷은 mutation 이전 데이터라, 그리면 변경이 잠깐 되돌아간 것처럼 깜빡인다.
+   */
+  const fetchData = async (opts?: { skipSnapshot?: boolean }) => {
     if (!userData?.organizationId) return;
-    try {
-      setLoading(true);
-      const yearMonth = format(currentMonth, 'yyyy-MM');
+    const seq = ++fetchSeqRef.current;
+    const yearMonth = format(currentMonth, 'yyyy-MM');
 
-      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, {
-        plans: true,
-        beneficiaries: true,
-        organization: true,
-        templates: true,
-        classMatchings: true,
-        monthlyActivities: true,
-        members: true,
-        customHolidays: true,
-        programs: true,
-      });
-
+    const applyData = (data: MonthlyOrgData) => {
       setPlans(data.plans ?? []);
       setBeneficiaries((data.beneficiaries ?? []).filter(b => b.isActive));
 
@@ -140,11 +148,42 @@ export function useActivityPlanManager() {
       setProgramObjects(programsData.filter(p => p.isActive));
       const progNames = Array.from(new Set(programsData.filter(p => p.isActive).map(p => p.subCategory)));
       setPrograms(progNames);
+    };
+
+    // stale-while-revalidate: 마지막 페칭 스냅샷이 있으면 스피너 없이 즉시 그리고,
+    // 아래 서버 페칭으로 최신 데이터를 다시 반영한다.
+    const cached = opts?.skipSnapshot
+      ? null
+      : peekMonthlyOrgData(userData.organizationId, yearMonth, FETCH_OPTIONS);
+    if (cached) applyData(cached);
+    else setLoading(true);
+
+    // 콜드 로딩(메모리 스냅샷 없음): Firestore 로컬(IndexedDB) 캐시로 첫 화면을 먼저 그린다.
+    // 월 계획이 수천 건이라 서버 전체 다운로드가 수 초 걸리는 동안의 빈 화면을 줄인다.
+    // 서버 응답이 먼저 도착했으면 캐시 결과는 버린다.
+    let serverApplied = false;
+    if (!cached && !opts?.skipSnapshot) {
+      fetchMonthlyOrgData(userData.organizationId, yearMonth, FETCH_OPTIONS, { source: 'cache' })
+        .then(cacheData => {
+          if (serverApplied || seq !== fetchSeqRef.current) return;
+          if ((cacheData.plans?.length ?? 0) === 0) return;
+          applyData(cacheData);
+          setLoading(false);
+        })
+        .catch(() => { /* 캐시 선표시 실패는 무시 — 서버 페칭이 곧 그린다 */ });
+    }
+
+    try {
+      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, FETCH_OPTIONS);
+      if (seq !== fetchSeqRef.current) return;
+      serverApplied = true;
+      applyData(data);
     } catch (error) {
+      if (seq !== fetchSeqRef.current) return;
       logger.error('Error fetching data:', error);
         toast.error('데이터를 불러오지 못했습니다.');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) setLoading(false);
     }
   };
 
@@ -152,6 +191,32 @@ export function useActivityPlanManager() {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMonth, userData?.organizationId]);
+
+  /**
+   * mutation 직후 영향받은 날짜의 계획만 부분 재조회한다.
+   * 한 달 계획이 수천 건이라 매 저장마다 월 전체를 재다운로드하면 수 초씩 걸리던 것을,
+   * 해당 날짜(수십 건)만 다시 받아 상태에 병합하는 방식으로 줄인다.
+   * 실패 시에는 기존 전체 재조회로 폴백한다.
+   */
+  const refetchDates = async (dates: (string | undefined)[]) => {
+    const orgId = userData?.organizationId;
+    if (!orgId) return;
+    const uniq = Array.from(new Set(dates.filter((d): d is string => !!d)));
+    if (uniq.length === 0) {
+      fetchData({ skipSnapshot: true });
+      return;
+    }
+    try {
+      const lists = await Promise.all(uniq.map(d => getActivityPlansByDate(orgId, d)));
+      const fresh = lists.flat();
+      setPlans(prev => [...prev.filter(p => !uniq.includes(p.date)), ...fresh]);
+      // 메모리 스냅샷은 mutation 이전 데이터로 남으므로 해당 월을 무효화한다
+      new Set(uniq.map(d => d.slice(0, 7))).forEach(ym => invalidateMonthlyOrgDataSnapshot(orgId, ym));
+    } catch (err) {
+      logger.error('날짜 부분 재조회 실패 — 전체 재조회로 폴백:', err);
+      fetchData({ skipSnapshot: true });
+    }
+  };
 
   // 계획틀 설정(DailyPlanTemplateManager)에서 템플릿을 수정/추가/삭제하면 localCache가
   // 무효화된다. 같은 탭에 마운트된 이 화면은 fetchData 의존성이 바뀌지 않아 갱신되지 않으므로,
@@ -239,7 +304,7 @@ export function useActivityPlanManager() {
       toast.success('일정이 초기화되었습니다.');
       setGroupFormData({});
       setIsGroupEditing(false);
-      fetchData();
+      refetchDates([dateStr]);
     } catch (err) {
       console.error('Group clear error:', err);
       toast.error('일정 초기화 중 오류가 발생했습니다.');
@@ -278,7 +343,7 @@ export function useActivityPlanManager() {
         await replaceGroupActivityPlansBatch(userData.organizationId!, dateStr, group, newPlans, userData.id!);
         toast.success(group + '반 일정이 저장되었습니다.');
         setIsGroupEditing(false);
-        fetchData();
+        refetchDates([dateStr]);
       } catch (err) {
         logger.error(err);
         toast.error('일정 저장에 실패했습니다.');
@@ -315,7 +380,7 @@ export function useActivityPlanManager() {
         );
         toast.success(`${dateStr}의 ${timeSlots.length}개 슬롯에 일정이 공통 적용되었습니다.`);
         setIsCommonModalOpen(false);
-        fetchData();
+        refetchDates([dateStr]);
       } catch (err) {
         logger.error(err);
         toast.error('공통 일정 적용에 실패했습니다.');
@@ -356,9 +421,10 @@ export function useActivityPlanManager() {
     });
     if (ok) {
       try {
+        const deletedDate = plans.find(p => p.id === id)?.date;
         await deleteActivityPlan(id);
         toast.success('일정이 삭제되었습니다.');
-        fetchData();
+        refetchDates([deletedDate]);
       } catch (err) {
         logger.error(err);
         toast.error('삭제에 실패했습니다.');
@@ -387,6 +453,8 @@ export function useActivityPlanManager() {
       }
 
       const exec = async () => {
+        // 날짜를 바꿔 수정하면 원래 날짜와 새 날짜 모두 갱신해야 한다
+        const originalDate = editingId ? plans.find(p => p.id === editingId)?.date : undefined;
         if (editingId) {
           await updateActivityPlan(editingId, planData);
           toast.success('일정이 수정되었습니다.');
@@ -395,7 +463,7 @@ export function useActivityPlanManager() {
           toast.success('일정이 등록되었습니다.');
         }
         setIsModalOpen(false);
-        fetchData();
+        refetchDates([planData.date, originalDate]);
       };
 
       if (planType === 'group' && planData.program) {
@@ -423,7 +491,9 @@ export function useActivityPlanManager() {
     isCommonModalOpen, setIsCommonModalOpen,
     newProgramModalOpen, setNewProgramModalOpen, pendingNewPrograms, setPendingNewPrograms,
     submitCallback, setSubmitCallback,
-    fetchData, handlePrevMonth, handleNextMonth, displayDays, getPlansForDay, getStaffName,
+    // 외부(일괄 업로드 onSuccess 등)에서는 mutation 직후에 호출하므로 스냅샷을 건너뛴다.
+    fetchData: () => fetchData({ skipSnapshot: true }),
+    handlePrevMonth, handleNextMonth, displayDays, getPlansForDay, getStaffName,
     handleGroupClick, handleGroupSubmit, handleGroupClear, handleCommonInputSubmit, handleEditPlan, handleDeletePlan, handleSubmit,
     REQUIRED_SLOTS
   };

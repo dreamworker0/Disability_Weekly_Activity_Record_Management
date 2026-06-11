@@ -1,23 +1,24 @@
 /**
- * 공공데이터 포털 - 한국천문연구원 특일 정보 API
- * https://www.data.go.kr/data/15012690/openapi.do
+ * 공공데이터 포털 - 한국천문연구원 특일 정보
  *
- * getRestDeInfo: 공휴일(국경일 포함) 정보 조회
+ * 클라이언트는 Firestore `system/holidays` 캐시만 읽는다.
+ * 캐시는 서버 스케줄러(syncHolidaysScheduled)가 매주 월요일 갱신한다.
  */
 
 import { db } from './firebase';
 import { doc, getDoc } from 'firebase/firestore';
-import { getAuthHeaders } from './authFetch';
-import { toast } from 'react-hot-toast';
 import { logger } from './logger';
 
 
 
-// 연도별 캐시
+// 연도별 메모리 캐시
 const cache: Record<number, Record<string, string>> = {};
 
 /**
  * 특정 연도의 공휴일 목록을 가져옵니다.
+ * Firestore `system/holidays` 문서에서 조회하며,
+ * 데이터가 없으면 빈 맵을 반환합니다 (서버 스케줄러가 갱신할 때까지 대기).
+ *
  * @param {number} year - 조회할 연도 (예: 2026)
  * @returns {Promise<Object>} { 'YYYY-MM-DD': '공휴일명', ... }
  */
@@ -26,62 +27,28 @@ export const fetchPublicHolidays = async (year: number) => {
     if (cache[year]) return cache[year];
 
     const yearStr = String(year);
-    let map: Record<string, string> = {};
 
     try {
-        // 2. Firestore에서 먼저 조회 시도
+        // 2. Firestore 캐시에서 조회
         const docRef = doc(db, 'system', 'holidays');
         const docSnap = await getDoc(docRef);
 
         if (docSnap.exists()) {
             const data = docSnap.data() as Record<string, unknown>;
             if (data[yearStr]) {
-                map = data[yearStr] as Record<string, string>;
+                const map = data[yearStr] as Record<string, string>;
                 cache[year] = map;
-
                 return map;
             }
         }
+
+        // Firestore에 데이터가 없는 경우 (스케줄러가 아직 실행 전)
+        logger.warn(`Firestore에 ${year}년 공휴일 데이터가 없습니다. 서버 스케줄러가 갱신할 때까지 빈 맵을 사용합니다.`);
     } catch (dbError) {
-        console.warn('Firestore에서 휴일 정보를 가져오지 못했습니다. API 폴백을 시도합니다.', dbError);
+        logger.warn('Firestore에서 휴일 정보를 가져오지 못했습니다:', dbError);
     }
 
-    // 3. Firestore에 데이터가 없거나 에러 발생 시, 공공데이터 API 폴백 호출
-
-    try {
-        const url = `/api/holiday?solYear=${year}&numOfRows=50`;
-        const res = await fetch(url, {
-            headers: await getAuthHeaders(),
-        });
-
-        if (!res.ok) {
-            logger.warn('공휴일 API 응답 오류:', res.status);
-            return map;
-        }
-
-        const data = await res.json();
-        const items = data?.response?.body?.items?.item;
-
-        if (!items) return map;
-
-        // items가 단일 객체일 수도, 배열일 수도 있음
-        const list = Array.isArray(items) ? items : [items];
-
-        list.forEach((item: { isHoliday: string; locdate: number; dateName: string }) => {
-            if (item.isHoliday === 'Y') {
-                const locdate = String(item.locdate);
-                const dateStr = `${locdate.slice(0, 4)}-${locdate.slice(4, 6)}-${locdate.slice(6, 8)}`;
-                (map as Record<string, string>)[dateStr] = item.dateName;
-            }
-        });
-
-        // 메모리 캐시 저장
-        cache[year] = map;
-    } catch (err) {
-        logger.warn('공휴일 API 호출 실패:', err);
-    }
-
-    return map;
+    return {};
 };
 
 /**

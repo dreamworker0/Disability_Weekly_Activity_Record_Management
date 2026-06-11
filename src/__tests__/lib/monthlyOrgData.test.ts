@@ -14,7 +14,7 @@ vi.mock('../../lib/firestore/cityHoursSettings', () => ({ getCityHoursSettings: 
 vi.mock('../../lib/firestore/holidays', () => ({ getCustomHolidays: vi.fn() }));
 vi.mock('../../lib/holidayApi', () => ({ fetchPublicHolidays: vi.fn() }));
 
-import { fetchMonthlyOrgData } from '../../lib/firestore/monthlyOrgData';
+import { fetchMonthlyOrgData, peekMonthlyOrgData, clearMonthlyOrgDataSnapshots } from '../../lib/firestore/monthlyOrgData';
 import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
 import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
@@ -33,6 +33,7 @@ const YM = '2026-06';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearMonthlyOrgDataSnapshots();
   // 기본 반환값(빈 데이터)을 지정해 호출 시 undefined 가 아니게 한다.
   vi.mocked(getActivityPlansByMonth).mockResolvedValue([]);
   vi.mocked(getActivityRecordsByMonth).mockResolvedValue([]);
@@ -117,6 +118,22 @@ describe('fetchMonthlyOrgData', () => {
     expect(fetchPublicHolidays).toHaveBeenCalledWith(2024);
   });
 
+  it("source:'cache' 면 대용량 블록을 로컬 캐시 옵션으로 조회한다", async () => {
+    await fetchMonthlyOrgData(ORG, YM, { plans: true, records: true }, { source: 'cache' });
+
+    expect(getActivityPlansByMonth).toHaveBeenCalledWith(ORG, YM, { fromCache: true });
+    expect(getActivityRecordsByMonth).toHaveBeenCalledWith(ORG, YM, { fromCache: true });
+  });
+
+  it("source:'cache' 결과는 SWR 스냅샷에 저장하지 않는다 (최신 보장 없음)", async () => {
+    await fetchMonthlyOrgData(ORG, YM, { plans: true }, { source: 'cache' });
+    expect(peekMonthlyOrgData(ORG, YM, { plans: true })).toBeNull();
+
+    // 일반(서버) 페칭은 저장된다
+    await fetchMonthlyOrgData(ORG, YM, { plans: true });
+    expect(peekMonthlyOrgData(ORG, YM, { plans: true })).not.toBeNull();
+  });
+
   it('여러 블록을 함께 요청하면 모두 페칭해 매핑한다', async () => {
     vi.mocked(getActivityPlansByMonth).mockResolvedValue([{ id: 'p1' }] as never);
     vi.mocked(getDailyPlanTemplates).mockResolvedValue([{ id: 't1' }] as never);
@@ -131,5 +148,55 @@ describe('fetchMonthlyOrgData', () => {
     // 요청하지 않은 블록은 undefined
     expect(result.beneficiaries).toBeUndefined();
     expect(result.cityHoursSettings).toBeUndefined();
+  });
+});
+
+describe('peekMonthlyOrgData (stale-while-revalidate 스냅샷)', () => {
+  it('페칭한 적 없으면 null 을 돌려준다', () => {
+    expect(peekMonthlyOrgData(ORG, YM, { plans: true })).toBeNull();
+  });
+
+  it('페칭 후 같은 옵션으로 peek 하면 마지막 결과를 돌려주고, 추가 페칭은 일어나지 않는다', async () => {
+    vi.mocked(getActivityPlansByMonth).mockResolvedValue([{ id: 'p1' }] as never);
+    await fetchMonthlyOrgData(ORG, YM, { plans: true, templates: true });
+    vi.clearAllMocks();
+
+    const peeked = peekMonthlyOrgData(ORG, YM, { plans: true, templates: true });
+
+    expect(peeked).toEqual({ plans: [{ id: 'p1' }], templates: [] });
+    expect(getActivityPlansByMonth).not.toHaveBeenCalled();
+    expect(getDailyPlanTemplates).not.toHaveBeenCalled();
+  });
+
+  it('요청 블록 중 하나라도 스냅샷에 없으면 null (부분 히트 금지)', async () => {
+    await fetchMonthlyOrgData(ORG, YM, { plans: true });
+
+    expect(peekMonthlyOrgData(ORG, YM, { plans: true, records: true })).toBeNull();
+  });
+
+  it('publicHolidays 스냅샷으로는 customHolidays 요청을 충족하지 못한다 (병합 내용이 다름)', async () => {
+    await fetchMonthlyOrgData(ORG, YM, { publicHolidays: true });
+
+    expect(peekMonthlyOrgData(ORG, YM, { publicHolidays: true })).toEqual({ holidays: {} });
+    expect(peekMonthlyOrgData(ORG, YM, { customHolidays: true })).toBeNull();
+  });
+
+  it('다른 조직·다른 월은 스냅샷 미스다', async () => {
+    await fetchMonthlyOrgData(ORG, YM, { plans: true });
+
+    expect(peekMonthlyOrgData('org-2', YM, { plans: true })).toBeNull();
+    expect(peekMonthlyOrgData(ORG, '2026-07', { plans: true })).toBeNull();
+  });
+
+  it('재페칭하면 스냅샷이 최신 결과로 갱신된다', async () => {
+    vi.mocked(getActivityPlansByMonth).mockResolvedValue([{ id: 'p1' }] as never);
+    await fetchMonthlyOrgData(ORG, YM, { plans: true });
+
+    vi.mocked(getActivityPlansByMonth).mockResolvedValue([{ id: 'p1' }, { id: 'p2' }] as never);
+    await fetchMonthlyOrgData(ORG, YM, { plans: true });
+
+    expect(peekMonthlyOrgData(ORG, YM, { plans: true })).toEqual({
+      plans: [{ id: 'p1' }, { id: 'p2' }],
+    });
   });
 });

@@ -257,6 +257,48 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     }
   };
 
+  /** 계획틀에 없는 시간대를 수동 추가 (빈 기록 생성 → extra slot card로 자동 표시) */
+  const handleAddCustomSlot = async (slotName: string, startTime: string, endTime: string) => {
+    if (!organizationId || !userId) {
+      toast.error('권한 정보가 없어 추가할 수 없습니다.');
+      return;
+    }
+    if (!slotName.trim() || !startTime || !endTime) {
+      toast.error('시간대 이름과 시작·종료 시간을 모두 입력해 주세요.');
+      return;
+    }
+    try {
+      const newRecordData: ActivityRecordFormData = {
+        date: selectedDate,
+        beneficiaryId: selectedClient,
+        beneficiaryName: selectedClientName,
+        timeSlot: slotName.trim(),
+        programCategory: '',
+        startTime,
+        endTime,
+        status: 'completed',
+        supportContent: '',
+        paymentApproved: false,
+        paymentModified: false,
+      };
+      const tempId = `temp_custom_${Date.now()}`;
+      setRecords(prev => [...prev, {
+        id: tempId,
+        orgId: organizationId,
+        createdBy: userId,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        ...newRecordData,
+      } as ActivityRecord]);
+      const docId = await addActivityRecord(organizationId, userId, newRecordData);
+      setRecords(prev => prev.map(r => r.id === tempId ? { ...r, id: docId } : r));
+      toast.success(`${slotName} 시간대가 추가되었습니다.`);
+    } catch (err) {
+      logger.error('Custom slot add error:', err);
+      toast.error('시간대 추가에 실패했습니다.');
+    }
+  };
+
   const handleSaveAll = async () => {
     try {
       const promises: Promise<unknown>[] = [];
@@ -340,6 +382,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     handleSlotRestore,
     handleAddOrUpdate,
     handleSubstituteStaffChange,
+    handleAddCustomSlot,
     handleSaveAll
   };
 }

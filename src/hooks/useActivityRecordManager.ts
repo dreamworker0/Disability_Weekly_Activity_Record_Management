@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { useAuth } from './useAuth';
-import { fetchMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
+import { fetchMonthlyOrgData, peekMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
+import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../lib/firestore/monthlyOrgData';
 import { useMonthlyActivityRecords } from './firestore/useActivityRecords';
 import { useBeneficiaries } from './firestore/useBeneficiaries';
 import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
@@ -21,6 +22,18 @@ import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActi
 import { logger } from '../lib/logger';
 
 const REQUIRED_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
+
+// records 는 별도 실시간 구독(useMonthlyActivityRecords)이 담당하므로 여기서 제외한다.
+const FETCH_OPTIONS: MonthlyOrgDataOptions = {
+  plans: true,
+
+  templates: true,
+  monthlyActivities: true,
+  classMatchings: true,
+  organization: true,
+  members: true,
+  customHolidays: true,
+};
 
 /** 공통 프로그램(일정 삽입) 미리보기 — 구성원 1명에 대한 적용 결과 */
 export type CommonProgramInsertPreview = {
@@ -103,25 +116,19 @@ export function useActivityRecordManager() {
     openModal, handleStaffRecordClick, handleCellClick,
   } = useActivityRecordPopovers({ openModalDate, focusUserId, searchParams, setSearchParams });
 
-  const fetchData = async () => {
+  // 월 빠른 전환 등으로 페칭이 겹칠 때 늦게 도착한 이전 응답이 상태를 덮지 않도록 한다.
+  const fetchSeqRef = useRef(0);
+
+  /**
+   * @param opts.skipSnapshot mutation 직후 재조회 시 true.
+   *   스냅샷은 mutation 이전 데이터라, 그리면 변경이 잠깐 되돌아간 것처럼 깜빡인다.
+   */
+  const fetchData = async (opts?: { skipSnapshot?: boolean }) => {
     if (!userData?.organizationId) return;
-    try {
-      setLoading(true);
-      const yearMonth = format(currentMonth, 'yyyy-MM');
+    const seq = ++fetchSeqRef.current;
+    const yearMonth = format(currentMonth, 'yyyy-MM');
 
-      // records 는 별도 실시간 구독(useMonthlyActivityRecords)이 담당하므로 여기서 제외한다.
-      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, {
-        plans: true,
-
-        templates: true,
-        monthlyActivities: true,
-        classMatchings: true,
-        organization: true,
-        members: true,
-        customHolidays: true,
-      });
-
-
+    const applyData = (data: MonthlyOrgData) => {
       setDailyPlanTemplatesData(data.templates ?? []);
       setMonthlyActivities(data.monthlyActivities ?? []);
       setClassMatchings(data.classMatchings ?? []);
@@ -142,11 +149,26 @@ export function useActivityRecordManager() {
         return (a.timeSlot || '').localeCompare(b.timeSlot || '');
       });
       setPlans(planData);
+    };
+
+    // stale-while-revalidate: 마지막 페칭 스냅샷이 있으면 스피너 없이 즉시 그리고,
+    // 아래 서버 페칭으로 최신 데이터를 다시 반영한다.
+    const cached = opts?.skipSnapshot
+      ? null
+      : peekMonthlyOrgData(userData.organizationId, yearMonth, FETCH_OPTIONS);
+    if (cached) applyData(cached);
+    else setLoading(true);
+
+    try {
+      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, FETCH_OPTIONS);
+      if (seq !== fetchSeqRef.current) return;
+      applyData(data);
     } catch (error) {
+      if (seq !== fetchSeqRef.current) return;
       logger.error('Error fetching data:', error);
         toast.error('데이터를 불러오지 못했습니다.');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) setLoading(false);
     }
   };
 
@@ -422,6 +444,7 @@ export function useActivityRecordManager() {
     getCommonProgramInsertPreview,
     commonProgramDateBounds,
     programNames,
-    fetchData
+    // 외부(일괄 업로드 onSuccess 등)에서는 mutation 직후에 호출하므로 스냅샷을 건너뛴다.
+    fetchData: () => fetchData({ skipSnapshot: true })
   };
 }

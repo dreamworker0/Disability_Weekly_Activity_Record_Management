@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
+  collection, doc, getDocs, getDocsFromCache, addDoc, updateDoc, deleteDoc,
   query, where, orderBy, serverTimestamp,
   type DocumentReference
 } from 'firebase/firestore';
@@ -14,8 +14,12 @@ const COL = 'activityPlans';
 // Timestamp→ISO 변환 및 필드별 폴백은 ActivityPlanSchema 가 담당한다.
 const fromDoc = createDocParser(ActivityPlanSchema, 'ActivityPlan');
 
-/** 월별 활동계획 조회 */
-export async function getActivityPlansByMonth(orgId: string, yearMonth: string): Promise<ActivityPlan[]> {
+/**
+ * 월별 활동계획 조회.
+ * @param opts.fromCache true 면 서버를 거치지 않고 Firestore 로컬(IndexedDB) 캐시에서만 읽는다.
+ *   (대용량 월 데이터의 첫 화면을 빠르게 그리는 용도 — 캐시에 없으면 빈 배열)
+ */
+export async function getActivityPlansByMonth(orgId: string, yearMonth: string, opts?: { fromCache?: boolean }): Promise<ActivityPlan[]> {
   const startDate = `${yearMonth}-01`;
   const endDate = `${yearMonth}-31`;
   const q = query(
@@ -24,6 +28,17 @@ export async function getActivityPlansByMonth(orgId: string, yearMonth: string):
     where('date', '>=', startDate),
     where('date', '<=', endDate),
     orderBy('date')
+  );
+  const snap = opts?.fromCache ? await getDocsFromCache(q) : await getDocs(q);
+  return snap.docs.map(d => fromDoc(d.id, d.data()));
+}
+
+/** 특정 날짜의 활동계획 조회 — mutation 직후 그 날짜만 부분 재조회하는 용도 (월 전체 재다운로드 방지) */
+export async function getActivityPlansByDate(orgId: string, date: string): Promise<ActivityPlan[]> {
+  const q = query(
+    collection(db, COL),
+    where('orgId', '==', orgId),
+    where('date', '==', date)
   );
   const snap = await getDocs(q);
   return snap.docs.map(d => fromDoc(d.id, d.data()));

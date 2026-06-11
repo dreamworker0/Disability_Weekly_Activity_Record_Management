@@ -3,7 +3,7 @@ import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence } 
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'firebase/app-check';
 // firebase/analytics, firebase/messaging은 동적 import (번들 최적화)
 import { toast } from 'react-hot-toast';
 import { logger } from './logger';
@@ -56,13 +56,17 @@ function initAnalyticsLazy() {
 // App Check를 지연 로딩할 경우 Firestore WebChannel이 프로바이더를 영원히 기다리는 현상이 발생하므로 즉시 초기화
 if (typeof window !== 'undefined') {
     if (import.meta.env.DEV) {
-        const siteKey = import.meta.env.VITE_RECAPTCHA_V3_SITE_KEY || 'debug-mode-placeholder';
+        // 디버그 토큰 모드에서는 SDK가 provider를 호출하지 않고 디버그 토큰을 교환하는데,
+        // ReCaptchaV3Provider는 그래도 초기화 시점에 invisible reCAPTCHA 위젯을 무조건 로드한다.
+        // 실행되지 않은 위젯은 'reCAPTCHA Timeout' 콘솔 에러를 계속 뱉고(구글 iframe 내부라
+        // unhandledrejection으로 억제 불가), 따라서 DEV는 아무것도 로드하지 않는 CustomProvider를 쓴다.
         try {
             initializeAppCheck(app, {
-                provider: new ReCaptchaV3Provider(siteKey),
+                provider: new CustomProvider({
+                    getToken: () => Promise.reject(new Error('AppCheck 디버그 토큰 모드 전용 — provider 미사용')),
+                }),
                 isTokenAutoRefreshEnabled: true,
             });
-            // console.info('[AppCheck] 개발 환경 — 디버그 토큰 모드로 동기적 초기화 완료');
         } catch (err) {
             console.warn('[AppCheck] 초기화 실패:', err);
         }
@@ -235,14 +239,16 @@ let db: ReturnType<typeof getFirestore>;
 function initFirestoreSync() {
     try {
         if (typeof window === 'undefined') {
-            return initializeFirestore(app, { localCache: memoryLocalCache(), experimentalForceLongPolling: true });
+            return initializeFirestore(app, { localCache: memoryLocalCache(), experimentalAutoDetectLongPolling: true });
         }
         return initializeFirestore(app, {
             localCache: persistentLocalCache({
                 cacheSizeBytes: 25 * 1024 * 1024, // 25MB 제한 (저사양 기기 QuotaExceeded 예방)
                 tabManager: persistentMultipleTabManager(),
             }),
-            experimentalForceLongPolling: true,
+            // 프록시·방화벽 등 WebChannel 스트리밍이 막힌 환경에서만 자동으로 롱 폴링 전환.
+            // (강제 롱 폴링은 모든 사용자의 쿼리 지연을 키우므로 사용하지 않는다)
+            experimentalAutoDetectLongPolling: true,
         });
     } catch (err) {
         const errObj = err as { message?: string; code?: string };
@@ -252,7 +258,7 @@ function initFirestoreSync() {
         }
         console.warn('[Firestore] persistent 초기화 실패, memoryLocalCache 대체:', err);
         try {
-            return initializeFirestore(app, { localCache: memoryLocalCache(), experimentalForceLongPolling: true });
+            return initializeFirestore(app, { localCache: memoryLocalCache(), experimentalAutoDetectLongPolling: true });
         } catch {
             try { return getFirestore(app); } catch { return null; }
         }
@@ -269,7 +275,7 @@ checkIndexedDBAvailability().then((available) => {
             console.warn('[Firestore] IndexedDB 사용 불가 → memoryLocalCache로 재초기화');
         }
         try {
-            db = initializeFirestore(app, { localCache: memoryLocalCache(), experimentalForceLongPolling: true });
+            db = initializeFirestore(app, { localCache: memoryLocalCache(), experimentalAutoDetectLongPolling: true });
         } catch {
             // 이미 초기화된 경우 기존 인스턴스 유지 (에러를 글로벌 핸들러에서 억제)
             db = getFirestore(app);

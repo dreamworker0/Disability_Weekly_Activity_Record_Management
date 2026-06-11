@@ -1,12 +1,14 @@
 import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { X, Edit2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Edit2, AlertCircle, ChevronLeft, ChevronRight, CreditCard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { User as AppUser } from '../../types/user';
+import type { VoucherPayment } from '../../types/voucherPayment';
 import ErrorBoundary from '../common/ErrorBoundary';
+import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 
 import { ActivityRecordReadOnly } from './ActivityRecord/ActivityRecordReadOnly';
 import { ActivityRecordEditable } from './ActivityRecord/ActivityRecordEditable';
@@ -32,10 +34,12 @@ interface ActivityRecordModalProps {
   onNavigateNextClient?: () => void;
   hasPrevClient?: boolean;
   hasNextClient?: boolean;
+  /** 바우처 결제 내역 (패널 하단 결제일자/시작시각 표시용) */
+  vouchers?: VoucherPayment[];
 }
 
 export default function ActivityRecordModal(props: ActivityRecordModalProps) {
-  const { isOpen, onClose, selectedDate, selectedClient, clientGroup, plans, records, employees, issueDates, onNavigateDate, onNavigatePrevClient, onNavigateNextClient, hasPrevClient, hasNextClient } = props;
+  const { isOpen, onClose, selectedDate, selectedClient, clientGroup, plans, records, employees, issueDates, onNavigateDate, onNavigatePrevClient, onNavigateNextClient, hasPrevClient, hasNextClient, vouchers = [] } = props;
   const modalState = useActivityRecordModal(props);
   const navigate = useNavigate();
 
@@ -216,8 +220,68 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
               handleSlotRestore={modalState.handleSlotRestore}
               handleSubstituteStaffChange={modalState.handleSubstituteStaffChange}
               employees={employees}
+              onAddCustomSlot={modalState.handleAddCustomSlot}
             />
           )}
+
+          {/* 바우처 결제 내역 — 해당 날짜의 P열(시작시각) 기준 매칭 결제 목록 */}
+          {(() => {
+            if (!vouchers || vouchers.length === 0) return null;
+            const dayVouchers = vouchers.filter(v => {
+              const serviceDate = resolveVoucherServiceDate(v.startTime, v.approvedAt);
+              return serviceDate === selectedDate;
+            });
+            if (dayVouchers.length === 0) return null;
+
+            /** 바우처 P열 시작시각에서 HH:mm 추출 */
+            const extractTime = (raw: string) => {
+              const m = raw.match(/(\d{2}:\d{2})/);
+              return m ? m[1] : raw;
+            };
+
+            const totalMins = dayVouchers.reduce((s, v) => s + Math.abs(v.totalMinutes || (v.usedHours ?? 0) * 60), 0);
+
+            return (
+              <div className="mt-6 pt-4 border-t border-surface-200 dark:border-surface-700">
+                <h4 className="text-sm font-bold text-indigo-800 dark:text-indigo-400 mb-3 flex items-center gap-1.5">
+                  <CreditCard className="w-4 h-4" /> 바우처 결제 내역 ({dayVouchers.length}건)
+                </h4>
+                <div className="space-y-2">
+                  {dayVouchers.map((v, i) => {
+                    const mins = Math.abs(v.totalMinutes || (v.usedHours ?? 0) * 60);
+                    const h = Math.floor(mins / 60);
+                    const rem = mins % 60;
+                    const durationStr = `${h > 0 ? h + '시간 ' : ''}${rem > 0 ? rem + '분' : ''}`.trim() || '0분';
+                    const isCancelled = v.paymentType === '승인취소' || v.paymentType === '매입취소';
+                    const isRetro = v.paymentType === '소급결제';
+                    return (
+                      <div
+                        key={i}
+                        className={`flex items-center gap-3 px-3 py-2 rounded-lg border text-sm ${
+                          isCancelled
+                            ? 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800/30 text-red-700 dark:text-red-400'
+                            : isRetro
+                            ? 'bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/30 text-amber-800 dark:text-amber-300'
+                            : 'bg-indigo-50 dark:bg-indigo-900/10 border-indigo-200 dark:border-indigo-800/30 text-indigo-800 dark:text-indigo-300'
+                        }`}
+                      >
+                        <span className="font-bold tabular-nums shrink-0">{extractTime(v.startTime)}</span>
+                        <span className="flex-1 min-w-0 truncate">{v.beneficiaryName} · {durationStr}</span>
+                        <span className={`shrink-0 text-xs px-1.5 py-0.5 rounded font-medium ${
+                          isCancelled ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
+                          : isRetro ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
+                          : 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
+                        }`}>{v.paymentType || '정상'}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-xs text-surface-500 dark:text-surface-400 text-right">
+                  합계 {formatMinutes(totalMins)}
+                </p>
+              </div>
+            );
+          })()}
         </div>
         
         <div className="pt-6 mt-4 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3 shrink-0">

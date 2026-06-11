@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
+  collection, doc, getDoc, getDocs, getDocsFromCache, addDoc, updateDoc, deleteDoc,
   query, where, orderBy, serverTimestamp, getCountFromServer, limit, onSnapshot, startAfter, QueryDocumentSnapshot,
   writeBatch, runTransaction, DocumentReference
 } from 'firebase/firestore';
@@ -14,8 +14,12 @@ const COL = 'activityRecords';
 // Timestamp→ISO 변환 및 필드별 폴백은 ActivityRecordSchema 가 담당한다.
 const fromDoc = createDocParser(ActivityRecordSchema, 'ActivityRecord');
 
-/** 월별 이용자 활동기록 조회 (기관 전체) */
-export async function getActivityRecordsByMonth(orgId: string, yearMonth: string): Promise<ActivityRecord[]> {
+/**
+ * 월별 이용자 활동기록 조회 (기관 전체).
+ * @param opts.fromCache true 면 서버를 거치지 않고 Firestore 로컬(IndexedDB) 캐시에서만 읽는다.
+ *   (대용량 월 데이터의 첫 화면을 빠르게 그리는 용도 — 캐시에 없으면 빈 배열)
+ */
+export async function getActivityRecordsByMonth(orgId: string, yearMonth: string, opts?: { fromCache?: boolean }): Promise<ActivityRecord[]> {
   const startDate = `${yearMonth}-01`;
   const endDate = `${yearMonth}-31`;
   const q = query(
@@ -26,7 +30,7 @@ export async function getActivityRecordsByMonth(orgId: string, yearMonth: string
     orderBy('date'),
     orderBy('beneficiaryName')
   );
-  const snap = await getDocs(q);
+  const snap = opts?.fromCache ? await getDocsFromCache(q) : await getDocs(q);
   return snap.docs.map(d => fromDoc(d.id, d.data()));
 }
 

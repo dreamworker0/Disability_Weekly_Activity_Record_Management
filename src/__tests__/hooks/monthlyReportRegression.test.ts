@@ -59,6 +59,36 @@ describe('월별정산 회귀 스냅샷', () => {
     expect(stats).toMatchSnapshot();
   });
 
+  it('바우처 결제만 있고 계획·기록이 없는 날은 일지누락으로 잡힌다', () => {
+    const ctx = {
+      ...discrepancyCtx,
+      vouchers: [
+        // D1: 활동기록 있음 → 시작시간 일자 매칭 정상, 플래그 없음
+        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: '06-01 09:30', approvedAt: '2026-06-01 17:00:00', totalMinutes: 270 },
+        // D2: 계획·기록 모두 없음 → 일지누락
+        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
+      ],
+    };
+    const stats = computeDiscrepancies(ctx);
+    expect(stats.b1.missingRecord).toBe(1);
+    expect(stats.b1.missingRecordDates).toEqual(['2026-06-02']);
+    expect(stats.b1.firstMissingRecordDate).toBe('2026-06-02');
+    // D1 은 기록·결제가 모두 있으므로 결제누락도 아님
+    expect(stats.b1.missingVoucher).toBe(0);
+  });
+
+  it('취소 결제로 상쇄된 날은 일지누락으로 잡히지 않는다', () => {
+    const ctx = {
+      ...discrepancyCtx,
+      vouchers: [
+        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
+        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-03 09:00:00', totalMinutes: 360 },
+      ],
+    };
+    const stats = computeDiscrepancies(ctx);
+    expect(stats.b1.missingRecord).toBe(0);
+  });
+
   it('템플릿 슬롯에 없는 추가 기록(삽입/분할 조각)이 시간순 위치로 가산된다', () => {
     // 기존 데이터 + 15:00~16:00 영화(템플릿에 없는 슬롯) 추가
     const extraRecords = new Map<string, any[]>([
@@ -139,6 +169,72 @@ describe('월별정산 회귀 스냅샷', () => {
         dailyTrans: r.dailyTrans,
       })),
     }).toMatchSnapshot();
+  });
+
+  it('숨김 슬롯이 있어도 시간별 미이용 문구를 자동 생성하지 않는다', () => {
+    // D2: 숨김 기록만 있고 수기 특이사항 없음 → 옛 동작은 'HH:mm~HH:mm 미이용' 자동 기재
+    const hiddenOnlyRecords = new Map<string, any[]>([
+      [D1, recordsByDate.get(D1) || []],
+      [D2, [
+        { id: 'rh', beneficiaryId: 'b1', beneficiaryName: '홍길동', date: D2, timeSlot: '오전', startTime: '09:30', endTime: '12:00', programCategory: '', status: 'hidden' },
+      ]],
+    ]);
+    const reportCtx: any = {
+      daysInMonth: days,
+      selectedClient: 'b1',
+      plansByDate,
+      recordsByDate: hiddenOnlyRecords,
+      holidays: {},
+      activeTemplate: DEFAULT_TEMPLATE,
+      matching: { group: 'A반', beneficiaryId: 'b1' },
+      assignedStaff: { name: '김선생' },
+      getSlotCategory,
+      beneficiaries: [b1],
+      dailyPlanTemplatesData: [],
+      discrepancies: {},
+      monthlyActivities: [],
+      cityHoursSettings: [],
+      currentMonth: new Date(`${D1}T00:00:00`),
+    };
+    const report = computeReportData(reportCtx);
+    const d2row = report.rows.find((r: any) => r.dayStr === '2') as any;
+    expect(d2row.noteText).toBe('');
+  });
+
+  it('과거에 저장된 자동 미이용 문구는 출력에서 걸러지고, 수기 메모는 유지된다', () => {
+    const withLegacyAutoNote = new Map<string, any[]>([
+      [D1, [
+        ...(recordsByDate.get(D1) || []).filter((r: any) => r.timeSlot !== '기타'),
+        // 옛 버전이 저장해 버린 자동 문구
+        { id: 'r4', beneficiaryId: 'b1', beneficiaryName: '홍길동', date: D1, timeSlot: '기타', programCategory: '', status: 'completed', activityNote: '09:00~09:30, 10:30~18:00 미이용' },
+      ]],
+      [D2, [
+        // 수기 메모는 그대로 출력되어야 한다
+        { id: 'r5', beneficiaryId: 'b1', beneficiaryName: '홍길동', date: D2, timeSlot: '기타', programCategory: '', status: 'completed', activityNote: '14:00~15:00 병원 진료로 미이용' },
+      ]],
+    ]);
+    const reportCtx: any = {
+      daysInMonth: days,
+      selectedClient: 'b1',
+      plansByDate,
+      recordsByDate: withLegacyAutoNote,
+      holidays: {},
+      activeTemplate: DEFAULT_TEMPLATE,
+      matching: { group: 'A반', beneficiaryId: 'b1' },
+      assignedStaff: { name: '김선생' },
+      getSlotCategory,
+      beneficiaries: [b1],
+      dailyPlanTemplatesData: [],
+      discrepancies: {},
+      monthlyActivities: [],
+      cityHoursSettings: [],
+      currentMonth: new Date(`${D1}T00:00:00`),
+    };
+    const report = computeReportData(reportCtx);
+    const d1row = report.rows.find((r: any) => r.dayStr === '1') as any;
+    const d2row = report.rows.find((r: any) => r.dayStr === '2') as any;
+    expect(d1row.noteText).toBe('');
+    expect(d2row.noteText).toBe('14:00~15:00 병원 진료로 미이용');
   });
 
   it('명시적 결석 기록이 있는 날은 (결) 사유로 표기되고 활동시간은 0이다', () => {
