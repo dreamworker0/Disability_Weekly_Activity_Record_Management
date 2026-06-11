@@ -27,31 +27,31 @@ export default function ActivityPlanManager() {
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">소속 직원들의 모든 활동 일정을 조회하고 관리합니다.</p>
         </div>
         
-        <div className="flex gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-          <button 
-            onClick={() => setShowPlanPrint(true)} 
-            className="btn btn-outline w-full sm:w-auto shadow-sm flex-shrink-0"
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+          <button
+            onClick={() => setShowPlanPrint(true)}
+            className="btn btn-outline flex-1 sm:flex-none shadow-sm whitespace-nowrap"
           >
             <FileText className="w-4 h-4 mr-2" />
             활동계획지
           </button>
-          <button 
-            onClick={() => state.setIsCommonModalOpen(true)} 
-            className="btn btn-outline w-full sm:w-auto shadow-sm flex-shrink-0"
+          <button
+            onClick={() => state.setIsCommonModalOpen(true)}
+            className="btn btn-outline flex-1 sm:flex-none shadow-sm whitespace-nowrap"
           >
             <CalendarIcon className="w-4 h-4 mr-2" />
             공통 일정 입력
           </button>
-          <button 
-            onClick={() => state.setIsDirectInputModalOpen(true)} 
-            className="btn btn-outline w-full sm:w-auto shadow-sm flex-shrink-0"
+          <button
+            onClick={() => state.setIsDirectInputModalOpen(true)}
+            className="btn btn-outline flex-1 sm:flex-none shadow-sm whitespace-nowrap"
           >
             <Edit2 className="w-4 h-4 mr-2" />
             일괄 입력
           </button>
-          <button 
-            onClick={() => state.setIsBulkModalOpen(true)} 
-            className="btn btn-primary w-full sm:w-auto shadow-sm flex-shrink-0"
+          <button
+            onClick={() => state.setIsBulkModalOpen(true)}
+            className="btn btn-primary flex-1 sm:flex-none shadow-sm whitespace-nowrap"
           >
             <FileSpreadsheet className="w-4 h-4 mr-2" />
             일괄 업로드

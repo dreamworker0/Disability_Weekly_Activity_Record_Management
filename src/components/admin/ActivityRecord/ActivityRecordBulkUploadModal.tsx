@@ -21,8 +21,23 @@ interface Props {
 
 const DEFAULT_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
 
+/** 양식 생성 기간 상한 (월). 월 단위로 계획·반편성 등을 페칭하므로 과도한 범위를 막는다. */
+const MAX_TEMPLATE_MONTHS = 12;
+
 /** 이름 정규화: 공백 제거 (동명이인/매칭 비교용) */
 const normName = (s: string) => s.trim().replace(/\s/g, '');
+
+/** start~end 가 걸치는 'YYYY-MM' 목록 (역순 기간이면 빈 배열) */
+const enumerateYearMonths = (start: Date, end: Date): string[] => {
+  const months: string[] = [];
+  const cur = new Date(start.getFullYear(), start.getMonth(), 1);
+  const last = new Date(end.getFullYear(), end.getMonth(), 1);
+  while (cur <= last) {
+    months.push(format(cur, 'yyyy-MM'));
+    cur.setMonth(cur.getMonth() + 1);
+  }
+  return months;
+};
 
 export default function ActivityRecordBulkUploadModal({
   isOpen,
@@ -34,6 +49,7 @@ export default function ActivityRecordBulkUploadModal({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
 
   const thisYear = new Date().getFullYear();
@@ -121,19 +137,67 @@ export default function ActivityRecordBulkUploadModal({
   }, [onClose]);
 
   const handleDownloadTemplate = async () => {
-    const { downloadActivityRecordTemplateExcel } = await import('../../../lib/excel/activityRecord');
-    await downloadActivityRecordTemplateExcel('활동기록_업로드양식', {
-      beneficiaries: beneficiaries.map(b => b.name),
-      staffNames: employees.map(e => e.name || '').filter(Boolean),
-      programs: programNames,
-      timeSlots: DEFAULT_SLOTS,
-      startDate: new Date(excelStartDate),
-      endDate: new Date(excelEndDate),
-      excludeWeekends,
-      excludeHolidays,
-      holidays,
-      onError: (msg) => toast.error(msg),
-    });
+    if (generating) return;
+    const startDate = new Date(excelStartDate);
+    const endDate = new Date(excelEndDate);
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime()) || startDate > endDate) {
+      toast.error('기간을 올바르게 지정해주세요.');
+      return;
+    }
+    const months = enumerateYearMonths(startDate, endDate);
+    if (months.length > MAX_TEMPLATE_MONTHS) {
+      toast.error(`양식 생성 기간은 최대 ${MAX_TEMPLATE_MONTHS}개월까지 지정할 수 있습니다.`);
+      return;
+    }
+
+    try {
+      setGenerating(true);
+      // 이용자별 슬롯을 계획·하루틀 기준으로 만들기 위해, 기간이 걸치는 달의
+      // 활동계획·반편성·월간활동(하루틀 연결)과 계획틀·기관 설정을 함께 가져온다.
+      const [common, ...perMonth] = await Promise.all([
+        fetchMonthlyOrgData(organizationId, months[0], { templates: true, organization: true }),
+        ...months.map(ym => fetchMonthlyOrgData(organizationId, ym, {
+          plans: true,
+          classMatchings: true,
+          monthlyActivities: true,
+        })),
+      ]);
+      const monthData = new Map(months.map((ym, i) => [ym, {
+        plans: perMonth[i].plans ?? [],
+        classMatchings: perMonth[i].classMatchings ?? [],
+        monthlyActivities: perMonth[i].monthlyActivities ?? [],
+      }]));
+
+      const [{ downloadActivityRecordTemplateExcel }, { buildSlotResolver }] = await Promise.all([
+        import('../../../lib/excel/activityRecord'),
+        import('../../../lib/excel/activityRecordTemplateSlots'),
+      ]);
+      const resolveSlots = buildSlotResolver({
+        beneficiaryIds: beneficiaries.map(b => b.id),
+        monthData,
+        templates: common.templates ?? [],
+        orgDefaultSlots: common.organization?.dailyPlanTemplate,
+      });
+
+      await downloadActivityRecordTemplateExcel('활동기록_업로드양식', {
+        beneficiaries: beneficiaries.map(b => b.name),
+        staffNames: employees.map(e => e.name || '').filter(Boolean),
+        programs: programNames,
+        timeSlots: DEFAULT_SLOTS,
+        startDate,
+        endDate,
+        excludeWeekends,
+        excludeHolidays,
+        holidays,
+        resolveSlots,
+        onError: (msg) => toast.error(msg),
+      });
+    } catch (err) {
+      logger.error('활동기록 업로드 양식 생성 실패', err);
+      toast.error('양식 생성에 실패했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleExcelUpload = async () => {
@@ -344,7 +408,7 @@ export default function ActivityRecordBulkUploadModal({
           <div className="flex-1 space-y-3">
             <p className="font-semibold text-surface-900 dark:text-surface-50">엑셀 양식 다운로드 (자동 생성)</p>
             <p className="text-sm text-surface-500 dark:text-surface-400">
-              기간을 지정하면 이용자별·날짜별·시간대별 행이 미리 생성된 양식을 받습니다. 탈퇴 이용자·퇴사 직원도 드롭다운에 포함됩니다.
+              기간을 지정하면 각 이용자의 <span className="font-medium text-surface-700 dark:text-surface-300">활동계획·하루틀에 맞춘</span> 행이 미리 생성되고, 계획된 프로그램명도 채워집니다. (계획·하루틀이 없는 이용자는 기본 시간대로 생성) 탈퇴 이용자·퇴사 직원도 드롭다운에 포함됩니다.
             </p>
 
             <div className="bg-surface-50 dark:bg-surface-800/50 p-3 rounded-lg border border-surface-200 dark:border-surface-700 space-y-3">
@@ -367,11 +431,11 @@ export default function ActivityRecordBulkUploadModal({
 
             <button
               onClick={handleDownloadTemplate}
-              disabled={loadingData || beneficiaries.length === 0}
+              disabled={loadingData || generating || beneficiaries.length === 0}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:bg-surface-300 disabled:dark:bg-surface-700 text-white text-sm font-medium transition-colors shadow-sm"
             >
-              {loadingData ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              {loadingData ? '정보 불러오는 중...' : '기간 지정 양식 받기'}
+              {(loadingData || generating) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              {loadingData ? '정보 불러오는 중...' : generating ? '양식 생성 중...' : '기간 지정 양식 받기'}
             </button>
           </div>
         </div>
@@ -385,6 +449,7 @@ export default function ActivityRecordBulkUploadModal({
             <p className="font-semibold text-surface-900 dark:text-surface-50">안내 사항</p>
             <ul className="text-xs text-surface-500 dark:text-surface-400 space-y-1 list-disc pl-4">
               <li>날짜·이용자·시간대는 필수입니다. (누락 행은 무시)</li>
+              <li><span className="font-medium text-surface-700 dark:text-surface-300">프로그램·특이사항이 모두 빈 행은 업로드 시 무시</span>되므로 해당 없는 행은 지우지 않아도 됩니다. (진행하지 않은 시간대는 프로그램 칸을 비우세요)</li>
               <li>상태가 <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">결석</code>이면 프로그램은 비워도 됩니다.</li>
               <li>이용자/대체인력 이름은 등록된 이름과 정확히 같아야 하며, <span className="text-amber-600 dark:text-amber-400">동명이인이 있으면 해당 행은 차단</span>됩니다.</li>
               <li>같은 날짜·같은 이용자의 기존 기록은 새 내용으로 <span className="font-medium text-surface-700 dark:text-surface-300">교체(덮어쓰기)</span>됩니다.</li>

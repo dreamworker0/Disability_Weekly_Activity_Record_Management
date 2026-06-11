@@ -31,24 +31,24 @@ function ActivityRecordManager() {
             활동기록을 조회하고 관리합니다. 빈 날짜를 클릭해 이용자를 추가하세요.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <button
             onClick={() => setIsBulkAbsenceOpen(true)}
-            className="btn btn-outline shadow-sm flex items-center gap-2 whitespace-nowrap text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-800/50 dark:hover:bg-red-900/20"
+            className="btn btn-outline flex-1 sm:flex-none shadow-sm whitespace-nowrap text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-800/50 dark:hover:bg-red-900/20"
           >
             <CalendarX2 className="w-4 h-4" />
             연속 결석 등록
           </button>
           <button
             onClick={() => managerState.setIsCommonProgramModalOpen(true)}
-            className="btn btn-outline shadow-sm flex items-center gap-2 whitespace-nowrap"
+            className="btn btn-outline flex-1 sm:flex-none shadow-sm whitespace-nowrap"
           >
             <RefreshCw className="w-4 h-4" />
             공통 프로그램 변경
           </button>
           <button
             onClick={() => setIsBulkUploadOpen(true)}
-            className="btn btn-primary shadow-sm flex items-center gap-2 whitespace-nowrap"
+            className="btn btn-primary flex-1 sm:flex-none shadow-sm whitespace-nowrap"
           >
             <Upload className="w-4 h-4" />
             실제기록 일괄 업로드

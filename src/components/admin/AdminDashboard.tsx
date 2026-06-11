@@ -12,6 +12,7 @@ import AdminOnboardingWizard from './AdminOnboardingWizard';
 import AdminWorkflowGuide from './AdminWorkflowGuide';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 import { getPendingReviewRecords, getTodayActivities } from '../../lib/firestore/activityRecords';
+import { schedulePrefetchMonthlyData } from '../../lib/prefetchMonthlyData';
 import type { ActivityRecord } from '../../types/activityRecord';
 import ActivityRecordModal from './ActivityRecordModal';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -94,6 +95,12 @@ export default function AdminDashboard() {
     useEffect(() => {
         loadData();
         // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userData?.organizationId]);
+
+    // 대시보드에 머무는 동안 활동기록지·활동계획 관리의 당월 데이터를 백그라운드로
+    // 미리 받아두어, 해당 메뉴의 세션 첫 진입도 스피너 없이 즉시 뜨게 한다.
+    useEffect(() => {
+        if (userData?.organizationId) schedulePrefetchMonthlyData(userData.organizationId);
     }, [userData?.organizationId]);
 
     useEffect(() => {

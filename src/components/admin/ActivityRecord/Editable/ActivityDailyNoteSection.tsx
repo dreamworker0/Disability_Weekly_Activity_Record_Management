@@ -2,16 +2,13 @@ import React, { useMemo } from 'react';
 import { Edit2 } from 'lucide-react';
 import type { ActivityRecord } from '../../../../types/activityRecord';
 import type { ActivityPlan } from '../../../../types/activityPlan';
-import { mergeTimeIntervals, formatTimeIntervals } from '../../../../lib/timeIntervalMerge';
+import { isAutoUnusedNote } from '../../../../lib/timeIntervalMerge';
 
 interface Props {
   records: ActivityRecord[];
   plans: ActivityPlan[];
   selectedDate: string;
   selectedClient: string;
-  dynamicSlots: string[];
-  hiddenSlots: string[];
-  getSlotDefaultTime: (slot: string) => { start: string; end: string };
   handleAddOrUpdate: (record: ActivityRecord | undefined, plan: ActivityPlan | undefined, timeSlot: string, field: string, value: string) => void;
 }
 
@@ -20,57 +17,21 @@ export function ActivityDailyNoteSection({
   plans,
   selectedDate,
   selectedClient,
-  dynamicSlots,
-  hiddenSlots,
-  getSlotDefaultTime,
   handleAddOrUpdate
 }: Props) {
-  const { dailyNoteRecord, dailyNotePlan, initialNote, isExplicitlyCleared, isDefaultNote, hiddenSlotTimesStr } = useMemo(() => {
+  const { dailyNoteRecord, dailyNotePlan, initialNote, isExplicitlyCleared, isDefaultNote } = useMemo(() => {
     const dRecord = records.find(r => r.date === selectedDate && r.timeSlot === '기타' && r.beneficiaryId === selectedClient);
     const dPlan = plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && p.clientId === selectedClient);
-    
-    const times: {start: string, end: string}[] = [];
-    
-    dynamicSlots.forEach(slot => {
-      if (slot === '기타') return;
-      
-      const isHidden = hiddenSlots.includes(slot);
-      const record = records.find(r => r.date === selectedDate && r.timeSlot === slot && r.beneficiaryId === selectedClient);
-      const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.clientId === selectedClient);
-      const defaultTime = getSlotDefaultTime(slot);
-      
-      const planStart = (plan?.startTime?.includes(':') ? plan.startTime as string : defaultTime.start);
-      const planEnd = (plan?.endTime?.includes(':') ? plan.endTime as string : defaultTime.end);
-      
-      if (isHidden) {
-        times.push({ start: planStart, end: planEnd });
-      } else {
-        const recordStart = (record?.startTime?.includes(':') ? record.startTime as string : planStart);
-        const recordEnd = (record?.endTime?.includes(':') ? record.endTime as string : planEnd);
-        
-        if (recordStart > planStart) {
-            times.push({ start: planStart, end: recordStart });
-        }
-        if (recordEnd < planEnd) {
-            times.push({ start: recordEnd, end: planEnd });
-        }
-      }
-    });
-    
-    const mergedTimes = mergeTimeIntervals(times);
-    const hiddenStr = formatTimeIntervals(mergedTimes);
-    
+
     const savedNote = dRecord?.activityNote ?? dPlan?.note ?? '';
     const explicitlyCleared = dRecord !== undefined && dRecord.activityNote === '';
-    
-    const defaultNote = savedNote.trim().endsWith("예) 병원방문") || savedNote === `${hiddenStr} 미이용`;
-    
-    let initNote = savedNote;
-    if (explicitlyCleared) {
-      initNote = '';
-    } else if (!savedNote || defaultNote) {
-      initNote = mergedTimes.length > 0 ? `${hiddenStr} 미이용` : '';
-    }
+
+    // '시간별 미이용' 문구는 더 이상 자동 생성하지 않는다 — 수기 입력만 받는다.
+    // (늦은 등원·이른 하원으로 시간만 수정한 날까지 미이용이 자동 기재돼 기록지에 출력되던 문제.
+    //  과거 버전이 저장해 버린 자동 문구·예시 문구도 비워서 보여준다)
+    const defaultNote = savedNote.trim().endsWith("예) 병원방문") || isAutoUnusedNote(savedNote);
+
+    const initNote = explicitlyCleared || defaultNote ? '' : savedNote;
 
     return {
       dailyNoteRecord: dRecord,
@@ -78,9 +39,8 @@ export function ActivityDailyNoteSection({
       initialNote: initNote,
       isExplicitlyCleared: explicitlyCleared,
       isDefaultNote: defaultNote,
-      hiddenSlotTimesStr: hiddenStr
     };
-  }, [records, plans, selectedDate, selectedClient, dynamicSlots, hiddenSlots, getSlotDefaultTime]);
+  }, [records, plans, selectedDate, selectedClient]);
 
   const placeholderText = "종합 특이사항 또는 결석 사유를 입력하세요.";
 
@@ -96,7 +56,7 @@ export function ActivityDailyNoteSection({
       </div>
       <div className="p-3">
         <textarea
-          key={`note-${hiddenSlotTimesStr}-${isExplicitlyCleared ? 'cleared' : isDefaultNote ? 'default' : 'custom'}`}
+          key={`note-${selectedDate}_${selectedClient}-${isExplicitlyCleared ? 'cleared' : isDefaultNote ? 'default' : 'custom'}`}
           className="input w-full resize-y min-h-[100px] text-sm leading-relaxed bg-white dark:bg-surface-900 border-amber-200 dark:border-amber-800/50 focus:border-amber-500 focus:ring-amber-500"
           placeholder={placeholderText}
           defaultValue={initialNote}

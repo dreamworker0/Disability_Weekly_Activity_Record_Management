@@ -116,8 +116,8 @@ export default function MonthlyActivityReportHeader({
       </div>
 
       <div className="print:hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-surface-900 p-4 rounded-xl shadow-sm border border-surface-200 dark:border-surface-800">
-        <div className="flex items-center gap-4 w-full sm:w-auto">
-          <div className="flex items-center bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 w-full sm:w-auto">
+          <div className="flex items-center justify-center w-full sm:w-auto bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700">
             <button onClick={onPrevMonth} className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
               <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
             </button>
@@ -144,7 +144,7 @@ export default function MonthlyActivityReportHeader({
               setSelectedGroup(e.target.value);
               setSelectedClient('');
             }}
-            className="input-field px-3 py-2 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
+            className="input-field flex-1 sm:flex-none min-w-0 px-3 py-2 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
           >
             <option value="all" className="bg-white dark:bg-surface-800">모든 반</option>
             {groups.map(g => (
@@ -158,7 +158,7 @@ export default function MonthlyActivityReportHeader({
               setSelectedTemplate(e.target.value);
               setSelectedClient('');
             }}
-            className="input-field px-3 py-2 max-w-[200px] truncate bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
+            className="input-field flex-1 sm:flex-none min-w-0 px-3 py-2 sm:max-w-[200px] truncate bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700/50 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 transition-colors focus:ring-2 focus:ring-primary-500 focus:border-primary-500 [color-scheme:light] dark:[color-scheme:dark]"
           >
             <option value="all" className="bg-white dark:bg-surface-800">모든 하루계획틀</option>
             {templates.map(t => (
@@ -166,7 +166,7 @@ export default function MonthlyActivityReportHeader({
             ))}
           </select>
 
-          <div className="relative w-48" ref={dropdownRef}>
+          <div className="relative w-full sm:w-48" ref={dropdownRef}>
             <input
               type="text"
               placeholder="이용자 선택..."

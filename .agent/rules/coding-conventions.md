@@ -436,7 +436,7 @@ import { ROLE_LABELS, STATUS_COLORS } from '../../lib/constants';
 
 - **React**: 함수 컴포넌트 + Hooks만 사용 (클래스 컴포넌트 금지)
 - **TypeScript**: `any` 타입 사용을 엄격히 금지한다. 타입을 구체적으로 정의하거나 `unknown`을 사용 후 타입 단언/타입 가드를 이용해 처리한다 (`@typescript-eslint/no-explicit-any` 경고 제로화 유지).
-- **TailwindCSS v3**: `@apply`, `@layer` 사용 가능, v4 문법 사용 금지
+- **TailwindCSS v4** (`@tailwindcss/vite`): 설정은 CSS-first — `src/index.css`의 `@import "tailwindcss"` + `@theme` 블록(별도 tailwind.config 파일 없음). `@apply`는 계속 사용 가능. **주의**: v4 팔레트 색은 `oklch()`로 출력되므로 html2canvas 기반 DOM 캡처(PDF 생성 등)에서는 색 변환이 필요하다 — `useMonthlyDownloads.ts`의 `inlineModernColors` 패턴 참고.
 - **라우팅**: React Router v7 (`Routes`, `Route`, `NavLink`, `useNavigate`, `useLocation` 등)
 - **Firebase**: v9+ Modular SDK (`import { ... } from 'firebase/firestore'`)
 - **빌드**: Vite (HMR, ESM)

@@ -42,8 +42,8 @@ export default function ActivityRecordCalendar({
       {/* 상단 통합 제어 영역 (필터 + 날짜 + 뷰 모드) */}
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white dark:bg-surface-900 p-3 rounded-2xl border border-surface-200 dark:border-surface-700 shadow-sm">
         {/* 왼쪽: 상태 필터 영역 */}
-        <div className="flex flex-1 justify-start items-center gap-3 overflow-x-auto w-full sm:w-auto">
-          <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-1 justify-start items-center gap-3 w-full sm:w-auto min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             {[
               { id: 'all', label: '전체' },
               { id: 'pending_review', label: '미확인', color: 'bg-amber-400' },
@@ -102,9 +102,9 @@ export default function ActivityRecordCalendar({
         </div>
 
         {/* 오른쪽: 뷰어 제어 버튼 */}
-        <div className="flex flex-1 justify-end w-full sm:w-auto shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700 w-full sm:w-auto shrink-0">
+        <div className="flex flex-1 justify-end w-full sm:w-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-1 sm:flex-none items-center bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700">
               {[
                 { id: 'month', label: '월' },
                 { id: 'week', label: '주' },

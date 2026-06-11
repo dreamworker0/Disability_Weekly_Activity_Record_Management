@@ -2,6 +2,7 @@ import { CheckCircle2, AlertCircle, FileText, UserPlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';
+import { isAutoUnusedNote } from '../../../lib/timeIntervalMerge';
 
 interface ActivityRecordReadOnlyProps {
   dynamicSlots: string[];
@@ -114,37 +115,11 @@ export function ActivityRecordReadOnly({
         const dailyNotePlan = plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && p.clientId === selectedClient);
         
         const savedNote = dailyNoteRecord?.activityNote || dailyNotePlan?.note || '';
-        const isDefaultNote = savedNote.trim().endsWith("예) 병원방문") || savedNote.trim().endsWith("미이용");
-        
-        const times = hiddenSlots.map(slot => {
-          const record = records.find(r => r.date === selectedDate && r.timeSlot === slot && r.beneficiaryId === selectedClient);
-          const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.clientId === selectedClient);
-          const defaultTime = getSlotDefaultTime(slot);
-          const startTime = (record?.startTime?.includes(':') ? (record.startTime as string) : (plan?.startTime?.includes(':') ? (plan.startTime as string) : defaultTime.start)) || defaultTime.start;
-          const endTime = (record?.endTime?.includes(':') ? (record.endTime as string) : (plan?.endTime?.includes(':') ? (plan.endTime as string) : defaultTime.end)) || defaultTime.end;
-          return { start: startTime as string, end: endTime as string };
-        });
-        
-        times.sort((a, b) => a.start.localeCompare(b.start));
-        const mergedTimes: {start: string, end: string}[] = [];
-        times.forEach(t => {
-          if (mergedTimes.length === 0) {
-            mergedTimes.push(t);
-          } else {
-            const last = mergedTimes[mergedTimes.length - 1];
-            if (t.start <= last.end) {
-              if (t.end > last.end) last.end = t.end;
-            } else {
-              mergedTimes.push(t);
-            }
-          }
-        });
+        // '시간별 미이용' 자동 문구는 생성·표시하지 않는다 — 수기로 적은 특이사항만 표시.
+        // (과거 버전이 저장해 버린 자동 문구·입력 예시 잔재도 걸러낸다)
+        const isDefaultNote = savedNote.trim().endsWith("예) 병원방문") || isAutoUnusedNote(savedNote);
 
-        const hiddenSlotTimesStr = mergedTimes.map(t => `${t.start}~${t.end}`).join(', ');
-        
-        const displayNote = (!savedNote || isDefaultNote)
-          ? (mergedTimes.length > 0 ? `${hiddenSlotTimesStr} 미이용` : '')
-          : savedNote;
+        const displayNote = isDefaultNote ? '' : savedNote;
 
         const displaySubstituteName = dailyNoteRecord?.substituteStaffName || dailyNotePlan?.substituteStaffName;
         

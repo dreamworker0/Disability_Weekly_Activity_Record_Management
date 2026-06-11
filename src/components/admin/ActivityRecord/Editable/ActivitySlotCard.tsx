@@ -41,9 +41,9 @@ export function ActivitySlotCard({
     <div className="card bg-white dark:bg-surface-900 shadow-sm border border-surface-200 dark:border-surface-700 rounded-xl overflow-hidden mb-3">
       <div className="bg-surface-50 dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700 px-3 py-2.5 flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/30 px-2.5 py-1 rounded-md shrink-0">
-            <Clock className="w-4 h-4" />
-            {slot}
+          <div className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/30 px-2.5 py-1 rounded-md min-w-0" title={slot}>
+            <Clock className="w-4 h-4 shrink-0" />
+            <span className="truncate">{slot}</span>
           </div>
           
           <div className="flex items-center gap-2 shrink-0">

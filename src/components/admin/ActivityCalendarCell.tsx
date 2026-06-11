@@ -87,11 +87,12 @@ function ActivityCalendarCell({
       
       const isChanged = completedCount > 0;
       const isUnrecorded = !isChanged && totalWithPlan > 0;
+      const hasNoPlan = totalWithPlan === 0 && !hasPersonalRecord;
       
-      return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview, hasStaffRecord };
-    }).filter(({ isChanged, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview }) => {
-      // 계획도 없고 수동 기록도 없으면 달력에서 제외
-      if (totalWithPlan === 0 && !hasPersonalRecord) return false;
+      return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview, hasStaffRecord, hasNoPlan };
+    }).filter(({ isChanged, isUnrecorded, hasPendingReview, hasNoPlan }) => {
+      // 특정 상태 필터(기록완료/미기록/미확인) 활성 시, 계획 없는 이용자는 제외
+      if (hasNoPlan && !filterTypes.includes('all')) return false;
 
       if (!filterTypes.includes('all')) {
         const matchesCompleted = isChanged && filterTypes.includes('completed');
@@ -143,9 +144,11 @@ function ActivityCalendarCell({
       </div>
 
       <div className="flex flex-wrap gap-1">
-        {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview, hasStaffRecord }) => {
+        {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview, hasStaffRecord, hasNoPlan }) => {
           let bgColor = '';
-          if (hasPendingReview) {
+          if (hasNoPlan) {
+            bgColor = 'bg-surface-50/50 text-surface-400 border-dashed border-surface-300 dark:bg-surface-800/20 dark:text-surface-500 dark:border-surface-600/50 hover:bg-surface-100 dark:hover:bg-surface-700/30';
+          } else if (hasPendingReview) {
             bgColor = 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40';
           } else if (isChanged) {
             bgColor = 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800/50 hover:bg-emerald-200 dark:hover:bg-emerald-900/50';
@@ -176,7 +179,7 @@ function ActivityCalendarCell({
                 }
               }}
               className={`text-[10px] px-2 py-1 rounded border font-medium cursor-pointer transition-colors flex items-center justify-center w-full sm:w-auto ${bgColor}`}
-              title={`${ben.name} — ${completedCount}/${totalWithPlan} 슬롯 완료${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음 (클릭하여 직원 기록 보기)' : ''}`}
+              title={`${ben.name}${hasNoPlan ? ' — 오늘 계획 없음 (클릭하여 임시 기록)' : ` — ${completedCount}/${totalWithPlan} 슬롯 완료`}${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음 (클릭하여 직원 기록 보기)' : ''}`}
             >
               <div className="flex items-center gap-0.5 whitespace-nowrap">
                 {ben.name}

@@ -54,7 +54,7 @@ Every org-scoped Firestore doc carries an org-isolation field — but the **fiel
 
 ### UI conventions
 - Toasts via `useToast()`; confirms via `useConfirm()`. `window.alert/confirm/prompt` are ESLint-banned.
-- TailwindCSS v3 only (no v4 syntax). Dark mode is system+user toggle (`useTheme`, `useForceLightMode` for landing/auth).
+- TailwindCSS **v4** (`@tailwindcss/vite`; CSS-first config — `@import "tailwindcss"` + `@theme` in `src/index.css`, no tailwind.config file). v4 emits `oklch()` palette colors, which html2canvas-based DOM capture (PDF download) cannot parse — reuse the `inlineModernColors` conversion in `useMonthlyDownloads.ts` for any new capture feature. Dark mode is system+user toggle (`useTheme`, `useForceLightMode` for landing/auth).
 - PWA: service worker config generated at build time by `scripts/generate-sw-config.ts`; `public/firebase-messaging-sw.js` handles FCM.
 
 ### Cloud Functions (`functions/src/`)

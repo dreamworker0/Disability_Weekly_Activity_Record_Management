@@ -51,8 +51,8 @@ export default function ActivityPlanCalendar({
       {/* 상단 통합 제어 영역 (필터 + 날짜 + 뷰 모드) */}
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white dark:bg-surface-900 p-3 rounded-2xl border border-surface-200 dark:border-surface-700 shadow-sm mb-4">
         {/* 왼쪽: 상태 필터 영역 */}
-        <div className="flex flex-1 justify-start items-center gap-3 overflow-x-auto w-full sm:w-auto">
-          <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-1 justify-start items-center gap-3 w-full sm:w-auto min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             {[
               { id: 'all', label: '전체' },
               { id: 'complete', label: '계획완료' },
@@ -96,9 +96,9 @@ export default function ActivityPlanCalendar({
         </div>
 
         {/* 오른쪽: 뷰어 제어 버튼 */}
-        <div className="flex flex-1 justify-end w-full sm:w-auto shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700 w-full sm:w-auto shrink-0">
+        <div className="flex flex-1 justify-end w-full sm:w-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-1 sm:flex-none items-center bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700">
               {[
                 { id: 'month', label: '월' },
                 { id: 'week', label: '주' },
@@ -129,10 +129,8 @@ export default function ActivityPlanCalendar({
         </div>
       </div>
 
-      <div className="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-2xl relative">
-        <div className="overflow-x-auto w-full">
-          <div className="min-w-[768px]">
-            {/* Calendar Header */}
+      <div className="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-2xl relative min-w-0">
+        {/* Calendar Header */}
         {viewType !== 'day' ? (
           <div className={`grid ${gridColsClass} border-b border-surface-200 dark:border-surface-700 bg-surface-100/50 dark:bg-surface-800/50`}>
             {WEEKDAYS.map((day, idx) => (
@@ -276,8 +274,6 @@ export default function ActivityPlanCalendar({
               </div>
             );
           })}
-        </div>
-        </div>
         </div>
       </div>
     </ErrorBoundary>

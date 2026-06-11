@@ -43,7 +43,8 @@ export default function MonthlyActivityReport() {
     employees,
     organization,
     dailyPlanTemplatesData,
-    monthlyActivities
+    monthlyActivities,
+    vouchers
   } = useMonthlyActivityReport(userData?.organizationId ?? undefined);
 
   const [selectedGroup, setSelectedGroup] = React.useState<string>('all');
@@ -149,7 +150,7 @@ export default function MonthlyActivityReport() {
           noPlanWithRecords={readiness.noPlanWithRecords}
         />
         <ErrorBoundary fallback={<div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl p-8 text-center text-red-500 dark:text-red-400 print:hidden">클라이언트 리스트를 불러오는 중 문제가 발생했습니다.</div>}>
-          <div className="print:hidden bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl p-8">
+          <div className="print:hidden bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-xl p-3 sm:p-8">
             <div className="flex flex-col xl:flex-row gap-6 items-start">
               
               <MonthlyActivityClientList 
@@ -186,6 +187,7 @@ export default function MonthlyActivityReport() {
                   organizationId={userData?.organizationId || ''}
                   userId={userData?.id || ''}
                   dailyPlanTemplate={currentTemplate}
+                  vouchers={vouchers}
                 />
               </div>
             </div>

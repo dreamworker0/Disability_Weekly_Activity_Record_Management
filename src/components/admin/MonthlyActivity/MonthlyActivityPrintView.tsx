@@ -90,7 +90,7 @@ export default function MonthlyActivityPrintView({
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-surface-900/80 backdrop-blur-sm print:static print:bg-white print:block print:inset-auto">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700 shadow-sm print:hidden">
+      <div className="relative z-10 flex items-center justify-between px-4 py-3 bg-white dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700 shadow-sm print:hidden">
         <div className="flex items-center gap-4">
           <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">행정 문서 미리보기</h2>
           <div className="flex items-center gap-1 bg-surface-100 dark:bg-surface-900 rounded-lg p-1 border border-surface-200 dark:border-surface-700">
