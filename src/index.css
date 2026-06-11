@@ -554,3 +554,11 @@ html.font-large .text-sm {
   /* 17px */
   line-height: 1.5rem !important;
 }
+/* 인쇄(window.print) 시 다크 모드의 페이지 배경이 종이에 검게 찍히지 않도록 흰색을 강제한다.
+   (활동기록지 '인쇄' → PDF로 저장 시 문서 주변이 검정 테두리로 나오던 문제) */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+}

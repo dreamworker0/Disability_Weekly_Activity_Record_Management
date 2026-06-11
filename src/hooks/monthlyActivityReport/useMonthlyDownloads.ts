@@ -160,6 +160,8 @@ export function useMonthlyDownloads({ currentMonth, selectedClient, client }: Do
         useCORS: true,
         windowWidth: 794,
         width: 794,
+        // 미지정 시 투명 캔버스가 JPEG 변환에서 검정으로 바뀐다 — 문서 배경은 항상 흰색
+        backgroundColor: '#ffffff',
       },
       jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' as const }
     };
