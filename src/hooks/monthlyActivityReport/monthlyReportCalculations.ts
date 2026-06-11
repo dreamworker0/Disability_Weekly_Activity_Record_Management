@@ -23,8 +23,8 @@ import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 
 type TemplateSlot = { name: string; startTime: string; endTime: string };
 
-/** 바우처 결제 1건의 시간(시간 단위)을 결제구분 부호와 함께 계산한다. */
-function computeVoucherHours(v: VoucherPayment): number {
+/** 바우처 결제 1건의 시간(시간 단위)을 결제구분 부호와 함께 계산한다. (테스트를 위해 export) */
+export function computeVoucherHours(v: VoucherPayment): number {
   const baseMins = Math.abs(v.totalMinutes || ((v.usedHours ?? 0) * 60));
   const baseHours = baseMins / 60;
   let hours = 0;

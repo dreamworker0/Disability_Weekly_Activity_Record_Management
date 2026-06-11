@@ -9,7 +9,7 @@
  *  - 그룹 계획 + 개인 계획
  */
 import { describe, it, expect } from 'vitest';
-import { computeDiscrepancies, computeReportData } from '../../hooks/monthlyActivityReport/monthlyReportCalculations';
+import { computeDiscrepancies, computeReportData, computeVoucherHours } from '../../hooks/monthlyActivityReport/monthlyReportCalculations';
 import { DEFAULT_TEMPLATE } from '../../hooks/monthlyActivityReport/utils';
 
 const D1 = '2026-06-01'; // 월
@@ -52,6 +52,30 @@ const discrepancyCtx: any = {
 };
 
 const getSlotCategory = (program: string) => (program.includes('송영') ? '송영' : '내부');
+
+describe('computeVoucherHours (결제구분 부호)', () => {
+  const v = (over: Record<string, unknown>) => ({
+    paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 360, ...over,
+  }) as any;
+
+  it('정상결제·소급결제는 +시간', () => {
+    expect(computeVoucherHours(v({}))).toBe(6);
+    expect(computeVoucherHours(v({ paymentType: '소급결제', totalMinutes: 270 }))).toBe(4.5);
+  });
+
+  it('승인취소·매입취소는 -시간 (정상결제와 합산 시 상쇄)', () => {
+    expect(computeVoucherHours(v({ paymentType: '승인취소' }))).toBe(-6);
+    expect(computeVoucherHours(v({ paymentType: '매입취소' }))).toBe(-6);
+  });
+
+  it('인정결제(serviceType)는 차감으로 작용한다', () => {
+    expect(computeVoucherHours(v({ paymentType: '', serviceType: '인정결제' }))).toBe(-6);
+  });
+
+  it('totalMinutes 가 없으면 구버전 usedHours(시간 단위)로 폴백한다', () => {
+    expect(computeVoucherHours(v({ totalMinutes: 0, usedHours: 4.5 }))).toBe(4.5);
+  });
+});
 
 describe('월별정산 회귀 스냅샷', () => {
   it('computeDiscrepancies 출력 고정', () => {
