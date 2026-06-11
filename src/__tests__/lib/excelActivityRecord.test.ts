@@ -147,4 +147,60 @@ describe('buildActivityRecordTemplateRows', () => {
         });
         expect(rows).toEqual([]);
     });
+
+    describe('resolveSlots (이용자·날짜별 슬롯 결정)', () => {
+        it('resolveSlots 가 준 슬롯·프로그램으로 행을 생성한다', () => {
+            const rows = buildActivityRecordTemplateRows({
+                beneficiaries: ['홍길동'],
+                timeSlots: slots,
+                startDate: new Date(2026, 0, 2), // 금
+                endDate: new Date(2026, 0, 2),
+                resolveSlots: () => [
+                    { slot: '오전', program: '미술교실' },
+                    { slot: '점심' },
+                ],
+            });
+            expect(rows).toEqual([
+                ['2026-01-02 (금)', '홍길동', '오전', '미술교실', '', '', '완료', '', ''],
+                ['2026-01-02 (금)', '홍길동', '점심', '', '', '', '완료', '', ''],
+            ]);
+        });
+
+        it('빈 배열을 반환한 날은 행을 생성하지 않는다', () => {
+            const rows = buildActivityRecordTemplateRows({
+                beneficiaries: ['홍길동'],
+                timeSlots: slots,
+                startDate: new Date(2026, 0, 1),
+                endDate: new Date(2026, 0, 2),
+                resolveSlots: (_i, date) => (date === '2026-01-01' ? [] : [{ slot: '오전' }]),
+            });
+            expect(rows.map(r => r[0])).toEqual(['2026-01-02 (금)']);
+        });
+
+        it('null 을 반환하면 기본 timeSlots 전체로 폴백한다', () => {
+            const rows = buildActivityRecordTemplateRows({
+                beneficiaries: ['홍길동'],
+                timeSlots: slots, // ['오전', '오후1']
+                startDate: new Date(2026, 0, 2),
+                endDate: new Date(2026, 0, 2),
+                resolveSlots: () => null,
+            });
+            expect(rows.map(r => r[2])).toEqual(['오전', '오후1']);
+        });
+
+        it('이용자 인덱스와 날짜를 정확히 전달한다', () => {
+            const calls: [number, string][] = [];
+            buildActivityRecordTemplateRows({
+                beneficiaries: ['홍길동', '김철수'],
+                timeSlots: slots,
+                startDate: new Date(2026, 0, 1),
+                endDate: new Date(2026, 0, 2),
+                resolveSlots: (i, date) => { calls.push([i, date]); return []; },
+            });
+            expect(calls).toEqual([
+                [0, '2026-01-01'], [0, '2026-01-02'],
+                [1, '2026-01-01'], [1, '2026-01-02'],
+            ]);
+        });
+    });
 });

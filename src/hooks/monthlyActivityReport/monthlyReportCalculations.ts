@@ -17,6 +17,7 @@ import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyA
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
+import { isAutoUnusedNote } from '../../lib/timeIntervalMerge';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 
@@ -205,10 +206,8 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
       const dateStr = key.split('_')[0];
       const diff = Math.abs(r.plannedHours - r.activityHours);
       if (r.plannedHours > 0 && r.activityHours === 0) {
-        stats[r.clientId].missingRecord++;
-        if (!stats[r.clientId].firstMissingRecordDate) stats[r.clientId].firstMissingRecordDate = dateStr;
-        if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
-        if (!stats[r.clientId].missingRecordDates.includes(dateStr)) stats[r.clientId].missingRecordDates.push(dateStr);
+        // 계획대로 진행한 경우 활동 기록(일지)을 작성하지 않는 것이 원칙이므로 정상(match)으로 처리
+        stats[r.clientId].match++;
       } else if (diff === 0) {
         stats[r.clientId].match++;
       } else {
@@ -228,12 +227,31 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
       }
     });
 
+    // 바우처 역대조: 결제(P열 시작시간 일자)는 있는데 그 날짜에 계획·활동기록이 전혀 없으면 일지누락.
+    // 위 map 은 계획·기록이 있는 날만 담으므로, 결제만 있는 날은 여기서 따로 잡아야 한다.
+    const monthPrefix = daysInMonth.length > 0 ? format(daysInMonth[0], 'yyyy-MM') : '';
+    voucherHoursByKey.forEach((hours, key) => {
+      if (hours <= 0) return; // 취소·인정결제로 상쇄된 날은 제외
+      const dateStr = key.slice(0, 10);
+      const clientId = key.slice(11);
+      if (!dateStr.startsWith(monthPrefix)) return;
+      const entry = map.get(key);
+      if (entry && (entry.plannedHours > 0 || entry.activityHours > 0)) return;
+      const stat = stats[clientId];
+      if (!stat) return;
+      stat.missingRecord++;
+      if (!stat.issueDates.includes(dateStr)) stat.issueDates.push(dateStr);
+      if (!stat.missingRecordDates.includes(dateStr)) stat.missingRecordDates.push(dateStr);
+    });
+
     Object.values(stats).forEach(stat => {
       stat.issueDates.sort();
       stat.mismatchDates.sort();
       stat.missingRecordDates.sort();
       stat.missingVoucherDates.sort();
       stat.missingPlanDates.sort();
+      // 역대조는 바우처 배열 순서로 쌓이므로 정렬 후 가장 이른 날짜로 확정
+      if (stat.missingRecordDates.length > 0) stat.firstMissingRecordDate = stat.missingRecordDates[0];
     });
 
     return stats;
@@ -304,43 +322,16 @@ export function computeReportData(ctx: ReportDataContext) {
         return { slot, slotInfo, record, planRecord, groupPlan };
       }).filter(s => s.record || s.planRecord || s.groupPlan);
 
-      const hiddenSlots = dayRecords.filter(r => r.beneficiaryId === selectedClient && r.status === 'hidden');
-      const times = hiddenSlots.map(record => {
-        const plan = dayPlans.find(p => p.timeSlot === record.timeSlot && p.clientId === selectedClient);
-        const slotInfo = clientTemplate.find((t) => t.name === record.timeSlot);
-        const defaultTime = slotInfo ? { start: slotInfo.startTime, end: slotInfo.endTime } : { start: '09:00', end: '10:00' };
-        const startTime = (record.startTime?.includes(':') ? record.startTime : (plan?.startTime?.includes(':') ? plan.startTime : defaultTime.start)) || defaultTime.start;
-        const endTime = (record.endTime?.includes(':') ? record.endTime : (plan?.endTime?.includes(':') ? plan.endTime : defaultTime.end)) || defaultTime.end;
-        return { start: startTime, end: endTime };
-      });
-      
-      times.sort((a, b) => a.start.localeCompare(b.start));
-      const mergedTimes: {start: string, end: string}[] = [];
-      times.forEach(t => {
-        if (mergedTimes.length === 0) {
-          mergedTimes.push(t);
-        } else {
-          const last = mergedTimes[mergedTimes.length - 1];
-          if (t.start <= last.end) {
-            if (t.end > last.end) last.end = t.end;
-          } else {
-            mergedTimes.push(t);
-          }
-        }
-      });
-      const hiddenSlotTimesStr = mergedTimes.map(t => `${t.start}~${t.end}`).join(', ');
-
       const dailyNoteRecord = dayRecords.find(r => r.timeSlot === '기타' && r.beneficiaryId === selectedClient);
+      // 자동 생성됐던 '시간별 미이용' 문구는 출력하지 않는다 — 수기로 적은 특이사항만 표시.
+      // (늦은 등원·이른 하원으로 시간만 수정한 날에 미이용이 자동으로 찍혀 나가는 문제)
       let noteText = dailyNoteRecord?.activityNote || '';
-      
-      if (!noteText && mergedTimes.length > 0) {
-        noteText = `${hiddenSlotTimesStr} 미이용`;
-      }
+      if (isAutoUnusedNote(noteText)) noteText = '';
 
       if (dailyNoteRecord?.specialNote) {
         noteText = `[${dailyNoteRecord.specialNote}] ${noteText}`.trim();
       }
-      const hasNote = !!(dailyNoteRecord?.activityNote || noteText);
+      const hasNote = !!noteText;
 
       const planTexts: string[] = [];
       let recordTexts: string[] = [];

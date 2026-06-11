@@ -49,3 +49,35 @@ export function mergeTimeIntervals(intervals: TimeInterval[]): TimeInterval[] {
 export function formatTimeIntervals(intervals: TimeInterval[]): string {
   return intervals.map(t => `${t.start}~${t.end}`).join(', ');
 }
+
+/**
+ * '09:00~09:30, 10:30~18:00 미이용' 형태의 **자동 생성** 특이사항 문구인지 판별한다.
+ * 과거 버전이 이 문구를 기록에 저장해 버린 경우가 있어, 화면·출력에서 걸러낼 때 쓴다.
+ * 직원이 직접 쓴 메모(시간 외 다른 단어 포함)는 매치되지 않도록 전체 일치로만 판별한다.
+ */
+export function isAutoUnusedNote(note: string): boolean {
+  return /^\d{1,2}:\d{2}~\d{1,2}:\d{2}(,\s*\d{1,2}:\d{2}~\d{1,2}:\d{2})*\s*미이용$/.test(note.trim());
+}
+
+/**
+ * base 구간들에서 cover 구간들과 겹치는 부분을 제거한 나머지를 반환한다.
+ *
+ * "미이용" 계산에서, 숨김 슬롯의 계획 시간(base)이라도 같은 시간대에
+ * 완료된 다른 기록(cover)이 있으면 실제로는 이용한 시간이므로 빼야 한다.
+ * (예: 템플릿 교체로 남은 숨김 잔재가 새 슬롯의 완료 기록과 겹치는 경우)
+ */
+export function subtractTimeIntervals(base: TimeInterval[], cover: TimeInterval[]): TimeInterval[] {
+  const covers = mergeTimeIntervals(cover);
+  const result: TimeInterval[] = [];
+  mergeTimeIntervals(base).forEach(b => {
+    let curStart = b.start;
+    for (const c of covers) {
+      if (c.end <= curStart || c.start >= b.end) continue;
+      if (c.start > curStart) result.push({ start: curStart, end: c.start });
+      if (c.end > curStart) curStart = c.end;
+      if (curStart >= b.end) break;
+    }
+    if (curStart < b.end) result.push({ start: curStart, end: b.end });
+  });
+  return result;
+}

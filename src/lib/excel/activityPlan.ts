@@ -46,6 +46,9 @@ export async function downloadActivityPlanTemplateExcel(
         const ExcelJS = (await import('exceljs')).default;
         const { saveAs } = await import('file-saver');
 
+        // 드롭다운에서 찾기 쉽도록 프로그램명을 ㄱ-ㅎ 순으로 정렬
+        programs = [...programs].sort((a, b) => a.localeCompare(b, 'ko'));
+
         const wb = new ExcelJS.Workbook();
         const ws = wb.addWorksheet('활동계획');
 
