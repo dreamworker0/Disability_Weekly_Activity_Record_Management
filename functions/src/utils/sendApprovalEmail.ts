@@ -8,6 +8,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as nodemailer from "nodemailer";
 import { checkRateLimitByUid } from "./rateLimit";
 import { RATE_LIMITS } from "./constants";
+import { GMAIL_APP_PASSWORD } from "./secretParams";
 
 const SERVICE_URL = "https://disability-record-app.web.app";
 
@@ -79,7 +80,7 @@ export async function sendApprovalEmailHelper(
 }
 
 export const sendApprovalEmail = onCall(
-    { region: "asia-northeast3" },
+    { region: "asia-northeast3", secrets: [GMAIL_APP_PASSWORD] },
     async (request) => {
         // 인증 확인
         if (!request.auth) {

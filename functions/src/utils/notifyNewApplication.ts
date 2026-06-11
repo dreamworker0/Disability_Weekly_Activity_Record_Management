@@ -4,6 +4,7 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as nodemailer from "nodemailer";
 import { sendDiscordAlert } from "./discord";
+import { GMAIL_APP_PASSWORD } from "./secretParams";
 
 function createTransporter() {
     return nodemailer.createTransport({
@@ -16,7 +17,7 @@ function createTransporter() {
 }
 
 export const notifyNewApplication = onDocumentWritten(
-    "organizations/{orgId}",
+    { document: "organizations/{orgId}", secrets: [GMAIL_APP_PASSWORD] },
     async (event) => {
         const before = event.data?.before.data();
         const after = event.data?.after.data();
@@ -93,7 +94,7 @@ export const notifyNewApplication = onDocumentWritten(
                                 </tr>
                             </table>
                             <div style="margin-top: 20px; text-align: center;">
-                                <a href="https://vehicle-drive-log.web.app/super-admin/applications"
+                                <a href="https://disability-record-app.web.app/super-admin/applications"
                                    style="display: inline-block; background: #3B82F6; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">
                                     신청 관리 페이지로 이동
                                 </a>

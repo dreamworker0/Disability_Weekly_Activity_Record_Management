@@ -26,7 +26,8 @@ export const submitOrgApplication = onCall(
         region: "asia-northeast3",
         memory: "512MiB",
         timeoutSeconds: 60,
-        enforceAppCheck: false, // TODO: Firebase Console에 디버그 토큰 등록 후 true로 복구
+        // 로그인 전 공개 엔드포인트 — App Check 로 봇 차단 (디버그 토큰 등록 완료 2026-06-11)
+        enforceAppCheck: true,
     },
     wrapHandler("submitOrgApplication", async (request: CallableRequest<Partial<SubmitApplicationPayload>>) => {
         const payload = request.data;

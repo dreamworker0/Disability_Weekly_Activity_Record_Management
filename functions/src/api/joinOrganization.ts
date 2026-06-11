@@ -14,7 +14,8 @@ const db = getFirestore();
 export const joinOrganization = onCall(
     {
         region: "asia-northeast3",
-        enforceAppCheck: false,
+        // 초대코드 브루트포스 1차 방어선 — Rate Limit 과 별개로 앱 외 호출 자체를 차단
+        enforceAppCheck: true,
     },
     async (request) => {
         // 1. 인증 확인

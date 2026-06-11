@@ -9,9 +9,11 @@ import { getFirestore } from "firebase-admin/firestore";
 import { sendApprovalAlimtalk } from "./sendAlimtalk";
 import { sendApprovalEmailHelper } from "./sendApprovalEmail";
 import { captureError, captureWarning } from "./sentry";
+import { ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD } from "./secretParams";
 
 export const sendManualApprovalAlimtalk = onCall(
-    { region: "asia-northeast3" },
+    // 알림톡 실패 시 이메일 폴백까지 가므로 두 시크릿 모두 필요
+    { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD] },
     async (request) => {
         // 인증 확인
         if (!request.auth) {

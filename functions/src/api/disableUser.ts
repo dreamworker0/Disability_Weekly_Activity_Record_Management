@@ -56,7 +56,8 @@ export const disableUser = onCall(
         } catch (err: unknown) {
             console.error("직원 비활성화 실패:", (err as Error).message);
             if (err instanceof HttpsError) throw err;
-            throw new HttpsError("internal", (err as Error).message);
+            // 내부 예외 문자열은 시스템 정보가 섞일 수 있어 클라이언트에 그대로 노출하지 않는다
+            throw new HttpsError("internal", "직원 비활성화 처리 중 오류가 발생했습니다.");
         }
     }
 );

@@ -2,12 +2,14 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendReminderAlimtalk } from "../utils/sendAlimtalk";
 import { sendDiscordAlert } from "../utils/discord";
+import { ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 
 export const sendInactiveOrgAlimtalkScheduled = onSchedule(
     {
         schedule: "0 14 * * 1-5", // 매주 월~금 오후 2시 실행 시도
         timeZone: "Asia/Seoul",
         retryCount: 0,
+        secrets: [ALIMTALK_PROXY_TOKEN],
     },
     async () => {
         const db = getFirestore();

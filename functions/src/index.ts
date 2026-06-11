@@ -64,9 +64,10 @@ export { sendFeedbackReply } from "./utils/sendFeedbackReply";
 
 // 미활성 기관 일괄 알림톡 발송
 import { sendReminderAlimtalk } from "./utils/sendAlimtalk";
+import { ALIMTALK_PROXY_TOKEN } from "./utils/secretParams";
 
 export const sendBulkReminder = onCall(
-    { region: "asia-northeast3", timeoutSeconds: 120, enforceAppCheck: true },
+    { region: "asia-northeast3", timeoutSeconds: 120, enforceAppCheck: true, secrets: [ALIMTALK_PROXY_TOKEN] },
     async (request) => {
         if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         if (request.auth.token.role !== "superAdmin") throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
