@@ -41,6 +41,8 @@ const app = initializeApp(firebaseConfig);
 let _analytics: ReturnType<typeof import('firebase/analytics').getAnalytics> | null = null;
 function initAnalyticsLazy() {
     if (typeof window === 'undefined') return;
+    // measurementId 미설정(GA 미연동) 시 gtag/js?id=undefined 요청이 나가므로 초기화하지 않음
+    if (!firebaseConfig.measurementId) return;
     import('firebase/analytics').then(({ getAnalytics, isSupported }) => {
         isSupported().then(supported => {
             if (supported) {

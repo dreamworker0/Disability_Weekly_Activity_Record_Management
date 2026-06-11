@@ -43,13 +43,19 @@ jobs:
           echo "${{ secrets.ENV_FILE }}" > .env
           echo "EMAILJS_PRIVATE_KEY=${{ secrets.EMAILJS_PRIVATE_KEY }}" >> .env
           echo "HOLIDAY_API_KEY=${{ secrets.HOLIDAY_API_KEY }}" >> .env
-          echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" >> .env
-          echo "TOSS_SECRET_KEY=${{ secrets.TOSS_SECRET_KEY }}" >> .env
           
           # 백엔드(functions)용 .env 생성 (Secret Manager를 사용하는 키 제외)
           echo "${{ secrets.ENV_FILE }}" > functions/.env
           echo "EMAILJS_PRIVATE_KEY=${{ secrets.EMAILJS_PRIVATE_KEY }}" >> functions/.env
           echo "HOLIDAY_API_KEY=${{ secrets.HOLIDAY_API_KEY }}" >> functions/.env
+
+      - name: Validate .env
+        # ENV_FILE 시크릿이 비거나 훼손된 채 배포되면 auth/invalid-api-key 번들이
+        # 라이브에 올라간다(2026-06-10 장애). 핵심 키가 없으면 빌드 전에 즉시 실패시킨다.
+        run: |
+          for key in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID ALIMTALK_PROXY_URL; do
+            grep -q "^${key}=.\+" .env || { echo "::error::.env에 ${key}가 없습니다 — ENV_FILE 시크릿을 확인하세요"; exit 1; }
+          done
 
       - name: Build
         run: npm run build
