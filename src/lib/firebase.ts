@@ -1,12 +1,17 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
-import { getFunctions } from 'firebase/functions';
+import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence, connectFirestoreEmulator } from 'firebase/firestore';
+import { getStorage, connectStorageEmulator } from 'firebase/storage';
+import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 import { initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'firebase/app-check';
 // firebase/analytics, firebase/messaging은 동적 import (번들 최적화)
 import { toast } from 'react-hot-toast';
 import { logger } from './logger';
+
+// === E2E 에뮬레이터 모드 ===
+// playwright.emulator.config.ts 의 dev 서버에서만 'true' — 프로덕션 빌드에서는
+// 조건이 상수 false 가 되어 에뮬레이터 연결 코드 전체가 번들에서 제거된다.
+const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === 'true';
 
 // === App Check 디버그 토큰 (반드시 initializeApp 이전에 선언해야 함) ===
 // DEV 환경에서 VITE_APPCHECK_DEBUG_TOKEN이 설정되어 있으면 해당 UUID를 디버그 토큰으로 사용.
@@ -54,7 +59,8 @@ function initAnalyticsLazy() {
 
 // === App Check 동기 초기화 (Firestore 무한 로딩 방지) ===
 // App Check를 지연 로딩할 경우 Firestore WebChannel이 프로바이더를 영원히 기다리는 현상이 발생하므로 즉시 초기화
-if (typeof window !== 'undefined') {
+// 에뮬레이터 모드에서는 App Check 자체를 건너뛴다 (에뮬레이터는 App Check를 검증하지 않음)
+if (typeof window !== 'undefined' && !USE_EMULATORS) {
     if (import.meta.env.DEV) {
         // 디버그 토큰 모드에서는 SDK가 provider를 호출하지 않고 디버그 토큰을 교환하는데,
         // ReCaptchaV3Provider는 그래도 초기화 시점에 invisible reCAPTCHA 위젯을 무조건 로드한다.
@@ -96,6 +102,10 @@ scheduleIdle(() => {
 });
 
 export const auth = getAuth(app);
+// 에뮬레이터 연결은 어떤 인증 동작보다도 먼저 수행해야 한다
+if (USE_EMULATORS && typeof window !== 'undefined') {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+}
 // iOS Safari ITP 대응: 명시적으로 local persistence 설정하여 세션 유지 보장
 // useAuth에서 await하여 persistence 설정 완료 후 onAuthStateChanged 구독을 시작한다.
 export const authReady = setPersistence(auth, browserLocalPersistence).catch((err) => {
@@ -238,7 +248,8 @@ let db: ReturnType<typeof getFirestore>;
 
 function initFirestoreSync() {
     try {
-        if (typeof window === 'undefined') {
+        if (typeof window === 'undefined' || USE_EMULATORS) {
+            // 에뮬레이터 모드: 테스트 간 IndexedDB 캐시 오염을 막기 위해 메모리 캐시 사용
             return initializeFirestore(app, { localCache: memoryLocalCache(), experimentalAutoDetectLongPolling: true });
         }
         return initializeFirestore(app, {
@@ -268,9 +279,14 @@ function initFirestoreSync() {
 // 1단계: 동기적으로 먼저 초기화 (페이지 로드 즉시 사용 가능)
 db = initFirestoreSync()!;
 
+if (USE_EMULATORS && typeof window !== 'undefined' && db) {
+    connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
+
 // 2단계: 비동기로 IndexedDB 검사 후 사용 불가 시 memoryLocalCache로 재초기화
+// (에뮬레이터 모드는 이미 메모리 캐시이므로 재초기화 불필요 — 재초기화하면 에뮬레이터 연결이 풀린다)
 checkIndexedDBAvailability().then((available) => {
-    if (!available && db) {
+    if (!available && db && !USE_EMULATORS) {
         if (typeof window !== 'undefined') {
             console.warn('[Firestore] IndexedDB 사용 불가 → memoryLocalCache로 재초기화');
         }
@@ -288,6 +304,22 @@ export { db };
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 export const firebaseFunctions = getFunctions(app, 'asia-northeast3');
+
+// === E2E 에뮬레이터 연결 (storage/functions) + 테스트 전용 로그인 헬퍼 ===
+// 어떤 서비스도 운영 백엔드에 닿지 않도록 전부 로컬 에뮬레이터로 돌린다.
+// window.__E2E__ 는 Playwright 테스트가 Google 팝업 없이 시드 계정으로
+// 로그인하기 위한 우회 경로 — 프로덕션 빌드에서는 코드 자체가 제거된다.
+if (USE_EMULATORS && typeof window !== 'undefined') {
+    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    connectFunctionsEmulator(firebaseFunctions, '127.0.0.1', 5001);
+
+    // 정적 import 사용 — 동적 import('firebase/auth')는 Vite dev 서버가 신규 의존성으로
+    // 재최적화하며 테스트 도중 페이지를 강제 리로드시켜 E2E 가 불안정해진다.
+    (window as unknown as Record<string, unknown>).__E2E__ = {
+        signIn: (email: string, password: string) => signInWithEmailAndPassword(auth, email, password),
+        signOut: () => signOut(auth),
+    };
+}
 
 // FCM은 브라우저 지원 시에만 초기화 (동적 import로 번들 최적화)
 let _messaging: ReturnType<typeof import('firebase/messaging').getMessaging> | null = null;

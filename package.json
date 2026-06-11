@@ -22,6 +22,7 @@
     "db-export": "tsx scripts/db-export.ts",
     "db-seed": "tsx scripts/seed-db.ts",
     "test:e2e": "playwright test",
+    "test:e2e:emulator": "firebase emulators:exec --only auth,firestore --project demo-e2e-disability \"npx playwright test --config playwright.emulator.config.ts\"",
     "prepare": "husky"
   },
   "dependencies": {

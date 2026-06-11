@@ -14,7 +14,7 @@
  * iOS Safari ITP 대응도 이 호출로 처리된다.
  */
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, browserLocalPersistence, setPersistence } from 'firebase/auth';
+import { getAuth, browserLocalPersistence, setPersistence, connectAuthEmulator } from 'firebase/auth';
 
 const firebaseConfig = {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -29,6 +29,13 @@ const firebaseConfig = {
 // 이미 초기화된 앱이 있으면 재사용 (appEntry에서 firebase.ts 로드 시 충돌 방지)
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+// E2E 에뮬레이터 모드: 이 모듈이 firebase.ts보다 먼저 평가되는 경량 진입 경로에서
+// 세션 복원 네트워크 호출이 나가기 전에 에뮬레이터에 연결해야 한다.
+// (firebase.ts의 connectAuthEmulator와 중복 호출돼도 동일 설정이면 무해하다)
+// 프로덕션 빌드에서는 조건이 상수 false 가 되어 번들에서 제거된다.
+if (import.meta.env.VITE_USE_EMULATORS === 'true' && typeof window !== 'undefined') {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+}
 // setPersistence 완료를 기다려야 새 탭에서 IndexedDB 세션 복원이 보장됨
 export const authReady = setPersistence(auth, browserLocalPersistence).catch((err) => {
     console.warn('[Auth] persistence 설정 실패:', err);

@@ -226,9 +226,10 @@ afterAll(async () => { await teardown(); });
 ### 작성 원칙
 
 1. **Happy Path 우선**: 핵심 사용자 흐름을 먼저 확보
-2. **인증 우회**: Firebase Emulator의 test token 사용
-3. **DOM 안정성**: `page.waitForSelector` 대신 `expect(locator).toBeVisible()` 사용
-4. **불안정 테스트**: 네트워크 의존 테스트는 `test.fixme()`로 마킹
+2. **인증이 필요한 플로우**: `e2e/emulator/`에 작성 (Firebase Auth/Firestore 에뮬레이터 + 시드 계정, `signInAs(page, 'admin'|'employee')` 헬퍼). 실행은 `npm run test:e2e:emulator`. 상세는 `e2e/emulator/README.md`
+3. **비로그인 화면·UI 검증**: 기존 `e2e/*.spec.ts` (mock 인증, `npm run test:e2e`)
+4. **DOM 안정성**: `page.waitForSelector` 대신 `expect(locator).toBeVisible()` 사용
+5. **불안정 테스트**: 네트워크 의존 테스트는 `test.fixme()`로 마킹
 
 ```ts
 import { test, expect } from '@playwright/test';

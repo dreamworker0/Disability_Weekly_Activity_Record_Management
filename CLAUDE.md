@@ -19,7 +19,8 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 | `npm run lint` | ESLint (flat config in `eslint.config.js`); enforces `no-explicit-any` and `no-restricted-globals` for `alert`/`confirm`/`prompt` |
 | `npm run type-check` | `tsc --noEmit` |
 | `npm test` | Vitest unit tests (jsdom) |
-| `npm run test:e2e` | Playwright |
+| `npm run test:e2e` | Playwright (mock 인증, 비로그인 화면 위주) |
+| `npm run test:e2e:emulator` | Playwright + Firebase Auth/Firestore 에뮬레이터 — 실제 인증·rules·실데이터 플로우 (`e2e/emulator/README.md` 참고) |
 | `npm run audit` / `health` / `db-export` / `db-seed` | Custom `tsx scripts/*.ts` utilities |
 | `cd functions && npm test` | Jest (ts-jest) for Cloud Functions; emulator tests run separately via `npm run test:emulator` |
 | `cd functions && npm run build` | Compile Functions TS → `functions/lib/` (also copies `src/lib/faqData.ts` into functions tree) |
