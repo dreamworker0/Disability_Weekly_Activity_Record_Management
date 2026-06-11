@@ -107,3 +107,15 @@ jobs:
 
       - name: Functions 에뮬레이터 통합 테스트
         run: firebase emulators:exec --only firestore,auth --project demo-vehicle-log "cd functions && npm run test:emulator"
+
+      # 에뮬레이터 인증 E2E — 실제 로그인 → Custom Claims → firestore.rules →
+      # AuthGuard → 실데이터 렌더 파이프라인 검증 (e2e/emulator/README.md).
+      # Firebase 설정은 playwright.emulator.config.ts 가 demo 프로젝트 값으로 직접
+      # 주입하므로 ENV_FILE 시크릿이 필요 없다 (Dependabot PR에서도 실행 가능).
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E (에뮬레이터 인증 플로우)
+        run: npm run test:e2e:emulator
+        env:
+          CI: true
