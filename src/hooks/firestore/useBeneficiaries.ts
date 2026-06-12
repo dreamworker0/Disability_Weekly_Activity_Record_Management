@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
 import type { Beneficiary } from '../../types/beneficiary';
+import { localCache } from '../../lib/localCache';
 
 export function useBeneficiaries(orgId: string | undefined) {
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
@@ -38,10 +39,22 @@ export function useBeneficiaries(orgId: string | undefined) {
 
     fetchBeneficiaries();
 
+    // 로컬 캐시 무효화 구독 등록
+    let unsub: (() => void) | undefined;
+    if (orgId) {
+      unsub = localCache.subscribe(`beneficiaries_${orgId}`, () => {
+        fetchBeneficiaries();
+      });
+    }
+
     return () => {
       isMounted = false;
+      if (unsub) {
+        unsub();
+      }
     };
   }, [orgId]);
 
   return { beneficiaries, setBeneficiaries, loading, error };
 }
+

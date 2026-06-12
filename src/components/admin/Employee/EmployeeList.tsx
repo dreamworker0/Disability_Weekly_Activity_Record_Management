@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { UnifiedMember } from '../../../hooks/useEmployeeManager';
 import type { User, UserRole } from '../../../types/user';
 
@@ -16,7 +17,7 @@ interface EmployeeListProps {
     handleRestoreEmployee: (emp: User) => void;
 }
 
-export default function EmployeeList({
+function EmployeeList({
     stats,
     searchQuery,
     setSearchQuery,
@@ -208,3 +209,6 @@ export default function EmployeeList({
         </div>
     );
 }
+
+export default memo(EmployeeList);
+

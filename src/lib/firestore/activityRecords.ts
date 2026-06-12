@@ -8,6 +8,7 @@ import type { ActivityRecord, ActivityRecordFormData } from '../../types/activit
 import { ActivityRecordSchema } from '../../types/activityRecord';
 import { createDocParser } from './parseDoc';
 import { logger } from '../logger';
+import { localCache } from '../localCache';
 
 const COL = 'activityRecords';
 
@@ -20,18 +21,36 @@ const fromDoc = createDocParser(ActivityRecordSchema, 'ActivityRecord');
  *   (대용량 월 데이터의 첫 화면을 빠르게 그리는 용도 — 캐시에 없으면 빈 배열)
  */
 export async function getActivityRecordsByMonth(orgId: string, yearMonth: string, opts?: { fromCache?: boolean }): Promise<ActivityRecord[]> {
-  const startDate = `${yearMonth}-01`;
-  const endDate = `${yearMonth}-31`;
-  const q = query(
-    collection(db, COL),
-    where('orgId', '==', orgId),
-    where('date', '>=', startDate),
-    where('date', '<=', endDate),
-    orderBy('date'),
-    orderBy('beneficiaryName')
-  );
-  const snap = opts?.fromCache ? await getDocsFromCache(q) : await getDocs(q);
-  return snap.docs.map(d => fromDoc(d.id, d.data()));
+  if (opts?.fromCache) {
+    const startDate = `${yearMonth}-01`;
+    const endDate = `${yearMonth}-31`;
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('date', '>=', startDate),
+      where('date', '<=', endDate),
+      orderBy('date'),
+      orderBy('beneficiaryName')
+    );
+    const snap = await getDocsFromCache(q);
+    return snap.docs.map(d => fromDoc(d.id, d.data()));
+  }
+
+  const cacheKey = `activityRecords_${orgId}_${yearMonth}`;
+  return localCache.getOrFetch(cacheKey, async () => {
+    const startDate = `${yearMonth}-01`;
+    const endDate = `${yearMonth}-31`;
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('date', '>=', startDate),
+      where('date', '<=', endDate),
+      orderBy('date'),
+      orderBy('beneficiaryName')
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map(d => fromDoc(d.id, d.data()));
+  }, 60000);
 }
 
 /** 월별 활동기록 실시간 리스너 — 직원 기록이 올라오면 즉시 관리자 화면에 반영 */
@@ -50,8 +69,12 @@ export function subscribeActivityRecordsByMonth(
     orderBy('date'),
     orderBy('beneficiaryName')
   );
+  
+  const cacheKey = `activityRecords_${orgId}_${yearMonth}`;
   const unsubscribe = onSnapshot(q, snap => {
-    onUpdate(snap.docs.map(d => fromDoc(d.id, d.data())));
+    const records = snap.docs.map(d => fromDoc(d.id, d.data()));
+    localCache.invalidate(cacheKey);
+    onUpdate(records);
   }, error => {
     console.error('[ActivityRecords] Snapshot error:', error);
   });
@@ -105,6 +128,7 @@ export async function addActivityRecord(
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix('activityRecords_');
   return ref.id;
 }
 
@@ -147,6 +171,7 @@ export async function updateActivityRecord(
 
   if (expectedUpdatedAt === undefined || !online) {
     await updateDoc(doc(db, COL, id), { ...parsedData, updatedAt: serverTimestamp() });
+    localCache.invalidatePrefix('activityRecords_');
     return;
   }
 
@@ -164,6 +189,7 @@ export async function updateActivityRecord(
     tx.update(ref, { ...parsedData, updatedAt: serverTimestamp() });
   });
 
+  localCache.invalidatePrefix('activityRecords_');
   // 저장 성공 후 갱신된 updatedAt 토큰 반환 (연속 편집 false-conflict 방지)
   const after = await getDoc(ref);
   return toIsoOrEmpty(after.data()?.updatedAt);
@@ -185,6 +211,7 @@ export async function getActivityRecordById(orgId: string, id: string): Promise<
 
 export async function deleteActivityRecord(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
+  localCache.invalidatePrefix('activityRecords_');
 }
 
 /** 관리자가 직원 등록 기록을 확인 완료 처리 (pending_review → completed) */
@@ -193,6 +220,7 @@ export async function confirmActivityRecord(id: string): Promise<void> {
     status: 'completed',
     updatedAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix('activityRecords_');
 }
 
 /** 관리자가 직원 등록 기록의 확인을 취소 처리 (completed → pending_review) */
@@ -201,6 +229,7 @@ export async function unconfirmActivityRecord(id: string): Promise<void> {
     status: 'pending_review',
     updatedAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix('activityRecords_');
 }
 
 

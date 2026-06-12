@@ -10,6 +10,7 @@
     "postbuild": "tsx scripts/check-bundle-size.ts",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
+    "check:circular": "tsx scripts/check-circular-deps.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -23,7 +24,9 @@
     "db-seed": "tsx scripts/seed-db.ts",
     "test:e2e": "playwright test",
     "test:e2e:emulator": "firebase emulators:exec --only auth,firestore --project demo-e2e-disability \"npx playwright test --config playwright.emulator.config.ts\"",
-    "prepare": "husky"
+    "prepare": "husky",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.3.0",
@@ -69,7 +72,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
-    "@vitest/coverage-v8": "^4.1.4",
+    "@vitest/coverage-v8": "^4.1.0",
     "dotenv": "^17.3.1",
     "eslint": "^9.39.1",
     "eslint-plugin-jsx-a11y": "^6.10.2",
@@ -81,6 +84,7 @@
     "jest-axe": "^10.0.0",
     "jsdom": "^29.1.1",
     "lint-staged": "^16.4.0",
+    "madge": "^8.0.0",
     "rollup-plugin-visualizer": "^7.0.1",
     "sharp": "^0.34.5",
     "tailwindcss": "^4.3.0",
@@ -88,13 +92,24 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.56.1",
     "vite": "^8.0.14",
+    "vite-plugin-image-optimizer": "^2.0.3",
     "vite-plugin-pwa": "^1.2.0",
     "vitest": "^4.1.0",
     "workbox-expiration": "^7.4.0",
     "workbox-precaching": "^7.4.0",
     "workbox-routing": "^7.4.0",
     "workbox-strategies": "^7.4.0",
-    "workbox-window": "^7.4.0"
+    "workbox-window": "^7.4.0",
+    "storybook": "^10.4.4",
+    "@storybook/react-vite": "^10.4.4",
+    "@chromatic-com/storybook": "^5.2.1",
+    "@storybook/addon-vitest": "^10.4.4",
+    "@storybook/addon-a11y": "^10.4.4",
+    "@storybook/addon-docs": "^10.4.4",
+    "@storybook/addon-mcp": "^0.6.0",
+    "eslint-plugin-storybook": "^10.4.4",
+    "playwright": "^1.60.0",
+    "@vitest/browser-playwright": "^4.1.0"
   },
   "overrides": {
     "uuid": ">=11.1.1"

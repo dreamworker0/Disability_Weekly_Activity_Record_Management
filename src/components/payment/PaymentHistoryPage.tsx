@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Timestamp } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import { getUserPayments } from '../../lib/firestore';
 import { useAuth } from '../../hooks/useAuth';
@@ -15,7 +16,7 @@ interface PaymentData {
   requestedAt: string;
   approvedAt: string;
   uid: string;
-  createdAt: any;
+  createdAt: Timestamp | string;
 }
 
 export default function PaymentHistoryPage() {

@@ -137,6 +137,35 @@ export default function MonthlyActivityPlanPrintView({
             <div ref={printRef} className="min-w-[794px] max-w-[794px] mx-auto bg-white text-black text-[11px] print:w-full print:max-w-none print:min-w-0 font-sans print-doc" style={{ fontFamily: '"Malgun Gothic", "Dotum", sans-serif' }}>
               <style type="text/css">
                 {`
+                  .print-doc, .print-doc * {
+                    background-color: #ffffff !important;
+                    color: #000000 !important;
+                    border-color: #666666 !important;
+                  }
+                  .print-doc .bg-gray-100, .print-doc .bg-gray-100 * {
+                    background-color: #f3f4f6 !important;
+                  }
+                  .print-doc .bg-gray-200, .print-doc .bg-gray-200 * {
+                    background-color: #e5e7eb !important;
+                  }
+                  .print-doc .bg-blue-50, .print-doc .bg-blue-50 * {
+                    background-color: #eff6ff !important;
+                  }
+                  .print-doc .bg-orange-50, .print-doc .bg-orange-50 * {
+                    background-color: #fff7ed !important;
+                  }
+                  .print-doc .bg-orange-100, .print-doc .bg-orange-100 * {
+                    background-color: #ffedd5 !important;
+                  }
+                  .print-doc .text-orange-600 {
+                    color: #ea580c !important;
+                  }
+                  .print-doc .text-orange-700 {
+                    color: #c2410c !important;
+                  }
+                  .print-doc .text-gray-500 {
+                    color: #6b7280 !important;
+                  }
                   .print-doc table, .print-doc th, .print-doc td { border-color: #666666 !important; }
                 `}
               </style>

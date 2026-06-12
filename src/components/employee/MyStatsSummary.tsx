@@ -79,7 +79,7 @@ export default function MyStatsSummary({ thisMonthRecords = [], lastMonthRecords
                     <p className="text-lg font-bold text-accent-600 dark:text-accent-400 truncate">
                         {stats.expectedIncome.toLocaleString()}<span className="text-xs font-normal ml-0.5">원</span>
                     </p>
-                    <p className="text-[9px] text-surface-400 mt-1">단가: {HOURLY_WAGE.toLocaleString()}/h</p>
+                    <p className="text-[9px] text-surface-400 dark:text-surface-500 mt-1">단가: {HOURLY_WAGE.toLocaleString()}/h</p>
                 </div>
             </div>
         </div>

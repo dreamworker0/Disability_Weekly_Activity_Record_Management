@@ -89,3 +89,7 @@ jobs:
           npx firebase-tools deploy --only functions,firestore:rules --force --project disability-record-app
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
+      - name: Rollback on failure
+        if: failure()
+        run: firebase hosting:rollback
+

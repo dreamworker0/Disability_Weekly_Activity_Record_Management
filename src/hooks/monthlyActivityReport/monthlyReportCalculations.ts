@@ -1,12 +1,11 @@
 /**
  * useMonthlyCalculations 의 거대 계산 로직(불일치 통계·월간 보고서 행 생성)을
  * 순수 함수로 분리한 모듈. 훅은 컨텍스트 객체를 만들어 이 함수들을 호출만 한다.
- * (로직은 기존 useMemo 본문을 그대로 옮긴 것으로 동작 변화 없음)
+ * 일별 행 생성은 computeDailyRow, 시비 분할은 computeCityReportData에 위임한다.
  */
 import { format, isWeekend } from 'date-fns';
-import { ko } from 'date-fns/locale';
-import { calculateDurationHours, assignFundSources, mergeContiguousByProgram, type FlatSlot, type SlotCategory, type CitySplitSlot } from './utils';
-import { getRecordTimeRange, getRecordDurationHours } from '../../lib/activityRecordTime';
+import { calculateDurationHours } from './utils';
+import { getRecordDurationHours } from '../../lib/activityRecordTime';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -16,12 +15,13 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
-import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
-import { isAutoUnusedNote } from '../../lib/timeIntervalMerge';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
+import { computeDailyRow } from './computeDailyRow';
+import { computeCityReportData } from './computeCityReportData';
 
 type TemplateSlot = { name: string; startTime: string; endTime: string };
+
 
 /** 바우처 결제 1건의 시간(시간 단위)을 결제구분 부호와 함께 계산한다. (테스트를 위해 export) */
 export function computeVoucherHours(v: VoucherPayment): number {
@@ -275,225 +275,17 @@ export function computeReportData(ctx: ReportDataContext) {
     const filteredDays = daysInMonth.filter(day => !isWeekend(day));
 
     const generatedRows = filteredDays.map(day => {
-      const dateStr = format(day, 'yyyy-MM-dd');
-      const dayPlans = plansByDate.get(dateStr) || [];
-      const dayRecords = recordsByDate.get(dateStr) || [];
-
-      // 명시적 결석(직원이 결석 등록) — timeSlot 없는 일 단위 기록.
-      // 결석이어도 계획(planText)은 유지하되, 기록(recordText)과 시간은 0으로 처리한다.
-      const absentRecord = dayRecords.find(r => r.beneficiaryId === selectedClient && r.status === 'absent');
-      const isAbsent = !!absentRecord;
-
-      const holidayName = holidays[dateStr];
-      const hasRealRecord = dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') ||
-                            dayPlans.some(p => p.clientId === selectedClient && (p.status === 'completed' || p.note));
-
-      if (holidayName && !hasRealRecord) {
-        return {
-          date: day,
-          dayStr: format(day, 'd'),
-          dayOfWeek: format(day, 'EEE', { locale: ko }),
-          provider: providerName,
-          planText: '',
-          recordText: '',
-          noteText: `(결)${holidayName}`,
-          dailyInternal: 0,
-          dailyExternal: 0,
-          dailyCoop: 0,
-          dailyTrans: 0,
-          flatPlanSlots: [] as FlatSlot[],
-          flatRecordSlots: [] as FlatSlot[],
-        };
-      }
-      let clientTemplate = activeTemplate;
-      const selectedBeneficiaryActivity = monthlyActivities.find(m => m.beneficiaryId === selectedClient);
-      if (selectedBeneficiaryActivity?.dailyPlanTemplateId && dailyPlanTemplatesData) {
-        const customTemplate = dailyPlanTemplatesData.find(t => t.id === selectedBeneficiaryActivity.dailyPlanTemplateId);
-        if (customTemplate && customTemplate.slots) {
-          clientTemplate = getSlotsForDate(customTemplate, day);
-        }
-      }
-      
-      const sortedSlots = clientTemplate.map((slotInfo) => {
-        const slot = slotInfo.name;
-        const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === selectedClient);
-        const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === selectedClient);
-        const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
-        return { slot, slotInfo, record, planRecord, groupPlan };
-      }).filter(s => s.record || s.planRecord || s.groupPlan);
-
-      const dailyNoteRecord = dayRecords.find(r => r.timeSlot === '기타' && r.beneficiaryId === selectedClient);
-      // 자동 생성됐던 '시간별 미이용' 문구는 출력하지 않는다 — 수기로 적은 특이사항만 표시.
-      // (늦은 등원·이른 하원으로 시간만 수정한 날에 미이용이 자동으로 찍혀 나가는 문제)
-      let noteText = dailyNoteRecord?.activityNote || '';
-      if (isAutoUnusedNote(noteText)) noteText = '';
-
-      if (dailyNoteRecord?.specialNote) {
-        noteText = `[${dailyNoteRecord.specialNote}] ${noteText}`.trim();
-      }
-      const hasNote = !!noteText;
-
-      const planTexts: string[] = [];
-      let recordTexts: string[] = [];
-      
-      let dailyInternal = 0;
-      let dailyExternal = 0;
-      let dailyCoop = 0;
-      let dailyTrans = 0;
-      let dailyPlannedTime = 0;
-
-      let planInternal = 0;
-      let planExternal = 0;
-      let planCoop = 0;
-      let planTrans = 0;
-
-      const dayFlatPlanSlots: FlatSlot[] = [];
-      const dayFlatRecordSlots: FlatSlot[] = [];
-
-      sortedSlots.forEach(({ slotInfo, record, planRecord, groupPlan }) => {
-        const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
-        const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;
-        const planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.planTitle || '';
-
-        const planTimeStr = (planStartTime && planEndTime) ? `${planStartTime}~${planEndTime}` : '';
-        const planHours = calculateDurationHours(planStartTime, planEndTime);
-        
-        if (planTimeStr && planProgram) {
-          planTexts.push(`${planTimeStr} ${planProgram}`);
-          dailyPlannedTime += planHours;
-
-          const cat = getSlotCategory(planProgram) as SlotCategory;
-          if (cat === '송영') planTrans += planHours;
-          else if (cat === '외부') planExternal += planHours;
-          else if (cat === '협력') planCoop += planHours;
-          else if (cat === '내부') planInternal += planHours;
-
-          dayFlatPlanSlots.push({
-            date: dateStr,
-            dayStr: format(day, 'd'),
-            dayOfWeek: format(day, 'EEE', { locale: ko }),
-            provider: providerName,
-            startTime: planStartTime,
-            endTime: planEndTime,
-            category: cat,
-            program: planProgram,
-            hours: planHours,
-          });
-        }
-
-        if (record?.status === 'hidden') return;
-
-        const recStartTime = record?.startTime || planStartTime;
-        const recEndTime = record?.endTime || planEndTime;
-        const recProgram = record?.programCategory || planProgram;
-        
-        const recTimeStr = (recStartTime && recEndTime) ? `${recStartTime}~${recEndTime}` : '';
-        const recHours = calculateDurationHours(recStartTime, recEndTime);
-        
-        if (recTimeStr && recProgram) {
-          recordTexts.push(`${recTimeStr} ${recProgram}`);
-
-          const cat = getSlotCategory(recProgram) as SlotCategory;
-          if (cat === '송영') dailyTrans += recHours;
-          else if (cat === '외부') dailyExternal += recHours;
-          else if (cat === '협력') dailyCoop += recHours;
-          else if (cat === '내부') dailyInternal += recHours;
-
-          dayFlatRecordSlots.push({
-            date: dateStr,
-            dayStr: format(day, 'd'),
-            dayOfWeek: format(day, 'EEE', { locale: ko }),
-            provider: record?.substituteStaffName || dailyNoteRecord?.substituteStaffName || providerName,
-            startTime: recStartTime,
-            endTime: recEndTime,
-            category: cat,
-            program: recProgram,
-            hours: recHours,
-          });
-        }
+      const { row, accumulators } = computeDailyRow({
+        day, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate,
+        matching, providerName, getSlotCategory, dailyPlanTemplatesData,
+        monthlyActivities, discrepancies,
       });
-
-      // 템플릿 슬롯에 잡히지 않은 추가 기록(삽입/분할 조각)을 기록 측에 가산
-      const consumedRecordIds = new Set(sortedSlots.map(s => s.record?.id).filter(Boolean) as string[]);
-      const extraRecords = dayRecords.filter(r =>
-        r.beneficiaryId === selectedClient && r.status !== 'hidden' && r.timeSlot !== '기타'
-        && r.id && !consumedRecordIds.has(r.id)
-      );
-      extraRecords.forEach(r => {
-        const { start, end } = getRecordTimeRange(r, clientTemplate);
-        const program = r.programCategory || '';
-        const hrs = calculateDurationHours(start, end);
-        if (!start || !end || !program || hrs <= 0) return;
-        recordTexts.push(`${start}~${end} ${program}`);
-        const cat = getSlotCategory(program) as SlotCategory;
-        if (cat === '송영') dailyTrans += hrs;
-        else if (cat === '외부') dailyExternal += hrs;
-        else if (cat === '협력') dailyCoop += hrs;
-        else if (cat === '내부') dailyInternal += hrs;
-        dayFlatRecordSlots.push({
-          date: dateStr,
-          dayStr: format(day, 'd'),
-          dayOfWeek: format(day, 'EEE', { locale: ko }),
-          provider: r.substituteStaffName || dailyNoteRecord?.substituteStaffName || providerName,
-          startTime: start,
-          endTime: end,
-          category: cat,
-          program,
-          hours: hrs,
-        });
-      });
-
-      const hasCustomRecord = dayRecords.some(r => r.beneficiaryId === selectedClient && (r.status === 'completed' || r.status === 'hidden'));
-
-      if (!hasNote && !hasCustomRecord) {
-        recordTexts = [...planTexts];
-        dailyInternal = planInternal;
-        dailyExternal = planExternal;
-        dailyCoop = planCoop;
-        dailyTrans = planTrans;
-        dayFlatRecordSlots.length = 0;
-        dayFlatRecordSlots.push(...dayFlatPlanSlots);
-      }
-
-      // 기록 텍스트를 시작 시간순으로 정렬 (기존 슬롯은 이미 시간순 → 변화 없음, 추가 기록만 제자리)
-      recordTexts.sort((a, b) => a.slice(0, 5).localeCompare(b.slice(0, 5)));
-
-      // 결석인 날: 계획은 유지하되 기록 텍스트와 시간은 0으로 처리
-      if (isAbsent) {
-        recordTexts = [];
-        dailyInternal = 0;
-        dailyExternal = 0;
-        dailyCoop = 0;
-        dailyTrans = 0;
-        dayFlatRecordSlots.length = 0;
-        noteText = `(결) ${absentRecord.specialNote || '결석'}`;
-      }
-
-      tInternal += dailyInternal;
-      tExternal += dailyExternal;
-      tCoop += dailyCoop;
-      tTrans += dailyTrans;
-      tPlanned += dailyPlannedTime;
-
-      const clientStats = discrepancies[selectedClient];
-      const hasIssue = clientStats ? clientStats.issueDates.includes(dateStr) : false;
-
-      return {
-        hasIssue,
-        date: day,
-        dayStr: format(day, 'd'),
-        dayOfWeek: format(day, 'EEE', { locale: ko }),
-        provider: dailyNoteRecord?.substituteStaffName || providerName,
-        planText: mergeContiguousByProgram(planTexts).join('\n'),
-        recordText: mergeContiguousByProgram(recordTexts).join('\n'),
-        noteText: noteText,
-        dailyInternal,
-        dailyExternal,
-        dailyCoop,
-        dailyTrans,
-        flatPlanSlots: dayFlatPlanSlots,
-        flatRecordSlots: dayFlatRecordSlots,
-      };
+      tPlanned += accumulators.tPlanned;
+      tInternal += accumulators.tInternal;
+      tExternal += accumulators.tExternal;
+      tCoop += accumulators.tCoop;
+      tTrans += accumulators.tTrans;
+      return row;
     });
 
     const tActivity = tInternal + tExternal + tCoop + tTrans;
@@ -503,92 +295,10 @@ export function computeReportData(ctx: ReportDataContext) {
     const reducedHoursReason = currentMonthlyActivity?.reducedHoursReason || '';
 
     // === 시비 적용자: 슬롯을 국비/시비로 분할 + 카테고리×재원 합계 산출 ===
-    const selectedBeneficiary = beneficiaries.find(b => b.id === selectedClient);
-    const ym = format(currentMonth, 'yyyy-MM');
-    const capInfo = selectedBeneficiary
-      ? getBeneficiaryHoursForMonth(selectedBeneficiary, ym)
-      : { allottedHours: 132, cityHours: null, isActive: true };
-    const nationalCap = capInfo.allottedHours;
-    // 월별 '이번 달 시비 적용' 토글이 켜져 있으면, 기관 cityHoursSettings 이력에서
-    // 현재 월에 적용되는 cityHours 값을 가져온다. 베네피셔리 고정 cityHours는 폴백.
-    const cityToggleOn = !!currentMonthlyActivity?.cityHoursEnabled;
-    const applicableCitySetting = cityHoursSettings
-      .filter(s => s.effectiveFrom <= ym)
-      .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
-    const cityHours = cityToggleOn
-      ? (applicableCitySetting?.cityHours ?? capInfo.cityHours)
-      : undefined;
-    let cityReportData: {
-      rows: Array<{
-        dayStr: string;
-        dayOfWeek: string;
-        provider: string;
-        noteText: string;
-        planSlots: CitySplitSlot[];
-        recordSlots: CitySplitSlot[];
-      }>;
-      totals: Record<SlotCategory, { 합계: number; 국비: number; 시비: number }>;
-      programTime: number;
-      transTime: number;
-      totalActivityTime: number;
-      totalPlannedTime: number;
-      allottedHours: number;
-      cityHours: number;
-      reducedHoursReason: string;
-    } | null = null;
-
-    if (cityHours != null && cityHours > 0) {
-      const allPlan: FlatSlot[] = [];
-      const allRecord: FlatSlot[] = [];
-      generatedRows.forEach(r => {
-        const pr = r as { flatPlanSlots?: FlatSlot[]; flatRecordSlots?: FlatSlot[] };
-        if (pr.flatPlanSlots) allPlan.push(...pr.flatPlanSlots);
-        if (pr.flatRecordSlots) allRecord.push(...pr.flatRecordSlots);
-      });
-      const splitPlan = assignFundSources(allPlan, nationalCap);
-      const splitRecord = assignFundSources(allRecord, nationalCap);
-
-      const cats: SlotCategory[] = ['내부', '외부', '협력', '송영'];
-      const totals = cats.reduce((acc, c) => {
-        acc[c] = { 합계: 0, 국비: 0, 시비: 0 };
-        return acc;
-      }, {} as Record<SlotCategory, { 합계: number; 국비: number; 시비: number }>);
-
-      allRecord.forEach(s => {
-        totals[s.category].합계 += s.hours;
-      });
-      splitRecord.forEach(daySlots => {
-        daySlots.forEach(s => {
-          if (s.fund === '국') totals[s.category].국비 += s.hours;
-          else totals[s.category].시비 += s.hours;
-        });
-      });
-
-      const cityRows = generatedRows.map(r => {
-        const dateKey = r.date ? format(r.date, 'yyyy-MM-dd') : '';
-        return {
-          dayStr: r.dayStr || '',
-          dayOfWeek: r.dayOfWeek || '',
-          provider: r.provider || '',
-          noteText: r.noteText || '',
-          planSlots: splitPlan.get(dateKey) || [],
-          recordSlots: splitRecord.get(dateKey) || [],
-        };
-      });
-
-      const cityActivity = cats.reduce((s, c) => s + totals[c].합계, 0);
-      cityReportData = {
-        rows: cityRows,
-        totals,
-        programTime: totals.내부.합계 + totals.외부.합계 + totals.협력.합계,
-        transTime: totals.송영.합계,
-        totalActivityTime: cityActivity,
-        totalPlannedTime: tPlanned,
-        allottedHours: nationalCap,
-        cityHours,
-        reducedHoursReason,
-      };
-    }
+    const cityReportData = computeCityReportData({
+      generatedRows, selectedClient, beneficiaries, monthlyActivities,
+      cityHoursSettings, currentMonth, tPlanned, reducedHoursReason,
+    });
 
     return {
       rows: generatedRows,

@@ -2,7 +2,7 @@
  * useEmployeeManager — 직원 관리 상태 + CRUD 로직
  * EmployeeManager에서 추출된 커스텀 훅
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
@@ -50,7 +50,7 @@ export default function useEmployeeManager() {
 
     const orgId = userData?.organizationId;
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         if (!orgId) return;
         setLoading(true);
         try {
@@ -81,13 +81,13 @@ export default function useEmployeeManager() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [orgId]);
 
     /* eslint-disable react-hooks/exhaustive-deps */
     useEffect(() => { fetchData(); }, [orgId]);
     /* eslint-enable react-hooks/exhaustive-deps */
 
-    const handleAddEmployee = async (e: React.FormEvent<HTMLFormElement>) => {
+    const handleAddEmployee = useCallback(async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!newEmployee.name.trim()) return;
         await runWithRetry('add-emp', async () => {
@@ -96,9 +96,9 @@ export default function useEmployeeManager() {
             setShowAddForm(false);
             await fetchData();
         }, { errorMessage: '직원 추가에 실패했습니다.' });
-    };
+    }, [newEmployee, orgId, runWithRetry, fetchData]);
 
-    const handleCopyInviteCode = async (type: 'link' | 'code' = 'link') => {
+    const handleCopyInviteCode = useCallback(async (type: 'link' | 'code' = 'link') => {
         if (!organization?.inviteCode) return;
         const textToCopy = type === 'link' 
             ? `https://disability-record-app.web.app?code=${organization.inviteCode}`
@@ -118,9 +118,9 @@ export default function useEmployeeManager() {
             setCopiedType(type);
             setTimeout(() => setCopiedType('none'), 2000);
         }
-    };
+    }, [organization?.inviteCode]);
 
-    const handleRegenerateCode = async () => {
+    const handleRegenerateCode = useCallback(async () => {
         if (!await confirm({ message: '초대 코드를 재발급하시겠습니까?\n기존 코드는 더 이상 사용할 수 없습니다.', confirmColor: 'warning' })) return;
         setRegenerating(true);
         await runWithRetry('regen-code', async () => {
@@ -128,9 +128,9 @@ export default function useEmployeeManager() {
             setOrganization(prev => prev ? ({ ...prev, inviteCode: newCode }) : null);
         }, { errorMessage: '코드 재발급에 실패했습니다.' });
         setRegenerating(false);
-    };
+    }, [confirm, runWithRetry, orgId]);
 
-    const handleEditEmployee = (emp: User) => {
+    const handleEditEmployee = useCallback((emp: User) => {
         setEditingId(emp.id);
         setEditForm({ 
             name: emp.name || '', 
@@ -142,9 +142,9 @@ export default function useEmployeeManager() {
             status: (emp.status as MemberStatus) || 'active',
             leaveReason: emp.leaveReason || ''
         });
-    };
+    }, [setEditingId, setEditForm]);
 
-    const handleSaveEdit = async (empId: string) => {
+    const handleSaveEdit = useCallback(async (empId: string) => {
         const emp = employees.find(e => e.id === empId) || disabledEmployees.find(e => e.id === empId);
         if (!emp) return;
 
@@ -215,9 +215,9 @@ export default function useEmployeeManager() {
             await fetchData();
             showToast('직원 정보가 수정되었습니다.', 'success');
         }, { errorMessage: '수정에 실패했습니다.' });
-    };
+    }, [employees, disabledEmployees, editForm, userData, showToast, runWithRetry, orgId, fetchData]);
 
-    const handleDeleteEmployee = async (emp: User) => {
+    const handleDeleteEmployee = useCallback(async (emp: User) => {
         // 자기 자신 삭제 금지
         if (emp.id === userData?.uid) {
             showToast('자기 자신은 비활성화할 수 없습니다.', 'warning');
@@ -256,9 +256,9 @@ export default function useEmployeeManager() {
                 }
             }
         });
-    };
+    }, [userData, showToast, confirm, runWithRetry, orgId, fetchData]);
 
-    const handleRestoreEmployee = async (emp: User) => {
+    const handleRestoreEmployee = useCallback(async (emp: User) => {
         if (!await confirm({ message: `${emp.name || emp.email} 직원을 다시 활성화하시겠습니까?` })) return;
         await runWithRetry(`restore-emp-${emp.id}`, async () => {
             // Auth 차단 해제 연동
@@ -297,9 +297,9 @@ export default function useEmployeeManager() {
             showToast('직원이 활성화되었습니다.', 'success');
             await fetchData();
         }, { errorMessage: '활성화에 실패했습니다.' });
-    };
+    }, [confirm, runWithRetry, orgId, fetchData, userData, showToast]);
 
-    const handleChangeRole = async (emp: User, newRole: UserRole) => {
+    const handleChangeRole = useCallback(async (emp: User, newRole: UserRole) => {
         // 자기 자신 역할 변경 금지
         if (emp.id === userData?.uid) {
             showToast('자신의 역할은 변경할 수 없습니다.', 'warning');
@@ -319,9 +319,9 @@ export default function useEmployeeManager() {
             await updateUser(emp.id, { role: newRole });
             await fetchData();
         }, { errorMessage: '역할 변경에 실패했습니다.' });
-    };
+    }, [userData, showToast, employees, runWithRetry, fetchData]);
 
-    const handleDeletePreRegistered = async (preRegId: string) => {
+    const handleDeletePreRegistered = useCallback(async (preRegId: string) => {
         if (!orgId) return;
         if (!await confirm({ message: '사전 등록을 취소하시겠습니까?', confirmColor: 'warning' })) return;
         await runWithRetry(`del-prereg-${preRegId}`, async () => {
@@ -329,7 +329,7 @@ export default function useEmployeeManager() {
             showToast('사전 등록이 취소되었습니다.', 'success');
             await fetchData();
         }, { errorMessage: '삭제에 실패했습니다.' });
-    };
+    }, [orgId, confirm, runWithRetry, showToast, fetchData]);
 
     const filteredEmployees = employees.filter(emp => {
         if (!searchQuery.trim()) return true;

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Trash2 } from 'lucide-react';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { Beneficiary } from '../../../types/beneficiary';
@@ -5,23 +6,23 @@ import type { Beneficiary } from '../../../types/beneficiary';
 interface Props {
   b: Beneficiary;
   isSelected: boolean;
-  onSelect: () => void;
-  onToggleActive: (e: React.MouseEvent) => void;
-  onDelete: () => void;
+  onSelect: (id: string) => void;
+  onToggleActive: (b: Beneficiary, e: React.MouseEvent) => void;
+  onDelete: (b: Beneficiary) => void;
 }
 
 /** 좌측 당사자 목록의 단일 카드. BeneficiaryManager에서 추출. */
-export default function BeneficiaryListItem({ b, isSelected, onSelect, onToggleActive, onDelete }: Props) {
+function BeneficiaryListItem({ b, isSelected, onSelect, onToggleActive, onDelete }: Props) {
   return (
     <div
       role="button"
       tabIndex={0}
       className={`glass-card p-4 hover:shadow-glass-lg transition-all cursor-pointer ${!b.isActive ? 'opacity-80 border-l-4 border-surface-400' : ''} ${isSelected ? 'ring-2 ring-primary-500 bg-primary-50/50 dark:bg-primary-900/20' : ''}`}
-      onClick={onSelect}
+      onClick={() => onSelect(b.id)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onSelect();
+          onSelect(b.id);
         }
       }}
       aria-pressed={isSelected}
@@ -43,7 +44,7 @@ export default function BeneficiaryListItem({ b, isSelected, onSelect, onToggleA
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <button
-            onClick={onToggleActive}
+            onClick={(e) => onToggleActive(b, e)}
             className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface-900 ${
               b.isActive ? 'bg-primary-500' : 'bg-surface-300 dark:bg-surface-600'
             }`}
@@ -58,7 +59,7 @@ export default function BeneficiaryListItem({ b, isSelected, onSelect, onToggleA
               }`}
             />
           </button>
-          <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="btn-icon btn-sm text-surface-400 hover:text-red-500" title="삭제">
+          <button onClick={(e) => { e.stopPropagation(); onDelete(b); }} className="btn-icon btn-sm text-surface-400 hover:text-red-500" title="삭제">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
@@ -66,3 +67,6 @@ export default function BeneficiaryListItem({ b, isSelected, onSelect, onToggleA
     </div>
   );
 }
+
+export default memo(BeneficiaryListItem);
+

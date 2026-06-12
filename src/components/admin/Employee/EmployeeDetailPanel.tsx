@@ -129,7 +129,7 @@ export default function EmployeeDetailPanel({
                                 <label className="label text-xs text-amber-600 dark:text-amber-400">재직 상태 관리</label>
                                 <select
                                     value={editForm.status || 'active'}
-                                    onChange={e => setEditForm({ ...editForm, status: e.target.value as any })}
+                                    onChange={e => setEditForm({ ...editForm, status: e.target.value as EditFormType['status'] })}
                                     className="input w-full py-1.5 text-sm"
                                     disabled={selectedEmployee.id === selfUid}
                                 >

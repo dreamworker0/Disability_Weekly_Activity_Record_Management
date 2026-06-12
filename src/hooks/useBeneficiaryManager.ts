@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
 import { getOrganization } from '../lib/firestore';
@@ -77,7 +77,7 @@ export function useBeneficiaryManager() {
 
   const confirm = useConfirmStore(state => state.confirm);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!userData?.organizationId) return;
     try {
       setLoading(true);
@@ -101,12 +101,11 @@ export function useBeneficiaryManager() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userData?.organizationId]);
 
   useEffect(() => {
     fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userData?.organizationId]);
+  }, [fetchData]);
 
   const handleEditBeneficiary = (b: Beneficiary) => {
     setEditingId(b.id);
@@ -317,7 +316,7 @@ export function useBeneficiaryManager() {
     }
   };
 
-  const handleDelete = async (b: Beneficiary) => {
+  const handleDelete = useCallback(async (b: Beneficiary) => {
     const isConfirmed = await confirm({
       title: '삭제 확인',
       message: `'${b.name}' 이용자를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`,
@@ -335,9 +334,9 @@ export function useBeneficiaryManager() {
         toast.error('삭제에 실패했습니다.');
       }
     }
-  };
+  }, [confirm, fetchData]);
 
-  const handleToggleActive = async (b: Beneficiary, e: React.MouseEvent) => {
+  const handleToggleActive = useCallback(async (b: Beneficiary, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!userData?.organizationId) return;
     
@@ -370,7 +369,7 @@ export function useBeneficiaryManager() {
       logger.error('Error toggling active status:', error);
       toast.error('상태 변경에 실패했습니다.');
     }
-  };
+  }, [userData?.organizationId, fetchData]);
 
   const filtered = beneficiaries
     .filter(b => b.name.includes(searchTerm) || b.disabilityType.includes(searchTerm))

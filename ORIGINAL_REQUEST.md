@@ -40,3 +40,40 @@ Integrity mode: development
 - `npm run type-check` (`npx tsc --noEmit`) 실행 시 타입 오류가 발생하지 않아야 함.
 - `npm run build` 빌드 시 번들 크기 경고나 오류 없이 성공적으로 완료되어야 함.
 - `npm run test` 실행 시 모든 단위 테스트가 에러 없이 100% 통과해야 함.
+
+## Follow-up — 2026-06-12T01:40:42Z
+
+이 프로젝트의 전반적인 코드 품질 향상과 성능 최적화를 위해 대규모 리팩토링을 진행합니다.
+
+Working directory: d:\apps\Disability_Weekly_Activity_Record_Management
+Integrity mode: development
+
+### Requirements
+
+#### R1. 성능 최적화
+렌더링 최적화: React.memo, useMemo, useCallback 등이 누락되어 불필요한 렌더링이 발생하는 컴포넌트를 식별하고 개선합니다.
+쿼리 최적화: Firestore reads 비용을 줄이기 위한 쿼리 호출 방식을 개선합니다 (예: 데이터 캐싱, 불필요한 리스너 제거).
+
+#### R2. 코드 품질 및 클린 코드
+중복 코드 제거: 여러 컴포넌트나 훅에서 중복으로 사용되는 로직을 찾아 공통 유틸리티(src/lib)나 커스텀 훅(src/hooks)으로 분리합니다.
+타입 안정성: 'any' 타입 사용을 제거하고, Zod 스키마와 TypeScript 인터페이스를 동기화하여 엄격한 타입을 적용합니다.
+컨벤션 통일: 프로젝트 룰(.agent/rules/coding-conventions.md 등)에 어긋나는 코드를 교정합니다 (예: 클래스 컴포넌트를 함수형으로, 직접 fetch 대신 API 래퍼 사용).
+
+#### R3. UI/UX 및 디자인 개선
+다크 모드: 기존 컴포넌트 중 다크 모드(dark: 클래스) 처리가 누락된 부분을 일괄 보완합니다.
+접근성 및 반응형: 터치 타겟(최소 48px) 미달 요소를 수정하고 모바일 우선 뷰어를 점검합니다.
+
+#### R4. 구현 계획서 작성
+작업을 시작하기 전에 어떤 파일들을 먼저 수정할 것인지 '구현 계획서(implementation_plan.md)'를 작성해서 사용자에게 리뷰를 요청합니다. 승인 후에만 실제 코드 수정을 진행합니다.
+
+### Acceptance Criteria
+
+#### 빌드 및 안정성 검증
+- [ ] `npm run lint` 결과 0 errors 확인
+- [ ] `npx tsc --noEmit` 타입 에러 없이 통과
+- [ ] `npm run build` 오류 없이 성공
+
+#### 요구사항 충족
+- [ ] 불필요한 렌더링 방지 처리 및 쿼리 최적화 내용이 PR이나 워크스루에 명시됨
+- [ ] 수정된 파일들 내에서 명시적인 'any' 타입이 제거되거나 구체적인 타입으로 대체됨
+- [ ] 수정된 UI 요소에 대해 다크 모드(dark:) 클래스와 모바일 터치 타겟(48px)이 적용됨

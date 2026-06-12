@@ -388,7 +388,29 @@ export function useActivityPlanManager() {
     };
 
     // program 이름 검증을 위해 임시 객체를 만들어 전달 (공통 일정은 1개 프로그램만 사용)
-    checkAndSubmit([{ program } as any], exec);
+    const tempPlan: ActivityPlanFormData = {
+      date: dateStr,
+      program: program || '',
+      group: null,
+      dailyPlanTemplateLabel: null,
+      programId: null,
+      timeSlot: null,
+      staffUid: null,
+      beneficiaryId: null,
+      startTime: null,
+      endTime: null,
+      activityType: null,
+      clientId: null,
+      clientName: null,
+      status: 'planned',
+      programCategory: null,
+      substituteStaffUid: null,
+      substituteStaffName: null,
+      recordDetail: null,
+      note: null,
+      planTitle: null,
+    };
+    checkAndSubmit([tempPlan], exec);
   };
 
   const handleEditPlan = (e: React.MouseEvent, plan: ActivityPlan) => {

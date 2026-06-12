@@ -40,17 +40,25 @@ export default function OrgManagement() {
     const fetchOrganizations = async () => {
         setLoading(true);
         try {
-            const [orgs, deleted, counts] = await Promise.all([
+            const [orgs, deleted] = await Promise.all([
                 getApprovedOrganizations(),
                 getDeletedOrganizations().catch((err: unknown) => {
                     console.warn('삭제된 기관 목록 로드 실패 (인덱스 빌드 중일 수 있음):', err);
                     return [];
                 }),
-                getOrgMemberCounts().catch((err: unknown) => {
-                    console.warn('멤버 수 조회 실패:', err);
-                    return {};
-                }),
             ]);
+
+            // 각 기관의 카운트를 병렬로 조회
+            const countsList = await Promise.all(
+                (orgs as Organization[]).map(o => 
+                    getOrgMemberCounts(o.id).catch((err: unknown) => {
+                        console.warn(`[${o.name}] 멤버 수 조회 실패:`, err);
+                        return { [o.id]: 0 };
+                    })
+                )
+            );
+            const counts = countsList.reduce((acc, cur) => ({ ...acc, ...cur }), {} as Record<string, number>);
+
             setOrganizations(orgs as Organization[]);
             setDeletedOrgs(deleted as Organization[]);
             setMemberCountMap(counts);

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { User as AppUser } from '../../types/user';
+import { computeReportData } from './monthlyReportCalculations';
 
 /**
  * html2pdf.js가 생성 중 만드는 투명 오버레이 제거.
@@ -123,7 +124,7 @@ interface DownloadParams {
   selectedClient: string;
   client?: Beneficiary;
   assignedStaff?: AppUser;
-  reportData: any;
+  reportData: ReturnType<typeof computeReportData>;
 }
 
 export function useMonthlyDownloads({ currentMonth, selectedClient, client }: DownloadParams) {

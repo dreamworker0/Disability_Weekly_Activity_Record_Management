@@ -186,8 +186,8 @@
 
   .btn-sm {
     @apply text-sm px-3 py-1.5 rounded-lg;
-    min-height: 44px;
-    /* 모바일 접근성: 최소 터치 타겟 */
+    min-height: 48px;
+    /* 모바일 접근성: 최소 터치 타겟 (D16 규칙: 48px) */
   }
 
   @media (min-width: 640px) {
@@ -202,8 +202,8 @@
 
   .btn-icon {
     @apply p-2.5 rounded-xl;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: 48px;
+    min-width: 48px;
   }
 
   /* 입력 필드 */

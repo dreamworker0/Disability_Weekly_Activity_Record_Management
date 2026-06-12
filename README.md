@@ -1,4 +1,4 @@
-# 🤝 차량운행일지 (장애인활동지원앱)
+# 🤝 장애인 주간활동서비스 (장애인활동지원앱)
 
 사회복지기관·비영리단체를 위한 **장애인 활동 지원 기록 및 계획 관리 웹 애플리케이션 (PWA)**
 
@@ -26,9 +26,9 @@
 ## 기술 스택
 
 ### 프론트엔드
-* **Core**: Vite 7 + React 19 + TypeScript
+* **Core**: Vite 8 + React 19 + TypeScript 5.9
 * **상태 관리**: Zustand (글로벌 UI 상태)
-* **스타일링**: TailwindCSS v3 (반응형, 다크 모드)
+* **스타일링**: TailwindCSS v4 (반응형, 다크 모드)
 * **품질 관리**: Vitest (단위 테스트), Playwright (E2E 테스트)
 * **모니터링**: Sentry (`@sentry/react`)
 

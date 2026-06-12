@@ -137,10 +137,10 @@ export default memo(function BeneficiaryList({
                 return (
                   <div key={m.id} className={`flex flex-col transition-colors ${isExpanded ? 'bg-primary-50/20 dark:bg-primary-900/10' : ''}`}>
                     {/* 이용자 행 */}
-                    <div className={`flex items-center gap-3 px-4 py-3 transition-colors ${isCompleted ? 'bg-surface-50/50 dark:bg-surface-800/30' : ''}`}>
+                    <div className={`flex items-center gap-3 px-4 py-1.5 transition-colors ${isCompleted ? 'bg-surface-50/50 dark:bg-surface-800/30' : ''}`}>
                       <button
                         onClick={() => setExpandedBenId(isExpanded ? null : m.beneficiaryId)}
-                        className="w-10 h-10 rounded-full bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center shrink-0 text-xl relative hover:ring-2 hover:ring-primary-300 dark:hover:ring-primary-700 transition-all"
+                        className="w-12 h-12 rounded-full bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center shrink-0 text-xl relative hover:ring-2 hover:ring-primary-300 dark:hover:ring-primary-700 transition-all"
                       >
                         {ben ? getBeneficiaryEmoji(ben.id, ben.gender || '') : <User className="w-5 h-5 text-surface-400 dark:text-surface-500" />}
                         {isCompleted && (
@@ -154,7 +154,7 @@ export default memo(function BeneficiaryList({
                       
                       <button
                         onClick={() => setExpandedBenId(isExpanded ? null : m.beneficiaryId)}
-                        className="flex-1 min-w-0 flex flex-col text-left hover:opacity-80 transition-opacity"
+                        className="flex-1 min-w-0 flex flex-col justify-center text-left hover:opacity-80 transition-opacity min-h-[48px]"
                       >
                         <div className="flex items-baseline gap-2">
                           <span className={`font-bold text-base truncate ${isCompleted ? 'text-surface-600 dark:text-surface-300' : 'text-surface-900 dark:text-surface-50'}`}>
@@ -177,7 +177,7 @@ export default memo(function BeneficiaryList({
                       {!isReadOnly ? (
                         <button
                           onClick={() => handleOpenMatchingModal(m)}
-                          className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
+                          className={`shrink-0 min-h-[48px] min-w-[48px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
                             isCompleted
                               ? 'text-primary-700 bg-primary-100 hover:bg-primary-200 dark:text-primary-300 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 border border-primary-200 dark:border-primary-800'
                               : 'text-white bg-primary-500 hover:bg-primary-600 shadow-sm shadow-primary-500/30'
@@ -255,17 +255,17 @@ export default memo(function BeneficiaryList({
                                         <div className="flex items-center gap-1">
                                           <button
                                             onClick={() => handleOpenEditModal(rec)}
-                                            className="shrink-0 p-1 rounded-lg text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                                            className="shrink-0 min-h-[48px] min-w-[48px] flex items-center justify-center p-2 rounded-lg text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                                             title="내 기록 수정"
                                           >
-                                            <Pencil className="w-3.5 h-3.5" />
+                                            <Pencil className="w-4 h-4" />
                                           </button>
                                           <button
                                             onClick={() => setRecordToDelete(rec.id)}
-                                            className="shrink-0 p-1 rounded-lg text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                                            className="shrink-0 min-h-[48px] min-w-[48px] flex items-center justify-center p-2 rounded-lg text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                                             title="내 기록 삭제"
                                           >
-                                            <Trash2 className="w-3.5 h-3.5" />
+                                            <Trash2 className="w-4 h-4" />
                                           </button>
                                         </div>
                                       )}

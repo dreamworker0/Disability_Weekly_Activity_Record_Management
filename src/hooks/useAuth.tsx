@@ -115,8 +115,8 @@ export function useAuth() {
     // 배포 빌드에서는 조건이 상수 false 가 되어 이 우회 경로가 번들에서 제거된다.
     if (import.meta.env.VITE_E2E_MOCK === 'true' && typeof window !== 'undefined' && localStorage.getItem('E2E_MOCK_AUTH') === 'true') {
         return {
-            user: { uid: 'e2e-mock-user-id', email: 'e2e@example.com' } as any,
-            userData: { id: 'e2e-mock-user-id', role: 'admin', status: 'active', organizationId: 'e2e-mock-org' } as any,
+            user: { uid: 'e2e-mock-user-id', email: 'e2e@example.com' } as unknown as FirebaseUser,
+            userData: { id: 'e2e-mock-user-id', role: 'admin', status: 'active', organizationId: 'e2e-mock-org' } as unknown as UserDoc,
             loading: false,
             isSuperAdmin: false,
             orgDeleted: false,

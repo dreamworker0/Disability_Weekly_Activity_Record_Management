@@ -1,8 +1,5 @@
 import { initializeApp } from "firebase-admin/app";
 import { setGlobalOptions } from "firebase-functions/v2";
-import { onSchedule } from "firebase-functions/v2/scheduler";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { getFirestore } from "firebase-admin/firestore";
 
 // 시스템 전역 옵션 - 유휴 리소스 절감 및 불필요한 과금 방지
 // concurrency: 가벼운 callable/trigger 기본값. 메모리 무거운 함수(OCR 등)는 개별 override.
@@ -35,6 +32,7 @@ export { generateFeedbackDraft } from "./api/generateFeedbackDraft";
 export { regenerateFeedbackDraft } from "./api/regenerateFeedbackDraft";
 export { createOrder } from "./api/createOrder";
 export { confirmPayment } from "./api/confirmPayment";
+export { sendBulkReminder } from "./api/sendBulkReminder";
 
 // =======================
 // 2. Triggers (Firestore / Auth)
@@ -52,6 +50,7 @@ export { backupFirestore } from "./scheduler/backupFirestore";
 export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
 export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
+export { computeDashboardStats } from "./scheduler/computeDashboardStatsScheduler";
 
 // =======================
 // 4. Utils (알림 및 공통 헬퍼)
@@ -62,57 +61,8 @@ export { sendManualApprovalAlimtalk } from "./utils/sendManualApprovalAlimtalk";
 export { notifyNewApplication } from "./utils/notifyNewApplication";
 export { sendFeedbackReply } from "./utils/sendFeedbackReply";
 
-// 미활성 기관 일괄 알림톡 발송
-import { sendReminderAlimtalk } from "./utils/sendAlimtalk";
-import { ALIMTALK_PROXY_TOKEN } from "./utils/secretParams";
-
-export const sendBulkReminder = onCall(
-    { region: "asia-northeast3", timeoutSeconds: 120, enforceAppCheck: true, secrets: [ALIMTALK_PROXY_TOKEN] },
-    async (request) => {
-        if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
-        if (request.auth.token.role !== "superAdmin") throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
-        
-        const db = getFirestore();
-        const orgsSnap = await db.collection("organizations").where("status", "==", "approved").get();
-        const results: { orgName: string; phone: string; success: boolean; message?: string }[] = [];
-        let sentCount = 0; let failCount = 0; let noPhoneCount = 0;
-
-        for (const orgDoc of orgsSnap.docs) {
-            const org = orgDoc.data();
-            const membersSnap = await db.collection("users").where("organizationId", "==", orgDoc.id).limit(1).get();
-            if (!membersSnap.empty) continue;
-
-            const phone = org.applicantPhone || org.phone;
-            if (!phone) { noPhoneCount++; results.push({ orgName: org.name, phone: "-", success: false, message: "전화번호 없음" }); continue; }
-
-            const name = org.applicantName || org.name;
-            const inviteCode = org.inviteCode || "";
-            if (!inviteCode) { results.push({ orgName: org.name, phone, success: false, message: "초대코드 없음" }); failCount++; continue; }
-
-            const result = await sendReminderAlimtalk(phone, name, org.name, inviteCode);
-            if (result.success) sentCount++; else failCount++;
-            results.push({ orgName: org.name, phone, success: result.success, message: result.message });
-        }
-        console.log(`[BulkReminder] 완료: 성공 ${sentCount}, 실패 ${failCount}, 번호없음 ${noPhoneCount}`);
-        return { sentCount, failCount, noPhoneCount, results };
-    }
-);
-
 // =======================
 // 5. Caching
 // =======================
-// updateAggregatedStats, recalculateAggregatedStats — driveLogs 기반 통계 (차량운행일지 잔재, 현재 앱에서 미사용)
-import { computeAllDashboardStats } from "./caching/computeDashboardStats";
-export const computeDashboardStats = onSchedule(
-    {
-        schedule: "every 1 hours",
-        timeZone: "Asia/Seoul",
-        retryCount: 1,
-        memory: "512MiB",
-        timeoutSeconds: 300,
-    },
-    async function () {
-        await computeAllDashboardStats();
-    }
-);
 export { refreshDashboardStats } from "./caching/refreshDashboardStats";
+

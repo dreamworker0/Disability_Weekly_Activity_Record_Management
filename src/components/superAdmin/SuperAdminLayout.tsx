@@ -77,7 +77,12 @@ export default function SuperAdminLayout() {
 
                 try {
                     const approved = await getApprovedOrganizations();
-                    const counts = await getOrgMemberCounts();
+                    const countsList = await Promise.all(
+                        approved.map(o => 
+                            getOrgMemberCounts(o.id).catch(() => ({ [o.id]: 0 }))
+                        )
+                    );
+                    const counts = countsList.reduce((acc, cur) => ({ ...acc, ...cur }), {} as Record<string, number>);
                     if (isMounted) {
                         const active = approved.filter(o => counts[o.id] > 0).length;
                         setActiveOrgCount(active);

@@ -47,8 +47,15 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Unit tests
-        run: npx vitest run
+      - name: Run tests with coverage
+        run: npx vitest run --coverage
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+          fail_ci_if_error: false
 
       # Dependabot PR은 GitHub이 Actions 시크릿(ENV_FILE)을 제공하지 않아 .env가 비고,
       # 앱이 Firebase 설정 없이 떠서 e2e가 실패한다. 의존성 bump는 lint/type/build/unit으로 검증하고

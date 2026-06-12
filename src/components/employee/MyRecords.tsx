@@ -44,7 +44,7 @@ export default function MyRecords() {
             
             {isLoading ? (
                 <div className="text-center py-10">
-                    <p className="text-surface-500">데이터를 불러오는 중입니다...</p>
+                    <p className="text-surface-500 dark:text-surface-400">데이터를 불러오는 중입니다...</p>
                 </div>
             ) : (
                 <>
@@ -62,13 +62,13 @@ export default function MyRecords() {
                             <div className="glass-card p-10 text-center">
                                 <div className="text-5xl mb-4">🗒️</div>
                                 <p className="text-surface-600 dark:text-surface-400 font-medium">활동 기록이 없습니다.</p>
-                                <p className="text-sm text-surface-400 mt-2">대시보드에서 오늘의 활동 일지를 작성해보세요.</p>
+                                <p className="text-sm text-surface-400 dark:text-surface-500 mt-2">대시보드에서 오늘의 활동 일지를 작성해보세요.</p>
                             </div>
                         ) : (
                             sortedDates.map(date => (
                                 <div key={date} className="relative">
                                     <div className="flex items-center gap-2 mb-3 sticky top-14 bg-surface-50/90 dark:bg-surface-950/90 backdrop-blur py-2 z-10">
-                                        <CalendarDays size={16} className="text-primary-600" />
+                                        <CalendarDays size={16} className="text-primary-600 dark:text-primary-400" />
                                         <h3 className="text-sm font-bold text-surface-800 dark:text-surface-200">
                                             {formatDateWithDay(date)}
                                         </h3>
@@ -82,7 +82,7 @@ export default function MyRecords() {
                                                 <div className="flex justify-between items-start mb-2">
                                                     <div>{/* 꼬리표 삭제됨 */}</div>
                                                     {record.paymentApproved && (
-                                                        <span className="px-2 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-bold">
+                                                        <span className="badge-success text-[10px] font-bold">
                                                             승인됨
                                                         </span>
                                                     )}
@@ -98,7 +98,7 @@ export default function MyRecords() {
                                                     </div>
                                                 </div>
                                                 <div className="text-sm text-surface-700 dark:text-surface-300 bg-surface-50 dark:bg-surface-800 p-2 rounded">
-                                                    <span className="font-semibold text-xs text-surface-500 block mb-1">제공 내용</span>
+                                                    <span className="font-semibold text-xs text-surface-500 dark:text-surface-400 block mb-1">제공 내용</span>
                                                     {record.supportContent}
                                                 </div>
                                             </div>

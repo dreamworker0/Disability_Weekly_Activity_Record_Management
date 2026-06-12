@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useCallback } from 'react';
 import { User as UserIcon, Search, Loader2, Plus, Upload } from 'lucide-react';
 import { FEMALE_EMOJIS, MALE_EMOJIS } from '../../lib/emojiUtils';
 
@@ -60,6 +60,12 @@ function BeneficiaryManager() {
   const emojiPool = (formData.gender === '여' ? FEMALE_EMOJIS : MALE_EMOJIS)
     .filter(em => !usedEmojis.has(em));
 
+  const handleSelect = useCallback((id: string) => {
+    setSelectedBeneficiaryId(id);
+    setShowAddForm(false);
+    setEditingId(null);
+  }, [setSelectedBeneficiaryId, setShowAddForm, setEditingId]);
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -116,9 +122,9 @@ function BeneficiaryManager() {
                   key={b.id}
                   b={b}
                   isSelected={selectedBeneficiaryId === b.id}
-                  onSelect={() => { setSelectedBeneficiaryId(b.id); setShowAddForm(false); setEditingId(null); }}
-                  onToggleActive={(e) => handleToggleActive(b, e)}
-                  onDelete={() => handleDelete(b)}
+                  onSelect={handleSelect}
+                  onToggleActive={handleToggleActive}
+                  onDelete={handleDelete}
                 />
               ))}
             </div>
