@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Clock, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth';
+import { useConfirm } from '../../hooks/useConfirm';
 import {
   getDailyPlanTemplates,
   addDailyPlanTemplate,
@@ -52,6 +53,7 @@ function fromModalWeekdayItems(map: SlotsByWeekdayItems | undefined): SlotsByWee
 
 export default function DailyPlanTemplateManager() {
   const { userData } = useAuth();
+  const { confirm } = useConfirm();
   const orgId = userData?.organizationId ?? '';
 
   const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
@@ -123,7 +125,12 @@ export default function DailyPlanTemplateManager() {
       counter++;
     }
     
-    if (!window.confirm(`기존에 설정된 ${legacySlots.length}개 항목을 '${targetLabel}' 계획틀로 추가할까요?`)) return;
+    const ok = await confirm({
+      title: '기존 설정 가져오기',
+      message: `기존에 설정된 ${legacySlots.length}개 항목을 '${targetLabel}' 계획틀로 추가할까요?`,
+      confirmText: '추가',
+    });
+    if (!ok) return;
     try {
       await addDailyPlanTemplate(orgId, { label: targetLabel, slots: legacySlots });
       toast.success(`'${targetLabel}' 계획틀이 추가되었습니다.`);
@@ -210,7 +217,13 @@ export default function DailyPlanTemplateManager() {
     const confirmMsg = usageCount > 0
       ? `'${tmpl.label}' 계획틀은 현재 ${usageCount}명의 이용자에게 연결되어 있습니다.\n삭제하면 해당 이용자의 연결이 해제됩니다. 계속할까요?`
       : `'${tmpl.label}' 계획틀을 삭제할까요?`;
-    if (!window.confirm(confirmMsg)) return;
+    const ok = await confirm({
+      title: '계획틀 삭제',
+      message: confirmMsg,
+      confirmText: '삭제',
+      confirmColor: 'danger',
+    });
+    if (!ok) return;
     try {
       await deleteDailyPlanTemplate(orgId, tmpl.id);
       toast.success('삭제되었습니다.');

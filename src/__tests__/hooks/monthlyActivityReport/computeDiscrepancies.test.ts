@@ -1,0 +1,235 @@
+/**
+ * computeDiscrepancies / computeVoucherHours 단위 테스트 — 바우처-활동기록 대조 코어.
+ *
+ * monthlyReportRegression.test.ts 가 다루는 케이스(스냅샷, 결제만 있는 날 일지누락,
+ * 취소 상쇄 일지누락 제외, 결제구분 기본 부호)는 중복하지 않는다. 여기서는:
+ *  - 주말/공휴일 스킵 규칙(기록 유무 분기)
+ *  - 시간 불일치(mismatch) 탐지와 계획만 있는 날의 match 처리
+ *  - 계획미비(missingPlan): 프로그램 없는 기록 / 자동 슬롯(송영·점심)만 있는 활동
+ *  - 결제누락(missingVoucher): 날짜 매칭·취소 상쇄·이름 공백 정규화·미등록 이용자
+ *  - 월 경계: 전월 결제는 이번 달 일지누락으로 잡지 않음
+ *  - [의심 버그] 부동소수점 직접 비교(diff === 0)로 인한 거짓 불일치
+ */
+import { describe, it, expect } from 'vitest';
+import { computeDiscrepancies, computeVoucherHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
+import { DEFAULT_TEMPLATE } from '../../../hooks/monthlyActivityReport/utils';
+
+const MON = '2026-06-08'; // 월요일
+const SAT = '2026-06-06'; // 토요일
+
+const b1 = { id: 'b1', name: '홍길동', isActive: true };
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function makeCtx(over: Record<string, unknown> = {}): any {
+  return {
+    activeClients: [b1],
+    clientMapByName: new Map([['홍길동', b1]]),
+    matchingsByClient: new Map([['b1', 'A반']]),
+    daysInMonth: [new Date(`${MON}T00:00:00`)],
+    plansByDate: new Map<string, any[]>(),
+    recordsByDate: new Map<string, any[]>(),
+    holidays: {},
+    activeTemplate: DEFAULT_TEMPLATE,
+    dailyPlanTemplatesData: [],
+    monthlyActivities: [],
+    vouchers: [],
+    ...over,
+  };
+}
+
+const groupPlan = (date: string, timeSlot: string, program: string, startTime: string, endTime: string) =>
+  ({ id: `p-${date}-${timeSlot}`, date, timeSlot, group: 'A반', program, startTime, endTime });
+
+const rec = (date: string, timeSlot: string, programCategory: string, over: Record<string, unknown> = {}) =>
+  ({ id: `r-${date}-${timeSlot}`, beneficiaryId: 'b1', date, timeSlot, programCategory, status: 'completed', startTime: null, endTime: null, ...over });
+
+describe('computeDiscrepancies — 주말/공휴일 스킵', () => {
+  it('주말에 계획만 있으면 집계하지 않는다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      daysInMonth: [new Date(`${SAT}T00:00:00`)],
+      plansByDate: new Map([[SAT, [groupPlan(SAT, '오전', '미술', '09:30', '12:00')]]]),
+    }));
+    expect(stats.b1.match + stats.b1.mismatch + stats.b1.missingPlan).toBe(0);
+  });
+
+  it('주말이라도 완료 기록이 있으면 집계한다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      daysInMonth: [new Date(`${SAT}T00:00:00`)],
+      plansByDate: new Map([[SAT, [groupPlan(SAT, '오전', '미술', '09:30', '12:00')]]]),
+      recordsByDate: new Map([[SAT, [rec(SAT, '오전', '미술')]]]),
+    }));
+    expect(stats.b1.match).toBe(1);
+    expect(stats.b1.mismatch).toBe(0);
+  });
+
+  it('공휴일에 계획만 있으면 집계하지 않는다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      holidays: { [MON]: '임시공휴일' },
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+    }));
+    expect(stats.b1.match + stats.b1.mismatch + stats.b1.missingPlan).toBe(0);
+  });
+});
+
+describe('computeDiscrepancies — match/mismatch 판정', () => {
+  it('계획만 있고 기록이 없는 평일은 정상(match)으로 본다(일지 미작성 원칙)', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+    }));
+    expect(stats.b1.match).toBe(1);
+    expect(stats.b1.mismatch).toBe(0);
+  });
+
+  it('계획 시간과 기록 시간이 다르면 mismatch 로 잡고 날짜를 기록한다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오후1', '체육', '13:00', '15:00')]]]),
+      recordsByDate: new Map([[MON, [rec(MON, '오후1', '체육', { startTime: '13:00', endTime: '14:00' })]]]),
+    }));
+    expect(stats.b1.mismatch).toBe(1);
+    expect(stats.b1.firstMismatchDate).toBe(MON);
+    expect(stats.b1.mismatchDates).toEqual([MON]);
+    expect(stats.b1.issueDates).toContain(MON);
+  });
+});
+
+describe('computeDiscrepancies — 계획미비(missingPlan)', () => {
+  it('비자동 슬롯에 계획·기록 프로그램이 모두 없으면 계획미비', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      recordsByDate: new Map([[MON, [rec(MON, '오전', '', { startTime: '09:30', endTime: '12:00' })]]]),
+    }));
+    expect(stats.b1.missingPlan).toBe(1);
+    expect(stats.b1.firstMissingPlanDate).toBe(MON);
+    expect(stats.b1.missingPlanDates).toEqual([MON]);
+  });
+
+  it('자동 슬롯(점심·송영)만 활동이 있고 비자동 슬롯 계획이 없으면 계획미비', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      recordsByDate: new Map([[MON, [rec(MON, '점심', '점심식사', { startTime: '12:00', endTime: '13:00' })]]]),
+    }));
+    expect(stats.b1.missingPlan).toBe(1);
+  });
+
+  it('기록에 프로그램이 있으면 계획이 없어도 계획미비는 아니다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      recordsByDate: new Map([[MON, [rec(MON, '오전', '미술', { startTime: '09:30', endTime: '12:00' })]]]),
+    }));
+    expect(stats.b1.missingPlan).toBe(0);
+  });
+});
+
+describe('computeDiscrepancies — 결제누락(missingVoucher)', () => {
+  const planAndRecord = {
+    plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+    recordsByDate: new Map([[MON, [rec(MON, '오전', '미술')]]]),
+  };
+  const voucher = (over: Record<string, unknown> = {}) => ({
+    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+    startTime: `${MON} 09:30`, approvedAt: `${MON} 17:00:00`, totalMinutes: 150, ...over,
+  });
+
+  it('바우처 미업로드(빈 배열)면 결제누락 점검을 하지 않는다', () => {
+    const stats = computeDiscrepancies(makeCtx({ ...planAndRecord, vouchers: [] }));
+    expect(stats.b1.missingVoucher).toBe(0);
+  });
+
+  it('바우처가 업로드됐는데 활동일에 결제가 없으면 결제누락', () => {
+    // 결제는 6/5(활동 없음)에만 존재 → 6/8 활동은 결제누락 + 6/5 결제는 일지누락
+    const stats = computeDiscrepancies(makeCtx({
+      ...planAndRecord,
+      vouchers: [voucher({ startTime: '2026-06-05 09:30', approvedAt: '2026-06-05 17:00:00' })],
+    }));
+    expect(stats.b1.missingVoucher).toBe(1);
+    expect(stats.b1.firstMissingVoucherDate).toBe(MON);
+    expect(stats.b1.missingRecord).toBe(1); // 역대조: 6/5 결제만 있는 날
+  });
+
+  it('활동일 결제가 취소로 상쇄되어 0 이하면 결제누락으로 잡는다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      ...planAndRecord,
+      vouchers: [voucher(), voucher({ paymentType: '승인취소' })],
+    }));
+    expect(stats.b1.missingVoucher).toBe(1);
+  });
+
+  it('바우처 이용자명의 공백은 무시하고 매칭한다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      ...planAndRecord,
+      vouchers: [voucher({ beneficiaryName: '홍 길 동' })],
+    }));
+    expect(stats.b1.missingVoucher).toBe(0);
+  });
+
+  it('미등록 이용자의 결제는 무시한다(크래시 없음)', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      ...planAndRecord,
+      vouchers: [voucher({ beneficiaryName: '김모름' })],
+    }));
+    expect(stats.b1.missingRecord).toBe(0);
+    expect(stats.b1.missingVoucher).toBe(1); // b1 의 활동일엔 결제가 없으므로
+  });
+});
+
+describe('computeDiscrepancies — 월 경계', () => {
+  it('전월 서비스일자 결제는 이번 달 일지누락으로 잡지 않는다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      vouchers: [{
+        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+        startTime: '2026-05-29 09:30', approvedAt: '2026-05-29 17:00:00', totalMinutes: 150,
+      }],
+    }));
+    expect(stats.b1.missingRecord).toBe(0);
+    expect(stats.b1.missingRecordDates).toEqual([]);
+  });
+});
+
+describe('computeDiscrepancies — [의심 버그] 부동소수점 직접 비교', () => {
+  it('계획 50분을 10분×5조각 기록으로 나누면 합이 같아도 mismatch 로 잡힌다', () => {
+    // BUG(의심): monthlyReportCalculations.ts 의 판정이 `diff === 0` 부동소수점
+    // 직접 비교라서, 수학적으로 동일한 시간(50/60h)이라도 누적 가산 순서에 따라
+    // 1ULP(≈1.1e-16) 차이가 생겨 거짓 불일치(mismatch)가 발생한다.
+    // 예: 50/60 = 0.8333333333333334 vs (10/60)×5 누적 = 0.8333333333333333
+    // 수정 제안: Math.abs(diff) < 1/120 (30초) 같은 허용오차 비교 또는 분 단위 정수 연산.
+    // 이 테스트는 현재 동작(버그)을 문서화한다 — 소스 수정 시 기대값을 0으로 바꿀 것.
+    const pieces = [0, 1, 2, 3, 4].map(i => ({
+      id: `piece-${i}`, beneficiaryId: 'b1', date: MON,
+      timeSlot: i === 0 ? '오전' : `조각${i}`,
+      startTime: `09:${String(i * 10).padStart(2, '0')}`,
+      endTime: `09:${String((i + 1) * 10).padStart(2, '0')}`,
+      programCategory: '미술', status: 'completed',
+    }));
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:00', '09:50')]]]),
+      recordsByDate: new Map([[MON, pieces]]),
+    }));
+    expect(stats.b1.mismatch).toBe(1); // 수학적으로는 match(0)여야 한다
+    expect(stats.b1.match).toBe(0);
+  });
+});
+
+describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', () => {
+  const v = (over: Record<string, unknown>) => ({
+    paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 360, ...over,
+  }) as any;
+
+  it('정상결제 + 인정결제는 상쇄되어 0 이 된다', () => {
+    expect(computeVoucherHours(v({ serviceType: '인정결제' }))).toBe(0);
+  });
+
+  it('승인취소 + 인정결제는 이중 차감(-2×)된다 — 의도 확인 필요', () => {
+    // 주의: paymentType 부호와 serviceType 차감이 독립 적용되어 -12h 가 된다.
+    // 취소된 인정결제가 실제로 이중 차감 대상인지 업무 규칙 확인 필요(의심 지점).
+    expect(computeVoucherHours(v({ paymentType: '승인취소', serviceType: '인정결제' }))).toBe(-12);
+  });
+
+  it('음수 totalMinutes 는 절대값으로 환산한다', () => {
+    expect(computeVoucherHours(v({ totalMinutes: -360 }))).toBe(6);
+  });
+
+  it('totalMinutes·usedHours 둘 다 없으면 0', () => {
+    expect(computeVoucherHours(v({ totalMinutes: 0, usedHours: undefined }))).toBe(0);
+  });
+
+  it('알 수 없는 결제구분은 가산도 차감도 하지 않는다', () => {
+    expect(computeVoucherHours(v({ paymentType: '환불' }))).toBe(0);
+  });
+});

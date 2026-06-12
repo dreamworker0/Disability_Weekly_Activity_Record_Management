@@ -297,7 +297,13 @@ export function useActivityPlanManager() {
     if (!selectedGroupModal || !userData?.organizationId || !userData?.id) return;
     const dateStr = format(selectedGroupModal.date, 'yyyy-MM-dd');
     const group = selectedGroupModal.group;
-    if (!window.confirm(`${dateStr} ${group}반의 모든 일정을 초기화하시겠습니까?`)) return;
+    const ok = await confirm({
+      title: '일정 초기화',
+      message: `${dateStr} ${group}반의 모든 일정을 초기화하시겠습니까?`,
+      confirmText: '초기화',
+      confirmColor: 'danger',
+    });
+    if (!ok) return;
 
     try {
       await replaceGroupActivityPlansBatch(userData.organizationId, dateStr, group, [], userData.id);

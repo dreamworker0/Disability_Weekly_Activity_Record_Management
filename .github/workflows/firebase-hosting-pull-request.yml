@@ -12,10 +12,12 @@ jobs:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Create .env
         run: echo "${{ secrets.ENV_FILE }}" > .env
       - run: npm ci && npm run build
+      # NOTE(2026-06): 최신 릴리스(v0.10.0)도 node20 선언 — Node 24 대응 릴리스 없음.
+      # 2026-06-16부터 GitHub이 Node 24로 강제 실행. 자세한 내용은 deploy.yml 주석 참고.
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

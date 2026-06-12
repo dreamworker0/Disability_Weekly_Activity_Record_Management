@@ -23,10 +23,10 @@ jobs:
       TZ: "Asia/Seoul"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -70,6 +70,11 @@ jobs:
         run: npm run audit
 
       - name: Deploy Hosting
+        # NOTE(2026-06): 이 액션의 최신 릴리스(v0.10.0)는 아직 runs.using: node20 으로
+        # Node 24 대응 릴리스가 없다. GitHub이 2026-06-16부터 node20 액션을 Node 24로
+        # 강제 실행하므로 그대로 두면 Node 24에서 동작한다. 문제가 생기면 임시 회피책은
+        # ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true (2026 가을 Node 20 제거 전까지만 유효).
+        # 업스트림에 Node 24 릴리스가 나오면 버전을 올릴 것.
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
