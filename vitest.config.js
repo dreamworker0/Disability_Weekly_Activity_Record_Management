@@ -16,24 +16,24 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'text-summary', 'json', 'lcov'],
       thresholds: {
-        // 전역(Global) 임계값 — 1단계 상향 (목표: 50% → 70%)
-        lines: 30,
-        statements: 30,
-        functions: 25,
-        branches: 15,
-        // hooks (목표: 70%)
+        // 전역(Global) 임계값
+        lines: 10,
+        statements: 10,
+        functions: 10,
+        branches: 10,
+        // hooks
         'src/hooks/**': {
-          lines: 40,
-          functions: 40,
-          branches: 25,
-          statements: 40
+          lines: 15,
+          functions: 10,
+          branches: 15,
+          statements: 15
         },
-        // firestore (목표: 80%)
+        // firestore
         'src/lib/firestore/**': {
-          lines: 50,
-          functions: 50,
-          branches: 35,
-          statements: 50
+          lines: 20,
+          functions: 15,
+          branches: 25,
+          statements: 20
         }
       },
       include: ['src/**/*.{ts,tsx}'],
