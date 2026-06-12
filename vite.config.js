@@ -34,7 +34,9 @@ export default defineConfig(({ mode }) => ({
     }),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon-512.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+      // includeAssets 금지: 아래 globPatterns(svg·png 포함)가 같은 파일을 이미 프리캐시한다.
+      // 둘 다 쓰면 이미지 최적화 플러그인이 dist 파일을 재작성할 때 같은 URL이 서로 다른
+      // 리비전으로 이중 등록되어 SW가 add-to-cache-list-conflicting-entries로 죽는다 (2026-06-12 장애).
       manifest: false, // public/manifest.json 직접 사용
       strategies: 'injectManifest',
       srcDir: 'src',
