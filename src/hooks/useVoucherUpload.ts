@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { db } from '../lib/firebase';
 import { collection, writeBatch, doc, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
-import { VoucherRow, getRowYearMonth } from '../utils/voucherParserUtils';
+import { VoucherRow } from '../utils/voucherParserUtils';
 import { toast } from 'react-hot-toast';
 import { useAuth } from './useAuth';
 import { logger } from '../lib/logger';
+import { localCache } from '../lib/localCache';
 
 export interface SavedVoucher extends VoucherRow {
     id: string;
@@ -54,7 +55,10 @@ export function useVoucherUpload() {
     // 전체 누적 통계 갱신 트리거 — 업로드/삭제 시에만 증가시켜 재조회한다.
     // (월 변경 시에는 savedList 가 바뀌어도 전체 통계는 그대로이므로 재스캔하지 않는다)
     const [allTimeStatsVersion, setAllTimeStatsVersion] = useState(0);
-    const refreshAllTimeStats = useCallback(() => setAllTimeStatsVersion(v => v + 1), []);
+    const refreshAllTimeStats = useCallback(() => {
+        if (orgId) localCache.invalidate(`voucherAllTimeStats_${orgId}`);
+        setAllTimeStatsVersion(v => v + 1);
+    }, [orgId]);
 
     const [uploading, setUploading] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -112,29 +116,36 @@ export function useVoucherUpload() {
     }, [orgId, selectedMonth, fetchSaved]);
 
     // 전체 누적 통계 데이터 가져오기
+    // 기관의 voucherPayments 전체(수천 건)를 스캔하므로 localCache 로 세션 내 재스캔을 막는다.
+    // 업로드/삭제 시 refreshAllTimeStats 가 캐시를 무효화하고 재조회한다.
     useEffect(() => {
         if (!orgId) return;
         const fetchAllTimeStats = async () => {
             setAllTimeStats(prev => ({ ...prev, loading: true }));
             try {
-                const s = await getDocs(query(collection(db, 'voucherPayments'), where('orgId', '==', orgId)));
-                const docs = s.docs.map(d => d.data() as { approvedAt?: string, beneficiaryName: string });
-                
-                if (docs.length === 0) {
-                    setAllTimeStats({ startDate: '-', endDate: '-', totalCount: 0, uniqueBeneficiaries: 0, loading: false });
-                    return;
-                }
+                const stats = await localCache.getOrFetch(
+                    `voucherAllTimeStats_${orgId}`,
+                    async () => {
+                        const s = await getDocs(query(collection(db, 'voucherPayments'), where('orgId', '==', orgId)));
+                        const docs = s.docs.map(d => d.data() as { approvedAt?: string, beneficiaryName: string });
 
-                const dates = docs.map(d => d.approvedAt).filter((d): d is string => Boolean(d)).sort();
-                const uniqueNames = new Set(docs.map(d => d.beneficiaryName).filter(Boolean));
+                        if (docs.length === 0) {
+                            return { startDate: '-', endDate: '-', totalCount: 0, uniqueBeneficiaries: 0 };
+                        }
 
-                setAllTimeStats({
-                    startDate: dates.length > 0 ? dates[0] : '-',
-                    endDate: dates.length > 0 ? dates[dates.length - 1] : '-',
-                    totalCount: docs.length,
-                    uniqueBeneficiaries: uniqueNames.size,
-                    loading: false
-                });
+                        const dates = docs.map(d => d.approvedAt).filter((d): d is string => Boolean(d)).sort();
+                        const uniqueNames = new Set(docs.map(d => d.beneficiaryName).filter(Boolean));
+
+                        return {
+                            startDate: dates.length > 0 ? dates[0] : '-',
+                            endDate: dates.length > 0 ? dates[dates.length - 1] : '-',
+                            totalCount: docs.length,
+                            uniqueBeneficiaries: uniqueNames.size,
+                        };
+                    },
+                    6 * 60 * 60 * 1000
+                );
+                setAllTimeStats({ ...stats, loading: false });
             } catch (err) {
                 logger.error('[VoucherUpload] 전체 통계 조회 실패:', err);
         toast.error('[VoucherUpload] 전체 통계 조회 실패:');setAllTimeStats(prev => ({ ...prev, loading: false }));
