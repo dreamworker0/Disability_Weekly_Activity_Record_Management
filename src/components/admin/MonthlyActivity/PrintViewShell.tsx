@@ -81,6 +81,10 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
             <style type="text/css" media="print">
               {`
                 @page { size: A4 portrait; margin: 10mm; }
+                /* 다크모드의 html.dark{color-scheme:dark} 가 페이지 캔버스를 어둡게 만들고,
+                   아래 print-color-adjust:exact(문서 셀 배경색 보존용)가 인쇄 시 색 정규화를
+                   막아서 캔버스가 검정으로 인쇄된다 — 인쇄에서는 light 로 강제한다. */
+                html { color-scheme: light !important; }
                 /* 문서(#print-zoom-container)만 인쇄: 오버레이 뒤 화면(다크모드 배경 포함)이
                    같이 인쇄되어 문서 주변이 검게 나오는 문제 방지. visibility:hidden 은
                    배경도 그리지 않으므로 잔상 없이 문서만 남는다. */
