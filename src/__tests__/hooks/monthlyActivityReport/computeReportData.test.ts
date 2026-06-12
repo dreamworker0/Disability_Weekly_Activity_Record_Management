@@ -48,24 +48,24 @@ function makeCtx(over: Record<string, unknown> = {}): any {
 const groupPlan = (date: string, timeSlot: string, program: string, startTime: string, endTime: string) =>
   ({ id: `p-${date}-${timeSlot}`, date, timeSlot, group: 'A반', program, startTime, endTime });
 
-describe('computeReportData — 주말 행 제외', () => {
-  it('주말은 행에서 제외되고 평일만 날짜순으로 출력된다', () => {
+describe('computeReportData — 주말 행 처리 (2026-06 수정)', () => {
+  it('기록 없는 주말은 행에서 제외되고 평일만 날짜순으로 출력된다', () => {
     const report = computeReportData(makeCtx());
     expect(report.rows.map(r => r.dayStr)).toEqual(['5', '8']);
   });
 
-  it('주말에 완료 기록이 있어도 행으로 출력되지 않는다 — 의도 확인 필요', () => {
-    // 주의(의심 지점): computeDiscrepancies 는 주말이라도 완료 기록이 있으면 집계하는데,
-    // computeReportData 는 isWeekend 로 무조건 걸러서 토요일 활동이 기록지에 보이지 않고
-    // 시간 합계에서도 빠진다. 주말 운영(토요 프로그램) 기관이라면 정산 누락 가능성.
+  it('주말에 완료 기록이 있으면 공휴일과 같은 규칙으로 행·합계에 포함된다', () => {
+    // 과거 버그: isWeekend 로 무조건 걸러서 토요일 활동이 기록지·합계에서 빠졌고
+    // computeDiscrepancies(기록 있으면 집계)와 모순됐다. 현재는 완료 기록이 있는
+    // 주말을 포함하도록 수정됨 — 이 테스트가 회귀를 방지한다.
     const report = computeReportData(makeCtx({
       plansByDate: new Map([[SAT, [groupPlan(SAT, '오전', '미술', '09:30', '12:00')]]]),
       recordsByDate: new Map([[SAT, [
         { id: 'r1', beneficiaryId: 'b1', date: SAT, timeSlot: '오전', programCategory: '미술', status: 'completed', startTime: '09:30', endTime: '12:00' },
       ]]]),
     }));
-    expect(report.rows.map(r => r.dayStr)).toEqual(['5', '8']);
-    expect(report.totalActivityTime).toBe(0); // 토요일 2.5h 가 합계에 반영되지 않음
+    expect(report.rows.map(r => r.dayStr)).toEqual(['5', '6', '8']);
+    expect(report.totalActivityTime).toBe(2.5); // 토요일 2.5h 가 합계에 반영된다
   });
 });
 

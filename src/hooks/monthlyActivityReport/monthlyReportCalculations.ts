@@ -208,7 +208,10 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
       if (r.plannedHours > 0 && r.activityHours === 0) {
         // 계획대로 진행한 경우 활동 기록(일지)을 작성하지 않는 것이 원칙이므로 정상(match)으로 처리
         stats[r.clientId].match++;
-      } else if (diff === 0) {
+      } else if (diff < 1 / 120) {
+        // 30초(1/120h) 미만 차이는 일치로 본다 — 10분=1/6h 같은 비십진 분수를 누적
+        // 가산하면 합이 수학적으로 같아도 1ULP(≈1.1e-16) 오차가 생겨, 직접 비교(===0)
+        // 시 거짓 불일치가 발생한다. 실제 불일치는 최소 5분 단위라 30초 허용은 안전.
         stats[r.clientId].match++;
       } else {
         stats[r.clientId].mismatch++;
@@ -272,7 +275,17 @@ export function computeReportData(ctx: ReportDataContext) {
     let tCoop = 0;
     let tTrans = 0;
 
-    const filteredDays = daysInMonth.filter(day => !isWeekend(day));
+    // 주말은 기본 제외하되, 완료된 기록(또는 완료/특이사항 있는 계획)이 있는 날은
+    // 공휴일과 같은 규칙으로 포함한다 — 토요일 운영 활동이 기록지 행·합계에서 누락되어
+    // 불일치 검사(computeDiscrepancies의 isWeekend 분기)와 모순되던 문제 수정 (2026-06).
+    const filteredDays = daysInMonth.filter(day => {
+      if (!isWeekend(day)) return true;
+      const dateStr = format(day, 'yyyy-MM-dd');
+      const dayRecords = recordsByDate.get(dateStr) || [];
+      const dayPlans = plansByDate.get(dateStr) || [];
+      return dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') ||
+             dayPlans.some(p => p.clientId === selectedClient && (p.status === 'completed' || p.note));
+    });
 
     const generatedRows = filteredDays.map(day => {
       const { row, accumulators } = computeDailyRow({

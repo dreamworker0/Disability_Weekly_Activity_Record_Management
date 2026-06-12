@@ -8,7 +8,7 @@
  *  - 계획미비(missingPlan): 프로그램 없는 기록 / 자동 슬롯(송영·점심)만 있는 활동
  *  - 결제누락(missingVoucher): 날짜 매칭·취소 상쇄·이름 공백 정규화·미등록 이용자
  *  - 월 경계: 전월 결제는 이번 달 일지누락으로 잡지 않음
- *  - [의심 버그] 부동소수점 직접 비교(diff === 0)로 인한 거짓 불일치
+ *  - 부동소수점 허용오차(30초) 비교 — 누적 가산 오차로 인한 거짓 불일치 방지
  */
 import { describe, it, expect } from 'vitest';
 import { computeDiscrepancies, computeVoucherHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
@@ -182,14 +182,12 @@ describe('computeDiscrepancies — 월 경계', () => {
   });
 });
 
-describe('computeDiscrepancies — [의심 버그] 부동소수점 직접 비교', () => {
-  it('계획 50분을 10분×5조각 기록으로 나누면 합이 같아도 mismatch 로 잡힌다', () => {
-    // BUG(의심): monthlyReportCalculations.ts 의 판정이 `diff === 0` 부동소수점
-    // 직접 비교라서, 수학적으로 동일한 시간(50/60h)이라도 누적 가산 순서에 따라
-    // 1ULP(≈1.1e-16) 차이가 생겨 거짓 불일치(mismatch)가 발생한다.
+describe('computeDiscrepancies — 부동소수점 허용오차 비교 (2026-06 수정)', () => {
+  it('계획 50분을 10분×5조각 기록으로 나눠도 합이 같으면 match 로 처리한다', () => {
+    // 과거 버그: `diff === 0` 직접 비교라서 수학적으로 동일한 시간(50/60h)도
+    // 누적 가산 순서에 따른 1ULP(≈1.1e-16) 오차로 거짓 불일치가 발생했다.
     // 예: 50/60 = 0.8333333333333334 vs (10/60)×5 누적 = 0.8333333333333333
-    // 수정 제안: Math.abs(diff) < 1/120 (30초) 같은 허용오차 비교 또는 분 단위 정수 연산.
-    // 이 테스트는 현재 동작(버그)을 문서화한다 — 소스 수정 시 기대값을 0으로 바꿀 것.
+    // 현재는 30초(1/120h) 허용오차 비교로 수정됨 — 이 테스트가 회귀를 방지한다.
     const pieces = [0, 1, 2, 3, 4].map(i => ({
       id: `piece-${i}`, beneficiaryId: 'b1', date: MON,
       timeSlot: i === 0 ? '오전' : `조각${i}`,
@@ -201,8 +199,8 @@ describe('computeDiscrepancies — [의심 버그] 부동소수점 직접 비교
       plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:00', '09:50')]]]),
       recordsByDate: new Map([[MON, pieces]]),
     }));
-    expect(stats.b1.mismatch).toBe(1); // 수학적으로는 match(0)여야 한다
-    expect(stats.b1.match).toBe(0);
+    expect(stats.b1.mismatch).toBe(0);
+    expect(stats.b1.match).toBe(1);
   });
 });
 
