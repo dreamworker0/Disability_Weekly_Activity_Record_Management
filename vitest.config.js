@@ -45,6 +45,7 @@ export default defineConfig({
     projects: [{
       extends: true,
       test: {
+        pool: 'forks',
         environment: 'jsdom',
         globals: true,
         setupFiles: ['./src/__tests__/setup.ts'],
