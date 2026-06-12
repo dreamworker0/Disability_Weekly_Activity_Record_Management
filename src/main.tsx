@@ -10,6 +10,12 @@
  * 이를 통해 비인증 사용자의 초기 번들 크기를 ~300KB 절감하여
  * Lighthouse Performance 점수를 개선한다.
  */
+
+// Zod v4 JIT 비활성화 — CSP script-src 'unsafe-eval' 위반 방지
+// 반드시 다른 모듈(스키마 정의 등)이 로드되기 전에 실행되어야 함
+import { z } from 'zod';
+z.config({ jitless: true });
+
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, authReady } from './lib/firebaseAuth';
 import './index.css';
