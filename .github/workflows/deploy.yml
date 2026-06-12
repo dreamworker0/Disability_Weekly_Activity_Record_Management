@@ -89,13 +89,5 @@ jobs:
           npx firebase-tools deploy --only functions,firestore:rules --force --project disability-record-app
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
-      - name: Rollback on failure
-        if: failure()
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          npx firebase-tools hosting:rollback --project disability-record-app
-          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+
 
