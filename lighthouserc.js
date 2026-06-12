@@ -1,5 +1,4 @@
-/* global module */
-module.exports = {
+export default {
   ci: {
     collect: {
       // 빌드된 정적 파일을 로컬 서버로 제공
