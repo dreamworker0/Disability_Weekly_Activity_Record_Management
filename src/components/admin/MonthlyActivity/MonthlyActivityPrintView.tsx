@@ -69,7 +69,7 @@ export default function MonthlyActivityPrintView({
 
   return (
     <PrintViewShell
-      title="행정 문서 미리보기"
+      title="활동 기록지 미리보기"
       headerClassName="relative z-10"
       printRef={printRef}
       onPdfDownload={() => handlePdfDownload(printRef)}
@@ -306,7 +306,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
               const p = r.planSlots[j];
               const rec = r.recordSlots[j];
               return (
-                <tr key={`${i}-${j}`} className="min-h-[24px]">
+                <tr key={`${i}-${j}`} className={`min-h-[24px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}

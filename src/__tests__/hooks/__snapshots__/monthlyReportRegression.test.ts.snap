@@ -3,15 +3,10 @@
 exports[`월별정산 회귀 스냅샷 > computeDiscrepancies 출력 고정 1`] = `
 {
   "b1": {
-    "firstMismatchDate": "2026-06-01",
-    "issueDates": [
-      "2026-06-01",
-    ],
-    "match": 0,
-    "mismatch": 1,
-    "mismatchDates": [
-      "2026-06-01",
-    ],
+    "issueDates": [],
+    "match": 1,
+    "mismatch": 0,
+    "mismatchDates": [],
     "missingPlan": 0,
     "missingPlanDates": [],
     "missingRecord": 0,

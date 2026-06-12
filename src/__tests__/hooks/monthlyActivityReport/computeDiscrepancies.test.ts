@@ -4,7 +4,8 @@
  * monthlyReportRegression.test.ts 가 다루는 케이스(스냅샷, 결제만 있는 날 일지누락,
  * 취소 상쇄 일지누락 제외, 결제구분 기본 부호)는 중복하지 않는다. 여기서는:
  *  - 주말/공휴일 스킵 규칙(기록 유무 분기)
- *  - 시간 불일치(mismatch) 탐지와 계획만 있는 날의 match 처리
+ *  - 시간 불일치(mismatch): 바우처 결제 시간과 활동 시간(기록 우선, 없으면 계획) 대조.
+ *    바우처 미업로드 달은 검사하지 않고, 결제 0인 날은 결제누락만 잡는다.
  *  - 계획미비(missingPlan): 프로그램 없는 기록 / 자동 슬롯(송영·점심)만 있는 활동
  *  - 결제누락(missingVoucher): 날짜 매칭·취소 상쇄·이름 공백 정규화·미등록 이용자
  *  - 월 경계: 전월 결제는 이번 달 일지누락으로 잡지 않음
@@ -71,7 +72,12 @@ describe('computeDiscrepancies — 주말/공휴일 스킵', () => {
   });
 });
 
-describe('computeDiscrepancies — match/mismatch 판정', () => {
+describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대조)', () => {
+  const monVoucher = (totalMinutes: number) => ({
+    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+    startTime: `${MON} 09:35`, approvedAt: `${MON} 17:00:00`, totalMinutes,
+  });
+
   it('계획만 있고 기록이 없는 평일은 정상(match)으로 본다(일지 미작성 원칙)', () => {
     const stats = computeDiscrepancies(makeCtx({
       plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
@@ -80,15 +86,71 @@ describe('computeDiscrepancies — match/mismatch 판정', () => {
     expect(stats.b1.mismatch).toBe(0);
   });
 
-  it('계획 시간과 기록 시간이 다르면 mismatch 로 잡고 날짜를 기록한다', () => {
+  it('바우처 미업로드면 계획·기록 시간이 달라도 시간다름으로 잡지 않는다', () => {
     const stats = computeDiscrepancies(makeCtx({
       plansByDate: new Map([[MON, [groupPlan(MON, '오후1', '체육', '13:00', '15:00')]]]),
       recordsByDate: new Map([[MON, [rec(MON, '오후1', '체육', { startTime: '13:00', endTime: '14:00' })]]]),
+      vouchers: [],
+    }));
+    expect(stats.b1.mismatch).toBe(0);
+    expect(stats.b1.match).toBe(1);
+  });
+
+  it('기록 시간이 바우처 결제 시간과 다르면 mismatch 로 잡고 날짜를 기록한다', () => {
+    // 기록 1h(13:00~14:00) vs 결제 2h
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오후1', '체육', '13:00', '15:00')]]]),
+      recordsByDate: new Map([[MON, [rec(MON, '오후1', '체육', { startTime: '13:00', endTime: '14:00' })]]]),
+      vouchers: [monVoucher(120)],
     }));
     expect(stats.b1.mismatch).toBe(1);
     expect(stats.b1.firstMismatchDate).toBe(MON);
     expect(stats.b1.mismatchDates).toEqual([MON]);
     expect(stats.b1.issueDates).toContain(MON);
+  });
+
+  it('기록 시간이 바우처와 일치하면 계획 시간이 달라도 match (조퇴 등)', () => {
+    // 계획 2.5h(09:30~12:00), 기록 1.5h(09:30~11:00) = 결제 1.5h → 일치
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+      recordsByDate: new Map([[MON, [rec(MON, '오전', '미술', { startTime: '09:30', endTime: '11:00' })]]]),
+      vouchers: [monVoucher(90)],
+    }));
+    expect(stats.b1.mismatch).toBe(0);
+    expect(stats.b1.match).toBe(1);
+  });
+
+  it('기록이 없으면 계획 시간을 바우처와 비교한다 — 일치하면 match', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+      vouchers: [monVoucher(150)],
+    }));
+    expect(stats.b1.mismatch).toBe(0);
+    expect(stats.b1.match).toBe(1);
+  });
+
+  it('기록이 없으면 계획 시간을 바우처와 비교한다 — 다르면 mismatch', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+      vouchers: [monVoucher(120)],
+    }));
+    expect(stats.b1.mismatch).toBe(1);
+    expect(stats.b1.mismatchDates).toEqual([MON]);
+  });
+
+  it('기록은 있는데 그날 결제가 0이면 시간다름이 아니라 결제누락만 잡는다', () => {
+    // 결제는 6/5(활동 없음)에만 존재 → 6/8은 비교 대상 결제가 없음
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+      recordsByDate: new Map([[MON, [rec(MON, '오전', '미술')]]]),
+      vouchers: [{
+        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+        startTime: '2026-06-05 09:30', approvedAt: '2026-06-05 17:00:00', totalMinutes: 150,
+      }],
+    }));
+    expect(stats.b1.mismatch).toBe(0);
+    expect(stats.b1.missingVoucher).toBe(1);
+    expect(stats.b1.match).toBe(0); // 결제누락 일은 match 에도 넣지 않는다
   });
 });
 
@@ -143,12 +205,13 @@ describe('computeDiscrepancies — 결제누락(missingVoucher)', () => {
     expect(stats.b1.missingRecord).toBe(1); // 역대조: 6/5 결제만 있는 날
   });
 
-  it('활동일 결제가 취소로 상쇄되어 0 이하면 결제누락으로 잡는다', () => {
+  it('활동일 결제가 취소로 상쇄되어 0 이하면 결제누락으로 잡는다 (시간다름 검사는 제외)', () => {
     const stats = computeDiscrepancies(makeCtx({
       ...planAndRecord,
       vouchers: [voucher(), voucher({ paymentType: '승인취소' })],
     }));
     expect(stats.b1.missingVoucher).toBe(1);
+    expect(stats.b1.mismatch).toBe(0);
   });
 
   it('바우처 이용자명의 공백은 무시하고 매칭한다', () => {
@@ -183,7 +246,7 @@ describe('computeDiscrepancies — 월 경계', () => {
 });
 
 describe('computeDiscrepancies — 부동소수점 허용오차 비교 (2026-06 수정)', () => {
-  it('계획 50분을 10분×5조각 기록으로 나눠도 합이 같으면 match 로 처리한다', () => {
+  it('결제 50분을 10분×5조각 기록으로 나눠도 합이 같으면 match 로 처리한다', () => {
     // 과거 버그: `diff === 0` 직접 비교라서 수학적으로 동일한 시간(50/60h)도
     // 누적 가산 순서에 따른 1ULP(≈1.1e-16) 오차로 거짓 불일치가 발생했다.
     // 예: 50/60 = 0.8333333333333334 vs (10/60)×5 누적 = 0.8333333333333333
@@ -198,6 +261,10 @@ describe('computeDiscrepancies — 부동소수점 허용오차 비교 (2026-06 
     const stats = computeDiscrepancies(makeCtx({
       plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:00', '09:50')]]]),
       recordsByDate: new Map([[MON, pieces]]),
+      vouchers: [{
+        beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+        startTime: `${MON} 09:00`, approvedAt: `${MON} 17:00:00`, totalMinutes: 50,
+      }],
     }));
     expect(stats.b1.mismatch).toBe(0);
     expect(stats.b1.match).toBe(1);

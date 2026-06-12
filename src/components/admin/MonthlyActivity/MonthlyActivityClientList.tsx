@@ -30,7 +30,7 @@ const INSPECTION_GUIDE = [
   {
     label: '시간다름',
     chipClass: 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/30',
-    desc: '계획된 시간과 실제 기록된 활동 시간이 일치하지 않는 날입니다.'
+    desc: '바우처 결제 시간과 활동 시간이 일치하지 않는 날입니다. 활동기록이 있으면 기록 시간, 없으면 계획 시간과 비교합니다. (결제내역을 업로드한 달에만 점검)'
   },
   {
     label: '일지누락',
@@ -137,7 +137,7 @@ function DetailChips({
       count: stat.mismatch,
       date: stat.firstMismatchDate,
       className: 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/30 hover:ring-amber-400',
-      title: '계획된 시간과 실제 기록된 활동 시간이 일치하지 않습니다. 클릭하여 우측 패널에서 수정하기'
+      title: '바우처 결제 시간과 활동 시간(기록이 있으면 기록, 없으면 계획)이 일치하지 않습니다. 클릭하여 우측 패널에서 수정하기'
     },
     {
       key: 'missingRecord',
@@ -164,8 +164,9 @@ function DetailChips({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {chips.map(chip => (
-        <span
+        <button
           key={chip.key}
+          type="button"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -175,7 +176,7 @@ function DetailChips({
           title={chip.title}
         >
           {chip.label} <span className="ml-1 font-bold">{chip.count}건</span>
-        </span>
+        </button>
       ))}
     </div>
   );
@@ -221,7 +222,16 @@ export default function MonthlyActivityClientList({
           return (
             <div
               key={c.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`${c.name} 출력 화면 열기`}
               onClick={() => onSelectClient(c.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectClient(c.id);
+                }
+              }}
               className="p-4 space-y-3 cursor-pointer active:bg-surface-50 dark:active:bg-surface-800/50 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">

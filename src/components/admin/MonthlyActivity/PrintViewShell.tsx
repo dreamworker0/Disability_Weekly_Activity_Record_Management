@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ZoomIn, ZoomOut, Download, Printer, X } from 'lucide-react';
 
 interface Props {
@@ -25,6 +25,14 @@ interface Props {
  */
 export default function PrintViewShell({ title, headerClassName, printRef, onPdfDownload, onClose, children }: Props) {
   const [zoom, setZoom] = useState(1);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const handlePrint = () => {
     window.print();
@@ -118,6 +126,10 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
                   }
                   .print-doc .bg-orange-100, .print-doc .bg-orange-100 * {
                     background-color: #ffedd5 !important;
+                  }
+                  /* 검수 이슈 행 강조 — 위의 전체 흰 배경 강제보다 뒤에 와야 살아남는다 */
+                  .print-doc .bg-\\[\\#ffebee\\], .print-doc .bg-\\[\\#ffebee\\] * {
+                    background-color: #ffebee !important;
                   }
                   .print-doc .text-orange-600 {
                     color: #ea580c !important;

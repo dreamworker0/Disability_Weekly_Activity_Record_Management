@@ -202,22 +202,29 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
       });
     });
 
+    // 시간다름: 바우처 결제 시간(P열 일자별 합산)을 기준으로 대조한다.
+    // 활동기록이 있으면 기록 시간, 없으면 계획 시간을 결제 시간과 비교한다.
+    // 바우처 미업로드 달은 검사하지 않는다(일지누락·결제누락과 동일 정책).
+    const voucherUploaded = vouchers.length > 0;
     Array.from(map.entries()).forEach(([key, r]) => {
       const dateStr = key.split('_')[0];
-      const diff = Math.abs(r.plannedHours - r.activityHours);
-      if (r.plannedHours > 0 && r.activityHours === 0) {
-        // 계획대로 진행한 경우 활동 기록(일지)을 작성하지 않는 것이 원칙이므로 정상(match)으로 처리
+      if (voucherUploaded && r.voucherHours > 0) {
+        const base = r.activityHours > 0 ? r.activityHours : r.plannedHours;
+        if (Math.abs(base - r.voucherHours) < 1 / 120) {
+          // 30초(1/120h) 미만 차이는 일치로 본다 — 10분=1/6h 같은 비십진 분수를 누적
+          // 가산하면 합이 수학적으로 같아도 1ULP(≈1.1e-16) 오차가 생겨, 직접 비교(===0)
+          // 시 거짓 불일치가 발생한다. 실제 불일치는 최소 5분 단위라 30초 허용은 안전.
+          stats[r.clientId].match++;
+        } else {
+          stats[r.clientId].mismatch++;
+          if (!stats[r.clientId].firstMismatchDate) stats[r.clientId].firstMismatchDate = dateStr;
+          if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
+          if (!stats[r.clientId].mismatchDates.includes(dateStr)) stats[r.clientId].mismatchDates.push(dateStr);
+        }
+      } else if (!(voucherUploaded && r.activityHours > 0 && r.voucherHours <= 0)) {
+        // 미업로드 달이거나 그날 결제가 없어 비교가 불가능하면 일치로 집계.
+        // 단, 결제누락으로 잡히는 날(기록 있음 + 결제 0)은 match 에 넣지 않는다.
         stats[r.clientId].match++;
-      } else if (diff < 1 / 120) {
-        // 30초(1/120h) 미만 차이는 일치로 본다 — 10분=1/6h 같은 비십진 분수를 누적
-        // 가산하면 합이 수학적으로 같아도 1ULP(≈1.1e-16) 오차가 생겨, 직접 비교(===0)
-        // 시 거짓 불일치가 발생한다. 실제 불일치는 최소 5분 단위라 30초 허용은 안전.
-        stats[r.clientId].match++;
-      } else {
-        stats[r.clientId].mismatch++;
-        if (!stats[r.clientId].firstMismatchDate) stats[r.clientId].firstMismatchDate = dateStr;
-        if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
-        if (!stats[r.clientId].mismatchDates.includes(dateStr)) stats[r.clientId].mismatchDates.push(dateStr);
       }
 
       // 바우처 대조: 활동기록은 있는데 해당 서비스일자(P열)에 바우처 결제 내역이 없으면 결제누락.

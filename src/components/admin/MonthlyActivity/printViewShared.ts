@@ -39,6 +39,7 @@ export interface CityTotals {
 
 /** 시비 표의 1일 행 공통 필드 — 기록지는 noteText를 추가로 확장한다 */
 export interface CityReportRowBase {
+  hasIssue?: boolean;
   dayStr: string;
   dayOfWeek: string;
   provider: string;

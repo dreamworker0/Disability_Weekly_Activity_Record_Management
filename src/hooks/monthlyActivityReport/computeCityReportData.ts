@@ -12,6 +12,7 @@ import type { DailyRow } from './computeDailyRow';
 
 export interface CityReportData {
   rows: Array<{
+    hasIssue: boolean;
     dayStr: string;
     dayOfWeek: string;
     provider: string;
@@ -97,6 +98,7 @@ export function computeCityReportData(ctx: CityReportContext): CityReportData | 
   const cityRows = generatedRows.map(r => {
     const dateKey = r.date ? format(r.date, 'yyyy-MM-dd') : '';
     return {
+      hasIssue: r.hasIssue ?? false,
       dayStr: r.dayStr || '',
       dayOfWeek: r.dayOfWeek || '',
       provider: r.provider || '',

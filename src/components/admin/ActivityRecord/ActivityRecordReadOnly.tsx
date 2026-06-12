@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import { isAutoUnusedNote } from '../../../lib/timeIntervalMerge';
+import { calculateDurationHours } from '../../../hooks/monthlyActivityReport/utils';
 
 interface ActivityRecordReadOnlyProps {
   dynamicSlots: string[];
@@ -29,7 +30,7 @@ export function ActivityRecordReadOnly({
     <div className="space-y-2 animate-fade-in">
       {(() => {
         const isValidTime = (t?: string | null) => !!t && t.trim().length > 2 && t.includes(':');
-        const items: { start: string; node: ReactNode }[] = [];
+        const items: { start: string; minutes: number; node: ReactNode }[] = [];
 
         dynamicSlots.forEach((slot) => {
           if (hiddenSlots.includes(slot)) return;
@@ -45,7 +46,7 @@ export function ActivityRecordReadOnly({
           const displayStartTime = isValidTime(record?.startTime) ? record?.startTime : (isValidTime(plan?.startTime) ? plan?.startTime : (isValidTime(groupPlan?.startTime) ? groupPlan?.startTime : defaultTime.start));
           const displayEndTime = isValidTime(record?.endTime) ? record?.endTime : (isValidTime(plan?.endTime) ? plan?.endTime : (isValidTime(groupPlan?.endTime) ? groupPlan?.endTime : defaultTime.end));
 
-          items.push({ start: displayStartTime || '', node: (
+          items.push({ start: displayStartTime || '', minutes: Math.round(calculateDurationHours(displayStartTime || '', displayEndTime || '') * 60), node: (
           <div key={slot} className="flex gap-2 sm:gap-4 items-center py-3 border-b border-surface-200 dark:border-surface-700/50 last:border-0">
             <div className="w-20 sm:w-24 shrink-0">
               <div className="font-bold text-surface-900 dark:text-surface-100">{slot}</div>
@@ -81,7 +82,7 @@ export function ActivityRecordReadOnly({
           .filter(r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status !== 'hidden' && r.timeSlot !== '기타' && !!r.id && !consumed.has(r.id))
           .forEach(record => {
             const isCompleted = record.status === 'completed';
-            items.push({ start: record.startTime || '', node: (
+            items.push({ start: record.startTime || '', minutes: Math.round(calculateDurationHours(record.startTime || '', record.endTime || '') * 60), node: (
             <div key={`ro-extra-${record.id}`} className="flex gap-2 sm:gap-4 items-center py-3 border-b border-surface-200 dark:border-surface-700/50 last:border-0">
               <div className="w-20 sm:w-24 shrink-0">
                 <div className="font-bold text-surface-900 dark:text-surface-100">{record.timeSlot || '추가'}</div>
@@ -106,7 +107,21 @@ export function ActivityRecordReadOnly({
           });
 
         items.sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-        return items.map(it => it.node);
+        // 슬롯 시간 합계 — 바우처 결제 합계와 바로 비교할 수 있도록 동일 형식으로 표시
+        const totalMins = items.reduce((s, it) => s + it.minutes, 0);
+        const h = Math.floor(totalMins / 60);
+        const rem = totalMins % 60;
+        const totalStr = `${h > 0 ? h + '시간 ' : ''}${rem > 0 ? rem + '분' : ''}`.trim() || '0분';
+        return (
+          <>
+            {items.map(it => it.node)}
+            {items.length > 0 && totalMins > 0 && (
+              <p className="mt-2 text-xs text-surface-500 dark:text-surface-400 text-right">
+                활동 시간 합계 {totalStr}
+              </p>
+            )}
+          </>
+        );
       })()}
 
       {/* 특이사항 및 대체인력 (읽기 전용) */}

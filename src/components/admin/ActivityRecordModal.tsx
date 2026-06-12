@@ -85,7 +85,7 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
         </div>
       )}
     >
-      <div className="glass-card p-4 sm:p-5 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg flex flex-col max-h-[calc(100vh-8rem)] relative">
+      <div className="glass-card p-4 sm:p-5 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg flex flex-col max-h-[calc(100vh-3rem)] relative">
         <button 
           onClick={onClose} 
           className="absolute top-4 right-4 sm:top-5 sm:right-5 text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors shrink-0 z-10"
@@ -188,7 +188,7 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
         </div>
 
         {/* 활동 기록 정보 스크롤 영역 */}
-        <div className="flex-1 overflow-y-auto pr-2 sm:pr-4">
+        <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 sm:pr-4">
           {!modalState.isRecordEditing ? (
             <ActivityRecordReadOnly
               dynamicSlots={modalState.dynamicSlots}
