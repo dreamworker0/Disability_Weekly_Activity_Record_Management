@@ -81,7 +81,13 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
             <style type="text/css" media="print">
               {`
                 @page { size: A4 portrait; margin: 10mm; }
-                #print-zoom-container { transform: none !important; margin: 0 !important; }
+                /* 문서(#print-zoom-container)만 인쇄: 오버레이 뒤 화면(다크모드 배경 포함)이
+                   같이 인쇄되어 문서 주변이 검게 나오는 문제 방지. visibility:hidden 은
+                   배경도 그리지 않으므로 잔상 없이 문서만 남는다. */
+                html, body { background: #ffffff !important; }
+                body * { visibility: hidden; }
+                #print-zoom-container, #print-zoom-container * { visibility: visible; }
+                #print-zoom-container { position: absolute; left: 0; top: 0; transform: none !important; margin: 0 !important; }
                 * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; print-color-adjust: exact !important; }
               `}
             </style>
