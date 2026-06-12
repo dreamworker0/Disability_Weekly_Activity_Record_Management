@@ -1,7 +1,6 @@
 import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, AlertCircle, ChevronLeft, ChevronRight, CreditCard } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -39,9 +38,8 @@ interface ActivityRecordModalProps {
 }
 
 export default function ActivityRecordModal(props: ActivityRecordModalProps) {
-  const { isOpen, onClose, selectedDate, selectedClient, clientGroup, plans, records, employees, issueDates, onNavigateDate, onNavigatePrevClient, onNavigateNextClient, hasPrevClient, hasNextClient, vouchers = [] } = props;
+  const { isOpen, onClose, selectedDate, selectedClient, clientGroup, plans, records, beneficiaries, employees, issueDates, onNavigateDate, onNavigatePrevClient, onNavigateNextClient, hasPrevClient, hasNextClient, vouchers = [] } = props;
   const modalState = useActivityRecordModal(props);
-  const navigate = useNavigate();
 
   if (!isOpen) {
     return (
@@ -227,9 +225,11 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
           {/* 바우처 결제 내역 — 해당 날짜의 P열(시작시각) 기준 매칭 결제 목록 */}
           {(() => {
             if (!vouchers || vouchers.length === 0) return null;
+            const selectedClientName = beneficiaries?.find(b => b.id === selectedClient)?.name;
             const dayVouchers = vouchers.filter(v => {
               const serviceDate = resolveVoucherServiceDate(v.startTime, v.approvedAt);
-              return serviceDate === selectedDate;
+              return serviceDate === selectedDate
+                && (!selectedClientName || v.beneficiaryName === selectedClientName);
             });
             if (dayVouchers.length === 0) return null;
 
