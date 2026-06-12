@@ -1,0 +1,205 @@
+import React from 'react';
+import { format } from 'date-fns';
+import type { Beneficiary } from '../../../types/beneficiary';
+import type { CitySplitSlot } from '../../../hooks/monthlyActivityReport/utils';
+import { fmtHours, type CityTotals, type MonthlyReportRow, type MonthlySummaryTotals } from './printViewShared';
+
+interface NationalSummaryTableProps {
+  client: Beneficiary;
+  /** 작성자/담당 제공인력 칸에 출력할 이름 (뷰별 폴백 규칙은 호출 측에서 계산) */
+  staffName: string;
+  currentMonth: Date;
+  summary: MonthlySummaryTotals;
+  /** 수급시간(국비) 체크박스 아래 덧붙일 내용 — 계획지의 시비 표기 등 뷰별 차이 */
+  allottedHoursExtra?: React.ReactNode;
+}
+
+/** 국비(비시비) 기록지·계획지 공통 상단 요약 표 */
+export function NationalSummaryTable({ client, staffName, currentMonth, summary, allottedHoursExtra }: NationalSummaryTableProps) {
+  const { totalPlannedTime, totalInternalTime, totalExternalTime, totalCoopTime, totalTransTime, totalActivityTime, programTime, reducedHoursReason } = summary;
+  return (
+    <table className="w-full border-collapse border text-center mb-2">
+      <colgroup>
+        <col className="w-[12%]" />
+        <col className="w-[19%]" />
+        <col className="w-[11%]" />
+        <col className="w-[11%]" />
+        <col className="w-[23%]" />
+        <col className="w-[12%]" />
+        <col className="w-[12%]" />
+      </colgroup>
+      <tbody>
+        <tr className="h-8">
+          <th className="border border-black bg-gray-100 font-semibold">작성자</th>
+          <td className="border border-black">{staffName}</td>
+          <th className="border border-black bg-gray-100 font-semibold">작성일자</th>
+          <td className="border border-black">{format(new Date(), 'yyyy-MM-dd')}</td>
+          <td className="border border-black bg-gray-100" colSpan={3}>{format(currentMonth, 'yyyy-MM')}</td>
+        </tr>
+        <tr className="h-8">
+          <th className="border border-black bg-gray-100 font-semibold">수급자(성명)</th>
+          <td className="border border-black">{client.name}</td>
+          <th className="border border-black bg-gray-100 font-semibold">담당 제공인력</th>
+          <td className="border border-black" colSpan={4}>{staffName}</td>
+        </tr>
+        <tr className="h-8">
+          <th className="border border-black bg-gray-100 font-semibold" rowSpan={2}>수급시간</th>
+          <td className="border border-black" rowSpan={2}>
+            <div className="flex flex-col items-center text-[10px] gap-0.5">
+              <div className="font-semibold text-[9px] text-gray-500 mb-0.5">국비</div>
+              <div>
+                {client.allottedHours === 132 ? '■' : '□'} 월 132시간
+              </div>
+              <div>
+                {client.allottedHours === 176 ? '■' : '□'} 월 176시간
+              </div>
+              {allottedHoursExtra}
+            </div>
+          </td>
+          <th className="border border-black bg-orange-100 font-bold" colSpan={2}>총 활동시간</th>
+          <td className="border border-black text-left pl-2">자체 내부 프로그램 이용시간</td>
+          <td className="border border-black font-bold">{totalInternalTime.toFixed(1)}</td>
+          <td className="border border-black bg-gray-200 font-bold">{totalActivityTime > 0 ? Math.round((totalInternalTime / totalActivityTime) * 100) : 0}%</td>
+        </tr>
+        <tr className="h-8">
+          <td className="border border-black bg-orange-50 font-bold" colSpan={2}>{totalActivityTime.toFixed(1)}</td>
+          <td className="border border-black text-left pl-2">자체 외부 프로그램 이용시간</td>
+          <td className="border border-black font-bold">{totalExternalTime.toFixed(1)}</td>
+          <td className="border border-black bg-gray-200 font-bold">{totalActivityTime > 0 ? Math.round((totalExternalTime / totalActivityTime) * 100) : 0}%</td>
+        </tr>
+        <tr className="h-8">
+          <th className="border border-black bg-gray-100 font-semibold">총 계획시간</th>
+          <td className="border border-black font-bold">월 ( {Number.isInteger(totalPlannedTime) ? totalPlannedTime : totalPlannedTime.toFixed(1)} ) 시간</td>
+          <th className="border border-black bg-orange-100 font-semibold">프로그램 시간</th>
+          <th className="border border-black bg-orange-100 font-semibold">송영시간</th>
+          <td className="border border-black text-left pl-2">협력기관 이용시간</td>
+          <td className="border border-black font-bold bg-gray-50">{totalCoopTime.toFixed(1)}</td>
+          <td className="border border-black bg-gray-200 font-bold">{totalActivityTime > 0 ? Math.round((totalCoopTime / totalActivityTime) * 100) : 0}%</td>
+        </tr>
+        <tr className="h-8">
+          <th className="border border-black bg-gray-100 font-semibold text-[10px]">계획시간 축소 사유</th>
+          <td className="border border-black whitespace-pre-wrap px-1 text-left">{reducedHoursReason || ''}</td>
+          <td className="border border-black bg-orange-50 font-bold">{programTime.toFixed(1)}</td>
+          <td className="border border-black bg-orange-50 font-bold">{totalTransTime.toFixed(1)}</td>
+          <td className="border border-black text-left pl-2">송영서비스 이용시간</td>
+          <td className="border border-black font-bold">{totalTransTime.toFixed(1)}</td>
+          <td className="border border-black bg-gray-200 font-bold">{totalActivityTime > 0 ? Math.round((totalTransTime / totalActivityTime) * 100) : 0}%</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+/** 국비 표의 1일 행 끝 4칸: 내부/외부/협력/송영 시간 */
+export function DailyHourCells({ row }: { row: MonthlyReportRow }) {
+  return (
+    <>
+      <td className="border border-black py-1 align-middle">{row.dailyInternal > 0 ? row.dailyInternal.toFixed(1) : '0.0'}</td>
+      <td className="border border-black py-1 align-middle">{row.dailyExternal > 0 ? row.dailyExternal.toFixed(1) : '0.0'}</td>
+      <td className="border border-black py-1 align-middle">{row.dailyCoop > 0 ? row.dailyCoop.toFixed(1) : '0.0'}</td>
+      <td className="border border-black py-1 align-middle">{row.dailyTrans > 0 ? row.dailyTrans.toFixed(1) : '0.0'}</td>
+    </>
+  );
+}
+
+/** 국비 표 마지막 합계 행 — labelColSpan만 뷰별로 다름 (기록지 6, 계획지 4) */
+export function NationalTotalsRow({ labelColSpan, summary }: { labelColSpan: number; summary: MonthlySummaryTotals }) {
+  const { totalInternalTime, totalExternalTime, totalCoopTime, totalTransTime } = summary;
+  return (
+    <tr className="bg-gray-100 h-6">
+      <td className="border border-black font-bold text-center" colSpan={labelColSpan}>합계</td>
+      <td className="border border-black font-bold">{totalInternalTime > 0 ? totalInternalTime.toFixed(1) : '0.0'}</td>
+      <td className="border border-black font-bold">{totalExternalTime > 0 ? totalExternalTime.toFixed(1) : '0.0'}</td>
+      <td className="border border-black font-bold">{totalCoopTime > 0 ? totalCoopTime.toFixed(1) : '0.0'}</td>
+      <td className="border border-black font-bold">{totalTransTime > 0 ? totalTransTime.toFixed(1) : '0.0'}</td>
+    </tr>
+  );
+}
+
+/** 시비 표 머리글 둘째 줄의 슬롯 5칸: 재원/구분/시작/종료/프로그램 */
+export function CitySlotHeaderCells() {
+  return (
+    <>
+      <th className="border border-black py-0.5">재원</th>
+      <th className="border border-black py-0.5">구분</th>
+      <th className="border border-black py-0.5">시작</th>
+      <th className="border border-black py-0.5">종료</th>
+      <th className="border border-black py-0.5">프로그램</th>
+    </>
+  );
+}
+
+/** 시비 표 본문의 슬롯 5칸 (계획 또는 기록 슬롯) */
+export function CitySlotCells({ slot }: { slot?: CitySplitSlot }) {
+  return (
+    <>
+      <td className="border border-black">{slot?.fund || ''}</td>
+      <td className="border border-black">{slot?.category || ''}</td>
+      <td className="border border-black">{slot?.startTime || ''}</td>
+      <td className="border border-black">{slot?.endTime || ''}</td>
+      <td className="border border-black text-left px-1">{slot?.program || ''}</td>
+    </>
+  );
+}
+
+/** 시비 표 본문 끝 4칸: 슬롯 카테고리에 해당하는 칸에만 시간 표기 */
+export function CityCategoryHourCells({ slot }: { slot?: CitySplitSlot }) {
+  const hr = slot?.hours || 0;
+  const cat = slot?.category;
+  return (
+    <>
+      <td className="border border-black">{cat === '내부' ? fmtHours(hr) : '0.0'}</td>
+      <td className="border border-black">{cat === '외부' ? fmtHours(hr) : '0.0'}</td>
+      <td className="border border-black">{cat === '협력' ? fmtHours(hr) : '0.0'}</td>
+      <td className="border border-black">{cat === '송영' ? fmtHours(hr) : '0.0'}</td>
+    </>
+  );
+}
+
+/** 시비 표 마지막 합계 행 — labelColSpan만 뷰별로 다름 (기록지 14, 계획지 8) */
+export function CityTotalsRow({ labelColSpan, totals, totalActivityTime }: { labelColSpan: number; totals: CityTotals; totalActivityTime: number }) {
+  return (
+    <tr className="bg-gray-100 h-6">
+      <td className="border border-black font-bold" colSpan={labelColSpan}>합계</td>
+      <td className="border border-black font-bold">{fmtHours(totals.내부.합계)}</td>
+      <td className="border border-black font-bold">{fmtHours(totals.외부.합계)}</td>
+      <td className="border border-black font-bold">{fmtHours(totals.협력.합계)}</td>
+      <td className="border border-black font-bold">{fmtHours(totals.송영.합계)}</td>
+      <td className="border border-black font-bold">{fmtHours(totalActivityTime)}</td>
+    </tr>
+  );
+}
+
+interface PrintFooterProps {
+  /** 본문 글자 크기 클래스 — 국비 'text-xs', 시비 'text-[10px]' */
+  textSizeClass: string;
+  /** 확인 문구 한 줄 (기록지: 제공하였음 / 계획지: 제공할 것) */
+  confirmationText: string;
+  /** 서명란 기관명 (폴백 포함, 호출 측에서 계산) */
+  organizationLabel: string;
+  clientName?: string;
+  /** 국비 양식에만 있는 용지 규격 표기 */
+  showPaperSpec?: boolean;
+}
+
+/** 안내 문구 + 기관/수급자 서명란 (+ 용지 규격) 공통 푸터 */
+export function PrintFooter({ textSizeClass, confirmationText, organizationLabel, clientName, showPaperSpec }: PrintFooterProps) {
+  return (
+    <div className={`mt-2 ${textSizeClass}`}>
+      <p>※ 협력기관 이용 프로그램은 구분이 가능하도록 (협)표시 및 협력기관명을 표기해야 합니다.</p>
+      <p className="mt-1">{confirmationText}</p>
+
+      <div className="flex justify-end items-end mt-4 pr-10">
+        <div className="text-right">
+          <div className="mb-2">{organizationLabel} (인)</div>
+          <div>{clientName} (인)</div>
+        </div>
+      </div>
+      {showPaperSpec && (
+        <div className="text-right mt-2 text-[9px] text-gray-500">
+          210mm × 297mm[백상지 80g/㎡(재활용품)]
+        </div>
+      )}
+    </div>
+  );
+}

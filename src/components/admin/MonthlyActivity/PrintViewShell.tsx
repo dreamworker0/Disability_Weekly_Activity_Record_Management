@@ -1,0 +1,133 @@
+import React, { useState } from 'react';
+import { ZoomIn, ZoomOut, Download, Printer, X } from 'lucide-react';
+
+interface Props {
+  /** 상단 미리보기 바 제목 (예: '행정 문서 미리보기', '활동계획지 미리보기') */
+  title: string;
+  /** 상단 바 기본 클래스 앞에 덧붙일 클래스 (예: 'relative z-10') */
+  headerClassName?: string;
+  /**
+   * PDF 캡처 대상 A4 컨테이너에 연결되는 ref.
+   * useMonthlyDownloads.handlePdfDownload가 이 요소(printRef.current)를 html2pdf로 캡처하고,
+   * #print-zoom-container의 inline transform을 직접 읽고 쓰므로
+   * 이 컴포넌트의 id·ref·`.print-doc` 스타일 구조를 변경하면 안 된다.
+   */
+  printRef: React.RefObject<HTMLDivElement | null>;
+  onPdfDownload: () => void;
+  onClose: () => void;
+  /** A4 문서 내용 (제목·표·서명란) */
+  children: React.ReactNode;
+}
+
+/**
+ * 월별 활동 기록지/계획지 인쇄 미리보기 공통 골격.
+ * 풀스크린 오버레이 + 줌/PDF/인쇄/닫기 컨트롤 + A4(794px) 캡처 컨테이너 + 인쇄용 CSS.
+ */
+export default function PrintViewShell({ title, headerClassName, printRef, onPdfDownload, onClose, children }: Props) {
+  const [zoom, setZoom] = useState(1);
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col bg-surface-900/80 backdrop-blur-sm print:static print:bg-white print:block print:inset-auto">
+      {/* Header */}
+      <div className={`${headerClassName ? `${headerClassName} ` : ''}flex items-center justify-between px-4 py-3 bg-white dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700 shadow-sm print:hidden`}>
+        <div className="flex items-center gap-4">
+          <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">{title}</h2>
+          <div className="flex items-center gap-1 bg-surface-100 dark:bg-surface-900 rounded-lg p-1 border border-surface-200 dark:border-surface-700">
+            <button onClick={() => setZoom(z => Math.max(0.5, z - 0.1))} className="p-1 hover:bg-white dark:hover:bg-surface-800 rounded shadow-sm text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100"><ZoomOut className="w-4 h-4" /></button>
+            <span className="text-sm font-medium w-12 text-center select-none text-surface-700 dark:text-surface-300">{Math.round(zoom * 100)}%</span>
+            <button onClick={() => setZoom(z => Math.min(2, z + 0.1))} className="p-1 hover:bg-white dark:hover:bg-surface-800 rounded shadow-sm text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100"><ZoomIn className="w-4 h-4" /></button>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onPdfDownload}
+            className="btn bg-primary-600 hover:bg-primary-700 text-white font-bold py-2 flex items-center gap-2 transition-colors shadow-sm"
+          >
+            <Download className="w-4 h-4" />
+            <span className="hidden sm:inline">PDF 다운로드</span>
+          </button>
+          <button
+            onClick={handlePrint}
+            className="btn bg-surface-700 hover:bg-surface-800 text-white font-bold py-2 flex items-center gap-2 transition-colors shadow-sm"
+          >
+            <Printer className="w-4 h-4" />
+            <span className="hidden sm:inline">인쇄</span>
+          </button>
+          <div className="w-px h-6 bg-surface-300 dark:bg-surface-600 mx-1"></div>
+          <button
+            onClick={onClose}
+            className="p-2 bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 rounded-full text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100 transition-colors"
+            title="닫기"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div role="presentation" className="flex-1 overflow-auto p-4 sm:p-8 flex justify-center items-start print:p-0 print:overflow-visible relative" onClick={onClose}>
+        <div
+          id="print-zoom-container"
+          role="presentation"
+          style={{ transform: `scale(${zoom})`, transformOrigin: 'top center', transition: 'transform 0.2s ease-out' }}
+          className="bg-white shadow-2xl print:shadow-none print:transform-none origin-top print:m-0 my-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="bg-white p-10 overflow-hidden print:p-0 print:border-none print:overflow-visible">
+            <style type="text/css" media="print">
+              {`
+                @page { size: A4 portrait; margin: 10mm; }
+                #print-zoom-container { transform: none !important; margin: 0 !important; }
+                * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; print-color-adjust: exact !important; }
+              `}
+            </style>
+            {/* A4 용지 비율에 맞춘 컨테이너 (세로) */}
+            <div ref={printRef} className="min-w-[794px] max-w-[794px] mx-auto bg-white text-black text-[11px] print:w-full print:max-w-none print:min-w-0 font-sans print-doc" style={{ fontFamily: '"Malgun Gothic", "Dotum", sans-serif' }}>
+              <style type="text/css">
+                {`
+                  .print-doc, .print-doc * {
+                    background-color: #ffffff !important;
+                    color: #000000 !important;
+                    border-color: #666666 !important;
+                  }
+                  .print-doc .bg-gray-100, .print-doc .bg-gray-100 * {
+                    background-color: #f3f4f6 !important;
+                  }
+                  .print-doc .bg-gray-200, .print-doc .bg-gray-200 * {
+                    background-color: #e5e7eb !important;
+                  }
+                  .print-doc .bg-blue-50, .print-doc .bg-blue-50 * {
+                    background-color: #eff6ff !important;
+                  }
+                  .print-doc .bg-orange-50, .print-doc .bg-orange-50 * {
+                    background-color: #fff7ed !important;
+                  }
+                  .print-doc .bg-orange-100, .print-doc .bg-orange-100 * {
+                    background-color: #ffedd5 !important;
+                  }
+                  .print-doc .text-orange-600 {
+                    color: #ea580c !important;
+                  }
+                  .print-doc .text-orange-700 {
+                    color: #c2410c !important;
+                  }
+                  .print-doc .text-gray-500 {
+                    color: #6b7280 !important;
+                  }
+                  .print-doc table, .print-doc th, .print-doc td { border-color: #666666 !important; }
+                `}
+              </style>
+
+              {children}
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

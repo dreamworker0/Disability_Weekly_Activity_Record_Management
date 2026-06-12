@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { format, startOfYear } from 'date-fns';
-import { X, FileSpreadsheet, Upload, Download, Loader2, AlertTriangle } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import { uploadActivityRecordsBatch } from '../../../lib/firestore/activityRecords';
 import { fetchMonthlyOrgData } from '../../../lib/firestore/monthlyOrgData';
 import type { ActivityRecordFormData } from '../../../types/activityRecord';
@@ -9,7 +9,14 @@ import type { User } from '../../../types/user';
 import toast from 'react-hot-toast';
 import { logger } from '../../../lib/logger';
 import { toHHmm } from '../../../lib/excelTime';
-import ModalShell from '../../common/ModalShell';
+import BulkUploadShell, {
+  BulkUploadStep,
+  BulkUploadStepDivider,
+  BulkUploadDateRange,
+  BulkUploadDropzone,
+  BulkUploadErrorList,
+} from '../common/BulkUploadShell';
+import { useBulkUploadFile, readFirstSheetRows } from '../common/useBulkUploadFile';
 
 interface Props {
   isOpen: boolean;
@@ -46,11 +53,14 @@ export default function ActivityRecordBulkUploadModal({
   organizationId,
   userId,
 }: Props) {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
+  const {
+    selectedFile,
+    uploadErrors, setUploadErrors,
+    loading, setLoading,
+    fileInputRef, handleFileSelect, resetFile,
+  } = useBulkUploadFile();
   const [loadingData, setLoadingData] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [uploadErrors, setUploadErrors] = useState<string[]>([]);
 
   const thisYear = new Date().getFullYear();
   const [excelStartDate, setExcelStartDate] = useState(format(startOfYear(new Date()), 'yyyy-MM-dd'));
@@ -62,8 +72,6 @@ export default function ActivityRecordBulkUploadModal({
   const [employees, setEmployees] = useState<User[]>([]);
   const [programNames, setProgramNames] = useState<string[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 모달 열릴 때 전체 이용자(비활성 포함)·직원(퇴사 포함)·프로그램·공휴일 로드
   useEffect(() => {
@@ -121,20 +129,10 @@ export default function ActivityRecordBulkUploadModal({
     return map;
   }, [employees]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      setUploadErrors([]);
-    }
-  };
-
-  const resetAndClose = useCallback(() => {
+  const resetAndClose = () => {
     onClose();
-    setSelectedFile(null);
-    setUploadErrors([]);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  }, [onClose]);
+    resetFile();
+  };
 
   const handleDownloadTemplate = async () => {
     if (generating) return;
@@ -205,11 +203,7 @@ export default function ActivityRecordBulkUploadModal({
     try {
       setLoading(true);
       setUploadErrors([]);
-      const XLSX = await import('@e965/xlsx');
-      const buffer = await selectedFile.arrayBuffer();
-      const wb = XLSX.read(buffer, { type: 'array' });
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rawData = XLSX.utils.sheet_to_json(ws) as Record<string, string | number>[];
+      const rawData = await readFirstSheetRows(selectedFile);
 
       // 헤더 검증
       const firstRow = rawData[0];
@@ -389,34 +383,28 @@ export default function ActivityRecordBulkUploadModal({
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass="max-w-lg">
-      {/* 헤더 */}
-      <div className="px-6 py-4 bg-primary-600 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <FileSpreadsheet className="w-5 h-5" />
-          실제 활동기록 엑셀 일괄 업로드
-        </h2>
-        <button onClick={resetAndClose} className="text-white/80 hover:text-white transition-colors">
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      <div className="p-6 space-y-6 overflow-y-auto max-h-[70vh]">
+    <BulkUploadShell
+      isOpen={isOpen}
+      title="실제 활동기록 엑셀 일괄 업로드"
+      onClose={resetAndClose}
+      onUpload={handleExcelUpload}
+      selectedFile={selectedFile}
+      loading={loading}
+      uploadErrors={uploadErrors}
+    >
         {/* Step 1: 양식 다운로드 */}
-        <div className="flex gap-4">
-          <div className="flex-shrink-0 w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center text-sm font-bold">1</div>
-          <div className="flex-1 space-y-3">
-            <p className="font-semibold text-surface-900 dark:text-surface-50">엑셀 양식 다운로드 (자동 생성)</p>
+        <BulkUploadStep number={1} title="엑셀 양식 다운로드 (자동 생성)">
             <p className="text-sm text-surface-500 dark:text-surface-400">
               기간을 지정하면 각 이용자의 <span className="font-medium text-surface-700 dark:text-surface-300">활동계획·하루틀에 맞춘</span> 행이 미리 생성되고, 계획된 프로그램명도 채워집니다. (계획·하루틀이 없는 이용자는 기본 시간대로 생성) 탈퇴 이용자·퇴사 직원도 드롭다운에 포함됩니다.
             </p>
 
             <div className="bg-surface-50 dark:bg-surface-800/50 p-3 rounded-lg border border-surface-200 dark:border-surface-700 space-y-3">
-              <div className="flex items-center gap-2">
-                <input type="date" value={excelStartDate} onChange={(e) => setExcelStartDate(e.target.value)} className="input flex-1 text-sm py-1.5 px-2 bg-white dark:bg-surface-900" />
-                <span className="text-surface-500 font-medium">~</span>
-                <input type="date" value={excelEndDate} onChange={(e) => setExcelEndDate(e.target.value)} className="input flex-1 text-sm py-1.5 px-2 bg-white dark:bg-surface-900" />
-              </div>
+              <BulkUploadDateRange
+                startDate={excelStartDate}
+                endDate={excelEndDate}
+                onStartDateChange={setExcelStartDate}
+                onEndDateChange={setExcelEndDate}
+              />
               <div className="flex items-center gap-4">
                 <label className="flex items-center gap-2 cursor-pointer text-sm text-surface-700 dark:text-surface-300">
                   <input type="checkbox" checked={excludeWeekends} onChange={(e) => setExcludeWeekends(e.target.checked)} className="w-4 h-4 rounded border-surface-300 dark:border-surface-600 text-primary-600 focus:ring-primary-500" />
@@ -437,16 +425,12 @@ export default function ActivityRecordBulkUploadModal({
               {(loadingData || generating) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               {loadingData ? '정보 불러오는 중...' : generating ? '양식 생성 중...' : '기간 지정 양식 받기'}
             </button>
-          </div>
-        </div>
+        </BulkUploadStep>
 
-        <div className="border-t border-surface-100 dark:border-surface-800" />
+        <BulkUploadStepDivider />
 
         {/* Step 2: 안내 */}
-        <div className="flex gap-4">
-          <div className="flex-shrink-0 w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center text-sm font-bold">2</div>
-          <div className="flex-1 space-y-3">
-            <p className="font-semibold text-surface-900 dark:text-surface-50">안내 사항</p>
+        <BulkUploadStep number={2} title="안내 사항">
             <ul className="text-xs text-surface-500 dark:text-surface-400 space-y-1 list-disc pl-4">
               <li>날짜·이용자·시간대는 필수입니다. (누락 행은 무시)</li>
               <li><span className="font-medium text-surface-700 dark:text-surface-300">프로그램·특이사항이 모두 빈 행은 업로드 시 무시</span>되므로 해당 없는 행은 지우지 않아도 됩니다. (진행하지 않은 시간대는 프로그램 칸을 비우세요)</li>
@@ -454,73 +438,20 @@ export default function ActivityRecordBulkUploadModal({
               <li>이용자/대체인력 이름은 등록된 이름과 정확히 같아야 하며, <span className="text-amber-600 dark:text-amber-400">동명이인이 있으면 해당 행은 차단</span>됩니다.</li>
               <li>같은 날짜·같은 이용자의 기존 기록은 새 내용으로 <span className="font-medium text-surface-700 dark:text-surface-300">교체(덮어쓰기)</span>됩니다.</li>
             </ul>
-          </div>
-        </div>
+        </BulkUploadStep>
 
-        <div className="border-t border-surface-100 dark:border-surface-800" />
+        <BulkUploadStepDivider />
 
         {/* Step 3: 업로드 */}
-        <div className="flex gap-4">
-          <div className="flex-shrink-0 w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center text-sm font-bold">3</div>
-          <div className="flex-1 space-y-3">
-            <p className="font-semibold text-surface-900 dark:text-surface-50">작성된 엑셀 업로드</p>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className={`w-full rounded-xl border-2 border-dashed p-6 flex flex-col items-center gap-3 cursor-pointer transition-all ${
-                selectedFile
-                  ? 'border-primary-400 bg-primary-50 dark:bg-primary-900/20'
-                  : 'border-surface-300 dark:border-surface-600 bg-surface-50 dark:bg-surface-800/50 hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20'
-              }`}
-            >
-              {selectedFile ? (
-                <>
-                  <FileSpreadsheet className="w-8 h-8 text-primary-500" />
-                  <div className="text-center">
-                    <p className="text-sm font-semibold text-primary-600 dark:text-primary-400">{selectedFile.name}</p>
-                    <p className="text-xs text-primary-500 dark:text-primary-500 mt-0.5">클릭하여 다른 파일로 변경</p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Upload className="w-8 h-8 text-surface-400" />
-                  <div className="text-center">
-                    <p className="text-sm font-semibold text-surface-700 dark:text-surface-300">파일 첨부하기</p>
-                    <p className="text-xs text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
-                  </div>
-                </>
-              )}
-            </button>
-            <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFileSelect} className="hidden" />
+        <BulkUploadStep number={3} title="작성된 엑셀 업로드">
+            <BulkUploadDropzone
+              selectedFile={selectedFile}
+              fileInputRef={fileInputRef}
+              onFileSelect={handleFileSelect}
+            />
 
-            {uploadErrors.length > 0 && (
-              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 space-y-1">
-                <p className="text-sm font-semibold text-red-700 dark:text-red-400 flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4" />
-                  업로드 오류 ({uploadErrors.length}건)
-                </p>
-                <ul className="text-xs text-red-600 dark:text-red-400 space-y-0.5 max-h-32 overflow-y-auto">
-                  {uploadErrors.map((err, i) => (<li key={i}>• {err}</li>))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 푸터 */}
-      <div className="px-6 py-4 border-t border-surface-100 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/30 flex justify-end gap-3">
-        <button type="button" onClick={resetAndClose} className="btn btn-outline" disabled={loading}>취소</button>
-        <button
-          type="button"
-          onClick={handleExcelUpload}
-          disabled={!selectedFile || loading || uploadErrors.length > 0}
-          className="btn btn-primary"
-        >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
-          {loading ? '업로드 중...' : '업로드'}
-        </button>
-      </div>
-    </ModalShell>
+            <BulkUploadErrorList errors={uploadErrors} />
+        </BulkUploadStep>
+    </BulkUploadShell>
   );
 }
