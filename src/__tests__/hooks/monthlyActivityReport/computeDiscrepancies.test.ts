@@ -213,9 +213,11 @@ describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', (
     expect(computeVoucherHours(v({ serviceType: '인정결제' }))).toBe(0);
   });
 
-  it('승인취소 + 인정결제는 이중 차감(-2×)된다 — 의도 확인 필요', () => {
-    // 주의: paymentType 부호와 serviceType 차감이 독립 적용되어 -12h 가 된다.
-    // 취소된 인정결제가 실제로 이중 차감 대상인지 업무 규칙 확인 필요(의심 지점).
+  it('승인취소 + 인정결제는 이중 차감(-2×)된다 — 실데이터 미존재 확인됨', () => {
+    // paymentType 부호와 serviceType 차감이 독립 적용되어 -12h 가 된다.
+    // 2026-06-13 프로덕션 전수 진단(scripts/diagnose-voucher-cancel-combo.ts, 6,065건):
+    // 취소 행 0건·인정결제 8건 전부 정상결제 — 이 조합은 실데이터에 존재하지 않아
+    // 현행 동작을 유지한다. (조합이 새로 나타나면 업무 규칙 재확인 필요)
     expect(computeVoucherHours(v({ paymentType: '승인취소', serviceType: '인정결제' }))).toBe(-12);
   });
 
