@@ -16,19 +16,24 @@ export interface VoucherRow {
 }
 
 export function parseAmount(val: unknown): number {
-    if (typeof val === 'number') return val;
+    // NaN 숫자 셀(xlsx 빈 셀 등)이 합산에 전파되지 않도록 유한값만 통과시킨다
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
     const str = String(val || '0').replace(/[^0-9.-]+/g, '');
     return Number(str) || 0;
 }
 
-/** 430 -> 4시간 30분(4.5), 600 -> 6시간(6.0), 30 -> 30분(0.5) */
+/** 430 -> 4시간 30분(4.5), 600 -> 6시간(6.0), 30 -> 30분(0.5), -430 -> -4.5 */
 export function parseUsedHours(val: unknown): number {
     const raw = Number(val || 0);
     if (isNaN(raw) || raw === 0) return 0;
-    
-    const hours = Math.floor(raw / 100);
-    const minutes = raw % 100;
-    return hours + (minutes / 60);
+
+    // 음수 HMM(취소 행)은 절대값으로 환산 후 부호를 되살린다 —
+    // JS floor/모듈로를 음수에 그대로 쓰면 -430이 -4.5가 아닌 -5.5가 된다
+    const sign = raw < 0 ? -1 : 1;
+    const abs = Math.abs(raw);
+    const hours = Math.floor(abs / 100);
+    const minutes = abs % 100;
+    return sign * (hours + minutes / 60);
 }
 
 export function parseDateString(val: unknown): string {

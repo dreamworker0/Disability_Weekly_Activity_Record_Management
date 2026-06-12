@@ -52,10 +52,10 @@ describe('parseAmount', () => {
     expect(parseAmount(-3000)).toBe(-3000);
   });
 
-  // 현재 동작 문서화: typeof NaN === 'number' 이므로 NaN이 그대로 통과한다.
-  // 잠재 버그 — 빈 셀이 xlsx에서 NaN 숫자로 올 경우 합산이 NaN으로 오염될 수 있다.
-  it('[현재 동작] 숫자형 NaN은 0으로 정규화되지 않고 NaN을 반환한다', () => {
-    expect(parseAmount(NaN)).toBeNaN();
+  // 2026-06 수정: 과거에는 typeof NaN === 'number' 라서 NaN이 그대로 통과해
+  // 합산을 오염시킬 수 있었다. 이제 유한값만 통과하고 NaN은 0으로 정규화된다.
+  it('숫자형 NaN은 0으로 정규화된다 (합산 오염 방지)', () => {
+    expect(parseAmount(NaN)).toBe(0);
   });
 
   // 현재 동작 문서화: 후행 마이너스('3,000-' 은행식 표기)는 '3000-' → NaN → 0이 된다.
@@ -101,10 +101,11 @@ describe('parseUsedHours (HMM 표기 → 시간)', () => {
     expect(parseUsedHours(90)).toBe(1.5);
   });
 
-  // 잠재 버그 문서화: 음수 HMM(취소 행 가정)은 JS floor/모듈로 의미론 때문에
-  // -430 이 -4.5가 아니라 -5.5가 된다 (Math.floor(-4.3) = -5, -430 % 100 = -30).
-  it('[현재 동작/잠재 버그] 음수 HMM은 -4.5가 아닌 -5.5로 환산된다', () => {
-    expect(parseUsedHours(-430)).toBe(-5.5);
+  // 2026-06 수정: 과거에는 JS floor/모듈로의 음수 의미론 때문에 -430이 -5.5로
+  // 환산됐다(Math.floor(-4.3) = -5, -430 % 100 = -30). 이제 절대값 환산 후 부호 적용.
+  it('음수 HMM(취소 행)은 -4.5로 올바르게 환산된다', () => {
+    expect(parseUsedHours(-430)).toBe(-4.5);
+    expect(parseUsedHours(-30)).toBe(-0.5);
   });
 });
 
