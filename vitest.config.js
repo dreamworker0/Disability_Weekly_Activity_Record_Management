@@ -3,7 +3,6 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'url';
 
 
-// More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -12,6 +11,11 @@ export default defineConfig({
     }
   },
   test: {
+    pool: 'forks',
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/__tests__/setup.ts'],
+    exclude: ['**/node_modules/**', '**/e2e/**', '**/functions/**', 'tests/firestore-rules/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary', 'json', 'lcov'],
@@ -41,16 +45,6 @@ export default defineConfig({
       },
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/__tests__/**', 'src/types/**', 'src/main.tsx', 'src/sw.ts', 'src/vite-env.d.ts', 'src/components/common/UpdatePrompt.tsx', 'src/components/common/InstallPrompt.tsx', 'src/components/common/IOSInstallPrompt.tsx']
-    },
-    projects: [{
-      extends: true,
-      test: {
-        pool: 'forks',
-        environment: 'jsdom',
-        globals: true,
-        setupFiles: ['./src/__tests__/setup.ts'],
-        exclude: ['**/node_modules/**', '**/e2e/**', '**/functions/**', 'tests/firestore-rules/**']
-      }
-    }]
+    }
   }
 });
