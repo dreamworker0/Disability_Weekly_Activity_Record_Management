@@ -62,6 +62,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Install Playwright Browsers for Storybook Tests
+        run: npx playwright install --with-deps chromium
+
       - name: Unit tests
         run: npx vitest run
 
