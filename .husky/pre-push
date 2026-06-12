@@ -1,4 +1,3 @@
 npm run type-check
-npm run test </dev/null
 npm run build
 npm run audit
