@@ -8,6 +8,8 @@ import { logger } from '../logger';
 import type { ActivityPlan, ActivityPlanFormData } from '../../types/activityPlan';
 import { ActivityPlanSchema } from '../../types/activityPlan';
 import { createDocParser } from './parseDoc';
+import { syncMonth } from './monthlySync';
+import { removeIds, removeIdEverywhere, dropMonths } from '../monthCache';
 
 const COL = 'activityPlans';
 
@@ -16,21 +18,27 @@ const fromDoc = createDocParser(ActivityPlanSchema, 'ActivityPlan');
 
 /**
  * 월별 활동계획 조회.
+ * 서버 경로는 monthlySync.syncMonth 의 델타 동기화를 탄다 — 재진입 시
+ * 「변경된 문서 + 집계 약간」만 읽는다 (실패 시 자동으로 전체 페치 폴백).
  * @param opts.fromCache true 면 서버를 거치지 않고 Firestore 로컬(IndexedDB) 캐시에서만 읽는다.
- *   (대용량 월 데이터의 첫 화면을 빠르게 그리는 용도 — 캐시에 없으면 빈 배열)
+ *   (대용량 월 데이터의 첫 화면을 빠르게 그리는 용도 — 캐시에 없으면 빈 배열.
+ *   델타 동기화와 별개인 콜드-페인트 경로이므로 그대로 둔다)
  */
 export async function getActivityPlansByMonth(orgId: string, yearMonth: string, opts?: { fromCache?: boolean }): Promise<ActivityPlan[]> {
-  const startDate = `${yearMonth}-01`;
-  const endDate = `${yearMonth}-31`;
-  const q = query(
-    collection(db, COL),
-    where('orgId', '==', orgId),
-    where('date', '>=', startDate),
-    where('date', '<=', endDate),
-    orderBy('date')
-  );
-  const snap = opts?.fromCache ? await getDocsFromCache(q) : await getDocs(q);
-  return snap.docs.map(d => fromDoc(d.id, d.data()));
+  if (opts?.fromCache) {
+    const startDate = `${yearMonth}-01`;
+    const endDate = `${yearMonth}-31`;
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId),
+      where('date', '>=', startDate),
+      where('date', '<=', endDate),
+      orderBy('date')
+    );
+    const snap = await getDocsFromCache(q);
+    return snap.docs.map(d => fromDoc(d.id, d.data()));
+  }
+  return syncMonth<ActivityPlan>({ col: COL, orgId, yearMonth, schema: ActivityPlanSchema, fromDoc });
 }
 
 /** 특정 날짜의 활동계획 조회 — mutation 직후 그 날짜만 부분 재조회하는 용도 (월 전체 재다운로드 방지) */
@@ -68,6 +76,9 @@ export async function updateActivityPlan(id: string, data: Partial<ActivityPlanF
 
 export async function deleteActivityPlan(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
+  // 시그니처에 orgId/date 가 없으므로 캐시된 모든 월에서 id를 제거한다
+  // (캐시 월은 많아야 몇 개 — 비용 절감용 훅일 뿐, 정합성은 syncMonth 가 보장)
+  await removeIdEverywhere(COL, id);
 }
 
 import { writeBatch } from 'firebase/firestore';
@@ -106,8 +117,9 @@ export async function replaceGroupActivityPlansBatch(
     where('group', '==', group)
   );
   const snap = await getDocs(q);
+  const deletedIds = snap.docs.map(d => d.id);
   snap.docs.forEach(d => batch.delete(d.ref));
-  
+
   // 2. 신규 추가
   plans.forEach(p => {
     const parsedData = ActivityPlanFormDataSchema.parse(p);
@@ -120,8 +132,11 @@ export async function replaceGroupActivityPlansBatch(
       updatedAt: serverTimestamp()
     });
   });
-  
+
   await batch.commit();
+
+  // 월 캐시에서 삭제분 제거 (신규분은 다음 syncMonth 델타가 자동으로 잡는다)
+  await removeIds(COL, orgId, date.slice(0, 7), deletedIds);
 }
 
 export async function uploadExcelActivityPlansBatch(
@@ -170,7 +185,7 @@ export async function uploadExcelActivityPlansBatch(
   for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
     const chunk = operations.slice(i, i + CHUNK_SIZE);
     const batch = writeBatch(db);
-    
+
     chunk.forEach(op => {
       if (op.type === 'delete') {
         batch.delete(op.ref);
@@ -184,9 +199,13 @@ export async function uploadExcelActivityPlansBatch(
         });
       }
     });
-    
+
     await batch.commit();
   }
+
+  // 대량 교체이므로 영향받은 월의 캐시는 통째로 폐기 (다음 진입 시 전체 페치 1회)
+  const affectedMonths = [...new Set(plans.map(p => (p.date || '').slice(0, 7)).filter(m => m.length === 7))];
+  await dropMonths(COL, orgId, affectedMonths);
 }
 
 /**
@@ -204,7 +223,7 @@ export async function upsertCommonSlotActivityPlansBatch(
 ): Promise<void> {
   if (!timeSlots || timeSlots.length === 0) return;
 
-  const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: any }[] = [];
+  const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: Record<string, unknown> }[] = [];
 
   // 1. 기존의 해당 날짜 모든 일정 조회
   const q = query(
@@ -215,6 +234,7 @@ export async function upsertCommonSlotActivityPlansBatch(
   const snap = await getDocs(q);
 
   const targetBenIds = new Set(classMatchings.map(m => m.beneficiaryId));
+  const deletedIds: string[] = [];
 
   // 2. 삭제 대상 필터링 (선택된 시간대 + 대상 당사자)
   snap.docs.forEach(d => {
@@ -227,6 +247,7 @@ export async function upsertCommonSlotActivityPlansBatch(
 
       if (isTargetBeneficiary) {
         operations.push({ type: 'delete', ref: d.ref });
+        deletedIds.push(d.id);
       }
     }
   });
@@ -257,7 +278,7 @@ export async function upsertCommonSlotActivityPlansBatch(
   for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
     const chunk = operations.slice(i, i + CHUNK_SIZE);
     const batch = writeBatch(db);
-    
+
     chunk.forEach(op => {
       if (op.type === 'delete') {
         batch.delete(op.ref);
@@ -265,9 +286,12 @@ export async function upsertCommonSlotActivityPlansBatch(
         batch.set(op.ref, op.data);
       }
     });
-    
+
     await batch.commit();
   }
+
+  // 월 캐시에서 삭제분 제거 (신규분은 다음 syncMonth 델타가 자동으로 잡는다)
+  await removeIds(COL, orgId, date.slice(0, 7), deletedIds);
 }
 
 
