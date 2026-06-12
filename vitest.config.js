@@ -11,10 +11,7 @@ export default defineConfig({
     }
   },
   test: {
-    pool: 'forks',
-    poolOptions: {
-      forks: { singleFork: true }
-    },
+    pool: 'vmThreads',
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/__tests__/setup.ts'],
