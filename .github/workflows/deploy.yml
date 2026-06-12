@@ -91,5 +91,11 @@ jobs:
 
       - name: Rollback on failure
         if: failure()
-        run: firebase hosting:rollback
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx firebase-tools hosting:rollback --project disability-record-app
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
