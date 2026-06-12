@@ -101,7 +101,7 @@ export function useBeneficiaryManager() {
     } finally {
       setLoading(false);
     }
-  }, [userData?.organizationId]);
+  }, [userData]);
 
   useEffect(() => {
     fetchData();

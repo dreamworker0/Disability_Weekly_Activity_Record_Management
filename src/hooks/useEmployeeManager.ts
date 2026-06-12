@@ -118,7 +118,7 @@ export default function useEmployeeManager() {
             setCopiedType(type);
             setTimeout(() => setCopiedType('none'), 2000);
         }
-    }, [organization?.inviteCode]);
+    }, [organization]);
 
     const handleRegenerateCode = useCallback(async () => {
         if (!await confirm({ message: '초대 코드를 재발급하시겠습니까?\n기존 코드는 더 이상 사용할 수 없습니다.', confirmColor: 'warning' })) return;
