@@ -11,6 +11,7 @@ import useBackButton from '../../hooks/useBackButton';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { ADMIN_MENU_REGISTRY, ADMIN_MENU_GROUPS, type AdminMenuDef } from '../../config/adminMenuRegistry';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 
 const AdminDashboard = lazyWithRetry(() => import('./AdminDashboard'));
 const EmployeeManager = lazyWithRetry(() => import('./EmployeeManager'));
@@ -61,6 +62,22 @@ function NavItem({ to, icon, label, badge, readOnly, onClick }: NavItemProps) {
 export default function AdminLayout() {
   const { user, userData, isSuperAdmin } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('admin_sidebar_collapsed');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleGroup = (groupLabel: string) => {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [groupLabel]: !prev[groupLabel] };
+      localStorage.setItem('admin_sidebar_collapsed', JSON.stringify(next));
+      return next;
+    });
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const { isDark, toggleTheme } = useTheme();
@@ -129,16 +146,30 @@ export default function AdminLayout() {
           </div>
         </div>
         <nav className="flex-1 p-3 space-y-4 overflow-y-auto" aria-label="관리자 메뉴">
-          {menuGroups.map((group) => (
-            <div key={group.label} className="space-y-0.5">
-              <p className="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-400 dark:text-surface-500">
-                {group.label}
-              </p>
-              {group.items.map((item) => (
-                <NavItem key={item.to} {...item} onClick={handleNavClick} />
-              ))}
-            </div>
-          ))}
+          {menuGroups.map((group) => {
+            const isCollapsed = !!collapsedGroups[group.label];
+            return (
+              <div key={group.label} className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.label)}
+                  aria-expanded={!isCollapsed}
+                  aria-label={`${group.label} 메뉴 접기/펼치기`}
+                  className="w-full flex items-center justify-between px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-200 transition-colors"
+                >
+                  <span>{group.label}</span>
+                  {isCollapsed ? (
+                    <ChevronRight className="w-3.5 h-3.5 text-surface-400" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-surface-400" />
+                  )}
+                </button>
+                {!isCollapsed && group.items.map((item) => (
+                  <NavItem key={item.to} {...item} onClick={handleNavClick} />
+                ))}
+              </div>
+            );
+          })}
         </nav>
         <div className="p-3 border-t border-surface-100 dark:border-surface-700 space-y-1">
           <div className="flex items-center justify-between px-3 py-2 rounded-lg">

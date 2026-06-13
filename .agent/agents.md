@@ -1,6 +1,7 @@
 # 🤖 에이전트 행동 헌법
 
 > 이 문서는 AI 에이전트가 **모든 작업 전에 가장 먼저 참조**하는 최상위 규칙이다.
+> 공유 규칙은 [`AGENTS_SHARED.md`](../AGENTS_SHARED.md)에 있으며, 양쪽 에이전트(Antigravity + Claude Code)가 모두 따른다.
 > 세부 규칙은 `rules/`, 패턴 가이드는 `skills/`, 자동화는 `workflows/`에 있다.
 > **에이전트는 하위 문서를 선제적으로 읽지 않으며, 현재 작업 도메인에 해당하는 문서만 선택적으로 참조한다.**
 
@@ -29,6 +30,7 @@
 | D14 | 무한 루프 방지 없이 트리거가 같은 문서 수정 | `syncSource` 등 플래그로 제어 | [cloud-functions §3.3](rules/cloud-functions.md) |
 | D15 | 불필요한 새 라이브러리 추가 | 기존 라이브러리로 해결 가능한지 먼저 확인 | [coding-conventions §8](rules/coding-conventions.md) |
 | D16 | 터치 타겟 48px 미만 | 최소 48px 확보 | [pwa-mobile-first §2](rules/pwa-mobile-first.md) |
+| D17 | `aria-label` / `role` 등 접근성 속성 누락 (인터랙티브 요소) | 모든 인터랙티브 요소에 접근성 속성 확보 | [pwa-mobile-first §2](rules/pwa-mobile-first.md) |
 
 | D18 | 브라우저 서브 에이전트 자의적 실행 | 사용자 명시적 요청 시에만 | [browser-subagent](rules/browser-subagent.md) |
 | D19 | 사용자에게 질문/확인을 요청한 뒤 승인 없이 임의 단계 진행 | 반드시 사용자의 명확한 답변/승인을 기다린 후 다음 태스크 수행 | [user_global](rules) |

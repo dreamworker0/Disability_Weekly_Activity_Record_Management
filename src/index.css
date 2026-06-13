@@ -312,6 +312,25 @@
     @apply bg-clip-text text-transparent bg-gradient-to-r from-primary-600 to-primary-400;
   }
 
+  /* 얇은 스크롤바 — 내부 스크롤 영역(모달·드롭다운)에서 OS 기본 스크롤바 대신 사용 */
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-surface-300) transparent;
+  }
+
+  :is(.dark) .custom-scrollbar {
+    scrollbar-color: var(--color-surface-600) transparent;
+  }
+
+  /* 스크롤바 완전 숨김 — 탭 바 등 가로 스와이프 영역 전용 */
+  .hide-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }

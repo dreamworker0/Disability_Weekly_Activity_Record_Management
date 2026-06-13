@@ -1,0 +1,50 @@
+﻿<!DOCTYPE html>
+<html class="dark" lang="ko">
+<head>
+<meta charset="utf-8">
+<title>print css repro2 — 실제 컴파일 CSS + 다크모드 + 실제 클래스</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="root">
+  <div class="min-h-screen bg-surface-50 dark:bg-surface-950 text-surface-900 dark:text-surface-100 p-6">
+    <h1>관리자 화면 (다크) — 오버레이 뒤 콘텐츠</h1>
+    <table class="w-full"><tbody><tr><td>10 수</td><td>08:30~09:00 오전송영</td></tr></tbody></table>
+  </div>
+  <!-- PrintViewShell.tsx 실제 클래스 문자열 그대로 -->
+  <div class="fixed inset-0 z-[100] flex flex-col bg-surface-900/80 backdrop-blur-sm print:static print:bg-white print:block print:inset-auto">
+    <div class="flex items-center justify-between px-4 py-3 bg-white dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700 shadow-sm print:hidden">
+      <h2 class="text-lg font-bold text-surface-900 dark:text-surface-100">행정 문서 미리보기</h2>
+    </div>
+    <div role="presentation" class="flex-1 overflow-auto p-4 sm:p-8 flex justify-center items-start print:p-0 print:overflow-visible relative">
+      <div id="print-zoom-container" role="presentation" style="transform: scale(1); transform-origin: top center; transition: transform 0.2s ease-out;" class="bg-white shadow-2xl print:shadow-none print:transform-none origin-top print:m-0 my-4">
+        <div class="bg-white p-10 overflow-hidden print:p-0 print:border-none print:overflow-visible">
+          <style type="text/css" media="print">
+            @page { size: A4 portrait; margin: 10mm; } html { color-scheme: light !important; }
+            html, body { background: #ffffff !important; }
+            body * { visibility: hidden; }
+            #print-zoom-container, #print-zoom-container * { visibility: visible; }
+            #print-zoom-container { position: absolute; left: 0; top: 0; transform: none !important; margin: 0 !important; }
+            * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; print-color-adjust: exact !important; }
+          </style>
+          <div class="min-w-[794px] max-w-[794px] mx-auto bg-white text-black text-[11px] print:w-full print:max-w-none print:min-w-0 font-sans print-doc" style='font-family: "Malgun Gothic", "Dotum", sans-serif;'>
+            <style type="text/css">
+              .print-doc, .print-doc * { background-color: #ffffff !important; color: #000000 !important; border-color: #666666 !important; }
+              .print-doc table, .print-doc th, .print-doc td { border-color: #666666 !important; }
+            </style>
+            <h3 style="text-align:center; font-weight:bold;">주간활동서비스 월별 활동계획 및 기록지 (재현2 — 실CSS·다크)</h3>
+            <table style="border-collapse:collapse; width:100%;">
+              <tbody>
+                <tr><th style="border:1px solid #666;">날짜</th><th style="border:1px solid #666;">활동계획</th><th style="border:1px solid #666;">활동기록</th></tr>
+                <tr><td style="border:1px solid #666;">1 월</td><td style="border:1px solid #666;">오전송영 / 공원산책</td><td style="border:1px solid #666;">오전송영 / 공원산책</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+

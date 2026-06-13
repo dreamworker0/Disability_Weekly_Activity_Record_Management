@@ -134,6 +134,6 @@ export const ADMIN_MENU_GROUPS: AdminMenuGroup[] = [
   { label: '현황', keys: ['dashboard', 'analytics'] },
   { label: '기초 설정', keys: ['beneficiaries', 'classMatching', 'dailyPlanTemplates', 'programs', 'employees'] },
   { label: '활동 기록', keys: ['activityPlans', 'activityRecords', 'monthlyActivityReport'] },
-  { label: '바우처·정산', keys: ['vouchers', 'payment'] },
-  { label: '설정', keys: ['settings'] },
+  { label: '바우처·정산', keys: ['vouchers'] },
+  { label: '설정', keys: ['settings', 'payment'] },
 ];

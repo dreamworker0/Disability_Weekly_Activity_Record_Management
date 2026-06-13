@@ -2,7 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **First, read [.agent/agents.md](.agent/agents.md)** — the project's agent constitution (D1~D19 prohibitions and conflict-resolution priority). It is the authoritative entry point; this file is a quick orientation that links into it.
+> **First, read [AGENTS_SHARED.md](AGENTS_SHARED.md)** — cross-agent shared rules (prohibitions S1–S7, tech stack, data patterns) that apply to both Antigravity and Claude Code.
+> **Then, read [.agent/agents.md](.agent/agents.md)** — the project's agent constitution (D1~D19 prohibitions and conflict-resolution priority). It is the authoritative entry point; this file is a quick orientation that links into it.
 
 ## Project
 
@@ -53,10 +54,18 @@ Every org-scoped Firestore doc carries an org-isolation field — but the **fiel
 - **Never** bind Firestore/API data with `as` casts or bare `schema.parse()`. Use `schema.safeParse()` or `.catch()` fallbacks on the Zod schema so render never crashes on malformed data. Schemas live in `src/schemas/`.
 - **Never** auto-redirect or `signOut()` on `permission-denied` / 401 / 403. First try `auth.currentUser.getIdToken(true)` to refresh; otherwise surface a toast with an explicit user action. See `.agent/skills/handle-firebase-auth-stability/SKILL.md`.
 
+### State management
+- **Zustand v5** (`^5.0.12`) for global UI state only (theme, sidebar, toast, modal). Domain data stays in hooks + Firestore.
+- Always use individual selectors or `useShallow` — never destructure the entire store (`const { a, b } = useStore()` is banned).
+- `persist` middleware requires `version` + `migrate` for offline cache stores.
+- Full guide: `.agent/rules/state-management.md`, optimization: `.agent/skills/zustand-store-optimization/SKILL.md`.
+
 ### UI conventions
-- Toasts via `useToast()`; confirms via `useConfirm()`. `window.alert/confirm/prompt` are ESLint-banned.
+- **Toasts**: In React components, use `useToast()` hook. In `src/lib/` utilities (outside React tree), import `react-hot-toast` directly: `import { toast } from 'react-hot-toast'; toast.success('msg');`.
+- **Confirms**: `useConfirm()` hook → `await confirm({ message, title, confirmColor })`. `window.alert/confirm/prompt` are ESLint-banned.
 - TailwindCSS **v4** (`@tailwindcss/vite`; CSS-first config — `@import "tailwindcss"` + `@theme` in `src/index.css`, no tailwind.config file). v4 emits `oklch()` palette colors, which html2canvas-based DOM capture (PDF download) cannot parse — reuse the `inlineModernColors` conversion in `useMonthlyDownloads.ts` for any new capture feature. Dark mode is system+user toggle (`useTheme`, `useForceLightMode` for landing/auth).
 - PWA: service worker config generated at build time by `scripts/generate-sw-config.ts`; `public/firebase-messaging-sw.js` handles FCM.
+- **Accessibility**: All interactive elements need `aria-label`/`role` attributes. This is a disability service app — accessibility is non-negotiable.
 
 ### Cloud Functions (`functions/src/`)
 TypeScript ESM, `firebase-functions` v6 (2nd gen). Layout: `api/` (callable/HTTP), `triggers/` (Firestore triggers), `scheduler/` (scheduled), `utils/` (shared helpers, e.g. `sendNotification.ts`, `notifyNewApplication.ts`), `caching/`, `scripts/` (one-shot ops). `index.ts` only re-exports — keep business logic in dedicated modules.
@@ -69,8 +78,37 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 `src/main.tsx` is the standard entry. `src/lightEntry.tsx` and `src/appEntry.tsx` exist for split entries (lighter bundle for landing vs full app) — check `vite.config.js` before changing entry behavior.
 
 ## Key references
-- `.agent/rules/` — authoritative coding conventions (`coding-conventions.md`), Cloud Functions (`cloud-functions.md`), Firestore rules (`firestore-rules.md`), RBAC (`role-based-access.md`), error handling, offline-first, PWA mobile-first, design system, secure coding, pre-commit, monthly-activity-report.
-- `.agent/skills/` — task playbooks (add-component, add-cloud-function, add-hook, modify-firestore-schema, add-zod-validation, advanced-zod-error-handling, handle-firebase-auth-stability, react-performance-optimization, write-test, etc.). Consult the relevant skill before non-trivial changes in its area.
+- `.agent/rules/` — authoritative coding conventions (`coding-conventions.md`), Cloud Functions (`cloud-functions.md`), Firestore rules (`firestore-rules.md`), RBAC (`role-based-access.md`), error handling, offline-first, PWA mobile-first, design system, state management, secure coding, pre-commit, monthly-activity-report.
+- `.agent/skills/` — task playbooks. **Consult the relevant SKILL.md before non-trivial changes** in its area:
+
+| Task | Skill path |
+|------|------------|
+| Add React component | `.agent/skills/add-component/SKILL.md` |
+| Add custom hook | `.agent/skills/add-hook/SKILL.md` |
+| Add Cloud Function | `.agent/skills/add-cloud-function/SKILL.md` |
+| Modify Firestore schema | `.agent/skills/modify-firestore-schema/SKILL.md` |
+| Add Firestore subcollection | `.agent/skills/handle-firestore-subcollection/SKILL.md` |
+| Add Zod validation | `.agent/skills/add-zod-validation/SKILL.md` |
+| Robust Zod error handling | `.agent/skills/advanced-zod-error-handling/SKILL.md` |
+| Auth stability (zombie sessions) | `.agent/skills/handle-firebase-auth-stability/SKILL.md` |
+| Excel/PDF export | `.agent/skills/add-export-feature/SKILL.md` |
+| Print view (A4/PDF) | `.agent/skills/add-print-view/SKILL.md` |
+| Dark mode audit | `.agent/skills/dark-mode-audit/SKILL.md` |
+| Dashboard UI pattern | `.agent/skills/dashboard-ui-pattern/SKILL.md` |
+| Settings UI pattern | `.agent/skills/settings-ui/SKILL.md` |
+| Data migration script | `.agent/skills/data-migration-script/SKILL.md` |
+| Firestore query optimization | `.agent/skills/firestore-query-optimization/SKILL.md` |
+| Zustand store optimization | `.agent/skills/zustand-store-optimization/SKILL.md` |
+| Write tests (Vitest/Playwright) | `.agent/skills/write-test/SKILL.md` |
+| Kakao alimtalk template | `.agent/skills/add-alimtalk-template/SKILL.md` |
+| Vite CJS build errors | `.agent/skills/resolve-vite-cjs-build-error/SKILL.md` |
+| In-app browser handling | `.agent/skills/handle-inapp-browser/SKILL.md` |
+| Sentry & App Check filtering | `.agent/skills/handle-sentry-and-appcheck/SKILL.md` |
+| Analytics/tracking integration | `.agent/skills/add-analytics-tracking/SKILL.md` |
+| PWA feature addition | `.agent/skills/add-pwa-feature/SKILL.md` |
+| Code cleanup checklist | `.agent/skills/cleanup/SKILL.md` |
+| Deployment troubleshooting | `.agent/skills/troubleshoot-deployment/SKILL.md` |
+
 - `AI_RULES.md` — the two non-negotiable safety rules (Zod-safe parsing, safe auth error handling).
 - `README.md` — feature list, env var names, Cloud Functions catalogue.
 - `OPERATIONS.md`, `ROLLBACK.md` — deploy/incident playbooks.

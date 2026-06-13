@@ -17,7 +17,9 @@
       "PowerShell(npx eslint src/components/admin/ActivityRecord/ActivityRecordCommonProgramModal.tsx src/hooks/useActivityRecordManager.ts src/lib/firestore/activityRecords.ts src/lib/firestore/programChangeLogs.ts src/schemas/programChangeLog.ts 2>&1)",
       "PowerShell(npx vitest run src/__tests__/hooks/assignFundSources.test.ts 2>&1)",
       "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(json.dumps\\(d.get\\('scripts',{}\\), ensure_ascii=False, indent=2\\)\\)\")",
-      "Bash(node -e \"const p=require\\('./package.json'\\); console.log\\('type:', p.type||'\\(none/commonjs\\)'\\); console.log\\('firebase-admin:', \\(p.dependencies&&p.dependencies['firebase-admin']\\)||\\(p.devDependencies&&p.devDependencies['firebase-admin']\\)||'NOT FOUND'\\)\")"
+      "Bash(node -e \"const p=require\\('./package.json'\\); console.log\\('type:', p.type||'\\(none/commonjs\\)'\\); console.log\\('firebase-admin:', \\(p.dependencies&&p.dependencies['firebase-admin']\\)||\\(p.devDependencies&&p.devDependencies['firebase-admin']\\)||'NOT FOUND'\\)\")",
+      "PowerShell(npm run lint 2>&1)",
+      "PowerShell(npx vitest run src/__tests__/hooks/monthlyActivityReport/computeDiscrepancies.test.ts src/__tests__/hooks/monthlyReportRegression.test.ts 2>&1)"
     ]
   }
 }

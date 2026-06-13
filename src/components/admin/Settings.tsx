@@ -144,16 +144,16 @@ function Settings() {
 
             <OrgInfoReadonly orgId={orgId} org={org} />
 
-            {userData?.role === 'admin' && <OrgWithdrawalSection org={org} />}
-
-            <AccountSection user={user} permission={permission} requestPermission={requestPermission} showToast={showToast} />
-
             <AppInfoSection
                 onShowManual={() => setShowManual(true)}
                 onShowInstallGuide={() => setShowInstallGuide(true)}
                 onShowAskAI={() => setShowAskAI(true)}
                 onShowFeedback={() => setShowFeedback(true)}
             />
+
+            <AccountSection user={user} permission={permission} requestPermission={requestPermission} showToast={showToast} />
+
+            {userData?.role === 'admin' && <OrgWithdrawalSection org={org} />}
 
         </div>{/* 좌측 설정 영역 끝 */}
 

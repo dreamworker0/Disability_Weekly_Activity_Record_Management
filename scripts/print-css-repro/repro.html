@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>print css repro</title>
+<style>
+  /* 앱의 다크모드 배경/오버레이를 흉내낸다 (Tailwind 컴파일 결과 근사) */
+  html, body { margin: 0; background: #0f172a; }
+  #root { min-height: 100vh; background: #0f172a; color: #fff; }
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; background: rgba(15,23,42,.8); backdrop-filter: blur(4px); }
+  .header { padding: 12px 16px; background: #fff; }
+  .body-area { flex: 1; overflow: auto; padding: 32px; display: flex; justify-content: center; align-items: flex-start; position: relative; }
+  #print-zoom-container { background: #fff; box-shadow: 0 25px 50px rgba(0,0,0,.25); margin: 16px 0; }
+  .inner { background: #fff; padding: 40px; overflow: hidden; }
+  .print-doc { min-width: 794px; max-width: 794px; margin: 0 auto; background: #fff; color: #000; font-size: 11px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid #666; padding: 4px; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="admin-layout">관리자 화면 (다크) — 오버레이 뒤 콘텐츠</div>
+  <div class="overlay">
+    <div class="header">미리보기 헤더 (print:hidden 대응 — 인쇄에서 숨김)</div>
+    <div class="body-area">
+      <div id="print-zoom-container" style="transform: scale(1); transform-origin: top center;">
+        <div class="inner">
+          <!-- PrintViewShell.tsx 의 media=print 스타일 블록을 그대로 복제 -->
+          <style type="text/css" media="print">
+            @page { size: A4 portrait; margin: 10mm; }
+            html, body { background: #ffffff !important; }
+            body * { visibility: hidden; }
+            #print-zoom-container, #print-zoom-container * { visibility: visible; }
+            #print-zoom-container { position: absolute; left: 0; top: 0; transform: none !important; margin: 0 !important; }
+            * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; print-color-adjust: exact !important; }
+          </style>
+          <div class="print-doc">
+            <h3 style="text-align:center">주간활동서비스 월별 활동계획 및 기록지 (재현 테스트)</h3>
+            <table>
+              <tr><th>날짜</th><th>활동계획</th><th>활동기록</th></tr>
+              <tr><td>1 월</td><td>오전송영 / 공원산책</td><td>오전송영 / 공원산책</td></tr>
+              <tr><td>2 화</td><td>요리학원 강습</td><td>요리학원 강습</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

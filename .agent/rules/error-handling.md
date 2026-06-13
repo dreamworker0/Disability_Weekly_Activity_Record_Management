@@ -33,3 +33,16 @@ try {
 
 ## 4. 에이전트 체크리스트
 에이전트는 사용자가 코드를 수정해달라고 요청할 때 위 사항이 누락되어 있다면 먼저 **"try-catch 및 Sentry 로깅 처리를 포함해 작성해드릴까요?"** 라고 묻거나 코드를 자동으로 보강하여 제시해야 합니다.
+
+---
+
+## 5. 관련 안전 규칙 (SSoT: AI_RULES.md)
+
+> 아래 2가지 안전 규칙의 **원본 정의**는 프로젝트 루트의 [`AI_RULES.md`](../../AI_RULES.md)에 있다.
+> 이 문서와 충돌 시 `AI_RULES.md`가 우선한다.
+
+- **Rule 1 — 안전한 데이터 패칭**: Zod `safeParse()` 또는 `.catch()` 폴백 필수. `as` 단언만으로 바인딩 금지.
+  → 상세: [advanced-zod-error-handling 스킬](../skills/advanced-zod-error-handling/SKILL.md)
+- **Rule 2 — 안전한 인증 에러 핸들링**: 403/permission-denied catch에서 강제 로그아웃/리다이렉트 금지.
+  → 상세: [handle-firebase-auth-stability 스킬](../skills/handle-firebase-auth-stability/SKILL.md)
+
