@@ -16,6 +16,7 @@ const RatioPair = z.object({ withHipass: num, withoutHipass: num }).catch({ with
 // ── system/dashboardStats ──
 export const CachedDashboardStatsSchema = z.object({
     approvedOrgs: num,
+    withdrawnOrgs: num,
     totalUsers: num,
     adminCount: num,
     employeeCount: num,

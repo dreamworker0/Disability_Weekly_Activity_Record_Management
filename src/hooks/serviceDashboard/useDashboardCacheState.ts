@@ -9,7 +9,7 @@ import {
 
 export function useDashboardCacheState() {
     const [stats, setStats] = useState<{
-        approvedOrgs: number; totalUsers: number; adminCount: number; employeeCount: number;
+        approvedOrgs: number; withdrawnOrgs?: number; totalUsers: number; adminCount: number; employeeCount: number;
         totalLogs: number; totalDistance: number; pendingApps: number;
         themeStats?: { dark: number; light: number; none: number };
         welcomeStats?: { dismissed: number; notDismissed: number; rate: number };
@@ -88,6 +88,7 @@ export function useDashboardCacheState() {
             const s = parsed.data;
             setStats({
                 approvedOrgs: s.approvedOrgs,
+                withdrawnOrgs: s.withdrawnOrgs,
                 totalUsers: s.totalUsers,
                 adminCount: s.adminCount,
                 employeeCount: s.employeeCount,

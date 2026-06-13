@@ -332,6 +332,7 @@ export function buildDashboardStats(parsed: ParsedData, orgFilterId: string | nu
 
     // ── 9. 결과 조립 ──
     const approvedOrgs = allOrgList.filter(o => o.status === "approved").length;
+    const withdrawnOrgs = allOrgList.filter(o => o.status === "withdrawn").length;
     const pendingApps = orgFilterId ? 0 : parsed.pendingAppsCount;
     const totalLogs = parsed.totalLogsCount !== undefined ? parsed.totalLogsCount : parsed.logs.length;
 
@@ -430,7 +431,7 @@ export function buildDashboardStats(parsed: ParsedData, orgFilterId: string | nu
 
     return {
         dashboardStats: {
-            approvedOrgs, totalUsers, adminCount, employeeCount, totalLogs, totalDistance: Math.round(totalDistance),
+            approvedOrgs, withdrawnOrgs, totalUsers, adminCount, employeeCount, totalLogs, totalDistance: Math.round(totalDistance),
             pendingApps,
             fuelTypeStats: [], // 레거시 차량 운행 코드 대체
             vehicleTypeStats: [],

@@ -80,6 +80,7 @@ export const tooltipStyle = {
 
 export interface ServiceStats {
     approvedOrgs: number;
+    withdrawnOrgs?: number;
     totalUsers: number;
     adminCount: number;
     employeeCount: number;

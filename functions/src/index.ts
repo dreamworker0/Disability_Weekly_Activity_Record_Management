@@ -25,6 +25,7 @@ export { holidayProxy } from "./api/holidayProxy";
 export { disableUser } from "./api/disableUser";
 export { restoreUser } from "./api/restoreUser";
 export { joinOrganization } from "./api/joinOrganization";
+export { withdrawOrganization } from "./api/withdrawOrganization";
 export { askAI } from "./api/askAI";
 export { submitOrgApplication } from "./api/submitOrgApplication";
 export { submitPublicFeedback } from "./api/submitPublicFeedback";

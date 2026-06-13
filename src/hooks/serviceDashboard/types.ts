@@ -11,6 +11,7 @@ export interface OrgStat {
 
 export interface CachedDashboardStats {
     approvedOrgs: number;
+    withdrawnOrgs?: number;
     totalUsers: number;
     adminCount: number;
     employeeCount: number;

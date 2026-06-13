@@ -108,7 +108,8 @@ service cloud.firestore {
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
                               'status', 'applicantUid', 'aiVerified', 'aiVerifyDetail',
                               'approvedAt', 'rejectedAt', 'deletedAt', 'createdAt',
-                              'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays'
+                              'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
+                              'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy'
                            ]))
                     || isSuperAdmin()
                     || (isSignedIn()

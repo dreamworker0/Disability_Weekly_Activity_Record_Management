@@ -33,6 +33,16 @@ export const notifyNewApplication = onDocumentWritten(
         const isNewApplication = (!before && after.status === "pending") || (before?.status !== "pending" && after.status === "pending");
         const isRejected = before?.status !== "rejected" && after.status === "rejected";
         const isApproved = before?.status !== "approved" && after.status === "approved";
+        const isWithdrawn = before?.status !== "withdrawn" && after.status === "withdrawn";
+
+        // 탈퇴 사유 코드 → 한글 라벨 (src/lib/constants.ts ORG_WITHDRAWAL_REASONS 와 동기 유지)
+        const WITHDRAWAL_REASON_LABELS: Record<string, string> = {
+            service_inconvenience: "서비스 이용 불편",
+            org_closed: "기관 폐업/사업 종료",
+            moved_to_other: "타 서비스로 이전",
+            temporary_stop: "일시 중단 (추후 재이용)",
+            etc: "기타",
+        };
 
         // 1. 신규 기관 신청
         if (isNewApplication) {
@@ -140,6 +150,22 @@ export const notifyNewApplication = onDocumentWritten(
                 color: 5763719, // 녹색 계열 (Success)
                 fields: [
                     { name: "신청자", value: applicantName, inline: true }
+                ]
+            }).catch(e => console.error("Discord alert error:", e));
+        }
+
+        // 4. 기관 자진 탈퇴 알림 (이탈 추적)
+        else if (isWithdrawn) {
+            const reasonCode = (after.withdrawalReason as string) || "etc";
+            const reasonLabel = WITHDRAWAL_REASON_LABELS[reasonCode] || reasonCode;
+            const reasonDetail = (after.withdrawalReasonDetail as string) || "";
+            await sendDiscordAlert({
+                title: `👋 🏢 기관 자진 탈퇴`,
+                description: `**${orgName}** 기관이 서비스를 자진 탈퇴했습니다.\n\n**사유**: ${reasonLabel}` +
+                    (reasonDetail ? `\n**상세**: ${reasonDetail}` : ""),
+                color: 15105570, // 주황색 계열
+                fields: [
+                    { name: "탈퇴 기관", value: orgName, inline: true }
                 ]
             }).catch(e => console.error("Discord alert error:", e));
         }

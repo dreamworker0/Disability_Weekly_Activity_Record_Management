@@ -1,5 +1,7 @@
 /**
- * autoPurgeOrgs — 매일 새벽 4시(KST) soft-deleted 기관 30일 후 영구 삭제
+ * autoPurgeOrgs — 매주 일요일 새벽 4시(KST) soft-deleted/탈퇴 기관 30일 후 영구 삭제
+ * 대상: status === 'deleted'(슈퍼관리자 삭제) 또는 'withdrawn'(기관 자진 탈퇴).
+ * 두 경우 모두 deletedAt 을 설정하므로 deletedAt <= 30일전 기준으로 함께 purge 한다.
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -16,20 +18,30 @@ export const autoPurgeOrgs = onSchedule(
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
         try {
-            const deletedOrgsSnap = await db
-                .collection("organizations")
-                .where("status", "==", "deleted")
-                .where("deletedAt", "<=", thirtyDaysAgo)
-                .get();
+            // status === 'deleted'(운영자 삭제) + 'withdrawn'(자진 탈퇴) 모두 대상
+            const [deletedSnap, withdrawnSnap] = await Promise.all([
+                db
+                    .collection("organizations")
+                    .where("status", "==", "deleted")
+                    .where("deletedAt", "<=", thirtyDaysAgo)
+                    .get(),
+                db
+                    .collection("organizations")
+                    .where("status", "==", "withdrawn")
+                    .where("deletedAt", "<=", thirtyDaysAgo)
+                    .get(),
+            ]);
 
-            if (deletedOrgsSnap.empty) {
+            const purgeTargets = [...deletedSnap.docs, ...withdrawnSnap.docs];
+
+            if (purgeTargets.length === 0) {
                 console.log("No organizations to purge.");
                 return;
             }
 
             let totalPurged = 0;
 
-            for (const orgDoc of deletedOrgsSnap.docs) {
+            for (const orgDoc of purgeTargets) {
                 const orgId = orgDoc.id;
                 const orgName = (orgDoc.data().name as string) || orgId;
 

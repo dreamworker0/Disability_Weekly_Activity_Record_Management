@@ -9,6 +9,7 @@ import useNotification from '../../hooks/useNotification';
 import { useToast } from '../../hooks/useToast';
 
 import OrgInfoReadonly from './Settings/OrgInfoReadonly';
+import OrgWithdrawalSection from './Settings/OrgWithdrawalSection';
 import AccountSection from './Settings/AccountSection';
 import AppInfoSection from './Settings/AppInfoSection';
 
@@ -23,7 +24,7 @@ import InstallGuideModal from '../common/InstallGuideModal';
 import ErrorBoundary from '../common/ErrorBoundary';
 
 function Settings() {
-    const { user } = useAuth();
+    const { user, userData } = useAuth();
     const {
         org, orgId, loading, saving, success,
         form, setForm,
@@ -142,6 +143,8 @@ function Settings() {
             />
 
             <OrgInfoReadonly orgId={orgId} org={org} />
+
+            {userData?.role === 'admin' && <OrgWithdrawalSection org={org} />}
 
             <AccountSection user={user} permission={permission} requestPermission={requestPermission} showToast={showToast} />
 

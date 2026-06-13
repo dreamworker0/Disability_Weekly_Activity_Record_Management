@@ -6,7 +6,8 @@ import {
     collection, query, where, getDocs, addDoc, getCountFromServer,
     orderBy, limit, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import app, { db } from '../firebase';
 import type { Organization } from '../../types/organization';
 import { createZodConverter, organizationSchema } from '../../schemas';
 import { captureError } from '../sentry';
@@ -137,17 +138,31 @@ export const permanentDeleteOrganization = async (orgId: string) => {
     }
 };
 
-// 삭제된 기관 복구
+// 삭제된 기관 복구 (deleted / withdrawn 공통)
 export const restoreOrganization = async (orgId: string) => {
     try {
         await updateDoc(doc(db, 'organizations', orgId), {
             status: 'approved',
             deletedAt: null,
+            withdrawnAt: null,
         });
     } catch (error) {
         captureError(error, { context: 'restoreOrganization', orgId });
         throw error;
     }
+};
+
+// 기관 자진 탈퇴 — admin 이 자신의 기관을 서비스에서 탈퇴.
+// status·생명주기 필드는 admin 이 직접 쓸 수 없으므로(firestore.rules) Cloud Function 경유.
+// orgId 는 서버가 호출자(admin) 본인 문서에서 도출하므로 클라이언트는 사유만 전달한다.
+export const withdrawOrganization = async (reason: string, reasonDetail?: string) => {
+    const functions = getFunctions(app, 'asia-northeast3');
+    const callable = httpsCallable<
+        { reason: string; reasonDetail?: string },
+        { success: boolean; orgId: string }
+    >(functions, 'withdrawOrganization');
+    const result = await callable({ reason, reasonDetail });
+    return result.data;
 };
 
 // ========================
@@ -228,6 +243,22 @@ export const getDeletedOrganizations = async () => {
         return snap.docs.map(d => d.data());
     } catch (error) {
         captureError(error, { context: 'getDeletedOrganizations' });
+        throw error;
+    }
+};
+
+// 자진 탈퇴한 기관 목록 조회
+export const getWithdrawnOrganizations = async () => {
+    try {
+        const q = query(
+            collection(db, 'organizations').withConverter(orgConverter),
+            where('status', '==', 'withdrawn'),
+            orderBy('withdrawnAt', 'desc')
+        );
+        const snap = await getDocs(q);
+        return snap.docs.map(d => d.data());
+    } catch (error) {
+        captureError(error, { context: 'getWithdrawnOrganizations' });
         throw error;
     }
 };

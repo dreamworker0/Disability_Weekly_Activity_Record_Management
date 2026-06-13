@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { timestampSchema } from './common';
 
-export const orgStatusSchema = z.enum(['pending', 'approved', 'rejected', 'deleted']);
+export const orgStatusSchema = z.enum(['pending', 'approved', 'rejected', 'deleted', 'withdrawn']);
 
 export const dailyPlanTemplateItemSchema = z.object({
     id: z.string().catch(''),
@@ -42,6 +42,10 @@ export const organizationSchema = z.object({
     approvedAt: timestampSchema.optional().catch(undefined),
     rejectedAt: timestampSchema.optional().catch(undefined),
     deletedAt: timestampSchema.nullable().optional().catch(null),
+    withdrawnAt: timestampSchema.nullable().optional().catch(null),
+    withdrawalReason: z.string().optional().catch(undefined),
+    withdrawalReasonDetail: z.string().optional().catch(undefined),
+    withdrawnBy: z.string().optional().catch(undefined),
     firstEmployeeRegisteredAt: timestampSchema.optional().catch(undefined),
     timeToFirstEmployeeDays: z.number().optional().catch(undefined),
     beneficiaryGroups: z.array(z.string()).optional().catch(undefined),

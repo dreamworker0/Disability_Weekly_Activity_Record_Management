@@ -4,12 +4,13 @@
  * 멤버 데이터는 기관 카드를 펼칠 때 레이지 로딩
  */
 import { useState, useEffect, useCallback } from 'react';
-import { getApprovedOrganizations, deleteOrganization, getDeletedOrganizations, restoreOrganization, permanentDeleteOrganization, getOrganizationMembers, updateUser, leaveOrganization, updateOrganization, getOrgMemberCounts } from '../../lib/firestore';
+import { getApprovedOrganizations, deleteOrganization, getDeletedOrganizations, getWithdrawnOrganizations, restoreOrganization, permanentDeleteOrganization, getOrganizationMembers, updateUser, leaveOrganization, updateOrganization, getOrgMemberCounts } from '../../lib/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useToast } from '../../hooks/useToast';
 import { useConfirm } from '../../hooks/useConfirm';
 import OrgCard from './OrgCard';
 import DeletedOrgCard from './DeletedOrgCard';
+import WithdrawnOrgCard from './WithdrawnOrgCard';
 import type { Organization } from '../../types';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
@@ -25,6 +26,7 @@ interface OrgMember {
 export default function OrgManagement() {
     const [organizations, setOrganizations] = useState<Organization[]>([]);
     const [deletedOrgs, setDeletedOrgs] = useState<Organization[]>([]);
+    const [withdrawnOrgs, setWithdrawnOrgs] = useState<Organization[]>([]);
     const [loading, setLoading] = useState(true);
     const [membersMap, setMembersMap] = useState<Record<string, OrgMember[]>>({});
     const [memberCountMap, setMemberCountMap] = useState<Record<string, number>>({});
@@ -32,7 +34,7 @@ export default function OrgManagement() {
     const [expandedOrg, setExpandedOrg] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [changingRole, setChangingRole] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'active' | 'inactive' | 'deleted'>('active');
+    const [activeTab, setActiveTab] = useState<'active' | 'inactive' | 'deleted' | 'withdrawn'>('active');
     const [deletingOrgId, setDeletingOrgId] = useState<string | null>(null);
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -40,10 +42,14 @@ export default function OrgManagement() {
     const fetchOrganizations = async () => {
         setLoading(true);
         try {
-            const [orgs, deleted] = await Promise.all([
+            const [orgs, deleted, withdrawn] = await Promise.all([
                 getApprovedOrganizations(),
                 getDeletedOrganizations().catch((err: unknown) => {
                     console.warn('삭제된 기관 목록 로드 실패 (인덱스 빌드 중일 수 있음):', err);
+                    return [];
+                }),
+                getWithdrawnOrganizations().catch((err: unknown) => {
+                    console.warn('탈퇴 기관 목록 로드 실패 (인덱스 빌드 중일 수 있음):', err);
                     return [];
                 }),
             ]);
@@ -61,6 +67,7 @@ export default function OrgManagement() {
 
             setOrganizations(orgs as Organization[]);
             setDeletedOrgs(deleted as Organization[]);
+            setWithdrawnOrgs(withdrawn as Organization[]);
             setMemberCountMap(counts);
         } catch (err) {
             logger.error('기관 목록 로드 실패:', err);
@@ -270,6 +277,13 @@ export default function OrgManagement() {
                     미활성 기관 ({inactiveOrgs.length})
                 </button>
                 <button
+                    onClick={() => setActiveTab('withdrawn')}
+                    className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-all
+                        ${activeTab === 'withdrawn' ? 'bg-white dark:bg-surface-700 text-orange-600 dark:text-orange-400 shadow-sm' : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300'}`}
+                >
+                    탈퇴 기관 ({withdrawnOrgs.length})
+                </button>
+                <button
                     onClick={() => setActiveTab('deleted')}
                     className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-all
                         ${activeTab === 'deleted' ? 'bg-white dark:bg-surface-700 text-red-600 dark:text-red-400 shadow-sm' : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300'}`}
@@ -336,6 +350,28 @@ export default function OrgManagement() {
                                 onRoleChange={handleRoleChange}
                                 onRemoveMember={handleRemoveMember}
                                 onRestoreUser={handleRestoreUser}
+                            />
+                        ))}
+                    </div>
+                )
+            )}
+
+            {/* 탈퇴 기관 탭 */}
+            {activeTab === 'withdrawn' && (
+                withdrawnOrgs.length === 0 ? (
+                    <div className="glass-card p-12 text-center">
+                        <div className="text-4xl mb-3">✨</div>
+                        <p className="text-surface-400 font-medium">자진 탈퇴한 기관이 없습니다</p>
+                    </div>
+                ) : (
+                    <div className="grid gap-2">
+                        {withdrawnOrgs.map((org) => (
+                            <WithdrawnOrgCard
+                                key={org.id}
+                                org={org}
+                                isDeleting={deletingOrgId === org.id}
+                                onRestore={handleRestore}
+                                onPermanentDelete={handlePermanentDelete}
                             />
                         ))}
                     </div>

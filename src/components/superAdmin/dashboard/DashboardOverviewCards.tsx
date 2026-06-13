@@ -54,7 +54,8 @@ function DashboardOverviewCards({ stats }: Props) {
                 icon="🏢"
                 color="blue"
                 sub={[
-                    stats.pendingApps > 0 ? `대기 ${stats.pendingApps}건` : null
+                    stats.pendingApps > 0 ? `대기 ${stats.pendingApps}건` : null,
+                    stats.withdrawnOrgs ? `탈퇴 ${stats.withdrawnOrgs}곳` : null
                 ].filter(Boolean).join(' · ') || null}
             />
             <StatCard
