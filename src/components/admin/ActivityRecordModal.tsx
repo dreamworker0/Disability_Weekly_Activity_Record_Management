@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { X, Edit2, AlertCircle, ChevronLeft, ChevronRight, CreditCard } from 'lucide-react';
+import { X, Edit2, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, CreditCard, Scale } from 'lucide-react';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -8,9 +8,11 @@ import type { User as AppUser } from '../../types/user';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
+import { computeVoucherHours } from '../../hooks/monthlyActivityReport/monthlyReportCalculations';
 
 import { ActivityRecordReadOnly } from './ActivityRecord/ActivityRecordReadOnly';
 import { ActivityRecordEditable } from './ActivityRecord/ActivityRecordEditable';
+import { computeActivityRecordMinutes } from './ActivityRecord/activityRecordTotals';
 import { useActivityRecordModal } from '../../hooks/useActivityRecordModal';
 
 interface ActivityRecordModalProps {
@@ -68,6 +70,35 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
     const rem = m % 60;
     return `${h > 0 ? h + '시간 ' : ''}${rem > 0 ? rem + '분' : ''}`.trim() || '0분';
   };
+
+  /** 바우처 P열 시작시각에서 HH:mm 추출 */
+  const extractVoucherTime = (raw: string) => {
+    const m = raw.match(/(\d{2}:\d{2})/);
+    return m ? m[1] : raw;
+  };
+
+  // 통합 비교 박스용 합계 — 활동 기록 시간(표시 기준)과 바우처 결제 시간(검수 net 기준)을 한 영역에서 대조한다.
+  const selectedClientName = beneficiaries?.find(b => b.id === selectedClient)?.name;
+  const dayVouchers = (vouchers ?? []).filter(v => {
+    const serviceDate = resolveVoucherServiceDate(v.startTime, v.approvedAt);
+    return serviceDate === selectedDate
+      && (!selectedClientName || v.beneficiaryName === selectedClientName);
+  });
+  const activityMins = computeActivityRecordMinutes({
+    dynamicSlots: modalState.dynamicSlots,
+    hiddenSlots: modalState.hiddenSlots,
+    records,
+    plans,
+    selectedDate,
+    selectedClient,
+    clientGroup,
+    getSlotDefaultTime: modalState.getSlotDefaultTime,
+  });
+  // 승인취소·매입취소·인정결제를 차감한 순(net) 결제 시간 — 화면 "시간다름" 검수와 동일 기준.
+  const voucherNetMins = Math.round(dayVouchers.reduce((s, v) => s + computeVoucherHours(v), 0) * 60);
+  const diffMins = activityMins - voucherNetMins;
+  // 검수의 30초(1/120시간 ≈ 0.5분) 허용오차와 동등 — 비십진 분수 누적 오차를 일치로 흡수.
+  const isTimeMatch = Math.abs(diffMins) <= 0.5;
 
   return (
     <ErrorBoundary
@@ -223,65 +254,88 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
           )}
 
           {/* 바우처 결제 내역 — 해당 날짜의 P열(시작시각) 기준 매칭 결제 목록 */}
-          {(() => {
-            if (!vouchers || vouchers.length === 0) return null;
-            const selectedClientName = beneficiaries?.find(b => b.id === selectedClient)?.name;
-            const dayVouchers = vouchers.filter(v => {
-              const serviceDate = resolveVoucherServiceDate(v.startTime, v.approvedAt);
-              return serviceDate === selectedDate
-                && (!selectedClientName || v.beneficiaryName === selectedClientName);
-            });
-            if (dayVouchers.length === 0) return null;
-
-            /** 바우처 P열 시작시각에서 HH:mm 추출 */
-            const extractTime = (raw: string) => {
-              const m = raw.match(/(\d{2}:\d{2})/);
-              return m ? m[1] : raw;
-            };
-
-            const totalMins = dayVouchers.reduce((s, v) => s + Math.abs(v.totalMinutes || (v.usedHours ?? 0) * 60), 0);
-
-            return (
-              <div className="mt-6 pt-4 border-t border-surface-200 dark:border-surface-700">
-                <h4 className="text-sm font-bold text-indigo-800 dark:text-indigo-400 mb-3 flex items-center gap-1.5">
-                  <CreditCard className="w-4 h-4" /> 바우처 결제 내역 ({dayVouchers.length}건)
-                </h4>
-                <div className="space-y-2">
-                  {dayVouchers.map((v, i) => {
-                    const mins = Math.abs(v.totalMinutes || (v.usedHours ?? 0) * 60);
-                    const h = Math.floor(mins / 60);
-                    const rem = mins % 60;
-                    const durationStr = `${h > 0 ? h + '시간 ' : ''}${rem > 0 ? rem + '분' : ''}`.trim() || '0분';
-                    const isCancelled = v.paymentType === '승인취소' || v.paymentType === '매입취소';
-                    const isRetro = v.paymentType === '소급결제';
-                    return (
-                      <div
-                        key={i}
-                        className={`flex items-center gap-3 px-3 py-2 rounded-lg border text-sm ${
-                          isCancelled
-                            ? 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800/30 text-red-700 dark:text-red-400'
-                            : isRetro
-                            ? 'bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/30 text-amber-800 dark:text-amber-300'
-                            : 'bg-indigo-50 dark:bg-indigo-900/10 border-indigo-200 dark:border-indigo-800/30 text-indigo-800 dark:text-indigo-300'
-                        }`}
-                      >
-                        <span className="font-bold tabular-nums shrink-0">{extractTime(v.startTime)}</span>
-                        <span className="flex-1 min-w-0 truncate">{v.beneficiaryName} · {durationStr}</span>
-                        <span className={`shrink-0 text-xs px-1.5 py-0.5 rounded font-medium ${
-                          isCancelled ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
-                          : isRetro ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
-                          : 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
-                        }`}>{v.paymentType || '정상'}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="mt-2 text-xs text-surface-500 dark:text-surface-400 text-right">
-                  합계 {formatMinutes(totalMins)}
-                </p>
+          {dayVouchers.length > 0 && (
+            <div className="mt-6 pt-4 border-t border-surface-200 dark:border-surface-700">
+              <h4 className="text-sm font-bold text-indigo-800 dark:text-indigo-400 mb-3 flex items-center gap-1.5">
+                <CreditCard className="w-4 h-4" /> 바우처 결제 내역 ({dayVouchers.length}건)
+              </h4>
+              <div className="space-y-2">
+                {dayVouchers.map((v, i) => {
+                  const mins = Math.abs(v.totalMinutes || (v.usedHours ?? 0) * 60);
+                  const h = Math.floor(mins / 60);
+                  const rem = mins % 60;
+                  const durationStr = `${h > 0 ? h + '시간 ' : ''}${rem > 0 ? rem + '분' : ''}`.trim() || '0분';
+                  const isCancelled = v.paymentType === '승인취소' || v.paymentType === '매입취소';
+                  const isRetro = v.paymentType === '소급결제';
+                  return (
+                    <div
+                      key={i}
+                      className={`flex items-center gap-3 px-3 py-2 rounded-lg border text-sm ${
+                        isCancelled
+                          ? 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800/30 text-red-700 dark:text-red-400'
+                          : isRetro
+                          ? 'bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800/30 text-amber-800 dark:text-amber-300'
+                          : 'bg-indigo-50 dark:bg-indigo-900/10 border-indigo-200 dark:border-indigo-800/30 text-indigo-800 dark:text-indigo-300'
+                      }`}
+                    >
+                      <span className="font-bold tabular-nums shrink-0">{extractVoucherTime(v.startTime)}</span>
+                      <span className="flex-1 min-w-0 truncate">{v.beneficiaryName} · {durationStr}</span>
+                      <span className={`shrink-0 text-xs px-1.5 py-0.5 rounded font-medium ${
+                        isCancelled ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
+                        : isRetro ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
+                        : 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
+                      }`}>{v.paymentType || '정상'}</span>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })()}
+            </div>
+          )}
+
+          {/* 활동 시간 ↔ 바우처 결제 비교 — 활동 기록 시간 합계와 바우처 결제 시간(net)을 한 영역에서 대조 */}
+          {(dayVouchers.length > 0 || activityMins > 0) && (
+            <div className="mt-6 pt-4 border-t border-surface-200 dark:border-surface-700">
+              <h4 className="text-sm font-bold text-teal-700 dark:text-teal-400 mb-3 flex items-center gap-1.5">
+                <Scale className="w-4 h-4" /> 활동 시간 ↔ 바우처 결제 비교
+              </h4>
+              {dayVouchers.length > 0 ? (
+                <div className="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden divide-y divide-surface-100 dark:divide-surface-700/50">
+                  <div className="flex items-center justify-between px-4 py-2.5 text-sm bg-surface-50/70 dark:bg-surface-800/40">
+                    <span className="text-surface-600 dark:text-surface-300">활동 기록 시간</span>
+                    <span className="font-semibold tabular-nums text-surface-900 dark:text-surface-100">{formatMinutes(activityMins)}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2.5 text-sm bg-surface-50/70 dark:bg-surface-800/40">
+                    <span className="text-surface-600 dark:text-surface-300">바우처 결제 시간</span>
+                    <span className="font-semibold tabular-nums text-surface-900 dark:text-surface-100">{formatMinutes(Math.max(0, voucherNetMins))}</span>
+                  </div>
+                  <div className={`flex items-center justify-between px-4 py-3 ${
+                    isTimeMatch
+                      ? 'bg-emerald-50 dark:bg-emerald-900/20'
+                      : 'bg-red-50 dark:bg-red-900/20'
+                  }`}>
+                    <span className={`text-sm font-bold flex items-center gap-1.5 ${
+                      isTimeMatch ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
+                    }`}>
+                      {isTimeMatch ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+                      {isTimeMatch ? '시간 일치' : '시간 차이'}
+                    </span>
+                    <span className={`text-sm font-bold tabular-nums ${
+                      isTimeMatch ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'
+                    }`}>
+                      {isTimeMatch
+                        ? '0분'
+                        : `${formatMinutes(Math.abs(diffMins))} ${diffMins > 0 ? '(활동 많음)' : '(결제 많음)'}`}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-surface-200 dark:border-surface-700 flex items-center justify-between px-4 py-2.5 text-sm bg-surface-50/70 dark:bg-surface-800/40">
+                  <span className="text-surface-600 dark:text-surface-300">활동 기록 시간</span>
+                  <span className="font-semibold tabular-nums text-surface-900 dark:text-surface-100">{formatMinutes(activityMins)}</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         
         <div className="pt-6 mt-4 border-t border-surface-200 dark:border-surface-700 flex justify-end gap-3 shrink-0">
