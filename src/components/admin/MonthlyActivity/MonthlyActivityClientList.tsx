@@ -45,7 +45,7 @@ const INSPECTION_GUIDE = [
   {
     label: '결제누락',
     chipClass: 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800/30',
-    desc: '활동기록은 있지만 해당 날짜에 바우처 결제 내역이 없는 날입니다. (결제내역을 업로드한 달에만 점검)'
+    desc: '활동 계획 또는 기록은 있지만 해당 날짜에 바우처 결제 내역이 없는 날입니다. (결석일·미래 날짜는 제외, 결제내역을 업로드한 달에만 점검)'
   }
 ];
 

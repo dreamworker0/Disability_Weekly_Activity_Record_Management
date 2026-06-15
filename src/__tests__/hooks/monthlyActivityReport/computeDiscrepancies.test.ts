@@ -78,7 +78,9 @@ describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대�
     startTime: `${MON} 09:35`, approvedAt: `${MON} 17:00:00`, totalMinutes,
   });
 
-  it('계획만 있고 기록이 없는 평일은 정상(match)으로 본다(일지 미작성 원칙)', () => {
+  it('계획만 있고 기록이 없는 평일은 정상(match)으로 본다(바우처 미업로드 시 일지 미작성 원칙)', () => {
+    // 바우처 미업로드 달에 한해 유지되는 원칙. 바우처가 업로드된 달에서 계획만 있고 결제가
+    // 없는 날은 결제누락으로 잡힌다 — '결제누락: 계획만 있는 날 포함' describe 참고.
     const stats = computeDiscrepancies(makeCtx({
       plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
     }));
@@ -229,6 +231,48 @@ describe('computeDiscrepancies — 결제누락(missingVoucher)', () => {
     }));
     expect(stats.b1.missingRecord).toBe(0);
     expect(stats.b1.missingVoucher).toBe(1); // b1 의 활동일엔 결제가 없으므로
+  });
+});
+
+describe('computeDiscrepancies — 결제누락: 계획만 있는 날 포함 (2026-06 확장)', () => {
+  // 바우처 업로드 달에서는 완료 기록이 없어 계획만 있는 날도 결제가 없으면 결제누락으로 잡는다.
+  // (미리보기 양식엔 계획이 기록 자리에 표시되므로 시간다름과 동일하게 빨강 강조 — 81행의
+  //  '일지 미작성 원칙'은 바우처 미업로드 달에 한해 유지된다.)
+  const otherDayVoucher = {
+    beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동',
+    startTime: '2026-06-05 09:30', approvedAt: '2026-06-05 17:00:00', totalMinutes: 150,
+  };
+
+  it('계획만 있고 완료 기록이 없어도 그날 결제가 없으면 결제누락으로 잡고 issueDates 에 넣는다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+      vouchers: [otherDayVoucher],
+    }));
+    expect(stats.b1.missingVoucher).toBe(1);
+    expect(stats.b1.missingVoucherDates).toEqual([MON]);
+    expect(stats.b1.issueDates).toContain(MON);
+    expect(stats.b1.match).toBe(0); // 결제누락 일은 match 에 넣지 않는다
+  });
+
+  it('결석으로 등록된 날은 계획이 있어도 결제누락으로 잡지 않는다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+      recordsByDate: new Map([[MON, [rec(MON, '', '', { status: 'absent', specialNote: '병원' })]]]),
+      vouchers: [otherDayVoucher],
+    }));
+    expect(stats.b1.missingVoucher).toBe(0);
+    expect(stats.b1.issueDates).not.toContain(MON);
+  });
+
+  it('오늘 이후 미래 날짜는 계획이 있어도 결제누락으로 잡지 않는다', () => {
+    const FUTURE = '2026-06-22'; // 월요일
+    const stats = computeDiscrepancies(makeCtx({
+      daysInMonth: [new Date(`${FUTURE}T00:00:00`)],
+      plansByDate: new Map([[FUTURE, [groupPlan(FUTURE, '오전', '미술', '09:30', '12:00')]]]),
+      vouchers: [otherDayVoucher],
+      today: new Date('2026-06-15T00:00:00'),
+    }));
+    expect(stats.b1.missingVoucher).toBe(0);
   });
 });
 

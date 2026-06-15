@@ -47,6 +47,8 @@ export interface DiscrepancyContext {
   monthlyActivities: BeneficiaryMonthlyActivity[];
   /** 바우처 결제 내역 (활동 기록지 대조용). P열 시작시간 날짜로 매칭한다. */
   vouchers?: VoucherPayment[];
+  /** 결제누락 판정 시 미래 날짜 제외 기준일. 미지정 시 호출 시점 현재. (테스트 주입용) */
+  today?: Date;
 }
 
 export interface ReportDataContext {
@@ -72,8 +74,10 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
   const {
     activeClients, clientMapByName, matchingsByClient, daysInMonth,
     plansByDate, recordsByDate, holidays, activeTemplate, dailyPlanTemplatesData, monthlyActivities,
-    vouchers = [],
+    vouchers = [], today,
   } = ctx;
+    // 결제누락 판정에서 오늘 이후(아직 결제가 일어나지 않은) 계획일을 제외하는 기준.
+    const todayStr = format(today ?? new Date(), 'yyyy-MM-dd');
 
     // 바우처 결제 시간을 (서비스일자 P열 × 이용자)별로 합산한다.
     // 활동 기록지 대조 기준 날짜는 A열(승인일시)이 아니라 P열(시작시간)이다.
@@ -106,7 +110,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
       stats[c.id] = { match: 0, mismatch: 0, missingRecord: 0, missingVoucher: 0, missingPlan: 0, issueDates: [], mismatchDates: [], missingRecordDates: [], missingVoucherDates: [], missingPlanDates: [] };
     });
 
-    const map = new Map<string, { plannedHours: number, activityHours: number, voucherHours: number, clientId: string }>();
+    const map = new Map<string, { plannedHours: number, activityHours: number, voucherHours: number, clientId: string, isAbsent: boolean }>();
 
     activeClients.forEach(c => {
       const clientId = c.id;
@@ -119,8 +123,10 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
         const dayRecords = recordsByDate.get(dateStr) || [];
         const holidayName = holidays[dateStr];
 
-        const hasRealRecord = dayRecords.some(r => r.beneficiaryId === clientId && r.status === 'completed') || 
+        const hasRealRecord = dayRecords.some(r => r.beneficiaryId === clientId && r.status === 'completed') ||
                               dayPlans.some(p => p.clientId === clientId && (p.status === 'completed' || p.note));
+        // 결석 등록일은 결제누락 대상에서 제외한다 (computeDailyRow 의 결석 판정과 동일 기준).
+        const isAbsentDay = dayRecords.some(r => r.beneficiaryId === clientId && r.status === 'absent');
 
         if ((isWeekend(day) || holidayName) && !hasRealRecord) return;
 
@@ -193,11 +199,12 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
 
         if (dailyTotal > 0 || dailyPlanTotal > 0) {
           if (!map.has(key)) {
-            map.set(key, { plannedHours: 0, activityHours: 0, voucherHours: 0, clientId });
+            map.set(key, { plannedHours: 0, activityHours: 0, voucherHours: 0, clientId, isAbsent: false });
           }
           map.get(key)!.activityHours += dailyTotal;
           map.get(key)!.plannedHours += dailyPlanTotal;
           map.get(key)!.voucherHours = voucherHoursByKey.get(key) ?? 0;
+          map.get(key)!.isAbsent = isAbsentDay;
         }
       });
     });
@@ -208,6 +215,17 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
     const voucherUploaded = vouchers.length > 0;
     Array.from(map.entries()).forEach(([key, r]) => {
       const dateStr = key.split('_')[0];
+      // 결제누락: 계획 또는 기록이 있는 날인데 그 서비스일자(P열)에 결제가 없으면 누락으로 본다.
+      // 활동기록이 없어 계획만 있는 날도 포함한다(시간다름과 동일 정책 — 미리보기 양식엔
+      // 계획이 기록 자리에 표시되므로 결제 없으면 빨강으로 강조). 단, 결석 등록일과
+      // 오늘 이후(아직 결제 전) 미래 날짜는 제외한다. 바우처 미업로드 달은 점검하지 않는다.
+      const isMissingVoucher =
+        voucherUploaded
+        && (r.activityHours > 0 || r.plannedHours > 0)
+        && r.voucherHours <= 0
+        && !r.isAbsent
+        && dateStr <= todayStr;
+
       if (voucherUploaded && r.voucherHours > 0) {
         const base = r.activityHours > 0 ? r.activityHours : r.plannedHours;
         if (Math.abs(base - r.voucherHours) < 1 / 120) {
@@ -221,15 +239,13 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
           if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);
           if (!stats[r.clientId].mismatchDates.includes(dateStr)) stats[r.clientId].mismatchDates.push(dateStr);
         }
-      } else if (!(voucherUploaded && r.activityHours > 0 && r.voucherHours <= 0)) {
-        // 미업로드 달이거나 그날 결제가 없어 비교가 불가능하면 일치로 집계.
-        // 단, 결제누락으로 잡히는 날(기록 있음 + 결제 0)은 match 에 넣지 않는다.
+      } else if (!isMissingVoucher) {
+        // 미업로드 달이거나 결제누락에 해당하지 않으면 일치로 집계.
+        // 단, 결제누락으로 잡히는 날은 match 에 넣지 않는다.
         stats[r.clientId].match++;
       }
 
-      // 바우처 대조: 활동기록은 있는데 해당 서비스일자(P열)에 바우처 결제 내역이 없으면 결제누락.
-      // (바우처를 업로드한 경우에만 점검한다 — 미업로드 시 전부 누락으로 잡히는 노이즈 방지)
-      if (vouchers.length > 0 && r.activityHours > 0 && r.voucherHours <= 0) {
+      if (isMissingVoucher) {
         stats[r.clientId].missingVoucher++;
         if (!stats[r.clientId].firstMissingVoucherDate) stats[r.clientId].firstMissingVoucherDate = dateStr;
         if (!stats[r.clientId].issueDates.includes(dateStr)) stats[r.clientId].issueDates.push(dateStr);

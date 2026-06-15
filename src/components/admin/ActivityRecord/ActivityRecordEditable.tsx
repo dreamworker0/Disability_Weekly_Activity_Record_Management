@@ -26,7 +26,7 @@ interface ActivityRecordEditableProps {
   handleAddOrUpdate: (record: ActivityRecord | undefined, plan: ActivityPlan | undefined, timeSlot: string, field: string, value: string) => void;
   handleSlotDelete: (slot: string, record: ActivityRecord | undefined) => void;
   handleSlotRestore: (slot: string, record: ActivityRecord | undefined) => void;
-  handleSubstituteStaffChange: (record: ActivityRecord | undefined, staffId: string, staffName: string) => void;
+  handleSubstituteStaffChange: (record: ActivityRecord | undefined, patch: { substituteStaffId?: string; substituteStaffName?: string; substituteStaffNameOverride?: string }) => void;
   employees: AppUser[];
   onAddCustomSlot?: (slotName: string, startTime: string, endTime: string) => Promise<void>;
 }

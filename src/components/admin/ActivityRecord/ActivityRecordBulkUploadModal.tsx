@@ -268,19 +268,31 @@ export default function ActivityRecordBulkUploadModal({
         let subId: string | null = null;
         let subResolvedName: string | null = null;
         if (subName) {
-          const staffMatches = staffByName.get(normName(subName));
-          if (staffMatches && staffMatches.length > 1) {
-            errors.push(`${rowNum}행: 대체인력 "${subName}" 동명이인이 있어 자동 매칭할 수 없습니다. (이름을 구분해 주세요)`);
-            continue;
+          const names = subName.split(',').map(n => n.trim()).filter(Boolean);
+          const resolvedIds: string[] = [];
+          const resolvedNames: string[] = [];
+          let hasError = false;
+
+          for (const name of names) {
+            const staffMatches = staffByName.get(normName(name));
+            if (staffMatches && staffMatches.length > 1) {
+              errors.push(`${rowNum}행: 대체인력 "${name}" 동명이인이 있어 자동 매칭할 수 없습니다. (이름을 구분해 주세요)`);
+              hasError = true;
+              break;
+            }
+            if (staffMatches && staffMatches.length === 1) {
+              resolvedIds.push(staffMatches[0].id);
+              resolvedNames.push(staffMatches[0].name || name);
+            } else {
+              // 등록되지 않은 이름 → ID 없이 이름만 유지
+              resolvedNames.push(name);
+            }
           }
-          if (staffMatches && staffMatches.length === 1) {
-            subId = staffMatches[0].id;
-            subResolvedName = staffMatches[0].name || subName;
-          } else {
-            // 등록되지 않은 이름 → ID 없이 이름만 저장 (출력지 서비스제공자에 그대로 표시됨)
-            subId = null;
-            subResolvedName = subName;
-          }
+
+          if (hasError) continue;
+
+          subId = resolvedIds.length > 0 ? resolvedIds.join(', ') : null;
+          subResolvedName = resolvedNames.length > 0 ? resolvedNames.join(', ') : null;
         }
 
         parsed.push({ ben, date: dateStr, timeSlot, program, startTime, endTime, isAbsent, subId, subName: subResolvedName, note });

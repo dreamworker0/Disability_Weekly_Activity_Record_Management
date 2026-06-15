@@ -2,7 +2,7 @@
  * 일별 행 생성 로직 — computeReportData 내부 filteredDays.map 루프를 분리한 모듈.
  * 계획/기록 슬롯 파싱, 카테고리별 시간 집계, 결석·공휴일 처리, 추가 기록 가산을 담당한다.
  */
-import { format, isWeekend } from 'date-fns';
+import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { calculateDurationHours, mergeContiguousByProgram, type FlatSlot, type SlotCategory } from './utils';
 import { getRecordTimeRange } from '../../lib/activityRecordTime';
@@ -116,6 +116,9 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
   }).filter(s => s.record || s.planRecord || s.groupPlan);
 
   const dailyNoteRecord = dayRecords.find(r => r.timeSlot === '기타' && r.beneficiaryId === selectedClient);
+  // 일일(기타) 대체인력 = 등록 직원명 + 미등록 담당자명(퇴사자 등)을 합산
+  const dailyNoteSub = [dailyNoteRecord?.substituteStaffName, dailyNoteRecord?.substituteStaffNameOverride]
+    .filter(Boolean).join(', ') || undefined;
   // 자동 생성됐던 '시간별 미이용' 문구는 출력하지 않는다 — 수기로 적은 특이사항만 표시.
   let noteText = dailyNoteRecord?.activityNote || '';
   if (isAutoUnusedNote(noteText)) noteText = '';
@@ -195,7 +198,7 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
         date: dateStr,
         dayStr: format(day, 'd'),
         dayOfWeek: format(day, 'EEE', { locale: ko }),
-        provider: record?.substituteStaffName || dailyNoteRecord?.substituteStaffName || providerName,
+        provider: record?.substituteStaffName || dailyNoteSub || providerName,
         startTime: recStartTime,
         endTime: recEndTime,
         category: cat,
@@ -226,7 +229,7 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
       date: dateStr,
       dayStr: format(day, 'd'),
       dayOfWeek: format(day, 'EEE', { locale: ko }),
-      provider: r.substituteStaffName || dailyNoteRecord?.substituteStaffName || providerName,
+      provider: r.substituteStaffName || dailyNoteSub || providerName,
       startTime: start,
       endTime: end,
       category: cat,
@@ -270,7 +273,7 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
       date: day,
       dayStr: format(day, 'd'),
       dayOfWeek: format(day, 'EEE', { locale: ko }),
-      provider: dailyNoteRecord?.substituteStaffName || providerName,
+      provider: dailyNoteSub || providerName,
       planText: mergeContiguousByProgram(planTexts).join('\n'),
       recordText: mergeContiguousByProgram(recordTexts).join('\n'),
       noteText: noteText,

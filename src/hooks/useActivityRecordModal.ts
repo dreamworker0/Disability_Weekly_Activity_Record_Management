@@ -217,11 +217,14 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     }
   };
 
-  const handleSubstituteStaffChange = async (record: ActivityRecord | undefined, staffId: string, staffName: string) => {
+  const handleSubstituteStaffChange = async (
+    record: ActivityRecord | undefined,
+    patch: { substituteStaffId?: string; substituteStaffName?: string; substituteStaffNameOverride?: string }
+  ) => {
     try {
       if (record && record.id) {
-        await updateActivityRecord(record.id, { substituteStaffId: staffId, substituteStaffName: staffName });
-        setRecords(prev => prev.map(r => r.id === record?.id ? { ...r, substituteStaffId: staffId, substituteStaffName: staffName } : r));
+        await updateActivityRecord(record.id, patch);
+        setRecords(prev => prev.map(r => r.id === record?.id ? { ...r, ...patch } : r));
         toast.success('대체인력이 설정되었습니다.', { id: 'auto-save-staff' });
       } else {
         if (!organizationId || !userId) return;
@@ -237,8 +240,9 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
           supportContent: '',
           paymentApproved: false,
           paymentModified: false,
-          substituteStaffId: staffId,
-          substituteStaffName: staffName
+          substituteStaffId: patch.substituteStaffId ?? '',
+          substituteStaffName: patch.substituteStaffName ?? '',
+          substituteStaffNameOverride: patch.substituteStaffNameOverride ?? ''
         };
         const docId = await addActivityRecord(organizationId, userId, newRecordData);
         setRecords(prev => [...prev, { 

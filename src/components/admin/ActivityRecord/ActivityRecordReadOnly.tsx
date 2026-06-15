@@ -127,7 +127,9 @@ export function ActivityRecordReadOnly({
 
         const displayNote = isDefaultNote ? '' : savedNote;
 
-        const displaySubstituteName = dailyNoteRecord?.substituteStaffName || dailyNotePlan?.substituteStaffName;
+        const displaySubstituteName =
+          [dailyNoteRecord?.substituteStaffName, dailyNoteRecord?.substituteStaffNameOverride].filter(Boolean).join(', ')
+          || dailyNotePlan?.substituteStaffName;
         
         const hasNote = displayNote && displayNote.trim().length > 0;
         const hasSubstitute = !!displaySubstituteName;

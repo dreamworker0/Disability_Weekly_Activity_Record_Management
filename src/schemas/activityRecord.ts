@@ -17,6 +17,7 @@ export const ActivityRecordSchema = z.object({
   specialNote: z.string().nullish().catch(null),
   substituteStaffId: z.string().nullish().catch(null),
   substituteStaffName: z.string().nullish().catch(null),
+  substituteStaffNameOverride: z.string().nullish().catch(null),
   arrivalTime: z.string().nullish().catch(null),
   departureTime: z.string().nullish().catch(null),
   activityContent: z.string().nullish().catch(null),
