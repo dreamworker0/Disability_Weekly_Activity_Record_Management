@@ -1,13 +1,18 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
-import { ChevronLeft, ChevronRight, Printer, FileSpreadsheet } from 'lucide-react';
+import { ko } from 'date-fns/locale';
+import { ChevronLeft, ChevronRight, Printer, FileSpreadsheet, Search } from 'lucide-react';
 import type { Beneficiary } from '../../../types/beneficiary';
 
 interface Props {
-  currentMonth: Date;
+  selectedMonth: Date;       // 헤더에서 둘러보는 '선택 월' (피커/◀▶가 바꾼다)
+  appliedMonth: Date;        // 실제 로드된 '적용 월' (조회로 커밋된 월)
   onPrevMonth: () => void;
   onNextMonth: () => void;
-  setCurrentMonth: (date: Date) => void;
+  setSelectedMonth: (date: Date) => void;
+  onSearch: () => void;      // 선택 월을 적용 월로 커밋(이때만 페칭)
+  isMonthDirty: boolean;     // 선택 월 ≠ 적용 월
+  loading: boolean;
   activeClients: Beneficiary[];
   selectedClient: string;
   setSelectedClient: (id: string) => void;
@@ -21,10 +26,14 @@ interface Props {
 }
 
 export default function MonthlyActivityReportHeader({
-  currentMonth,
+  selectedMonth,
+  appliedMonth,
   onPrevMonth,
   onNextMonth,
-  setCurrentMonth,
+  setSelectedMonth,
+  onSearch,
+  isMonthDirty,
+  loading,
   activeClients,
   selectedClient,
   setSelectedClient,
@@ -118,26 +127,48 @@ export default function MonthlyActivityReportHeader({
       <div className="print:hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-surface-900 p-4 rounded-xl shadow-sm border border-surface-200 dark:border-surface-800">
         <div className="flex flex-wrap items-center gap-3 sm:gap-4 w-full sm:w-auto">
           <div className="flex items-center justify-center w-full sm:w-auto bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700">
-            <button onClick={onPrevMonth} className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
+            <button onClick={onPrevMonth} aria-label="이전 달" className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
               <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
             </button>
-            
+
             <input
               type="month"
-              value={format(currentMonth, 'yyyy-MM')}
+              aria-label="조회할 월 선택"
+              value={format(selectedMonth, 'yyyy-MM')}
               onChange={(e) => {
                 if (e.target.value) {
-                  setCurrentMonth(parseISO(`${e.target.value}-01`));
+                  setSelectedMonth(parseISO(`${e.target.value}-01`));
                 }
               }}
               className="input-field text-lg font-bold text-center w-auto min-w-[160px] px-2 py-1 bg-transparent hover:bg-surface-200 dark:hover:bg-surface-700/50 rounded-xl text-surface-900 dark:text-surface-100 [color-scheme:light] dark:[color-scheme:dark] cursor-pointer transition-colors border-none focus:ring-0"
             />
 
-            <button onClick={onNextMonth} className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
+            <button onClick={onNextMonth} aria-label="다음 달" className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
               <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
             </button>
           </div>
-          
+
+          {/* 조회 버튼 — 선택 월을 적용 월로 커밋(이때만 페칭). 선택 월이 바뀌면 강조. */}
+          <button
+            type="button"
+            onClick={onSearch}
+            disabled={loading || !isMonthDirty}
+            aria-label="선택한 월 조회"
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-medium shadow-sm border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              isMonthDirty
+                ? 'bg-primary-500 hover:bg-primary-600 text-white border-primary-500'
+                : 'bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-300 border-surface-200 dark:border-surface-700'
+            }`}
+          >
+            <Search className="w-4 h-4" />
+            조회
+          </button>
+          {isMonthDirty && (
+            <span className="text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
+              표시 중: {format(appliedMonth, 'yyyy년 M월', { locale: ko })} · 조회를 눌러주세요
+            </span>
+          )}
+
           <select
             value={selectedGroup}
             onChange={(e) => {
@@ -182,15 +213,26 @@ export default function MonthlyActivityReportHeader({
             />
             {showDropdown && filteredClients.length > 0 && (
               <div className="absolute z-50 w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg max-h-60 overflow-y-auto">
-                <ul className="py-1">
+                <ul className="py-1" role="listbox">
                   {filteredClients.map((c, index) => (
-                    <li 
+                    <li
                       key={c.id}
+                      role="option"
+                      aria-selected={selectedIndex === index}
                       onClick={() => {
                         setSelectedClient(c.id);
                         setSearchTerm(c.name);
                         setShowDropdown(false);
                         setSelectedIndex(-1);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedClient(c.id);
+                          setSearchTerm(c.name);
+                          setShowDropdown(false);
+                          setSelectedIndex(-1);
+                        }
                       }}
                       className={`px-4 py-2 cursor-pointer text-sm transition-colors flex items-center gap-1.5 ${
                         selectedIndex === index

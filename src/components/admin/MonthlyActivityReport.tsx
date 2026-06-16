@@ -18,9 +18,12 @@ export default function MonthlyActivityReport() {
   const {
     loading,
     currentMonth,
+    selectedMonth,
+    setSelectedMonth,
     handlePrevMonth,
     handleNextMonth,
-    setCurrentMonth,
+    handleSearch,
+    isMonthDirty,
     selectedClient,
     setSelectedClient,
     editingRecordClient,
@@ -80,9 +83,6 @@ export default function MonthlyActivityReport() {
   }, [activeClients, classMatchings, selectedGroup, selectedTemplate, monthlyActivities]);
 
   let currentTemplate = organization?.dailyPlanTemplate;
-  const editingClient = editingRecordClient 
-    ? beneficiaries.find(b => b.id === editingRecordClient) 
-    : undefined;
 
   const editingClientActivity = editingRecordClient
     ? monthlyActivities?.find(m => m.beneficiaryId === editingRecordClient)
@@ -123,11 +123,15 @@ export default function MonthlyActivityReport() {
 
   return (
     <div className="space-y-6 print:space-y-0 print:m-0 print:p-0">
-      <MonthlyActivityReportHeader 
-        currentMonth={currentMonth}
+      <MonthlyActivityReportHeader
+        selectedMonth={selectedMonth}
+        appliedMonth={currentMonth}
         onPrevMonth={handlePrevMonth}
         onNextMonth={handleNextMonth}
-        setCurrentMonth={setCurrentMonth}
+        setSelectedMonth={setSelectedMonth}
+        onSearch={handleSearch}
+        isMonthDirty={isMonthDirty}
+        loading={loading}
         activeClients={displayClients}
         selectedClient={selectedClient}
         setSelectedClient={setSelectedClient}

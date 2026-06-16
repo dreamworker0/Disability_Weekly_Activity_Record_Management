@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useDebouncedMonthEffect } from './useDebouncedMonthEffect';
 import { format } from 'date-fns';
 import { useAuth } from './useAuth';
 import { fetchMonthlyOrgData, peekMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
@@ -172,10 +173,8 @@ export function useActivityRecordManager() {
     }
   };
 
-  useEffect(() => {
-    fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentMonth, userData?.organizationId]);
+  // 월 빠른 연속 이동 시 중간 월 페칭을 막는다 — 첫 진입은 즉시, 이후 변경은 디바운스.
+  useDebouncedMonthEffect(() => fetchData(), [currentMonth, userData?.organizationId], !!userData?.organizationId);
 
 
   /** 월별 그룹(반) 목록 — classMatchings 기준 */

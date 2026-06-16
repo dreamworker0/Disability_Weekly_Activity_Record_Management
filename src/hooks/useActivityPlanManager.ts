@@ -20,6 +20,7 @@ import type { ClassMatching } from '../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplateModal';
 import type { GroupCustomSlot } from '../components/admin/ActivityPlan/ActivityPlanGroupModal';
+import { useDebouncedMonthEffect } from './useDebouncedMonthEffect';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';
 
@@ -193,10 +194,8 @@ export function useActivityPlanManager() {
     }
   };
 
-  useEffect(() => {
-    fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentMonth, userData?.organizationId]);
+  // 월 빠른 연속 이동 시 중간 월 페칭을 막는다 — 첫 진입은 즉시, 이후 변경은 디바운스.
+  useDebouncedMonthEffect(() => fetchData(), [currentMonth, userData?.organizationId], !!userData?.organizationId);
 
   /**
    * mutation 직후 영향받은 날짜의 계획만 부분 재조회한다.
