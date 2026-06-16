@@ -228,3 +228,30 @@ describe('computeDailyRow — 특이사항·이슈 플래그·그룹계획 우�
     expect(row.planText).toBe('10:00~11:00 그룹미술');
   });
 });
+
+describe('computeDailyRow — 계획틀에 없는 요일(off-template) 계획 표시', () => {
+  // 요일별 계획틀에 없는 목요일: 템플릿 슬롯이 비어 있어도, 그 슬롯명으로 저장된 임의 계획이
+  // 활동계획 칸과 시간 합계에 표시되어야 한다(기록은 기존 추가-기록 경로로 기록 칸에 표시).
+  const THU = '2026-06-11';
+  const offTemplate = {
+    id: 't-mon', orgId: 'org1', label: '월요일만',
+    slots: [],
+    slotsByWeekday: { 1: [{ id: 's1', name: '오전', startTime: '09:30', endTime: '12:00' }] },
+    createdAt: '', updatedAt: '',
+  };
+
+  it('템플릿 밖 슬롯의 계획이 활동계획 칸·시간 합계에, 기록은 기록 칸에 표시된다', () => {
+    const { row, accumulators } = computeDailyRow(makeCtx({
+      day: new Date(`${THU}T00:00:00`),
+      monthlyActivities: [{ beneficiaryId: 'b1', dailyPlanTemplateId: 't-mon' }],
+      dailyPlanTemplatesData: [offTemplate],
+      plansByDate: new Map([[THU, [{ id: 'pc', date: THU, timeSlot: '나들이', group: 'A반', program: '나들이체험', startTime: '10:00', endTime: '17:00' }]]]),
+      recordsByDate: new Map([[THU, [{ id: 'rc', beneficiaryId: 'b1', date: THU, timeSlot: '나들이', programCategory: '나들이체험', status: 'completed', startTime: '10:00', endTime: '17:00' }]]]),
+    }));
+    expect(row.planText).toBe('10:00~17:00 나들이체험');
+    expect(row.recordText).toBe('10:00~17:00 나들이체험');
+    expect(row.flatPlanSlots).toHaveLength(1);
+    expect(accumulators.tPlanned).toBe(7);
+    expect(row.dailyInternal).toBe(7); // getSlotCategory → 내부
+  });
+});

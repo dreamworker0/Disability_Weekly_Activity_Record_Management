@@ -238,6 +238,42 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
     });
   });
 
+  // 템플릿 밖 슬롯에 입력된 계획(계획틀 없는 요일의 ad-hoc 계획)을 계획 측에 가산·표시.
+  // 기록 측은 위 extraRecords가 처리하므로, 같은 날 계획·기록이 각 칸에 모두 나타난다.
+  const templateSlotNames = new Set(clientTemplate.map(s => s.name));
+  const consumedPlanKeys = new Set(sortedSlots.map(s => (s.groupPlan?.id || s.planRecord?.id)).filter(Boolean) as string[]);
+  const extraPlans = dayPlans.filter(p => {
+    if (!p.timeSlot || templateSlotNames.has(p.timeSlot)) return false;
+    if (p.id && consumedPlanKeys.has(p.id)) return false;
+    const isClientPlan = p.clientId === selectedClient || (p.group === matching?.group && !p.clientId);
+    return isClientPlan && !!(p.program || p.planTitle);
+  });
+  extraPlans.forEach(p => {
+    const program = p.program || p.planTitle || '';
+    const start = p.startTime || '';
+    const end = p.endTime || '';
+    const hrs = calculateDurationHours(start, end);
+    if (!start || !end || !program || hrs <= 0) return;
+    planTexts.push(`${start}~${end} ${program}`);
+    dailyPlannedTime += hrs;
+    const cat = getSlotCategory(program) as SlotCategory;
+    if (cat === '송영') planTrans += hrs;
+    else if (cat === '외부') planExternal += hrs;
+    else if (cat === '협력') planCoop += hrs;
+    else if (cat === '내부') planInternal += hrs;
+    dayFlatPlanSlots.push({
+      date: dateStr,
+      dayStr: format(day, 'd'),
+      dayOfWeek: format(day, 'EEE', { locale: ko }),
+      provider: providerName,
+      startTime: start,
+      endTime: end,
+      category: cat,
+      program,
+      hours: hrs,
+    });
+  });
+
   const hasCustomRecord = dayRecords.some(r => r.beneficiaryId === selectedClient && (r.status === 'completed' || r.status === 'hidden'));
 
   if (!hasNote && !hasCustomRecord) {

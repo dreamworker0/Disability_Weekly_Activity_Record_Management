@@ -181,6 +181,41 @@ describe('computeDiscrepancies — 계획미비(missingPlan)', () => {
   });
 });
 
+describe('computeDiscrepancies — 계획틀에 없는 요일(off-template)', () => {
+  // 요일별 계획틀에 목요일이 설정돼 있지 않으면 getSlotsForDate(목)이 빈 배열 → 템플릿 슬롯 루프가
+  // 돌지 않는다. 이때 기록만 있으면 계획미비 유지, 임의 슬롯 계획을 입력하면 해소되어야 한다.
+  const THU = '2026-06-11'; // 목요일 — 아래 템플릿에 미설정
+  const offTemplate = {
+    id: 'tmpl-mon', orgId: 'o1', label: '월요일만',
+    slots: [],
+    slotsByWeekday: { 1: [{ id: 's1', name: '오전', startTime: '09:30', endTime: '12:00' }] },
+    createdAt: '', updatedAt: '',
+  };
+  const offCtx = (over: Record<string, unknown> = {}) => makeCtx({
+    daysInMonth: [new Date(`${THU}T00:00:00`)],
+    dailyPlanTemplatesData: [offTemplate],
+    monthlyActivities: [{ beneficiaryId: 'b1', dailyPlanTemplateId: 'tmpl-mon' }],
+    ...over,
+  });
+
+  it('계획틀에 없는 요일에 기록만 있으면(계획 없음) 계획미비를 유지한다', () => {
+    const stats = computeDiscrepancies(offCtx({
+      recordsByDate: new Map([[THU, [rec(THU, '나들이', '나들이체험', { startTime: '10:00', endTime: '17:00' })]]]),
+    }));
+    expect(stats.b1.missingPlan).toBe(1);
+    expect(stats.b1.missingPlanDates).toEqual([THU]);
+  });
+
+  it('계획틀에 없는 요일에 계획(프로그램+시간)을 입력하면 계획미비가 해소된다', () => {
+    const stats = computeDiscrepancies(offCtx({
+      plansByDate: new Map([[THU, [groupPlan(THU, '나들이', '나들이체험', '10:00', '17:00')]]]),
+      recordsByDate: new Map([[THU, [rec(THU, '나들이', '나들이체험', { startTime: '10:00', endTime: '17:00' })]]]),
+    }));
+    expect(stats.b1.missingPlan).toBe(0);
+    expect(stats.b1.missingPlanDates).toEqual([]);
+  });
+});
+
 describe('computeDiscrepancies — 결제누락(missingVoucher)', () => {
   const planAndRecord = {
     plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),

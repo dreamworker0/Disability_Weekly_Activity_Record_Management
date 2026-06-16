@@ -185,6 +185,24 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
           dailyTotal += getRecordDurationHours(r, clientTemplate);
         });
 
+        // 템플릿 밖 슬롯에 입력된 계획(계획틀 없는 요일의 ad-hoc 계획)도 '비자동 슬롯 계획 있음'으로 인정한다.
+        // 이로써 계획을 입력하면 아래 계획미비(빨강) 판정이 해소된다. 기록만 있고 계획이 없는 날은
+        // 여기서 잡히지 않으므로 계획미비가 그대로 유지된다(템플릿 슬롯은 위 루프에서 이미 처리).
+        const templateSlotNames = new Set(clientTemplate.map(s => s.name));
+        dayPlans.forEach(p => {
+          if (!p.timeSlot || templateSlotNames.has(p.timeSlot)) return;
+          const isClientPlan = p.clientId === clientId || (p.group === groupName && !p.clientId);
+          if (!isClientPlan) return;
+          const program = p.program || p.planTitle || '';
+          if (!program) return;
+          if (!p.timeSlot.includes('송영') && !p.timeSlot.includes('점심')) {
+            hasNonAutoSlot = true;
+          }
+          if (p.startTime && p.endTime) {
+            dailyPlanTotal += calculateDurationHours(p.startTime, p.endTime);
+          }
+        });
+
         // 활동은 있는데(점심/송영 포함) 비자동 슬롯 계획이 전혀 없으면 계획미비
         if (dailyTotal > 0 && !hasNonAutoSlot) {
           hasMissingPlan = true;

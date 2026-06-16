@@ -107,6 +107,8 @@ export default function ActivityPlanManager() {
                 setIsGroupEditing={state.setIsGroupEditing}
                 groupFormData={state.groupFormData}
                 setGroupFormData={state.setGroupFormData}
+                groupCustomSlots={state.groupCustomSlots}
+                setGroupCustomSlots={state.setGroupCustomSlots}
                 classMatchings={state.classMatchings}
                 beneficiaries={state.beneficiaries}
                 dailyPlanTemplatesData={state.dailyPlanTemplatesData}

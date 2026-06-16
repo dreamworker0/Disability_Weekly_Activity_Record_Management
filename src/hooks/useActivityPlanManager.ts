@@ -19,8 +19,12 @@ import { getSlotsForDate } from '../types/dailyPlanTemplate';
 import type { ClassMatching } from '../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplateModal';
+import type { GroupCustomSlot } from '../components/admin/ActivityPlan/ActivityPlanGroupModal';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';
+
+/** 그룹 모달의 임의 슬롯 행 id 생성 */
+const genCustomSlotId = () => Math.random().toString(36).substring(2, 9);
 
 const FETCH_OPTIONS: MonthlyOrgDataOptions = {
   plans: true,
@@ -87,6 +91,8 @@ export function useActivityPlanManager() {
   const [isGroupEditing, setIsGroupEditing] = useState(false);
   const [selectedGroupModal, setSelectedGroupModal] = useState<{date: Date, group: string} | null>(null);
   const [groupFormData, setGroupFormData] = useState<Record<string, Record<string, string>>>({});
+  // 계획틀에 없는 요일/추가 시간대에 입력하는 임의 슬롯 (tmplId 별). 자체 시작·종료 시간 보유.
+  const [groupCustomSlots, setGroupCustomSlots] = useState<Record<string, GroupCustomSlot[]>>({});
   
   // Bulk states
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
@@ -270,6 +276,7 @@ export function useActivityPlanManager() {
       if (act?.dailyPlanTemplateId) usedTemplateIds.add(act.dailyPlanTemplateId);
     });
 
+    const initCustom: Record<string, GroupCustomSlot[]> = {};
     usedTemplateIds.forEach(tmplId => {
       const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
       if (!tmpl) return;
@@ -279,15 +286,29 @@ export function useActivityPlanManager() {
         return act?.dailyPlanTemplateId === tmplId;
       });
       const firstBenId = members[0]?.beneficiaryId;
+      const slots = getSlotsForDate(tmpl, date);
+      const slotNames = new Set(slots.map(s => s.name));
       initData[tmplId] = {};
-      getSlotsForDate(tmpl, date).forEach(slot => {
+      slots.forEach(slot => {
         const p = dayPlans.find(x => x.timeSlot === slot.name && x.beneficiaryId === firstBenId);
         initData[tmplId][slot.name] = p?.program || '';
       });
+      // 템플릿 밖 슬롯에 이미 저장된 계획을 임의 슬롯으로 시드한다.
+      // (replaceGroupActivityPlansBatch가 날짜+반 전체를 교체하므로, 시드하지 않으면 저장 시 사라진다)
+      initCustom[tmplId] = dayPlans
+        .filter(x => x.beneficiaryId === firstBenId && x.timeSlot && !slotNames.has(x.timeSlot) && (x.program || x.planTitle))
+        .map(x => ({
+          id: genCustomSlotId(),
+          name: x.timeSlot as string,
+          startTime: x.startTime || '',
+          endTime: x.endTime || '',
+          program: x.program || x.planTitle || '',
+        }));
     });
 
     setSelectedGroupModal({ date, group });
     setGroupFormData(initData);
+    setGroupCustomSlots(initCustom);
     setIsModalOpen(false);
     setIsGroupModalOpen(true);
     setIsGroupEditing(false);
@@ -309,6 +330,7 @@ export function useActivityPlanManager() {
       await replaceGroupActivityPlansBatch(userData.organizationId, dateStr, group, [], userData.id);
       toast.success('일정이 초기화되었습니다.');
       setGroupFormData({});
+      setGroupCustomSlots({});
       setIsGroupEditing(false);
       refetchDates([dateStr]);
     } catch (err) {
@@ -339,6 +361,29 @@ export function useActivityPlanManager() {
           const program = slotMap[slot.name];
           if (program && program.trim()) {
             newPlans.push({ date: dateStr, group, beneficiaryId: m.beneficiaryId, timeSlot: slot.name as TimeSlot, program: program.trim() });
+          }
+        });
+      });
+    });
+
+    // 임의 슬롯(계획틀에 없는 요일/추가 시간대): 자체 시작·종료 시간을 가진 계획으로 저장
+    Object.entries(groupCustomSlots).forEach(([tmplId, customs]) => {
+      const tmpl = dailyPlanTemplatesData.find(t => t.id === tmplId);
+      if (!tmpl) return;
+      const members = groupMembers.filter(m => {
+        const act = beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId);
+        return act?.dailyPlanTemplateId === tmplId;
+      });
+      members.forEach(m => {
+        customs.forEach(cs => {
+          const name = cs.name.trim();
+          const program = cs.program.trim();
+          if (name && program && cs.startTime && cs.endTime) {
+            newPlans.push({
+              date: dateStr, group, beneficiaryId: m.beneficiaryId,
+              timeSlot: name as TimeSlot, program,
+              startTime: cs.startTime, endTime: cs.endTime,
+            });
           }
         });
       });
@@ -515,6 +560,7 @@ export function useActivityPlanManager() {
     editingId, setEditingId, planType, setPlanType, formData, setFormData,
     isGroupModalOpen, setIsGroupModalOpen, isGroupEditing, setIsGroupEditing,
     selectedGroupModal, setSelectedGroupModal, groupFormData, setGroupFormData,
+    groupCustomSlots, setGroupCustomSlots,
     isBulkModalOpen, setIsBulkModalOpen, isDirectInputModalOpen, setIsDirectInputModalOpen,
     isCommonModalOpen, setIsCommonModalOpen,
     newProgramModalOpen, setNewProgramModalOpen, pendingNewPrograms, setPendingNewPrograms,
