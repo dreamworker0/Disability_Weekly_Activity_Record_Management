@@ -9,6 +9,7 @@ import ActivityExtraSlotCard from './Editable/ActivityExtraSlotCard';
 import ActivityRestoreSection from './Editable/ActivityRestoreSection';
 import ActivityDailyNoteSection from './Editable/ActivityDailyNoteSection';
 import ActivitySubstituteStaffSection from './Editable/ActivitySubstituteStaffSection';
+import { ActivityStaffDailyRecord } from './ActivityStaffDailyRecord';
 import { Plus, X as XIcon } from 'lucide-react';
 
 interface ActivityRecordEditableProps {
@@ -115,7 +116,9 @@ export function ActivityRecordEditable({
     });
 
     records
-      .filter(r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status !== 'hidden' && r.timeSlot !== '기타' && !!r.id && !consumed.has(r.id))
+      // timeSlot 이 있는 기록만 "추가" 시간표 카드로 렌더한다. timeSlot 없는 기록은 직원 모바일
+      // '하루 활동 기록'에서 저장된 하루 단위 기록(등하원/결석)이므로 '직원 기록' 영역에서 따로 표시.
+      .filter(r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status !== 'hidden' && !!r.timeSlot && r.timeSlot !== '기타' && !!r.id && !consumed.has(r.id))
       .forEach(record => {
         const editKey = `__extra__${record.id}`;
         items.push({
@@ -223,6 +226,13 @@ export function ActivityRecordEditable({
         handleSlotRestore={handleSlotRestore}
       />
       
+      {/* 직원 모바일 '하루 활동 기록'(등하원/결석) — 슬롯에 잡히지 않는 하루 단위 기록 */}
+      <ActivityStaffDailyRecord
+        records={records}
+        selectedDate={selectedDate}
+        selectedClient={selectedClient}
+      />
+
       {/* 일일 종합 특이사항 (결석/조퇴 등) 섹션 */}
       <ActivityDailyNoteSection
         records={records}

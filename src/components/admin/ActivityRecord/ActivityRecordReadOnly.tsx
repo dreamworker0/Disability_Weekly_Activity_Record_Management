@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import { isAutoUnusedNote } from '../../../lib/timeIntervalMerge';
+import { ActivityStaffDailyRecord } from './ActivityStaffDailyRecord';
 
 interface ActivityRecordReadOnlyProps {
   dynamicSlots: string[];
@@ -78,7 +79,9 @@ export function ActivityRecordReadOnly({
           if (rec?.id) consumed.add(rec.id);
         });
         records
-          .filter(r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status !== 'hidden' && r.timeSlot !== '기타' && !!r.id && !consumed.has(r.id))
+          // timeSlot 이 있는 기록만 "추가" 시간표로 렌더한다. timeSlot 없는 기록은 직원 모바일
+          // '하루 활동 기록'에서 저장된 하루 단위 기록(등하원/결석)이므로 아래 '직원 기록' 영역에서 따로 표시.
+          .filter(r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status !== 'hidden' && !!r.timeSlot && r.timeSlot !== '기타' && !!r.id && !consumed.has(r.id))
           .forEach(record => {
             const isCompleted = record.status === 'completed';
             items.push({ start: record.startTime || '', node: (
@@ -114,6 +117,13 @@ export function ActivityRecordReadOnly({
           </>
         );
       })()}
+
+      {/* 직원 모바일 '하루 활동 기록'(등하원/결석) — 슬롯에 잡히지 않는 하루 단위 기록 */}
+      <ActivityStaffDailyRecord
+        records={records}
+        selectedDate={selectedDate}
+        selectedClient={selectedClient}
+      />
 
       {/* 특이사항 및 대체인력 (읽기 전용) */}
       {(() => {

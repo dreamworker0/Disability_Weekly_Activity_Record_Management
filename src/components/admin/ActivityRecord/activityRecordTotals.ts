@@ -50,9 +50,10 @@ export function computeActivityRecordMinutes(params: ActivityRecordMinutesParams
     if (rec?.id) consumed.add(rec.id);
   });
 
-  // 추가 기록(삽입/분할 조각) — 템플릿 슬롯에 잡히지 않은 기록 가산
+  // 추가 기록(삽입/분할 조각) — 템플릿 슬롯에 잡히지 않은 기록 가산.
+  // timeSlot 없는 직원 모바일 '하루 활동 기록'(등하원/결석)은 슬롯 시간과 중복되므로 합계에서 제외한다.
   records
-    .filter(r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status !== 'hidden' && r.timeSlot !== '기타' && !!r.id && !consumed.has(r.id))
+    .filter(r => r.date === selectedDate && r.beneficiaryId === selectedClient && r.status !== 'hidden' && !!r.timeSlot && r.timeSlot !== '기타' && !!r.id && !consumed.has(r.id))
     .forEach(record => {
       totalMins += Math.round(calculateDurationHours(record.startTime || '', record.endTime || '') * 60);
     });
