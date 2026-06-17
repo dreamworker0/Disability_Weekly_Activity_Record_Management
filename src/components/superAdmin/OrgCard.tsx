@@ -96,12 +96,16 @@ export default memo(function OrgCard({
 
                                 <div className="flex flex-wrap gap-3 text-sm text-surface-500 dark:text-surface-400">
                                     <span
+                                        role="button"
+                                        tabIndex={0}
+                                        aria-label="기관 ID 복사"
                                         className="cursor-pointer hover:text-primary-500 transition-colors"
                                         title="클릭하여 기관 ID 복사"
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             navigator.clipboard.writeText(org.id);
                                         }}
+                                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                     >
                                         ID: <code className="bg-surface-100 dark:bg-surface-700 px-1 py-0.5 rounded text-xs font-mono">{org.id.slice(0, 8)}…</code>
                                     </span>

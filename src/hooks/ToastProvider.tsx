@@ -33,7 +33,7 @@ export function ToastProviderWrapper({ children }: { children: ReactNode }) {
                                     toast.type === 'success' ? '✅' :
                                         toast.type === 'warning' ? '⚠️' : 'ℹ️'}
                             </span>
-                            <span className="flex-1 cursor-pointer" onClick={() => removeToast(toast.id)}>
+                            <span role="button" tabIndex={0} aria-label="알림 닫기" className="flex-1 cursor-pointer" onClick={() => removeToast(toast.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}>
                                 {toast.message}
                             </span>
                             {toast.actionLabel && (

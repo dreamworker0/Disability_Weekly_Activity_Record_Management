@@ -37,7 +37,7 @@ export default memo(function OrgEditForm({ orgId, initialName, initialAddress, o
     };
 
     return (
-        <div className="space-y-3" onClick={e => e.stopPropagation()}>
+        <div className="space-y-3" role="presentation" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
             <div>
                 <label className="text-xs font-medium text-surface-500 dark:text-surface-400 mb-1 block">기관명 <span className="text-red-500">*</span></label>
                 <input

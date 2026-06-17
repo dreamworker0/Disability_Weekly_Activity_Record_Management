@@ -129,20 +129,23 @@ export default function VoucherSearchFilter({
                         <div className="absolute z-20 w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl shadow-lg max-h-60 overflow-y-auto custom-scrollbar">
                             <ul className="py-1">
                                 {autocompleteOptions.map((name, index) => (
-                                    <li 
-                                        key={name}
-                                        onClick={() => {
-                                            setSearchName(name);
-                                            setShowAutocomplete(false);
-                                            setSelectedIndex(-1);
-                                        }}
-                                        className={`px-4 py-2 cursor-pointer text-sm transition-colors ${
-                                            selectedIndex === index 
-                                                ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100' 
-                                                : 'hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-900 dark:text-surface-100'
-                                        }`}
-                                    >
-                                        {name}
+                                    <li key={name}>
+                                        <button
+                                            type="button"
+                                            aria-label={`${name} 선택`}
+                                            onClick={() => {
+                                                setSearchName(name);
+                                                setShowAutocomplete(false);
+                                                setSelectedIndex(-1);
+                                            }}
+                                            className={`block w-full text-left px-4 py-2 cursor-pointer text-sm transition-colors ${
+                                                selectedIndex === index
+                                                    ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-900 dark:text-primary-100'
+                                                    : 'hover:bg-surface-50 dark:hover:bg-surface-700 text-surface-900 dark:text-surface-100'
+                                            }`}
+                                        >
+                                            {name}
+                                        </button>
                                     </li>
                                 ))}
                             </ul>

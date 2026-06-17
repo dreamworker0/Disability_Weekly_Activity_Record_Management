@@ -54,9 +54,16 @@ export default function ModalShell({
     return (
         <div
             className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in ${backdropClassName}`}
-            onClick={closeOnBackdrop ? (e) => { if (e.target === e.currentTarget) onClose?.(); } : undefined}
         >
-            <div className={`bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full ${maxWidthClass} overflow-hidden flex flex-col ${containerClassName}`}>
+            {closeOnBackdrop && (
+                <button
+                    type="button"
+                    aria-label="닫기"
+                    className="absolute inset-0 cursor-default"
+                    onClick={() => onClose?.()}
+                />
+            )}
+            <div className={`relative bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full ${maxWidthClass} overflow-hidden flex flex-col ${containerClassName}`}>
                 {children}
             </div>
         </div>

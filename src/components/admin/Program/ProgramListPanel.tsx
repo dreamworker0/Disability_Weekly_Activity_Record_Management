@@ -69,8 +69,12 @@ function ProgramListPanel({
                 {items.map(p => (
                   <div
                     key={p.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${p.subCategory} 프로그램 선택`}
                     className={`glass-card p-4 hover:shadow-glass-lg transition-all cursor-pointer ${!p.isActive ? 'opacity-80 border-l-4 border-surface-400' : ''} ${selectedProgramId === p.id ? 'ring-2 ring-primary-500 bg-primary-50/50 dark:bg-primary-900/20' : ''}`}
                     onClick={() => { setSelectedProgramId(p.id); setShowAddForm(false); setEditingId(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedProgramId(p.id); setShowAddForm(false); setEditingId(null); } }}
                   >
                     <div className="flex justify-between items-start gap-4">
                       <div className="flex-1 min-w-0">

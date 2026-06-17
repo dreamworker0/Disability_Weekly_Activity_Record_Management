@@ -7,7 +7,7 @@ interface InstallGuideModalProps {
 
 export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModalProps) {
     const [activeTab, setActiveTab] = useState<'android' | 'ios' | 'pc'>('android');
-    const [prompt, setPrompt] = useState<any>(null);
+    const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
     // 마운트되거나 모달이 열릴 때 전역 PWA 설치 프로프트를 동기화
     useEffect(() => {
@@ -45,13 +45,12 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
     };
 
     return (
-        <div 
+        <div
             className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
-            onClick={onClose}
         >
-            <div 
+            <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
+            <div
                 className="bg-slate-900/95 border border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl relative animate-scale-in"
-                onClick={(e) => e.stopPropagation()}
             >
                 {/* 닫기 버튼 */}
                 <button

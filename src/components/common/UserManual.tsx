@@ -124,10 +124,10 @@ export default function UserManual({ role = 'employee', onClose }: UserManualPro
     }, [onClose]);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose} role="presentation">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+            <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
             <div
-                className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col animate-fade-in"
-                onClick={e => e.stopPropagation()}
+                className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col animate-fade-in"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="manual-title"

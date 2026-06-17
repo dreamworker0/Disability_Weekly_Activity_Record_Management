@@ -45,7 +45,11 @@ export default function AccountSection({ user, permission, requestPermission, sh
                     <>
                         <div className="border-t border-surface-100 dark:border-surface-700 my-1 mx-3" />
                         <div
+                            role="button"
+                            tabIndex={0}
+                            aria-label="푸시 알림 설정"
                             className="flex items-center justify-between cursor-pointer rounded-xl p-3 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors"
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             onClick={() => {
                                 if (permission === 'default') {
                                     requestPermission();

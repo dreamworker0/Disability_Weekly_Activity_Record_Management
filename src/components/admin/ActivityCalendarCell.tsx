@@ -109,10 +109,20 @@ function ActivityCalendarCell({
 
   return (
     <div
+      role="button"
+      tabIndex={isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) ? 0 : -1}
+      aria-label={`${dateStr} 활동 기록 추가`}
       onClick={(e) => {
         if (!isCurrentMonth) return;
         if (orgSettings.excludeHolidays && isHoliday) return;
         handleCellClick(e, dateStr);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (!isCurrentMonth) return;
+        if (orgSettings.excludeHolidays && isHoliday) return;
+        e.preventDefault();
+        handleCellClick(e as unknown as React.MouseEvent<HTMLDivElement>, dateStr);
       }}
       className={`
         min-h-[100px] p-2 transition-all duration-200 relative group

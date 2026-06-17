@@ -126,8 +126,12 @@ function ClassMatchingManager() {
                     <div key={group} className="card flex flex-col" style={{overflow: 'visible'}}>
                       {/* 카드 헤더 */}
                       <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${group} 일정 입력`}
                         className="px-4 py-3 bg-primary-50 dark:bg-primary-900/20 border-b border-primary-100 dark:border-primary-800/30 flex items-center justify-between cursor-pointer hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors"
                         onClick={() => { setSelectedGroupForPlan(group); setEditingBeneficiary(null); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGroupForPlan(group); setEditingBeneficiary(null); } }}
                         title={`${group} 일정 입력`}
                       >
                         <div className="flex items-center gap-2">

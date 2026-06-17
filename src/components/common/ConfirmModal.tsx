@@ -106,8 +106,9 @@ export default function ConfirmModal({
     };
 
     return (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/40" onClick={onCancel} role="presentation">
-            <div ref={dialogRef} className="glass-card p-6 w-full max-w-sm animate-scale-in" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/40">
+            <button type="button" aria-label="취소" className="absolute inset-0 cursor-default" onClick={onCancel} />
+            <div ref={dialogRef} className="relative glass-card p-6 w-full max-w-sm animate-scale-in" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-desc">
                 {title && (
                     <h3 id="confirm-modal-title" className="text-lg font-semibold text-surface-900 dark:text-surface-100 mb-2">{title}</h3>
                 )}

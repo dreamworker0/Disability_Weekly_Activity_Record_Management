@@ -83,9 +83,11 @@ export function StaffRecordPopover({
   return (
     <div
       ref={ref}
+      role="presentation"
       style={{ top: anchor.top, left: anchor.left }}
       className="fixed z-[200] w-80 animate-fade-in"
       onClick={e => e.stopPropagation()}
+      onKeyDown={e => e.stopPropagation()}
     >
       {/* 구글 캘린더 스타일 카드 */}
       <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-2xl border border-surface-200 dark:border-surface-700 overflow-hidden">

@@ -27,11 +27,12 @@ export default function DocumentViewer({ url, stopPropagation }: DocumentViewerP
     }
 
     return (
-        <img
-            src={url}
-            alt="증빙서류"
-            className="mt-2 max-w-md rounded-lg border border-surface-200 dark:border-surface-600 animate-slide-down"
-            onClick={handleClick}
-        />
+        <button type="button" onClick={handleClick} className="mt-2 block cursor-pointer" aria-label="증빙서류 크게 보기">
+            <img
+                src={url}
+                alt="증빙서류"
+                className="max-w-md rounded-lg border border-surface-200 dark:border-surface-600 animate-slide-down"
+            />
+        </button>
     );
 }

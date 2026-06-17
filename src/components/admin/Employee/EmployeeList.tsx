@@ -97,10 +97,14 @@ function EmployeeList({
                         const cardOpacity = (isRestorable || isPending) ? 'opacity-80' : '';
 
                         return (
-                            <div 
-                                key={`${member.memberStatus}-${member.id}`} 
+                            <div
+                                key={`${member.memberStatus}-${member.id}`}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`${member.name || member.email} 선택`}
                                 className={`glass-card p-4 hover:shadow-glass-lg transition-all cursor-pointer ${cardBorder} ${cardOpacity} ${selectedEmployeeId === member.id ? 'ring-2 ring-primary-500 bg-primary-50/50 dark:bg-primary-900/20' : ''}`}
                                 onClick={() => setSelectedEmployeeId(member.id)}
+                                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedEmployeeId(member.id); } }}
                             >
                                 <div className="flex items-center gap-4">
                                     {/* 아바타 */}

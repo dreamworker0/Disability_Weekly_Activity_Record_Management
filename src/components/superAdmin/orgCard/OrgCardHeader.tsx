@@ -34,8 +34,12 @@ export default memo(function OrgCardHeader({ org, memberCount, isExpanded, editi
 
     return (
         <div
+            role="button"
+            tabIndex={0}
+            aria-label={`${org.name} 펼치기/접기`}
             className="flex items-center justify-between px-4 py-3 cursor-pointer select-none"
             onClick={() => !editing && onToggle(org.id)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
         >
             <div className="flex items-center gap-3 flex-1 min-w-0">
                 {/* 펼침/접힘 화살표 */}

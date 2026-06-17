@@ -57,8 +57,13 @@ export default memo(function FeedbackItem({
             className={`border-b border-surface-50 dark:border-surface-700/50 last:border-b-0 ${isResolved ? 'border-l-4 border-l-green-400' : isUnread ? 'border-l-4 border-l-primary-400' : ''}`}
         >
             <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={isExpanded}
+                aria-label="피드백 펼치기/접기"
                 className="p-4 cursor-pointer hover:bg-surface-50/50 dark:hover:bg-surface-700/20 transition-colors"
                 onClick={() => onToggleExpand(isExpanded ? null : fb.id)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             >
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
