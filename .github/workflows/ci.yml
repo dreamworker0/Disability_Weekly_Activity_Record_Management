@@ -3,8 +3,19 @@ name: CI — 린트 · 테스트 · 빌드
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   pull_request:
     branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+# 같은 브랜치/PR에서 새 푸시가 들어오면 진행 중인 옛 CI 실행을 취소해 분(minute) 낭비 방지
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ci:

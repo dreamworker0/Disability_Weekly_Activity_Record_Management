@@ -10,6 +10,11 @@ on:
       - '**.md'
   workflow_dispatch:
 
+# 프로덕션 배포는 동시 실행을 직렬화하되, 진행 중인 배포는 취소하지 않는다(중단 위험 방지).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 permissions:
   checks: write
   contents: read

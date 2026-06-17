@@ -3,15 +3,23 @@ name: Preview — PR 미리보기
 on:
   pull_request:
     branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
 
 permissions:
   checks: write
   contents: read
   pull-requests: write
 
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   preview:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # 같은 repo 의 사람 PR 에서만 실행. Dependabot 은 시크릿(ENV_FILE)이 없어 빌드/배포가 헛돌므로 제외.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

@@ -3,9 +3,18 @@ name: Lighthouse CI
 on:
   pull_request:
     branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lighthouse:
+    # Dependabot 은 시크릿이 없어 빌드가 헛돌므로 제외 (성능 측정은 사람 PR 에서만).
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
