@@ -18,7 +18,7 @@ import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import { getSlotsForDate } from '../types/dailyPlanTemplate';
 import type { ClassMatching } from '../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
-import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplateModal';
+import type { DailyPlanTemplateItem } from '../components/admin/DailyPlanTemplate/types';
 import type { GroupCustomSlot } from '../components/admin/ActivityPlan/ActivityPlanGroupModal';
 import { useDebouncedMonthEffect } from './useDebouncedMonthEffect';
 import { logger } from '../lib/logger';

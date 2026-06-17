@@ -19,6 +19,7 @@ import type { VoucherPayment } from '../../types/voucherPayment';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 import { computeDailyRow } from './computeDailyRow';
 import { computeCityReportData } from './computeCityReportData';
+import type { DiscrepanciesByClient } from './types';
 
 type TemplateSlot = { name: string; startTime: string; endTime: string };
 
@@ -63,14 +64,14 @@ export interface ReportDataContext {
   getSlotCategory: (programName: string) => string;
   beneficiaries: Beneficiary[];
   dailyPlanTemplatesData?: DailyPlanTemplate[];
-  discrepancies: ReturnType<typeof computeDiscrepancies>;
+  discrepancies: DiscrepanciesByClient;
   monthlyActivities: BeneficiaryMonthlyActivity[];
   cityHoursSettings: CityHoursSetting[];
   currentMonth: Date;
 }
 
 /** 이용자별 바우처-활동기록 불일치 통계 (기존 discrepancies useMemo 본문) */
-export function computeDiscrepancies(ctx: DiscrepancyContext) {
+export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByClient {
   const {
     activeClients, clientMapByName, matchingsByClient, daysInMonth,
     plansByDate, recordsByDate, holidays, activeTemplate, dailyPlanTemplatesData, monthlyActivities,
@@ -90,22 +91,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
       const key = `${serviceDate}_${client.id}`;
       voucherHoursByKey.set(key, (voucherHoursByKey.get(key) ?? 0) + computeVoucherHours(v));
     });
-    const stats: Record<string, {
-      match: number;
-      mismatch: number;
-      missingRecord: number;
-      missingVoucher: number;
-      missingPlan: number;
-      firstMismatchDate?: string;
-      firstMissingRecordDate?: string;
-      firstMissingVoucherDate?: string;
-      firstMissingPlanDate?: string;
-      issueDates: string[];
-      mismatchDates: string[];
-      missingRecordDates: string[];
-      missingVoucherDates: string[];
-      missingPlanDates: string[];
-    }> = {};
+    const stats: DiscrepanciesByClient = {};
     activeClients.forEach(c => {
       stats[c.id] = { match: 0, mismatch: 0, missingRecord: 0, missingVoucher: 0, missingPlan: 0, issueDates: [], mismatchDates: [], missingRecordDates: [], missingVoucherDates: [], missingPlanDates: [] };
     });

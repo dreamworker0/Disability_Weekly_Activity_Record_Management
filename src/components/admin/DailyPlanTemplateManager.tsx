@@ -18,12 +18,9 @@ import { getBeneficiaryMonthlyActivitiesByMonth } from '../../lib/firestore/bene
 import { format } from 'date-fns';
 import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday } from '../../types/dailyPlanTemplate';
 import { WEEKDAY_ORDER } from '../../types/dailyPlanTemplate';
-import DailyPlanTemplateModal, {
-  type DailyPlanTemplateItem,
-  type SlotsByWeekdayItems,
-  type DailyPlanTemplateSaveData,
-} from './DailyPlanTemplateModal';
+import DailyPlanTemplateModal from './DailyPlanTemplateModal';
 import DailyPlanTemplateCard from './DailyPlanTemplate/DailyPlanTemplateCard';
+import type { DailyPlanTemplateItem, DailyPlanTemplateSaveData, SlotsByWeekdayItems } from './DailyPlanTemplate/types';
 
 // DailyPlanTemplateSlot ↔ DailyPlanTemplateItem 변환 (모달 재사용)
 function toModalItems(slots: DailyPlanTemplateSlot[]): DailyPlanTemplateItem[] {

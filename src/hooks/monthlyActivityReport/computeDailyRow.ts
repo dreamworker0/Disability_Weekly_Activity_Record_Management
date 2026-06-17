@@ -12,7 +12,7 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import { isAutoUnusedNote } from '../../lib/timeIntervalMerge';
-import type { computeDiscrepancies } from './monthlyReportCalculations';
+import type { DiscrepanciesByClient } from './types';
 
 type TemplateSlot = { name: string; startTime: string; endTime: string };
 
@@ -28,7 +28,7 @@ export interface DailyRowContext {
   getSlotCategory: (programName: string) => string;
   dailyPlanTemplatesData?: DailyPlanTemplate[];
   monthlyActivities: BeneficiaryMonthlyActivity[];
-  discrepancies: ReturnType<typeof computeDiscrepancies>;
+  discrepancies: DiscrepanciesByClient;
 }
 
 export interface DailyRow {

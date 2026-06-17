@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
-import { SA_TEST_ROLE_KEY } from '../../App';
+import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import NotificationBell from '../common/NotificationBell';
 import AdminNotice from '../admin/AdminNotice';
 import IOSInstallPrompt from '../common/IOSInstallPrompt';
@@ -146,7 +146,7 @@ export default function EmployeeLayout() {
             {/* 하단 탭 바 (모바일 최적화) — 부모 컬럼 기준 sticky */}
             <nav className="sticky bottom-0 bg-white/85 dark:bg-surface-900/85 backdrop-blur-xl border-t border-surface-200/50 dark:border-surface-700/50 z-30 safe-bottom" aria-label="직원 메뉴">
                 <div className="flex items-center justify-center gap-12 h-[68px] px-4 relative">
-                    {navItems.map((item, idx) => {
+                    {navItems.map((item) => {
                         const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement, MouseEvent>) => {
                             if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
                                 e.preventDefault();

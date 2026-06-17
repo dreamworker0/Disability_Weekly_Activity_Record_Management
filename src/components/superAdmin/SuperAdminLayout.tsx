@@ -7,7 +7,7 @@ import { getOrgMemberCounts } from '../../lib/firestore/users';
 import { getPendingOrganizationsCount, getApprovedOrganizationsCount } from '../../lib/firestore/organizations';
 import { getUnreadFeedbacksCount } from '../../lib/firestore/feedbacks';
 import { getSuperAdminsCount } from '../../lib/firestore/superAdmin';
-import { SA_TEST_ROLE_KEY } from '../../App';
+import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import { useTheme } from '../../hooks/useTheme';
 
 
@@ -109,8 +109,10 @@ export default function SuperAdminLayout() {
         <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
             {/* 모바일 오버레이 */}
             {sidebarOpen && (
-                <div
-                    className="fixed inset-0 bg-black/30 z-40 lg:hidden"
+                <button
+                    type="button"
+                    aria-label="사이드바 닫기"
+                    className="fixed inset-0 bg-black/30 z-40 lg:hidden cursor-default"
                     onClick={() => setSidebarOpen(false)}
                 />
             )}
