@@ -148,7 +148,8 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
   sortedSlots.forEach(({ slotInfo, record, planRecord, groupPlan }) => {
     const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
     const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;
-    const planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.planTitle || '';
+    // 개별(1:1) 계획은 program 에, 구버전은 planTitle 에 프로그램명을 담는다 — 둘 다 인정.
+    const planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.program || planRecord?.planTitle || '';
 
     const planTimeStr = (planStartTime && planEndTime) ? `${planStartTime}~${planEndTime}` : '';
     const planHours = calculateDurationHours(planStartTime, planEndTime);

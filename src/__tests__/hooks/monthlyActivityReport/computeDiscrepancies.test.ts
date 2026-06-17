@@ -173,9 +173,20 @@ describe('computeDiscrepancies — 계획미비(missingPlan)', () => {
     expect(stats.b1.missingPlan).toBe(1);
   });
 
-  it('기록에 프로그램이 있으면 계획이 없어도 계획미비는 아니다', () => {
+  it('비자동 슬롯에 기록(프로그램 포함)만 있고 계획이 없으면 계획미비다 (정책: 계획 없이 기록만 = 빨강)', () => {
+    // 2026-06 정책 변경: 템플릿 슬롯에 기록 프로그램이 있어도 해당 슬롯에 계획(group/개별 plan)이
+    // 없으면 계획미비(빨강)로 본다. off-template 요일의 '기록만 있으면 빨강'과 동일 기준.
     const stats = computeDiscrepancies(makeCtx({
       recordsByDate: new Map([[MON, [rec(MON, '오전', '미술', { startTime: '09:30', endTime: '12:00' })]]]),
+    }));
+    expect(stats.b1.missingPlan).toBe(1);
+    expect(stats.b1.missingPlanDates).toEqual([MON]);
+  });
+
+  it('비자동 슬롯에 계획이 있고 기록 프로그램이 다르면 계획미비가 아니다', () => {
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),
+      recordsByDate: new Map([[MON, [rec(MON, '오전', '체육', { startTime: '09:30', endTime: '12:00' })]]]),
     }));
     expect(stats.b1.missingPlan).toBe(0);
   });

@@ -269,47 +269,57 @@ export default function ActivityPlanGroupModal({
                           </button>
                         </div>
                         {(groupCustomSlots[tmpl.id] || []).map(cs => (
-                          <div key={cs.id} className="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              placeholder="시간대명"
-                              aria-label="시간대 이름"
-                              className="input py-1 text-xs w-16 shrink-0"
-                              value={cs.name}
-                              onChange={e => updateCustomSlot(tmpl.id, cs.id, 'name', e.target.value)}
-                            />
-                            <input
-                              type="time"
-                              aria-label="시작 시간"
-                              className="input py-1 text-xs w-[88px] shrink-0"
-                              value={cs.startTime}
-                              onChange={e => updateCustomSlot(tmpl.id, cs.id, 'startTime', e.target.value)}
-                            />
-                            <span className="text-surface-400 text-xs shrink-0">~</span>
-                            <input
-                              type="time"
-                              aria-label="종료 시간"
-                              className="input py-1 text-xs w-[88px] shrink-0"
-                              value={cs.endTime}
-                              onChange={e => updateCustomSlot(tmpl.id, cs.id, 'endTime', e.target.value)}
-                            />
+                          <div
+                            key={cs.id}
+                            className="rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 p-2 space-y-1.5"
+                          >
+                            {/* 1행: 시간대명 + 삭제 */}
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                placeholder="시간대명 (예: 등원)"
+                                aria-label="시간대 이름"
+                                className="input py-1 text-xs flex-1 min-w-0"
+                                value={cs.name}
+                                onChange={e => updateCustomSlot(tmpl.id, cs.id, 'name', e.target.value)}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeCustomSlot(tmpl.id, cs.id)}
+                                aria-label="시간대 삭제"
+                                className="p-1 text-surface-400 hover:text-red-500 shrink-0"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            {/* 2행: 시작 ~ 종료 */}
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="time"
+                                aria-label="시작 시간"
+                                className="input py-1 text-xs flex-1 min-w-0"
+                                value={cs.startTime}
+                                onChange={e => updateCustomSlot(tmpl.id, cs.id, 'startTime', e.target.value)}
+                              />
+                              <span className="text-surface-400 text-xs shrink-0">~</span>
+                              <input
+                                type="time"
+                                aria-label="종료 시간"
+                                className="input py-1 text-xs flex-1 min-w-0"
+                                value={cs.endTime}
+                                onChange={e => updateCustomSlot(tmpl.id, cs.id, 'endTime', e.target.value)}
+                              />
+                            </div>
+                            {/* 3행: 프로그램명 */}
                             <input
                               type="text"
                               placeholder="프로그램명"
                               aria-label="프로그램명"
-                              className="input py-1 text-xs flex-1 min-w-0"
+                              className="input py-1 text-xs w-full"
                               value={cs.program}
                               list="program-suggestions"
                               onChange={e => updateCustomSlot(tmpl.id, cs.id, 'program', e.target.value)}
                             />
-                            <button
-                              type="button"
-                              onClick={() => removeCustomSlot(tmpl.id, cs.id)}
-                              aria-label="시간대 삭제"
-                              className="p-1 text-surface-400 hover:text-red-500 shrink-0"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
                           </div>
                         ))}
                       </div>

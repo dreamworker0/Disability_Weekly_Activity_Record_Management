@@ -154,12 +154,15 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
           if (!record && !groupPlan && !planRecord) return;
           if (record?.status === 'hidden') return;
 
-          const planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.planTitle || '';
-          const recordProgram = record?.programCategory || '';
+          // 개별(1:1) 계획은 program 에, 구버전은 planTitle 에 프로그램명을 담는다 — 둘 다 인정.
+          const planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.program || planRecord?.planTitle || '';
           const isAutoNamed = slot.includes('송영') || slot.includes('점심');
           if (!isAutoNamed) {
             hasNonAutoSlot = true;
-            if (!planProgram && !recordProgram) {
+            // 정책: 비자동 슬롯에 계획(group/개별 plan)이 없으면 계획미비(빨강)로 본다.
+            // 기록만 있고 계획이 없는 경우(기록 프로그램 유무와 무관)도 포함한다 —
+            // off-template 요일(line 188~)의 '기록만 있으면 빨강' 정책과 동일 기준.
+            if (!planProgram) {
               hasMissingPlan = true;
             }
           }
@@ -169,8 +172,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext) {
           const recStartTime = record?.startTime || planStartTime;
           const recEndTime = record?.endTime || planEndTime;
 
-          const pProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.planTitle || '';
-          if (pProgram) {
+          if (planProgram) {
             dailyPlanTotal += calculateDurationHours(planStartTime, planEndTime);
           }
           if (record?.status === 'completed') {
