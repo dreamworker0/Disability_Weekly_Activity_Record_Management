@@ -1,11 +1,11 @@
 name: Lighthouse CI
 
+# PR 마다 빌드+측정하던 것을 주간 스케줄(+수동)로 전환해 Actions 분을 절감.
+# 특정 PR 성능을 보고 싶으면 Actions 탭에서 workflow_dispatch 로 수동 실행.
 on:
-  pull_request:
-    branches: [master]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+  schedule:
+    - cron: '0 18 * * 0'   # 매주 일요일 18:00 UTC = 월요일 03:00 KST (master 기준 측정)
+  workflow_dispatch:
 
 concurrency:
   group: lighthouse-${{ github.ref }}
@@ -13,8 +13,6 @@ concurrency:
 
 jobs:
   lighthouse:
-    # Dependabot 은 시크릿이 없어 빌드가 헛돌므로 제외 (성능 측정은 사람 PR 에서만).
-    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
