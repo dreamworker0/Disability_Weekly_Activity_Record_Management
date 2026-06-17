@@ -59,10 +59,6 @@ import {
 import {
   getActivityRecordsByMonth,
   addActivityRecord,
-  updateActivityRecord,
-  deleteActivityRecord,
-  confirmActivityRecord,
-  unconfirmActivityRecord,
   subscribeActivityRecordsByMonth
 } from '../../lib/firestore/activityRecords';
 

@@ -21,7 +21,7 @@ import { auth, authReady } from './lib/firebaseAuth';
 import './index.css';
 
 // PWA beforeinstallprompt 이벤트 전역 캡처
-window.addEventListener('beforeinstallprompt', (e: any) => {
+window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   window.deferredPrompt = e;
 });

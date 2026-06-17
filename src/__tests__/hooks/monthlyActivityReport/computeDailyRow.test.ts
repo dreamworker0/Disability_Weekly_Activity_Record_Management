@@ -22,7 +22,6 @@ const day = new Date(`${D}T00:00:00`);
 const getSlotCategory = (p: string) =>
   p.includes('송영') ? '송영' : p.includes('외부') ? '외부' : p.includes('협력') ? '협력' : '내부';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 function makeCtx(over: Record<string, unknown> = {}): any {
   return {
     day,

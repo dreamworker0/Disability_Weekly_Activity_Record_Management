@@ -7,7 +7,7 @@ import {
     detectYearMonth
 } from './voucherParserUtils';
 
-const ctx: Worker = self as any;
+const ctx: Worker = self as unknown as Worker;
 
 ctx.onmessage = (e: MessageEvent<{ arrayBuffer: ArrayBuffer }>) => {
     try {

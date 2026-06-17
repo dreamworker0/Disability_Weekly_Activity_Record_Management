@@ -13,9 +13,9 @@ export function withCatchLog<T>(fallbackValue: T): (ctx: { error: unknown; input
         try {
             typeStr = Object.prototype.toString.call(ctx?.input);
             if (ctx?.input && typeof ctx.input === 'object' && 'id' in ctx.input) {
-                typeStr += ` id: ${(ctx.input as any).id}`;
+                typeStr += ` id: ${(ctx.input as Record<string, unknown>).id}`;
             }
-        } catch (e) {
+        } catch {
             typeStr = "unparseable";
         }
         

@@ -1,7 +1,7 @@
 /**
  * LandingPage — 서비스 소개 (비로그인 첫 화면)
  */
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';

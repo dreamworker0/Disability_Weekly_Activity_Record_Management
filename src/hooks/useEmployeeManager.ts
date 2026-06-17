@@ -163,7 +163,7 @@ export default function useEmployeeManager() {
         }
 
         await runWithRetry(`save-edit-${empId}`, async () => {
-            const updates: any = { 
+            const updates: Record<string, unknown> = {
                 name: editForm.name.trim(),
                 position: editForm.position.trim(),
                 department: editForm.department.trim(),
@@ -200,7 +200,7 @@ export default function useEmployeeManager() {
             if (emp.status !== editForm.status) {
                 await addEmployeeStatusLog(orgId!, {
                     employeeId: emp.id,
-                    employeeName: updates.name || emp.name || '',
+                    employeeName: editForm.name.trim() || emp.name || '',
                     employeeEmail: emp.email || '',
                     previousStatus: emp.status || 'active',
                     newStatus: editForm.status || 'active',

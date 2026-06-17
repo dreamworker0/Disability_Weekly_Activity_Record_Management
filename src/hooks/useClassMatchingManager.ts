@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
-import { getOrganizationMembers, getOrganization, updateOrganization } from '../lib/firestore';
-import { getClassMatchings, saveClassMatchingsAndGroups, deleteClassMatching } from '../lib/firestore/classMatchings';
+import { getOrganizationMembers, getOrganization } from '../lib/firestore';
+import { getClassMatchings, saveClassMatchingsAndGroups } from '../lib/firestore/classMatchings';
 import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';

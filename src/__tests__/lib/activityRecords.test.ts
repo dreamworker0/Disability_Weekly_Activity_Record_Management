@@ -64,7 +64,6 @@ import {
     updateActivityRecord,
     getActivityRecordsByBeneficiariesAndDate,
     confirmActivityRecord,
-    getRecentActivityRecords,
     ActivityRecordConflictError,
     uploadActivityRecordsBatch
 } from '../../lib/firestore/activityRecords';

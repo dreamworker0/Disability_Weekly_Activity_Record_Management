@@ -20,7 +20,6 @@ const SAT = '2026-06-06'; // 토요일
 
 const b1 = { id: 'b1', name: '홍길동', isActive: true };
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 function makeCtx(over: Record<string, unknown> = {}): any {
   return {
     activeClients: [b1],
