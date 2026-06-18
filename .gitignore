@@ -35,6 +35,8 @@ build_*.txt
 eslint-errors*
 eslint-output*
 eslint-report.*
+eslint-result*
+lint-out.*
 lint_*.txt
 lint-result.*
 lint-results*

@@ -2,7 +2,7 @@
  * Firestore — 결제 (Payments) 관련 함수
  */
 import {
-    collection, query, where, orderBy, getDocs
+    collection, query, where, orderBy, getDocs, Timestamp
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { captureError } from '../sentry';
@@ -17,7 +17,7 @@ export interface PaymentData {
   requestedAt: string;
   approvedAt: string;
   uid: string;
-  createdAt: any;
+  createdAt: Timestamp;
 }
 
 // 사용자의 결제 내역 조회

@@ -1,5 +1,5 @@
 import { Plus, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
-import type { DailyPlanTemplateItem } from '../DailyPlanTemplateModal';
+import type { DailyPlanTemplateItem } from './types';
 
 interface Props {
   slots: DailyPlanTemplateItem[];

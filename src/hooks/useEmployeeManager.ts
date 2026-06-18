@@ -12,6 +12,8 @@ import {
     getPreRegistered, addPreRegistered, deletePreRegistered, addEmployeeStatusLog,
 } from '../lib/firestore';
 import type { PreRegistered } from '../lib/firestore/preRegistered';
+import { getClassMatchings, saveClassMatchings } from '../lib/firestore/classMatchings';
+import type { ClassMatching } from '../types/classMatching';
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { User, UserRole } from '../types/user';
@@ -47,6 +49,11 @@ export default function useEmployeeManager() {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editForm, setEditForm] = useState<{ name: string; email: string; position: string; department: string; providerId: string; role?: UserRole; status?: MemberStatus; leaveReason?: string }>({ name: '', email: '', position: '', department: '', providerId: '', status: 'active', leaveReason: '' });
     const [searchQuery, setSearchQuery] = useState('');
+
+    // 퇴사 처리 직후 담당 반 재배정(인수인계) 모달
+    const [handoverStaff, setHandoverStaff] = useState<{ id: string; name: string } | null>(null);
+    const [handoverMatchings, setHandoverMatchings] = useState<ClassMatching[]>([]);
+    const [handoverSaving, setHandoverSaving] = useState(false);
 
     const orgId = userData?.organizationId;
 
@@ -162,8 +169,10 @@ export default function useEmployeeManager() {
             }
         }
 
+        const isNewlyResigned = editForm.status === 'resigned' && emp.status !== 'resigned';
+
         await runWithRetry(`save-edit-${empId}`, async () => {
-            const updates: any = { 
+            const updates: Record<string, unknown> = {
                 name: editForm.name.trim(),
                 position: editForm.position.trim(),
                 department: editForm.department.trim(),
@@ -200,7 +209,7 @@ export default function useEmployeeManager() {
             if (emp.status !== editForm.status) {
                 await addEmployeeStatusLog(orgId!, {
                     employeeId: emp.id,
-                    employeeName: updates.name || emp.name || '',
+                    employeeName: editForm.name.trim() || emp.name || '',
                     employeeEmail: emp.email || '',
                     previousStatus: emp.status || 'active',
                     newStatus: editForm.status || 'active',
@@ -215,7 +224,54 @@ export default function useEmployeeManager() {
             await fetchData();
             showToast('직원 정보가 수정되었습니다.', 'success');
         }, { errorMessage: '수정에 실패했습니다.' });
+
+        // 퇴사로 전환된 직원이 담당하던 이번 달 반이 있으면 재배정 모달을 띄운다.
+        if (isNewlyResigned && orgId) {
+            try {
+                const now = new Date();
+                const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                const matchings = await getClassMatchings(orgId, yearMonth);
+                const mine = matchings.filter(m => !!m.group && ((m.staffIds?.includes(empId)) || m.staffId === empId));
+                if (mine.length > 0) {
+                    setHandoverStaff({ id: empId, name: emp.name || emp.email || '' });
+                    setHandoverMatchings(mine);
+                }
+            } catch (err) {
+                logger.error('퇴사자 담당 반 조회 실패:', err);
+            }
+        }
     }, [employees, disabledEmployees, editForm, userData, showToast, runWithRetry, orgId, fetchData]);
+
+    // 재배정 모달 닫기
+    const closeHandover = useCallback(() => {
+        setHandoverStaff(null);
+        setHandoverMatchings([]);
+    }, []);
+
+    // 반별 후임 담당자 일괄 저장 (이번 달 매칭만)
+    const handleHandoverSave = useCallback(async (selectionByGroup: Record<string, string[]>) => {
+        if (!orgId || !handoverStaff) return;
+        setHandoverSaving(true);
+        try {
+            await runWithRetry('handover-reassign', async () => {
+                const updated = handoverMatchings
+                    .filter(m => m.group && selectionByGroup[m.group] !== undefined)
+                    .map(m => {
+                        const ids = selectionByGroup[m.group];
+                        return { ...m, staffIds: ids, staffId: ids[0] || '' };
+                    });
+                if (updated.length > 0) {
+                    await saveClassMatchings(orgId, updated);
+                }
+                showToast('담당 반이 재배정되었습니다.', 'success');
+                setHandoverStaff(null);
+                setHandoverMatchings([]);
+            }, { errorMessage: '재배정에 실패했습니다.' });
+        } finally {
+            // 예외(네트워크 등)가 나도 모달이 영구 '저장 중' 상태로 잠기지 않게 항상 해제
+            setHandoverSaving(false);
+        }
+    }, [orgId, handoverStaff, handoverMatchings, runWithRetry, showToast]);
 
     const handleDeleteEmployee = useCallback(async (emp: User) => {
         // 자기 자신 삭제 금지
@@ -459,6 +515,12 @@ export default function useEmployeeManager() {
         }, { errorMessage: '부서명 수정에 실패했습니다.' });
     };
 
+    // 재배정 후보 = 재직 직원(퇴사자 본인 제외). 이름 해석용 전체 = 활성+비활성 멤버.
+    const handoverCandidates = employees.filter(
+        e => e.id !== handoverStaff?.id && (e.status ?? 'active') === 'active'
+    );
+    const handoverAllStaffs = [...employees, ...disabledEmployees];
+
     return {
         employees, disabledEmployees, preRegisteredEmployees, organization, loading,
         showAddForm, setShowAddForm,
@@ -472,5 +534,9 @@ export default function useEmployeeManager() {
         handleEditEmployee, handleSaveEdit, handleDeleteEmployee, handleChangeRole,
         handleDeletePreRegistered, handleRestoreEmployee,
         handleAddDepartment, handleDeleteDepartment, handleEditDepartment,
+        // 퇴사 시 담당 반 재배정
+        handoverStaff, handoverMatchings, handoverSaving,
+        handoverCandidates, handoverAllStaffs,
+        closeHandover, handleHandoverSave,
     };
 }

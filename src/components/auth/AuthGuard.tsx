@@ -1,7 +1,7 @@
 import { ReactNode, useMemo } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { SA_TEST_ROLE_KEY } from '../../App';
+import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { logout } from '../../lib/auth';

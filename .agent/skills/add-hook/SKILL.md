@@ -8,27 +8,24 @@ description: 프로젝트 컨벤션에 맞게 새 커스텀 훅을 추가하는 
 ## 기존 훅 현황
 
 새 훅을 만들기 전에 **기존 훅과 역할이 겹치지 않는지** 반드시 확인한다.
+훅은 자주 추가되므로 여기 전부 나열하지 않는다(목록이 코드보다 늙는다) — 권위 있는 최신 목록은 직접 조회한다:
 
-| 훅 | 역할 | 위치 |
-|---|---|---|
-| `useAuth` | 인증 상태 + 사용자 정보 (전역 Context) | `hooks/useAuth.tsx` |
-| `useToast` | 토스트 알림 표시 (전역 Context) | `hooks/useToast.tsx` |
-| `useAdminBadges` | 관리자 사이드바 배지(대기 중인 기록 등) 실시간 구독 | `hooks/useAdminBadges.ts` |
-| `useDashboardSort` | 대시보드 데이터 정렬 로직 | `hooks/useDashboardSort.ts` |
-| `useTodayDashboard` | 오늘 대시보드 (활동 현황 요약) | `hooks/useTodayDashboard.ts` |
-| `useActivityPlanForm` | 활동 계획 작성 폼 로직 | `hooks/useActivityPlanForm.ts` |
-| `useActivityRecordForm` | 활동 일지 작성 폼 로직 | `hooks/useActivityRecordForm.ts` |
-| `useMonthlyReport` | 월간 활동 기록지(리포트) 데이터 | `hooks/useMonthlyReport.ts` |
-| `useAnalytics` | 기관 통계 분석 대시보드 데이터 | `hooks/useAnalytics.ts` |
-| `useBeneficiaryManager` | 당사자(이용자) 관리 CRUD | `hooks/useBeneficiaryManager.ts` |
-| `useEmployeeManager` | 직원(활동지원사) 관리 CRUD | `hooks/useEmployeeManager.ts` |
-| `useSettings` | 기관 전역 설정 관리 | `hooks/useSettings.ts` |
-| `useNotification` | FCM 푸시 알림 토큰 관리 | `hooks/useNotification.ts` |
-| `useOrgApplication` | 기관 신청 폼 로직 | `hooks/useOrgApplication.ts` |
-| `useBackButton` | 모바일 뒤로가기 처리 | `hooks/useBackButton.ts` |
-| `useForceLightMode` | 랜딩/인증 페이지 강제 라이트 모드 | `hooks/useForceLightMode.ts` |
-| `useOrientationLock` | 화면 회전 잠금 (모바일 출력 등) | `hooks/useOrientationLock.ts` |
-| `useRetry` | 재시도 로직 (에러 시 자동 재시도) | `hooks/useRetry.ts` |
+```bash
+git ls-files src/hooks               # 전체 훅 (도메인 폴더 포함)
+git ls-files 'src/hooks/**/use*'     # 도메인 하위 훅
+```
+
+복잡한 기능은 도메인 폴더에 모여 있다: `monthlyActivityReport/`, `programManager/`,
+`serviceDashboard/`, `voucherVerification/`, `auth/`, `firestore/`.
+
+대표 예시(역할 감 잡기용):
+- 전역 Context: `useAuth`(인증·사용자), `useToast`(알림)
+- CRUD: `useBeneficiaryManager`(이용자), `useEmployeeManager`(직원)
+- 폼: `useActivityPlanForm`, `useActivityRecordForm`, `useOrgApplication`
+- 데이터: `useTodayDashboard`, `useAnalytics`, `useMonthlyReport`
+- 유틸: `useRetry`(재시도), `useBackButton`, `useForceLightMode`, `useOrientationLock`
+
+유형별 분류는 아래 "훅 유형" 표 참고.
 
 ### 훅 유틸리티 (`hooks/utils/`)
 

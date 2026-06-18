@@ -79,17 +79,19 @@ function ActivityCalendarCell({
       });
 
       const hasPersonalRecord = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden');
-      const hasPendingReview = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden' && r.status !== 'completed');
+      // 결석은 확인 대상이 아니므로 '미확인'에서 제외한다
+      const hasPendingReview = dayRecords.some(r => r.beneficiaryId === ben.id && r.status !== 'hidden' && r.status !== 'completed' && r.status !== 'absent');
+      const hasAbsent = dayRecords.some(r => r.beneficiaryId === ben.id && r.status === 'absent');
       // 직원이 제출한 기록이 있으면 (completed 포함) 팝오버 표시
       const hasStaffRecord = dayRecords.some(
         r => r.beneficiaryId === ben.id && r.status !== 'hidden' && (r.status !== 'completed' || !r.timeSlot)
       );
-      
+
       const isChanged = completedCount > 0;
-      const isUnrecorded = !isChanged && totalWithPlan > 0;
+      const isUnrecorded = !isChanged && !hasAbsent && totalWithPlan > 0;
       const hasNoPlan = totalWithPlan === 0 && !hasPersonalRecord;
-      
-      return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview, hasStaffRecord, hasNoPlan };
+
+      return { ben, isChanged, completedCount, totalWithPlan, hasPersonalRecord, isUnrecorded, hasPendingReview, hasAbsent, hasStaffRecord, hasNoPlan };
     }).filter(({ isChanged, isUnrecorded, hasPendingReview, hasNoPlan }) => {
       // 특정 상태 필터(기록완료/미기록/미확인) 활성 시, 계획 없는 이용자는 제외
       if (hasNoPlan && !filterTypes.includes('all')) return false;
@@ -109,10 +111,20 @@ function ActivityCalendarCell({
 
   return (
     <div
+      role="button"
+      tabIndex={isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) ? 0 : -1}
+      aria-label={`${dateStr} 활동 기록 추가`}
       onClick={(e) => {
         if (!isCurrentMonth) return;
         if (orgSettings.excludeHolidays && isHoliday) return;
         handleCellClick(e, dateStr);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (!isCurrentMonth) return;
+        if (orgSettings.excludeHolidays && isHoliday) return;
+        e.preventDefault();
+        handleCellClick(e as unknown as React.MouseEvent<HTMLDivElement>, dateStr);
       }}
       className={`
         min-h-[100px] p-2 transition-all duration-200 relative group
@@ -144,12 +156,14 @@ function ActivityCalendarCell({
       </div>
 
       <div className="flex flex-wrap gap-1">
-        {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview, hasStaffRecord, hasNoPlan }) => {
+        {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview, hasAbsent, hasStaffRecord, hasNoPlan }) => {
           let bgColor = '';
           if (hasNoPlan) {
             bgColor = 'bg-surface-50/50 text-surface-400 border-dashed border-surface-300 dark:bg-surface-800/20 dark:text-surface-500 dark:border-surface-600/50 hover:bg-surface-100 dark:hover:bg-surface-700/30';
           } else if (hasPendingReview) {
             bgColor = 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40';
+          } else if (hasAbsent) {
+            bgColor = 'bg-surface-100 text-surface-500 border-surface-300 dark:bg-surface-800 dark:text-surface-400 dark:border-surface-600 hover:bg-surface-200 dark:hover:bg-surface-700';
           } else if (isChanged) {
             bgColor = 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800/50 hover:bg-emerald-200 dark:hover:bg-emerald-900/50';
           } else {
@@ -179,14 +193,17 @@ function ActivityCalendarCell({
                 }
               }}
               className={`text-[10px] px-2 py-1 rounded border font-medium cursor-pointer transition-colors flex items-center justify-center w-full sm:w-auto ${bgColor}`}
-              title={`${ben.name}${hasNoPlan ? ' — 오늘 계획 없음 (클릭하여 임시 기록)' : ` — ${completedCount}/${totalWithPlan} 슬롯 완료`}${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음 (클릭하여 직원 기록 보기)' : ''}`}
+              title={`${ben.name}${hasNoPlan ? ' — 오늘 계획 없음 (클릭하여 임시 기록)' : ` — ${completedCount}/${totalWithPlan} 슬롯 완료`}${hasNote ? ' (특이사항 있음)' : ''}${hasPendingReview ? ' ⚠ 미확인 기록 있음 (클릭하여 직원 기록 보기)' : ''}${hasAbsent ? ' (결석 — 클릭하여 사유 보기)' : ''}`}
             >
               <div className="flex items-center gap-0.5 whitespace-nowrap">
                 {ben.name}
                 {hasPendingReview && (
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 ml-0.5 shrink-0" title="미확인 기록 있음" />
                 )}
-                {!hasPendingReview && hasNote && <FileText className="w-2.5 h-2.5" />}
+                {hasAbsent && (
+                  <span className="shrink-0 ml-0.5 px-1 rounded bg-surface-300 text-surface-700 dark:bg-surface-600 dark:text-surface-200 text-[9px] font-bold leading-tight" title="결석">결</span>
+                )}
+                {!hasPendingReview && !hasAbsent && hasNote && <FileText className="w-2.5 h-2.5" />}
               </div>
             </button>
           );

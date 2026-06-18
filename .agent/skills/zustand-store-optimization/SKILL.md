@@ -1,3 +1,8 @@
+---
+name: zustand-store-optimization
+description: "Zustand v5 스토어 작성·렌더링 성능 최적화(useShallow·개별 셀렉터·persist 버전관리) 패턴. 전역 UI 상태를 추가하거나 불필요한 리렌더 병목을 해결할 때 참고."
+---
+
 # 🚀 Zustand v5 상태 관리 및 성능 최적화 패턴 (zustand-store-optimization)
 
 이 가이드는 Zustand v5 (`^5.0.12`)를 **React 19**와 **Firebase Firestore 실시간 데이터 흐름**에 연동할 때 렌더링 성능을 극대화하고 오프라인 및 PWA 환경에서 완벽하게 작동하게 하는 구체적인 코딩 패턴을 담고 있습니다.

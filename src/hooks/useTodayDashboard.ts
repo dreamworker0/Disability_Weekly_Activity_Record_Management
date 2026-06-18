@@ -7,12 +7,13 @@ import type { Beneficiary } from '../types/beneficiary';
 import type { ClassMatching } from '../types/classMatching';
 import type { ActivityRecord } from '../types/activityRecord';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
+import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import { getActivityRecordsByBeneficiariesAndDate } from '../lib/firestore/activityRecords';
 import { getOrganizationMembers } from '../lib/firestore/users';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
-const membersCache: Record<string, { data: any[], timestamp: number }> = {};
+const membersCache: Record<string, { data: Awaited<ReturnType<typeof getOrganizationMembers>>, timestamp: number }> = {};
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 async function getCachedMembers(orgId: string) {
@@ -36,7 +37,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
   const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
   const [employees, setEmployees] = useState<Record<string, string>>({});
-  const [monthlyActivities, setMonthlyActivities] = useState<any[]>([]);
+  const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
 
   const targetDateStr = format(targetDate, 'yyyy-MM-dd');
 

@@ -58,7 +58,6 @@ export default memo(function BeneficiaryList({
   employees,
   isTodayDate,
   currentMinutes,
-  targetDateStr,
 }: BeneficiaryListProps) {
   if (Object.keys(matchingsByGroup).length === 0) {
     return (

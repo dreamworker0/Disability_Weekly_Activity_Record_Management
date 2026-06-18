@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
-export default defineConfig([globalIgnores(['dist', 'functions', 'ios', 'android', 'public']), {
+export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'ios', 'android', 'public']), {
   files: ['**/*.{js,jsx}'],
   extends: [
     js.configs.recommended,
@@ -62,7 +62,7 @@ export default defineConfig([globalIgnores(['dist', 'functions', 'ios', 'android
     },
   },
   rules: {
-    '@typescript-eslint/no-unused-vars': ['warn', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_' }],
+    '@typescript-eslint/no-unused-vars': ['warn', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_', ignoreRestSiblings: true }],
     '@typescript-eslint/no-explicit-any': 'warn',
     '@typescript-eslint/no-empty-object-type': 'off',
     'no-unused-vars': 'off',
@@ -116,5 +116,9 @@ export default defineConfig([globalIgnores(['dist', 'functions', 'ios', 'android
       beforeAll: 'readonly',
       afterAll: 'readonly',
     },
+  },
+  rules: {
+    // 테스트 모킹(부분 픽스처·모듈 패스스루)에는 any 가 불가피하고 안전성 이득이 없어 허용.
+    '@typescript-eslint/no-explicit-any': 'off',
   },
 }, ...storybook.configs["flat/recommended"]])

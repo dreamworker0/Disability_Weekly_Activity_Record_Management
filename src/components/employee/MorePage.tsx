@@ -77,7 +77,7 @@ export default function MorePage() {
 
                 {/* 알림 설정 */}
                 {notifApiAvailable && (
-                    <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors" onClick={() => {
+                    <div role="button" tabIndex={0} aria-label="푸시 알림 설정" className="flex items-center justify-between p-4 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors" onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }} onClick={() => {
                         if (permission === 'default') { requestPermission(); }
                         else {
                             const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);

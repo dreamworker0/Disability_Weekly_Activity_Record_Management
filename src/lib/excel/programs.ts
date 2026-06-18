@@ -11,7 +11,7 @@ export async function downloadProgramsExcel(
 ) {
     const XLSX = await import('@e965/xlsx');
 
-    let rows: any[] = [];
+    let rows: Record<string, string>[] = [];
     if (records.length === 0) {
         rows = [
             { '대분류': '내부', '중분류': '', '소분류': '요리활동(샘플)', '활성여부(Y/N)': 'Y' },

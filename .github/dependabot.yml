@@ -23,3 +23,15 @@ updates:
     labels:
       - dependencies
       - functions
+
+  # GitHub Actions는 커밋 SHA로 고정(공급망 보안)되어 있으므로,
+  # Dependabot이 SHA와 동봉 버전 주석(# vN)을 함께 최신으로 갱신한다.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+      - ci

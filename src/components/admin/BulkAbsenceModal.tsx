@@ -212,10 +212,10 @@ export default function BulkAbsenceModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in">
+      <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
       <div
-        className="bg-white dark:bg-surface-800 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto border border-surface-200 dark:border-surface-700"
-        onClick={e => e.stopPropagation()}
+        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto border border-surface-200 dark:border-surface-700"
       >
         {/* 헤더 */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-surface-700">

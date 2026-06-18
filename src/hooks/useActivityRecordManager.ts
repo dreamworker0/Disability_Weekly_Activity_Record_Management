@@ -86,8 +86,8 @@ export function useActivityRecordManager() {
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
 
-  // pending_review 기록 총 건수 (탭 뱃지용)
-  const pendingReviewCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden').length;
+  // pending_review 기록 총 건수 (탭 뱃지용). 결석은 확인 대상이 아니므로 제외한다.
+  const pendingReviewCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden' && r.status !== 'absent').length;
 
   const toggleFilter = (id: string) => {
     if (id === 'all') {
@@ -365,6 +365,8 @@ export function useActivityRecordManager() {
   }, [orgSettings.dailyPlanTemplate]);
 
   const handlePopoverToggleConfirm = async (recordId: string, currentStatus: string) => {
+    // 결석은 확인 대상이 아니다. 어떤 경로로도 status='absent'가 덮어써지지 않게 방어한다.
+    if (currentStatus === 'absent' || records.find(r => r.id === recordId)?.status === 'absent') return;
     try {
       if (currentStatus === 'completed') {
         await unconfirmActivityRecord(recordId);

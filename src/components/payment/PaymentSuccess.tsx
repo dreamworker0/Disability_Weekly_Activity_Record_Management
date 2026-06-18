@@ -6,7 +6,7 @@
  */
 import { useEffect, useState, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
 import { firebaseFunctions } from '../../lib/firebase';
 import { CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
 

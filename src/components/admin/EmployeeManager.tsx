@@ -5,6 +5,7 @@ import { SkeletonList, SkeletonBox } from '../common/Skeleton';
 import { Users, Building2, Plus } from 'lucide-react';
 import EmployeePreRegisterModal from './Employee/EmployeePreRegisterModal';
 import DepartmentManagerModal from './Employee/DepartmentManagerModal';
+import StaffHandoverModal from './Employee/StaffHandoverModal';
 import EmployeeDetailPanel from './Employee/EmployeeDetailPanel';
 import EmployeeList from './Employee/EmployeeList';
 import ErrorBoundary from '../common/ErrorBoundary';
@@ -22,6 +23,9 @@ function EmployeeManager() {
         handleEditEmployee, handleSaveEdit, handleDeleteEmployee, handleChangeRole,
         handleDeletePreRegistered, handleRestoreEmployee,
         handleAddDepartment, handleDeleteDepartment, handleEditDepartment,
+        handoverStaff, handoverMatchings, handoverSaving,
+        handoverCandidates, handoverAllStaffs,
+        closeHandover, handleHandoverSave,
     } = useEmployeeManager();
     const { userData } = useAuth();
     const selfUid = userData?.uid;
@@ -177,6 +181,18 @@ function EmployeeManager() {
                 onAdd={handleAddDepartment}
                 onEdit={handleEditDepartment}
                 onDelete={handleDeleteDepartment}
+            />
+
+            <StaffHandoverModal
+                key={handoverStaff?.id}
+                show={!!handoverStaff}
+                onClose={closeHandover}
+                resignedStaff={handoverStaff}
+                matchings={handoverMatchings}
+                allStaffs={handoverAllStaffs}
+                assignableStaffs={handoverCandidates}
+                onSave={handleHandoverSave}
+                saving={handoverSaving}
             />
         </div>
     );

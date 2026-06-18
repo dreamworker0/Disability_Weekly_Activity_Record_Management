@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { bulkCreateAbsenceRecords, bulkDeleteAbsenceRecords } from '../../../lib/firestore/bulkAbsence';
-import { getDocs, writeBatch } from 'firebase/firestore';
+import { getDocs } from 'firebase/firestore';
 
 // --- Mock Firestore Functions ---
 const mockCommit = vi.fn().mockResolvedValue(undefined);

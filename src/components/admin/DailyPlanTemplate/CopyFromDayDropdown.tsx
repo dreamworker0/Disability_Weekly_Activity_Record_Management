@@ -1,6 +1,6 @@
 import { Copy } from 'lucide-react';
 import { WEEKDAY_LABELS, type Weekday } from '../../../types/dailyPlanTemplate';
-import type { SlotsByWeekdayItems } from '../DailyPlanTemplateModal';
+import type { SlotsByWeekdayItems } from './types';
 
 interface Props {
   copyableDays: Weekday[];

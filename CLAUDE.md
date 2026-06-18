@@ -86,6 +86,7 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 | Add React component | `.agent/skills/add-component/SKILL.md` |
 | Add custom hook | `.agent/skills/add-hook/SKILL.md` |
 | Add Cloud Function | `.agent/skills/add-cloud-function/SKILL.md` |
+| Rate limiting (Cloud Function) | `.agent/skills/add-rate-limiting/SKILL.md` |
 | Modify Firestore schema | `.agent/skills/modify-firestore-schema/SKILL.md` |
 | Add Firestore subcollection | `.agent/skills/handle-firestore-subcollection/SKILL.md` |
 | Add Zod validation | `.agent/skills/add-zod-validation/SKILL.md` |
@@ -94,15 +95,13 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 | Excel/PDF export | `.agent/skills/add-export-feature/SKILL.md` |
 | Print view (A4/PDF) | `.agent/skills/add-print-view/SKILL.md` |
 | Dark mode audit | `.agent/skills/dark-mode-audit/SKILL.md` |
-| Dashboard UI pattern | `.agent/skills/dashboard-ui-pattern/SKILL.md` |
 | Settings UI pattern | `.agent/skills/settings-ui/SKILL.md` |
 | Data migration script | `.agent/skills/data-migration-script/SKILL.md` |
 | Firestore query optimization | `.agent/skills/firestore-query-optimization/SKILL.md` |
 | Zustand store optimization | `.agent/skills/zustand-store-optimization/SKILL.md` |
 | Write tests (Vitest/Playwright) | `.agent/skills/write-test/SKILL.md` |
+| Security audit (CSO mode) | `.agent/skills/security-audit/SKILL.md` |
 | Kakao alimtalk template | `.agent/skills/add-alimtalk-template/SKILL.md` |
-| Vite CJS build errors | `.agent/skills/resolve-vite-cjs-build-error/SKILL.md` |
-| In-app browser handling | `.agent/skills/handle-inapp-browser/SKILL.md` |
 | Sentry & App Check filtering | `.agent/skills/handle-sentry-and-appcheck/SKILL.md` |
 | Analytics/tracking integration | `.agent/skills/add-analytics-tracking/SKILL.md` |
 | PWA feature addition | `.agent/skills/add-pwa-feature/SKILL.md` |
@@ -112,3 +111,4 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 - `AI_RULES.md` — the two non-negotiable safety rules (Zod-safe parsing, safe auth error handling).
 - `README.md` — feature list, env var names, Cloud Functions catalogue.
 - `OPERATIONS.md`, `ROLLBACK.md` — deploy/incident playbooks.
+- `docs/decisions/` — 아키텍처 결정 기록(ADR)과 알려진 부채(코드만으로는 안 보이는 배경·미완 마이그레이션·평행 경로 등).

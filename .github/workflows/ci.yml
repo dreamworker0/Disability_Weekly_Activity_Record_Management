@@ -3,8 +3,19 @@ name: CI — 린트 · 테스트 · 빌드
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   pull_request:
     branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+# 같은 브랜치/PR에서 새 푸시가 들어오면 진행 중인 옛 CI 실행을 취소해 분(minute) 낭비 방지
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ci:
@@ -14,10 +25,10 @@ jobs:
       TZ: "Asia/Seoul"
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - name: Setup Node 22
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: 22
           cache: npm
@@ -28,11 +39,22 @@ jobs:
       - name: Install functions dependencies
         run: cd functions && npm ci
 
+      # 에이전트 골격(스킬·CLAUDE.md 표·문서 참조)이 코드와 동기화돼 있는지 검사.
+      # 빠르고 의존성 없는 검사라 lint 앞에 둔다.
+      - name: Check agent docs sync
+        run: npm run check:agent-docs
+
       - name: Lint
         run: npm run lint
 
       - name: Type check
         run: npx tsc --noEmit
+
+      # Functions 타입체크 — ts-jest 가 diagnostics:false 라 단위테스트가 타입에러를 못 잡는다.
+      # 배포(predeploy build) 시점까지 미루지 않도록 CI 에서 tsc --noEmit 로 별도 검증.
+      # prebuild 가 ../src/lib/faqData.ts 를 functions/src 로 복사한다(임포트 해소에 필요).
+      - name: Functions type check
+        run: cd functions && npm run prebuild && npx tsc --noEmit
 
       # VITE_E2E_MOCK: e2e 가 프로덕션 빌드(vite preview)로 돌므로 CI 빌드에만
       # mock auth 경로를 포함시킨다. 배포 워크플로(deploy.yml)의 .env 에는 이 플래그가 없어
@@ -57,7 +79,7 @@ jobs:
         run: cd functions && npm test
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage/lcov.info
@@ -92,16 +114,16 @@ jobs:
       TZ: "Asia/Seoul"
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - name: Setup Node 22
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: 22
           cache: npm
 
       - name: Setup Java (Firebase 에뮬레이터 요구사항)
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@ad2b38190b15e4d6bdf0c97fb4fca8412226d287 # v5
         with:
           distribution: temurin
           java-version: 21

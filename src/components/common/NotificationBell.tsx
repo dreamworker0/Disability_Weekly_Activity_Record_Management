@@ -140,7 +140,11 @@ export default function NotificationBell() {
                                 return (
                                     <div
                                         key={n.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        aria-label={n.read ? '읽은 알림' : '알림 읽음 처리'}
                                         onClick={() => !n.read && handleMarkRead(n.id)}
+                                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                         className={`p-4 cursor-pointer transition-colors ${n.read ? 'bg-white dark:bg-surface-800' : 'bg-primary-50/50 dark:bg-primary-900/20'
                                             } hover:bg-surface-50 dark:hover:bg-surface-700`}
                                     >

@@ -1,0 +1,20 @@
+# 결정 기록 (ADR) · 알려진 아키텍처 부채
+
+이 디렉터리는 코드만 봐서는 알 수 없는 **아키텍처 결정의 배경**과 **의도적으로 안고 가는 부채(debt)**를
+레포에 박제한다. 이전에는 이런 지식이 개인 메모리·과거 PR 설명·구두로만 존재해, 새 기여자나 다른
+에이전트 세션에서는 보이지 않았다. (관련: `OPERATIONS.md`, `ROLLBACK.md` — 운영/장애 플레이북)
+
+## 컨벤션
+
+- 파일명: `NNNN-kebab-제목.md` (4자리 일련번호)
+- 상태(Status): `Accepted`(채택·적용 완료) · `진행 중`(부분 적용, 남은 단계 있음) · `부채`(미해결, 의식적으로 안고 감) · `Superseded`(다른 ADR로 대체)
+- 한 결정/부채당 한 파일. 상황이 바뀌면 해당 파일의 "현재 상태"·"남은 작업"을 갱신한다.
+- 새 ADR을 추가하면 아래 인덱스에 한 줄 추가.
+
+## 인덱스
+
+| # | 제목 | 상태 |
+|---|------|------|
+| [0001](0001-deploy-env-and-secret-hardening.md) | 배포 파이프라인 가드 — .env 검증 + Secret Manager 키 분리 | Accepted |
+| [0002](0002-activityplans-unify-per-beneficiary.md) | activityPlans 이용자 단위 모델 통일 | 진행 중 |
+| [0003](0003-voucherpayments-parallel-paths.md) | voucherPayments 평행 조회 경로·타입 미통합 | 부채 |

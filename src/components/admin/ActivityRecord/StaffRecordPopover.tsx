@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { X, CheckCircle2, Clock, FileText } from 'lucide-react';
+import { X, CheckCircle2, Clock, FileText, AlertCircle } from 'lucide-react';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { User as AppUser } from '../../../types/user';
 
@@ -78,14 +78,17 @@ export function StaffRecordPopover({
     }
   }, [maxRight]);
 
-  const pendingCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden').length;
+  // 결석은 확인 대상이 아니므로 미확인 건수에서 제외한다
+  const pendingCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden' && r.status !== 'absent').length;
 
   return (
     <div
       ref={ref}
+      role="presentation"
       style={{ top: anchor.top, left: anchor.left }}
       className="fixed z-[200] w-80 animate-fade-in"
       onClick={e => e.stopPropagation()}
+      onKeyDown={e => e.stopPropagation()}
     >
       {/* 구글 캘린더 스타일 카드 */}
       <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-2xl border border-surface-200 dark:border-surface-700 overflow-hidden">
@@ -147,25 +150,35 @@ export function StaffRecordPopover({
                           })
                         : ''}
                     </span>
-                    <label className="flex items-center gap-1 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="w-3.5 h-3.5 rounded border-surface-300 text-primary-500 focus:ring-primary-500/30 cursor-pointer"
-                        checked={r.status === 'completed'}
-                        onChange={() =>
-                          r.id && onToggleConfirm?.(r.id, r.status || 'pending_review')
-                        }
-                      />
-                      <span className="text-xs font-semibold text-surface-600 dark:text-surface-400">
-                        {r.status === 'completed' ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        ) : (
-                          '확인'
-                        )}
-                      </span>
-                    </label>
+                    {/* 결석은 확인 대상이 아니므로 체크박스를 표시하지 않는다 */}
+                    {r.status !== 'absent' && (
+                      <label className="flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="w-3.5 h-3.5 rounded border-surface-300 text-primary-500 focus:ring-primary-500/30 cursor-pointer"
+                          checked={r.status === 'completed'}
+                          onChange={() =>
+                            r.id && onToggleConfirm?.(r.id, r.status || 'pending_review')
+                          }
+                        />
+                        <span className="text-xs font-semibold text-surface-600 dark:text-surface-400">
+                          {r.status === 'completed' ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                          ) : (
+                            '확인'
+                          )}
+                        </span>
+                      </label>
+                    )}
                   </div>
                 </div>
+
+                {/* 결석 라벨 */}
+                {r.status === 'absent' && (
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">
+                    <AlertCircle className="w-3.5 h-3.5" /> 결석
+                  </div>
+                )}
 
                 {/* 등원/하원 */}
                 {(r.arrivalTime || r.departureTime || r.startTime || r.endTime) && (
@@ -221,8 +234,8 @@ export function StaffRecordPopover({
                   </div>
                 )}
 
-                {/* 메모 */}
-                {r.activityNote && (
+                {/* 메모 (결석 기록은 결석 사유와 중복되므로 숨김) */}
+                {r.activityNote && r.status !== 'absent' && (
                   <div>
                     <span className="text-[10px] text-surface-400 font-semibold block mb-0.5">💬 메모</span>
                     <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
@@ -231,8 +244,21 @@ export function StaffRecordPopover({
                   </div>
                 )}
 
+                {/* 결석 사유 / 특이사항 */}
+                {r.specialNote && (
+                  <div>
+                    <span className="text-[10px] text-surface-400 font-semibold block mb-0.5">
+                      {r.status === 'absent' ? '📌 결석 사유' : '📌 특이사항'}
+                    </span>
+                    <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
+                      {r.specialNote}
+                    </p>
+                  </div>
+                )}
+
                 {/* 내용 없음 */}
-                {!r.arrivalTime && !r.departureTime && !r.startTime && !r.endTime &&
+                {r.status !== 'absent' && !r.specialNote &&
+                  !r.arrivalTime && !r.departureTime && !r.startTime && !r.endTime &&
                   !r.supportContent && !r.activityContent && !r.observationNote && !r.activityNote && (
                   <p className="text-[10px] text-surface-400 italic">기록된 내용이 없습니다.</p>
                 )}

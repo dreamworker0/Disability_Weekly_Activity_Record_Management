@@ -251,8 +251,8 @@ export default function FeedbackManagement() {
             {selectedImage && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-                    onClick={() => setSelectedImage(null)}
                 >
+                    <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => setSelectedImage(null)} />
                     <div className="relative max-w-3xl max-h-[90vh] mx-4 animate-scale-in">
                         <button
                             onClick={() => setSelectedImage(null)}
@@ -266,7 +266,6 @@ export default function FeedbackManagement() {
                             src={selectedImage}
                             alt="확대 이미지"
                             className="max-w-full max-h-[85vh] rounded-2xl shadow-2xl object-contain"
-                            onClick={e => e.stopPropagation()}
                         />
                     </div>
                 </div>
@@ -276,11 +275,10 @@ export default function FeedbackManagement() {
             {deleteTarget && (
                 <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-                    onClick={() => !deleting && setDeleteTarget(null)}
                 >
+                    <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => !deleting && setDeleteTarget(null)} />
                     <div
-                        className="bg-white dark:bg-surface-800 rounded-2xl shadow-2xl p-6 max-w-sm mx-4 animate-scale-in"
-                        onClick={e => e.stopPropagation()}
+                        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl p-6 max-w-sm mx-4 animate-scale-in"
                     >
                         <div className="flex items-center gap-3 mb-4">
                             <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">

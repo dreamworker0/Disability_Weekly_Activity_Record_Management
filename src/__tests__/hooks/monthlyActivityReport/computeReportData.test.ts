@@ -23,7 +23,6 @@ const getSlotCategory = (p: string) =>
 
 const b1 = { id: 'b1', name: '홍길동', isActive: true };
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 function makeCtx(over: Record<string, unknown> = {}): any {
   return {
     daysInMonth: days,

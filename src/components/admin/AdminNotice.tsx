@@ -65,10 +65,10 @@ export default function AdminNotice() {
             </button>
 
             {isOpen && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4" onClick={() => !sending && setIsOpen(false)}>
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4">
+                    <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => !sending && setIsOpen(false)} />
                     <div
-                        className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 animate-scale-in"
-                        onClick={(e) => e.stopPropagation()}
+                        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 animate-scale-in"
                     >
                         <div className="flex items-center justify-between mb-4">
                             <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">📢 공지사항 보내기</h3>

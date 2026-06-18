@@ -161,9 +161,9 @@ const AskAIModal: React.FC<AskAIModalProps> = ({ isOpen, onClose }) => {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
-             onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-            <div className="w-full max-w-lg bg-white dark:bg-surface-800 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col"
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
+            <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => onClose()} />
+            <div className="relative w-full max-w-lg bg-white dark:bg-surface-800 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col"
                  style={{ maxHeight: '85vh' }}>
 
                 {/* 헤더 */}

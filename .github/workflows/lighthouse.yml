@@ -1,8 +1,15 @@
 name: Lighthouse CI
 
+# PR 마다 빌드+측정하던 것을 주간 스케줄(+수동)로 전환해 Actions 분을 절감.
+# 특정 PR 성능을 보고 싶으면 Actions 탭에서 workflow_dispatch 로 수동 실행.
 on:
-  pull_request:
-    branches: [master]
+  schedule:
+    - cron: '0 18 * * 0'   # 매주 일요일 18:00 UTC = 월요일 03:00 KST (master 기준 측정)
+  workflow_dispatch:
+
+concurrency:
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lighthouse:
@@ -10,10 +17,10 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - name: Setup Node 22
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: 22
           cache: npm
@@ -28,7 +35,7 @@ jobs:
         run: npm run build
 
       - name: Lighthouse CI
-        uses: treosh/lighthouse-ci-action@v12
+        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
         with:
           configPath: ./lighthouserc.js
           uploadArtifacts: true

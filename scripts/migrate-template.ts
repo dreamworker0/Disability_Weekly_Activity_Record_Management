@@ -89,7 +89,7 @@ export async function runMigration<T, R>({
         const docId = docSnapshot.id;
         
         // 디버깅 및 로깅을 위해 이름이 있으면 추출
-        const docDataAny = docSnapshot.data() as any;
+        const docDataAny = docSnapshot.data() as { name?: string; title?: string };
         const docName = docDataAny?.name || docDataAny?.title || undefined;
 
         try {

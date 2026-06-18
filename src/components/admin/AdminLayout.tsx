@@ -3,7 +3,7 @@ import { Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'reac
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { useAuth } from '../../hooks/useAuth';
 import { logout } from '../../lib/auth';
-import { SA_TEST_ROLE_KEY } from '../../App';
+import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import NotificationBell from '../common/NotificationBell';
 import AdminNotice from './AdminNotice';
 import { useTheme } from '../../hooks/useTheme';
@@ -133,7 +133,7 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
       {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/30 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <button type="button" aria-label="사이드바 닫기" className="fixed inset-0 bg-black/30 z-40 lg:hidden cursor-default" onClick={() => setSidebarOpen(false)} />
       )}
       <aside className={`fixed lg:sticky lg:top-0 inset-y-0 left-0 z-50 w-64 h-screen bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-700 transform transition-transform duration-300 ease-out ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} flex flex-col print:hidden`}>
         <div className="p-4 border-b border-surface-100 dark:border-surface-700" role="banner">

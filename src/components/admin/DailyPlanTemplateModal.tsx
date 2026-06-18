@@ -8,21 +8,7 @@ import DailyPlanSlotList from './DailyPlanTemplate/DailyPlanSlotList';
 import CopyFromDayDropdown from './DailyPlanTemplate/CopyFromDayDropdown';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, type Weekday } from '../../types/dailyPlanTemplate';
 import { normalizeDailyPlanSlots } from '../../lib/dailyPlanTemplateNormalize';
-
-export interface DailyPlanTemplateItem {
-  id: string;
-  name: string;
-  startTime: string;
-  endTime: string;
-  placeholderText?: string;
-}
-
-export type SlotsByWeekdayItems = Partial<Record<Weekday, DailyPlanTemplateItem[]>>;
-
-export interface DailyPlanTemplateSaveData {
-  slots: DailyPlanTemplateItem[];
-  slotsByWeekday?: SlotsByWeekdayItems;
-}
+import type { DailyPlanTemplateItem, DailyPlanTemplateSaveData, SlotsByWeekdayItems } from './DailyPlanTemplate/types';
 
 interface DailyPlanTemplateModalProps {
   isOpen: boolean;

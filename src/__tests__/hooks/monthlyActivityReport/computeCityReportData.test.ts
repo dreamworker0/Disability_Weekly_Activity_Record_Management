@@ -14,7 +14,6 @@ const mkSlot = (
   category: SlotCategory = '내부', program = '활동',
 ): FlatSlot => ({ date, dayStr: String(Number(date.slice(8))), dayOfWeek: '월', provider: 'P', startTime, endTime, category, program, hours });
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 const mkRow = (date: string, recordSlots: FlatSlot[] = [], planSlots: FlatSlot[] = []): any => ({
   date: new Date(`${date}T00:00:00`),
   dayStr: String(Number(date.slice(8))),

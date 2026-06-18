@@ -1,4 +1,4 @@
-import { Users, Loader2, Save, Calendar as CalendarIcon, Settings, Plus, X, UserPlus, ChevronLeft, ChevronRight, ClipboardList } from 'lucide-react';
+import { Users, Loader2, Save, Calendar as CalendarIcon, Settings, Plus, X, UserPlus, ChevronLeft, ChevronRight, ClipboardList, AlertTriangle } from 'lucide-react';
 import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
 import StaffMultiSelect from './ClassMatching/StaffMultiSelect';
 import UnassignedChip from './ClassMatching/UnassignedChip';
@@ -16,6 +16,7 @@ function ClassMatchingManager() {
     beneficiaries,
     setBeneficiaries,
     staffs,
+    assignableStaffs,
     groups,
     matchings,
     selectedYear,
@@ -126,8 +127,12 @@ function ClassMatchingManager() {
                     <div key={group} className="card flex flex-col" style={{overflow: 'visible'}}>
                       {/* 카드 헤더 */}
                       <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${group} 일정 입력`}
                         className="px-4 py-3 bg-primary-50 dark:bg-primary-900/20 border-b border-primary-100 dark:border-primary-800/30 flex items-center justify-between cursor-pointer hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors"
                         onClick={() => { setSelectedGroupForPlan(group); setEditingBeneficiary(null); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGroupForPlan(group); setEditingBeneficiary(null); } }}
                         title={`${group} 일정 입력`}
                       >
                         <div className="flex items-center gap-2">
@@ -281,6 +286,12 @@ function ClassMatchingManager() {
                     groups.map(group => {
                       const groupStaffIds = getGroupStaffIds(group);
                       const memberCount = matchings.filter(m => m.group === group).length;
+                      // 배정된 담당자 중 재직(active)이 아닌 인력이 있으면 재배정 안내
+                      const needsReassign = groupStaffIds.some(id => {
+                        const s = staffs.find(st => st.id === id);
+                        // 목록에 없는(삭제된) 담당자도 재배정 필요로 본다
+                        return s ? (s.status ?? 'active') !== 'active' : true;
+                      });
                       return (
                         <div key={group} className="rounded-xl border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/40 p-3 space-y-2">
                           <div className="flex items-center gap-2">
@@ -290,9 +301,16 @@ function ClassMatchingManager() {
                             <span className="font-medium text-sm text-surface-800 dark:text-surface-100">{group}</span>
                             <span className="text-xs text-surface-400 ml-auto">{memberCount}명</span>
                           </div>
+                          {needsReassign && (
+                            <p className="flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400" role="alert">
+                              <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              담당자 퇴사/비활성 — 재배정이 필요합니다
+                            </p>
+                          )}
                           <StaffMultiSelect
                             value={groupStaffIds}
                             staffs={staffs}
+                            assignableStaffs={assignableStaffs}
                             onChange={(newIds) => setGroupStaffs(group, newIds)}
                           />
                           <input

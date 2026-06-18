@@ -113,7 +113,11 @@ export default function OrgApplicationPage() {
                         <div>
                             <label className="label">비영리 증빙서류 (고유번호증 또는 사업자등록증) <span className="text-red-500">*</span></label>
                             <div
+                                role="button"
+                                tabIndex={0}
+                                aria-label="증빙서류 파일 선택 또는 끌어다 놓기"
                                 onClick={() => fileInputRef.current?.click()}
+                                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
                                 onDragOver={handleDragOver}
                                 onDragLeave={handleDragLeave}
                                 onDrop={handleDrop}

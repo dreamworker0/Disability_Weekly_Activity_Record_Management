@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
-import { getOrganizationMembers, getOrganization, updateOrganization } from '../lib/firestore';
-import { getClassMatchings, saveClassMatchingsAndGroups, deleteClassMatching } from '../lib/firestore/classMatchings';
+import { getOrganizationMembers, getOrganization } from '../lib/firestore';
+import { getClassMatchings, saveClassMatchingsAndGroups } from '../lib/firestore/classMatchings';
 import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
@@ -72,7 +72,9 @@ export function useClassMatchingManager() {
       ]);
 
       setBeneficiaries(benData);
-      setStaffs(staffData.filter(s => s.role !== 'superAdmin' && s.status !== 'disabled') as User[]);
+      // 칩 이름 해석을 위해 퇴사·비활성·휴직자를 포함한 전체 멤버를 보관한다.
+      // (새 담당자로 "배정 가능한" 후보는 아래 assignableStaffs에서 재직자만 추린다)
+      setStaffs(staffData.filter(s => s.role !== 'superAdmin') as User[]);
       if (orgData) {
         setOrganization(orgData as Organization);
         setGroups(getGroupsForYearMonth(orgData as Organization, yearMonth));
@@ -243,6 +245,9 @@ export function useClassMatchingManager() {
     return false;
   })();
 
+  // 새로 배정 가능한 후보 = 재직(active) 직원만. status 미설정 레거시 데이터는 재직으로 간주.
+  const assignableStaffs = staffs.filter(s => (s.status ?? 'active') === 'active');
+
   return {
     userData,
     loading,
@@ -250,6 +255,7 @@ export function useClassMatchingManager() {
     beneficiaries,
     setBeneficiaries,
     staffs,
+    assignableStaffs,
     groups,
     matchings,
     selectedYear,
