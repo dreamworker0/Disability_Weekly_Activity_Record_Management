@@ -28,10 +28,10 @@ jobs:
       TZ: "Asia/Seoul"
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
       - name: Setup Node 22
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: 22
           cache: npm
@@ -80,7 +80,7 @@ jobs:
         # 강제 실행하므로 그대로 두면 Node 24에서 동작한다. 문제가 생기면 임시 회피책은
         # ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true (2026 가을 Node 20 제거 전까지만 유효).
         # 업스트림에 Node 24 릴리스가 나오면 버전을 올릴 것.
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        uses: FirebaseExtended/action-hosting-deploy@e2eda2e106cfa35cdbcf4ac9ddaf6c4756df2c8c # v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
