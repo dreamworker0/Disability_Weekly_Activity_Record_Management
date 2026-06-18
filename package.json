@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
     "check:circular": "tsx scripts/check-circular-deps.ts",
+    "check:agent-docs": "tsx scripts/check-agent-docs.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
