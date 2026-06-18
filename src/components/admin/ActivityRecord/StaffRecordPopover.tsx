@@ -78,7 +78,8 @@ export function StaffRecordPopover({
     }
   }, [maxRight]);
 
-  const pendingCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden').length;
+  // 결석은 확인 대상이 아니므로 미확인 건수에서 제외한다
+  const pendingCount = records.filter(r => r.status !== 'completed' && r.status !== 'hidden' && r.status !== 'absent').length;
 
   return (
     <div
@@ -149,23 +150,26 @@ export function StaffRecordPopover({
                           })
                         : ''}
                     </span>
-                    <label className="flex items-center gap-1 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="w-3.5 h-3.5 rounded border-surface-300 text-primary-500 focus:ring-primary-500/30 cursor-pointer"
-                        checked={r.status === 'completed'}
-                        onChange={() =>
-                          r.id && onToggleConfirm?.(r.id, r.status || 'pending_review')
-                        }
-                      />
-                      <span className="text-xs font-semibold text-surface-600 dark:text-surface-400">
-                        {r.status === 'completed' ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        ) : (
-                          '확인'
-                        )}
-                      </span>
-                    </label>
+                    {/* 결석은 확인 대상이 아니므로 체크박스를 표시하지 않는다 */}
+                    {r.status !== 'absent' && (
+                      <label className="flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="w-3.5 h-3.5 rounded border-surface-300 text-primary-500 focus:ring-primary-500/30 cursor-pointer"
+                          checked={r.status === 'completed'}
+                          onChange={() =>
+                            r.id && onToggleConfirm?.(r.id, r.status || 'pending_review')
+                          }
+                        />
+                        <span className="text-xs font-semibold text-surface-600 dark:text-surface-400">
+                          {r.status === 'completed' ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                          ) : (
+                            '확인'
+                          )}
+                        </span>
+                      </label>
+                    )}
                   </div>
                 </div>
 
