@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { X, CheckCircle2, Clock, FileText } from 'lucide-react';
+import { X, CheckCircle2, Clock, FileText, AlertCircle } from 'lucide-react';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { User as AppUser } from '../../../types/user';
 
@@ -169,6 +169,13 @@ export function StaffRecordPopover({
                   </div>
                 </div>
 
+                {/* 결석 라벨 */}
+                {r.status === 'absent' && (
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">
+                    <AlertCircle className="w-3.5 h-3.5" /> 결석
+                  </div>
+                )}
+
                 {/* 등원/하원 */}
                 {(r.arrivalTime || r.departureTime || r.startTime || r.endTime) && (
                   <div className="flex gap-4">
@@ -223,8 +230,8 @@ export function StaffRecordPopover({
                   </div>
                 )}
 
-                {/* 메모 */}
-                {r.activityNote && (
+                {/* 메모 (결석 기록은 결석 사유와 중복되므로 숨김) */}
+                {r.activityNote && r.status !== 'absent' && (
                   <div>
                     <span className="text-[10px] text-surface-400 font-semibold block mb-0.5">💬 메모</span>
                     <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
@@ -233,8 +240,21 @@ export function StaffRecordPopover({
                   </div>
                 )}
 
+                {/* 결석 사유 / 특이사항 */}
+                {r.specialNote && (
+                  <div>
+                    <span className="text-[10px] text-surface-400 font-semibold block mb-0.5">
+                      {r.status === 'absent' ? '📌 결석 사유' : '📌 특이사항'}
+                    </span>
+                    <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
+                      {r.specialNote}
+                    </p>
+                  </div>
+                )}
+
                 {/* 내용 없음 */}
-                {!r.arrivalTime && !r.departureTime && !r.startTime && !r.endTime &&
+                {r.status !== 'absent' && !r.specialNote &&
+                  !r.arrivalTime && !r.departureTime && !r.startTime && !r.endTime &&
                   !r.supportContent && !r.activityContent && !r.observationNote && !r.activityNote && (
                   <p className="text-[10px] text-surface-400 italic">기록된 내용이 없습니다.</p>
                 )}
