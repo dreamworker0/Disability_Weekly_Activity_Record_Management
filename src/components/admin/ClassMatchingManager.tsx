@@ -289,7 +289,8 @@ function ClassMatchingManager() {
                       // 배정된 담당자 중 재직(active)이 아닌 인력이 있으면 재배정 안내
                       const needsReassign = groupStaffIds.some(id => {
                         const s = staffs.find(st => st.id === id);
-                        return s ? (s.status ?? 'active') !== 'active' : false;
+                        // 목록에 없는(삭제된) 담당자도 재배정 필요로 본다
+                        return s ? (s.status ?? 'active') !== 'active' : true;
                       });
                       return (
                         <div key={group} className="rounded-xl border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/40 p-3 space-y-2">

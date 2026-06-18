@@ -252,21 +252,25 @@ export default function useEmployeeManager() {
     const handleHandoverSave = useCallback(async (selectionByGroup: Record<string, string[]>) => {
         if (!orgId || !handoverStaff) return;
         setHandoverSaving(true);
-        await runWithRetry('handover-reassign', async () => {
-            const updated = handoverMatchings
-                .filter(m => m.group && selectionByGroup[m.group] !== undefined)
-                .map(m => {
-                    const ids = selectionByGroup[m.group];
-                    return { ...m, staffIds: ids, staffId: ids[0] || '' };
-                });
-            if (updated.length > 0) {
-                await saveClassMatchings(orgId, updated);
-            }
-            showToast('담당 반이 재배정되었습니다.', 'success');
-            setHandoverStaff(null);
-            setHandoverMatchings([]);
-        }, { errorMessage: '재배정에 실패했습니다.' });
-        setHandoverSaving(false);
+        try {
+            await runWithRetry('handover-reassign', async () => {
+                const updated = handoverMatchings
+                    .filter(m => m.group && selectionByGroup[m.group] !== undefined)
+                    .map(m => {
+                        const ids = selectionByGroup[m.group];
+                        return { ...m, staffIds: ids, staffId: ids[0] || '' };
+                    });
+                if (updated.length > 0) {
+                    await saveClassMatchings(orgId, updated);
+                }
+                showToast('담당 반이 재배정되었습니다.', 'success');
+                setHandoverStaff(null);
+                setHandoverMatchings([]);
+            }, { errorMessage: '재배정에 실패했습니다.' });
+        } finally {
+            // 예외(네트워크 등)가 나도 모달이 영구 '저장 중' 상태로 잠기지 않게 항상 해제
+            setHandoverSaving(false);
+        }
     }, [orgId, handoverStaff, handoverMatchings, runWithRetry, showToast]);
 
     const handleDeleteEmployee = useCallback(async (emp: User) => {

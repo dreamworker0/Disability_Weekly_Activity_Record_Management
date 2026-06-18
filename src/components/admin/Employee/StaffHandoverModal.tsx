@@ -67,7 +67,7 @@ export default function StaffHandoverModal({
                         <UserCheck className="w-5 h-5 text-primary-500" aria-hidden="true" />
                         담당 반 재배정
                     </h3>
-                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors" aria-label="닫기">
+                    <button onClick={onClose} disabled={saving} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors disabled:opacity-50" aria-label="닫기">
                         <X className="w-5 h-5" />
                     </button>
                 </div>
