@@ -217,7 +217,7 @@ export function PrintFooter({ textSizeClass, confirmationText, organizationLabel
               .print-doc 의 흰배경 강제를 이기도록 .seal-stamp 배경은 transparent 로 오버라이드(PrintViewShell). */}
           <div className="mb-2 flex items-center justify-end gap-0.5">
             <span>{organizationLabel} (인)</span>
-            {sealImageDataUrl && (
+            {!!sealImageDataUrl && (
               <img
                 src={sealImageDataUrl}
                 alt="기관 직인"
