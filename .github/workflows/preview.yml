@@ -42,16 +42,19 @@ jobs:
         run: npm run build
 
       - name: Deploy to Preview Channel
-        # FirebaseExtended 액션으로 프리뷰 채널(PR 번호 기반 자동 생성)에 배포하고 URL을 PR에 코멘트한다.
+        # FirebaseExtended 액션으로 프리뷰 채널(PR 번호 기반 자동 생성)에 배포한다.
         # raw firebase-tools CLI(hosting:channel:deploy)는 이 버전에서 존재하지 않는 채널에도
         # 409("already exists")를 잘못 반환하는 버그가 있어(삭제 시 404로 모순 확인, #48·#49)
-        # 채널 처리를 안정적으로 하는 액션을 쓴다. 단, 액션은 릴리스 적용 후에도 무해한 400
-        # ("current active version")을 던져 스텝이 실패로 뜨므로 continue-on-error로 미리보기
-        # 체크가 빨갛게 되지 않게 한다(앞의 Build 스텝이 실제 빌드 실패는 이미 잡는다).
+        # 채널 처리가 안정적인 액션을 쓴다.
+        # 빨강 두 가지를 모두 없앤다:
+        #  - 액션은 릴리스 적용 후에도 무해한 400("current active version")으로 종료코드 1을
+        #    내므로 continue-on-error로 잡 자체는 통과시킨다(실제 빌드 실패는 앞 Build 스텝이 잡음).
+        #  - repoToken을 주면 액션이 'Deploy Preview' 체크런을 만들어 같은 400으로 그 체크를
+        #    빨갛게 표시하므로, repoToken을 생략해 체크런/코멘트를 만들지 않는다.
+        #    (미리보기 URL은 이 스텝 로그에서 확인)
         continue-on-error: true
         uses: FirebaseExtended/action-hosting-deploy@e2eda2e106cfa35cdbcf4ac9ddaf6c4756df2c8c # v0
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: disability-record-app
           # channelId 생략 시 PR 번호 기반 임시 채널 자동 생성
