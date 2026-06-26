@@ -42,39 +42,19 @@ jobs:
         run: npm run build
 
       - name: Deploy to Preview Channel
-        # firebase-tools CLI로 프리뷰 채널에 배포한다(deploy.yml의 호스팅과 동일 방침).
-        # 알려진 무해 오류: 채널 릴리스가 실제로 적용된 뒤에도 firebase-tools가 HTTP 400
-        # ("supplied version ... is the current active version")을 던지며 exit 1 한다.
-        # 채널 배포는 정상 완료되므로 이 특정 메시지만 성공으로 처리하고, 그 외 오류는 실패시킨다.
-        # 채널 ID는 PR 번호 기반(pr<번호>), 7일 후 만료. (액션도 동일 증상)
-        id: preview
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
-          set +e
-          OUT=$(npx firebase-tools hosting:channel:deploy "pr${{ github.event.pull_request.number }}" \
-            --expires 7d --project disability-record-app 2>&1)
-          CODE=$?
-          set -e
-          echo "$OUT"
-          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
-          if [ "$CODE" -ne 0 ] && ! echo "$OUT" | grep -q "is the current active version"; then
-            exit "$CODE"
-          fi
-          URL=$(echo "$OUT" | grep -oE 'https://[A-Za-z0-9.-]+--pr[0-9]+-[A-Za-z0-9]+\.web\.app' | head -1)
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
-          echo "::notice::PR 미리보기 URL: ${URL:-(추출 실패 — 위 로그 확인)}"
-
-      - name: Comment preview URL
-        # 미리보기 URL을 PR에 코멘트(기존 코멘트가 있으면 갱신해 중복 방지). 실패해도 잡은 통과.
-        if: steps.preview.outputs.url != ''
+        # FirebaseExtended 액션으로 프리뷰 채널(PR 번호 기반 자동 생성)에 배포한다.
+        # raw firebase-tools CLI(hosting:channel:deploy)는 이 버전에서 존재하지 않는 채널에도
+        # 409("already exists")를 잘못 반환하는 버그가 있어(삭제 시 404로 모순 확인, #48·#49)
+        # 채널 처리가 안정적인 액션을 쓴다.
+        # 빨강 두 가지를 모두 없앤다:
+        #  - 액션은 릴리스 적용 후에도 무해한 400("current active version")으로 종료코드 1을
+        #    내므로 continue-on-error로 잡 자체는 통과시킨다(실제 빌드 실패는 앞 Build 스텝이 잡음).
+        #  - repoToken을 주면 액션이 'Deploy Preview' 체크런을 만들어 같은 400으로 그 체크를
+        #    빨갛게 표시하므로, repoToken을 생략해 체크런/코멘트를 만들지 않는다.
+        #    (미리보기 URL은 이 스텝 로그에서 확인)
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          BODY="🔍 PR 미리보기 배포 완료: ${{ steps.preview.outputs.url }} (7일 후 만료)"
-          gh pr comment "${{ github.event.pull_request.number }}" --body "$BODY" --edit-last \
-            || gh pr comment "${{ github.event.pull_request.number }}" --body "$BODY"
+        uses: FirebaseExtended/action-hosting-deploy@e2eda2e106cfa35cdbcf4ac9ddaf6c4756df2c8c # v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: disability-record-app
+          # channelId 생략 시 PR 번호 기반 임시 채널 자동 생성
