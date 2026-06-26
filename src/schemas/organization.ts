@@ -64,7 +64,7 @@ export const organizationSchema = z.object({
      * Storage URL이 아니라 data URI(PNG)로 저장한다 — 출력 PDF가 html2canvas 캡처를 쓰는데
      * Storage 이미지는 버킷 CORS 미설정 시 캔버스를 오염시켜 직인이 누락되기 때문(투명 배경 보존 위해 PNG).
      */
-    sealImageDataUrl: z.string().optional().catch(undefined),
+    sealImageDataUrl: z.string().regex(/^data:image\/(png|jpeg|jpg|gif);base64,/, "올바른 이미지 data URI 형식이 아닙니다.").optional().catch(undefined),
 });
 
 export type OrganizationSchemaType = z.infer<typeof organizationSchema>;

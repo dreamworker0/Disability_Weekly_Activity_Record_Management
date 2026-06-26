@@ -138,7 +138,7 @@ function Settings() {
                                         }}
                                     />
                                 </label>
-                                {org?.sealImageDataUrl && (
+                                {!!org?.sealImageDataUrl && (
                                     <button
                                         type="button"
                                         onClick={handleSealDelete}
