@@ -123,7 +123,7 @@ export default function MonthlyActivityPrintView({
         <tbody>
           {rows.map((r: ReportRow, i: number) => {
             return (
-            <tr key={i} className={`min-h-[28px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
+            <tr key={i} className={`h-[28px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
               <td className="border border-black py-1 align-middle">{r.dayStr}</td>
               <td className="border border-black py-1 align-middle">{r.dayOfWeek}</td>
               <td className="border border-black py-1 align-middle">{r.provider}</td>
@@ -310,7 +310,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
               const p = r.planSlots[j];
               const rec = r.recordSlots[j];
               return (
-                <tr key={`${i}-${j}`} className={`min-h-[31px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
+                <tr key={`${i}-${j}`} className={`h-[31px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}

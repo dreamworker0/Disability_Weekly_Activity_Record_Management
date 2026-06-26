@@ -120,7 +120,7 @@ export default function MonthlyActivityPlanPrintView({
         <tbody>
           {rows.map((r: ReportRow, i: number) => {
             return (
-            <tr key={i} className="min-h-[28px]">
+            <tr key={i} className="h-[28px]">
               <td className="border border-black py-1 align-middle">{r.dayStr}</td>
               <td className="border border-black py-1 align-middle">{r.dayOfWeek}</td>
               <td className="border border-black py-1 align-middle">{r.provider}</td>
@@ -295,7 +295,7 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
             return Array.from({ length: len }).map((_, j) => {
               const p = r.planSlots[j];
               return (
-                <tr key={`${i}-${j}`} className="min-h-[31px]">
+                <tr key={`${i}-${j}`} className="h-[31px]">
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}
