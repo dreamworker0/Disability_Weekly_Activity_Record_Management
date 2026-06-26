@@ -175,8 +175,8 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
           <col className="w-[8%]" />
           <col className="w-[10%]" />
           <col className="w-[9%]" />
-          <col className="w-[7%]" />
-          <col className="w-[8%]" />
+          <col className="w-[12%]" />
+          <col className="w-[3%]" />
           <col className="w-[8%]" />
           <col className="w-[18%]" />
           <col className="w-[10%]" />
