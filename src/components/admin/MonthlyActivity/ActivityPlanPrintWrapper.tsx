@@ -108,6 +108,7 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
       }}
       userName={userData?.name}
       organizationName={organization?.name}
+      sealImageDataUrl={organization?.sealImageDataUrl}
       printRef={printRef}
     />
   );

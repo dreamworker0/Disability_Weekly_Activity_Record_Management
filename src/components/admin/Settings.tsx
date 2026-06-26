@@ -26,13 +26,14 @@ import ErrorBoundary from '../common/ErrorBoundary';
 function Settings() {
     const { user, userData } = useAuth();
     const {
-        org, orgId, loading, saving, success,
+        org, orgId, loading, saving, sealUploading, success,
         form, setForm,
         holidayYear, setHolidayYear,
         holidayForm, setHolidayForm,
         addingHoliday, publicHolidays,
         filteredCustomHolidays,
         handleSave, handlePhoneChange, handleAddHoliday, handleDeleteHoliday,
+        handleSealUpload, handleSealDelete,
     } = useSettings();
 
     const [showFeedback, setShowFeedback] = useState(false);
@@ -102,6 +103,54 @@ function Settings() {
                         <input type="tel" value={form.phone} onChange={handlePhoneChange} className="input" placeholder="010-0000-0000" />
                     </div>
 
+                    {/* 기관 직인 — 활동계획·기록지 출력물의 기관명 (인) 자리에 찍힌다 */}
+                    <div>
+                        <label className="label">기관 직인</label>
+                        <p className="text-xs text-surface-400 dark:text-surface-500 mb-2">
+                            활동계획지·기록지 출력 시 기관명 옆 (인) 자리에 찍힙니다. 출력 화면에서 켜고 끌 수 있습니다.
+                            배경이 투명한 PNG를 권장합니다.
+                        </p>
+                        <div className="flex items-center gap-4">
+                            {org?.sealImageDataUrl ? (
+                                <img
+                                    src={org.sealImageDataUrl}
+                                    alt="등록된 기관 직인"
+                                    className="w-20 h-20 object-contain border border-surface-200 dark:border-surface-700 rounded-lg bg-white p-1 shrink-0"
+                                />
+                            ) : (
+                                <div className="w-20 h-20 flex items-center justify-center border border-dashed border-surface-300 dark:border-surface-600 rounded-lg text-[10px] text-surface-400 dark:text-surface-500 text-center shrink-0">
+                                    직인 없음
+                                </div>
+                            )}
+                            <div className="flex flex-col gap-2">
+                                <label className={`btn btn-secondary text-sm cursor-pointer ${sealUploading ? 'opacity-60 pointer-events-none' : ''}`}>
+                                    {sealUploading ? (<><div className="w-4 h-4 spinner" />업로드 중...</>) : (org?.sealImageDataUrl ? '직인 변경' : '직인 업로드')}
+                                    <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/gif"
+                                        className="hidden"
+                                        disabled={sealUploading}
+                                        aria-label="기관 직인 이미지 업로드"
+                                        onChange={e => {
+                                            const file = e.target.files?.[0];
+                                            if (file) handleSealUpload(file);
+                                            e.target.value = '';
+                                        }}
+                                    />
+                                </label>
+                                {org?.sealImageDataUrl && (
+                                    <button
+                                        type="button"
+                                        onClick={handleSealDelete}
+                                        className="text-xs text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                                    >
+                                        직인 삭제
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
 
                     <button
                         type="button"
@@ -125,8 +174,6 @@ function Settings() {
             <Suspense fallback={<div className="p-4 text-sm text-surface-500 dark:text-surface-400">설정 로드 중...</div>}>
               <ScheduleSettingsManager />
             </Suspense>
-
-
 
             <EmployeeMenuPermissionsManager />
 

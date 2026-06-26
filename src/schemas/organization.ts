@@ -59,6 +59,12 @@ export const organizationSchema = z.object({
     dailyPlanTemplate: z.array(dailyPlanTemplateItemSchema).optional().catch(undefined),
     cityHoursDefault: z.coerce.number().optional().catch(undefined),
     employeeMenuPermissions: z.record(z.string(), z.enum(['read', 'write'])).optional().catch(undefined),
+    /**
+     * 기관 직인(도장) 이미지. 활동계획·기록지 출력 푸터의 '(인)' 자리에 합성한다.
+     * Storage URL이 아니라 data URI(PNG)로 저장한다 — 출력 PDF가 html2canvas 캡처를 쓰는데
+     * Storage 이미지는 버킷 CORS 미설정 시 캔버스를 오염시켜 직인이 누락되기 때문(투명 배경 보존 위해 PNG).
+     */
+    sealImageDataUrl: z.string().optional().catch(undefined),
 });
 
 export type OrganizationSchemaType = z.infer<typeof organizationSchema>;

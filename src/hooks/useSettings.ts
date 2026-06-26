@@ -13,7 +13,16 @@ import { formatPhoneNumber } from './useOrgApplication';
 import type { Organization } from '../types/organization';
 import type { CustomHoliday } from '../types/holiday';
 import { toast } from 'react-hot-toast';
+import imageCompression from 'browser-image-compression';
 import { logger } from '../lib/logger';
+
+/** Blob → data URI(base64) 문자열 변환 */
+const blobToDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+});
 
 interface SettingsForm {
     name: string;
@@ -39,6 +48,7 @@ export default function useSettings() {
     const [org, setOrg] = useState<Organization | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [sealUploading, setSealUploading] = useState(false);
     const [success, setSuccess] = useState(false);
     const [form, setForm] = useState<SettingsForm>({
         name: '',
@@ -147,6 +157,52 @@ export default function useSettings() {
         }
     };
 
+    // 기관 직인 업로드 — Storage URL이 아니라 압축 PNG data URI 로 org 문서에 즉시 저장한다.
+    // (출력 PDF가 html2canvas 캡처라서 Storage 이미지는 CORS 미설정 시 직인이 누락됨 — data URI 는 안전)
+    const handleSealUpload = async (file: File) => {
+        if (!orgId) return;
+        if (!file.type.startsWith('image/')) {
+            showToast('이미지 파일만 업로드할 수 있습니다.', 'error');
+            return;
+        }
+        setSealUploading(true);
+        try {
+            const compressed = await imageCompression(file, {
+                maxSizeMB: 0.2,
+                maxWidthOrHeight: 500,
+                fileType: 'image/png', // 도장 투명 배경 보존
+                useWebWorker: true,
+            });
+            const dataUrl = await blobToDataUrl(compressed);
+            // Firestore 문서 1MB 한도에 여유를 둔 안전선 — 압축 후에도 과도하면 차단
+            if (dataUrl.length > 500_000) {
+                showToast('직인 이미지가 너무 큽니다. 더 작고 단순한 이미지를 사용해주세요.', 'error');
+                return;
+            }
+            await updateOrganization(orgId, { sealImageDataUrl: dataUrl });
+            setOrg(prev => prev ? { ...prev, sealImageDataUrl: dataUrl } : prev);
+            showToast('직인이 저장되었습니다.', 'success');
+        } catch (err) {
+            logger.error('직인 업로드 실패:', err);
+            showToast('직인 업로드에 실패했습니다.', 'error');
+        } finally {
+            setSealUploading(false);
+        }
+    };
+
+    const handleSealDelete = async () => {
+        if (!orgId) return;
+        if (!await confirm({ message: '등록된 직인을 삭제하시겠습니까?', confirmColor: 'danger' })) return;
+        try {
+            await updateOrganization(orgId, { sealImageDataUrl: '' });
+            setOrg(prev => prev ? { ...prev, sealImageDataUrl: '' } : prev);
+            showToast('직인이 삭제되었습니다.', 'success');
+        } catch (err) {
+            logger.error('직인 삭제 실패:', err);
+            showToast('직인 삭제에 실패했습니다.', 'error');
+        }
+    };
+
     // 전화번호 포맷팅 핸들러 (010-0000-0000)
     const handlePhoneChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         const formatted = formatPhoneNumber(e.target.value);
@@ -196,8 +252,10 @@ export default function useSettings() {
     };
 
     return {
-        org, orgId, loading, saving, success,
+        org, orgId, loading, saving, sealUploading, success,
         form, setForm,
+        // 기관 직인
+        handleSealUpload, handleSealDelete,
         // 공휴일
         holidayYear, setHolidayYear,
         holidayForm, setHolidayForm,
