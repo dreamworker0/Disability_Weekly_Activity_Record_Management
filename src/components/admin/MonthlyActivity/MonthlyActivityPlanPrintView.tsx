@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { format } from 'date-fns';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
@@ -12,6 +12,7 @@ import {
   CityCategoryHourCells,
   CityTotalsRow,
   PrintFooter,
+  SealToggle,
 } from './printViewParts';
 import {
   fmtHours,
@@ -44,6 +45,8 @@ interface Props {
   onClose: () => void;
   userName?: string;
   organizationName?: string;
+  /** 기관 직인 data URI(PNG) — 있으면 '직인 포함' 토글이 노출되고 푸터에 합성된다. */
+  sealImageDataUrl?: string;
   printRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -55,11 +58,15 @@ export default function MonthlyActivityPlanPrintView({
   handlePdfDownload,
   onClose,
   organizationName,
+  sealImageDataUrl,
   printRef
 }: Props) {
   const { rows, cityReportData } = reportData;
   const isCity = !!cityReportData;
   const staffName = assignedStaff?.name || '';
+  // 기본 ON: 직인이 등록돼 있으면 출력물에 포함한다. 체크 해제 시 미표시.
+  const [includeSeal, setIncludeSeal] = useState(true);
+  const effectiveSeal = includeSeal ? sealImageDataUrl : undefined;
 
   return (
     <PrintViewShell
@@ -67,6 +74,7 @@ export default function MonthlyActivityPlanPrintView({
       printRef={printRef}
       onPdfDownload={() => handlePdfDownload(printRef)}
       onClose={onClose}
+      headerExtras={sealImageDataUrl ? <SealToggle checked={includeSeal} onChange={setIncludeSeal} /> : undefined}
     >
       {isCity && cityReportData ? (
         <CityPlanBody
@@ -75,6 +83,7 @@ export default function MonthlyActivityPlanPrintView({
           staffName={staffName}
           currentMonth={currentMonth}
           organizationName={organizationName}
+          sealImageDataUrl={effectiveSeal}
         />
       ) : (<>
       <h1 className="text-center text-xl font-bold mb-4 tracking-tight">주간활동서비스 월별 활동계획지({format(currentMonth, 'yyyy년 MM월')})</h1>
@@ -138,6 +147,7 @@ export default function MonthlyActivityPlanPrintView({
         confirmationText="(기관명)은 상기 계획지의 내용대로 서비스를 제공할 것을 확인합니다."
         organizationLabel={organizationName || '경기도지적발달장애인복지협회 파주시지부(파주시 발달장애인 주간활동센터)'}
         clientName={client?.name}
+        sealImageDataUrl={effectiveSeal}
         showPaperSpec
       />
       </>)}
@@ -151,9 +161,10 @@ interface CityPlanBodyProps {
   staffName: string;
   currentMonth: Date;
   organizationName?: string;
+  sealImageDataUrl?: string;
 }
 
-function CityPlanBody({ cityData, client, staffName, currentMonth, organizationName }: CityPlanBodyProps) {
+function CityPlanBody({ cityData, client, staffName, currentMonth, organizationName, sealImageDataUrl }: CityPlanBodyProps) {
   const { rows, totals, programTime, transTime, totalActivityTime, totalPlannedTime, allottedHours, cityHours, reducedHoursReason } = cityData;
   const sumFund = sumFundOf(totals);
   const fmt = fmtHours;
@@ -315,6 +326,7 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
         confirmationText="(기관명)은 상기 계획지의 내용대로 서비스를 제공할 것을 확인합니다."
         organizationLabel={organizationName || ''}
         clientName={client?.name}
+        sealImageDataUrl={sealImageDataUrl}
       />
     </>
   );

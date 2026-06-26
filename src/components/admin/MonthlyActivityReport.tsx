@@ -220,6 +220,7 @@ export default function MonthlyActivityReport() {
               onClose={() => setSelectedClient('')}
               userName={userData?.name}
               organizationName={organization?.name}
+              sealImageDataUrl={organization?.sealImageDataUrl}
               printRef={printRef}
             />
           </Suspense>

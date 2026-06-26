@@ -15,6 +15,8 @@ interface Props {
   printRef: React.RefObject<HTMLDivElement | null>;
   onPdfDownload: () => void;
   onClose: () => void;
+  /** 헤더 컨트롤 영역(인쇄 시 숨김)에 덧붙일 추가 컨트롤 — 예: '직인 포함' 토글 */
+  headerExtras?: React.ReactNode;
   /** A4 문서 내용 (제목·표·서명란) */
   children: React.ReactNode;
 }
@@ -23,7 +25,7 @@ interface Props {
  * 월별 활동 기록지/계획지 인쇄 미리보기 공통 골격.
  * 풀스크린 오버레이 + 줌/PDF/인쇄/닫기 컨트롤 + A4(794px) 캡처 컨테이너 + 인쇄용 CSS.
  */
-export default function PrintViewShell({ title, headerClassName, printRef, onPdfDownload, onClose, children }: Props) {
+export default function PrintViewShell({ title, headerClassName, printRef, onPdfDownload, onClose, headerExtras, children }: Props) {
   const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
@@ -51,6 +53,7 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
           </div>
         </div>
         <div className="flex items-center gap-3">
+          {headerExtras}
           <button
             onClick={onPdfDownload}
             className="btn bg-primary-600 hover:bg-primary-700 text-white font-bold py-2 flex items-center gap-2 transition-colors shadow-sm"
@@ -131,6 +134,13 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
                   .print-doc .bg-\\[\\#ffebee\\], .print-doc .bg-\\[\\#ffebee\\] * {
                     background-color: #ffebee !important;
                   }
+                  /* 검수 강조는 화면 전용 — 제출용 인쇄 출력에는 빼고 흰색으로.
+                     분홍 규칙보다 뒤·@media print 라 인쇄 시에만 이긴다(화면 영향 없음). */
+                  @media print {
+                    .print-doc .bg-\\[\\#ffebee\\], .print-doc .bg-\\[\\#ffebee\\] * {
+                      background-color: #ffffff !important;
+                    }
+                  }
                   .print-doc .text-orange-600 {
                     color: #ea580c !important;
                   }
@@ -141,6 +151,9 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
                     color: #6b7280 !important;
                   }
                   .print-doc table, .print-doc th, .print-doc td { border-color: #666666 !important; }
+                  /* 기관 직인 — 위의 .print-doc * 흰배경 강제를 무력화해 투명 PNG 가 흰 박스로
+                     보이지 않게 한다(선택자 더 구체적 + !important 로 우선). */
+                  .print-doc img.seal-stamp { background-color: transparent !important; }
                 `}
               </style>
 

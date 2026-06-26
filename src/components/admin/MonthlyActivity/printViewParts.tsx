@@ -170,6 +170,22 @@ export function CityTotalsRow({ labelColSpan, totals, totalActivityTime }: { lab
   );
 }
 
+/** '직인 포함' 출력 토글 — PrintViewShell headerExtras 로 넘겨 헤더(인쇄 시 숨김)에 표시한다. */
+export function SealToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-1.5 text-sm font-medium text-surface-700 dark:text-surface-300 cursor-pointer select-none">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={e => onChange(e.target.checked)}
+        className="w-4 h-4 accent-primary-600 cursor-pointer"
+        aria-label="출력물에 기관 직인 포함"
+      />
+      직인 포함
+    </label>
+  );
+}
+
 interface PrintFooterProps {
   /** 본문 글자 크기 클래스 — 국비 'text-xs', 시비 'text-[10px]' */
   textSizeClass: string;
@@ -180,10 +196,15 @@ interface PrintFooterProps {
   clientName?: string;
   /** 국비 양식에만 있는 용지 규격 표기 */
   showPaperSpec?: boolean;
+  /**
+   * 기관 직인 data URI(PNG). 있으면 기관명 '(인)' 위에 도장처럼 겹쳐 찍는다.
+   * 호출 측에서 '출력 시 직인 포함' 토글이 꺼지면 undefined 로 넘겨 미표시한다.
+   */
+  sealImageDataUrl?: string;
 }
 
 /** 안내 문구 + 기관/수급자 서명란 (+ 용지 규격) 공통 푸터 */
-export function PrintFooter({ textSizeClass, confirmationText, organizationLabel, clientName, showPaperSpec }: PrintFooterProps) {
+export function PrintFooter({ textSizeClass, confirmationText, organizationLabel, clientName, showPaperSpec, sealImageDataUrl }: PrintFooterProps) {
   return (
     <div className={`mt-2 ${textSizeClass}`}>
       <p>※ 협력기관 이용 프로그램은 구분이 가능하도록 (협)표시 및 협력기관명을 표기해야 합니다.</p>
@@ -191,7 +212,27 @@ export function PrintFooter({ textSizeClass, confirmationText, organizationLabel
 
       <div className="flex justify-end items-end mt-4 pr-10">
         <div className="text-right">
-          <div className="mb-2">{organizationLabel} (인)</div>
+          {/* 기관명 줄 — 직인은 '(인)' 오른쪽에 살짝 겹쳐 배치(날인 느낌). html2canvas 는
+              mix-blend-mode 미지원이라 글자 위 큰 겹침은 흰 박스로 글자를 가릴 수 있어 옆 배치로 둔다.
+              .print-doc 의 흰배경 강제를 이기도록 .seal-stamp 배경은 transparent 로 오버라이드(PrintViewShell). */}
+          <div className="mb-2 flex items-center justify-end gap-0.5">
+            <span>{organizationLabel} (인)</span>
+            {sealImageDataUrl && (
+              <img
+                src={sealImageDataUrl}
+                alt="기관 직인"
+                className="seal-stamp"
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  objectFit: 'contain',
+                  marginLeft: '-6px',
+                  mixBlendMode: 'multiply',
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
+          </div>
           <div>{clientName} (인)</div>
         </div>
       </div>
