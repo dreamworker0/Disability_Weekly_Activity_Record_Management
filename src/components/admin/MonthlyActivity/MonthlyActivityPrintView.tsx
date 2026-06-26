@@ -218,18 +218,18 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
             <td className="border border-black">{fmt(sumFund('시비'))}</td>
             <td className="border border-black bg-gray-100">{pct(sumFund('시비'))}%</td>
           </tr>
-          <tr className="h-7">
-            {/* html2canvas(PDF 다운로드)는 rowSpan 셀의 세로 가운데 정렬(td/th 기본 vertical-align:middle)
-                콘텐츠를 첫 행 높이 기준으로 오프셋 계산해, 가운데/아래 줄('수급시간', '■ 월 132시간' 등)이
-                캡처에서 통째로 누락된다(#44 회귀). align-top 으로 정렬 오프셋을 없애 콘텐츠를 항상 렌더되는
-                위쪽(첫 행) 영역에 고정한다. 화면 미리보기는 셀이 늘어나 동일하게 보인다. */}
-            <th className="border border-black bg-gray-100 align-top" rowSpan={2}>수급시간</th>
-            <td className="border border-black align-top leading-tight" rowSpan={2}>
+          {/* html2canvas(PDF)는 rowSpan=2 셀 내용을 '첫 번째 행 높이'까지만 그리고 그 아래를 자른다.
+              h-7(≈2줄)이면 국비 박스 3번째 줄('□ 월 176시간')이 잘리므로(#44 회귀), 이 첫 행을
+              3줄이 들어가는 h-12로 키운다. align-top 과 함께 써야 내용이 잘리는 아래가 아닌 위에 고정된다.
+              화면 미리보기는 셀이 콘텐츠에 맞게 늘어나므로 동일하게 보인다. */}
+          <tr className="h-12">
+            <th className="border border-black bg-gray-100 align-top pt-1.5" rowSpan={2}>수급시간</th>
+            <td className="border border-black align-top leading-tight pt-1" rowSpan={2}>
               <div className="text-[9px]">국비</div>
               <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
               <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
             </td>
-            <td className="border border-black align-top leading-tight" rowSpan={2}>
+            <td className="border border-black align-top leading-tight pt-1" rowSpan={2}>
               <div className="text-[9px]">시비</div>
               <div>■ 월 {cityHours}시간</div>
             </td>

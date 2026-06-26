@@ -217,8 +217,8 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
           <tr className="h-7">
             {/* align-top: html2canvas(PDF)가 rowSpan 셀의 세로 가운데 정렬 콘텐츠를 잘라먹는 문제 방지
                 (기록지 수급시간 박스 누락과 동일 원인). 화면 미리보기는 셀이 늘어나 동일하게 보인다. */}
-            <th className="border border-black bg-gray-100 align-top" rowSpan={2}>수급시간</th>
-            <td className="border border-black align-top" colSpan={2} rowSpan={2}>
+            <th className="border border-black bg-gray-100 align-top pt-1.5" rowSpan={2}>수급시간</th>
+            <td className="border border-black align-top pt-1" colSpan={2} rowSpan={2}>
               <div className="flex flex-col items-center text-[10px] gap-0.5">
                 <div className="font-semibold text-[9px] text-gray-500 mb-0.5">국비</div>
                 <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
