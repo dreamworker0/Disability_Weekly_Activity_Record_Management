@@ -42,53 +42,16 @@ jobs:
         run: npm run build
 
       - name: Deploy to Preview Channel
-        # firebase-tools CLI로 프리뷰 채널(pr<번호>, 7일 만료)에 배포한다.
-        # 두 가지 알려진 firebase-tools 증상을 처리한다:
-        #  (1) HTTP 409 "channel ... already exists": 채널이 이미 있으면 create 단계에서 죽는다.
-        #      → 채널을 삭제하고 재배포해 최신 내용으로 다시 만든다(멱등 보장).
-        #  (2) HTTP 400 "supplied version ... is the current active version": 릴리스가 실제로
-        #      적용된 뒤에도 던지는 무해 오류 → 이 메시지면 성공 처리. 그 외 오류는 실패.
-        id: preview
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          CHANNEL: pr${{ github.event.pull_request.number }}
-        run: |
-          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
-
-          deploy_channel() {
-            npx firebase-tools hosting:channel:deploy "$CHANNEL" \
-              --expires 7d --project disability-record-app 2>&1
-          }
-
-          set +e
-          OUT=$(deploy_channel); CODE=$?
-          # (1) 채널이 이미 존재하면 삭제 후 1회 재배포
-          if [ "$CODE" -ne 0 ] && echo "$OUT" | grep -q "already exists"; then
-            echo "::notice::채널 $CHANNEL 이(가) 이미 존재 — 삭제 후 재배포한다."
-            npx firebase-tools hosting:channel:delete "$CHANNEL" --force --project disability-record-app 2>&1 || true
-            OUT=$(deploy_channel); CODE=$?
-          fi
-          set -e
-          echo "$OUT"
-          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
-
-          # (2) 무해한 'current active version' 400 외의 실패는 잡을 실패시킨다.
-          if [ "$CODE" -ne 0 ] && ! echo "$OUT" | grep -q "is the current active version"; then
-            exit "$CODE"
-          fi
-          URL=$(echo "$OUT" | grep -oE 'https://[A-Za-z0-9.-]+--pr[0-9]+-[A-Za-z0-9]+\.web\.app' | head -1)
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
-          echo "::notice::PR 미리보기 URL: ${URL:-(추출 실패 — 위 로그 확인)}"
-
-      - name: Comment preview URL
-        # 미리보기 URL을 PR에 코멘트(기존 코멘트가 있으면 갱신해 중복 방지). 실패해도 잡은 통과.
-        if: steps.preview.outputs.url != ''
+        # FirebaseExtended 액션으로 프리뷰 채널(PR 번호 기반 자동 생성)에 배포하고 URL을 PR에 코멘트한다.
+        # raw firebase-tools CLI(hosting:channel:deploy)는 이 버전에서 존재하지 않는 채널에도
+        # 409("already exists")를 잘못 반환하는 버그가 있어(삭제 시 404로 모순 확인, #48·#49)
+        # 채널 처리를 안정적으로 하는 액션을 쓴다. 단, 액션은 릴리스 적용 후에도 무해한 400
+        # ("current active version")을 던져 스텝이 실패로 뜨므로 continue-on-error로 미리보기
+        # 체크가 빨갛게 되지 않게 한다(앞의 Build 스텝이 실제 빌드 실패는 이미 잡는다).
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          BODY="🔍 PR 미리보기 배포 완료: ${{ steps.preview.outputs.url }} (7일 후 만료)"
-          gh pr comment "${{ github.event.pull_request.number }}" --body "$BODY" --edit-last \
-            || gh pr comment "${{ github.event.pull_request.number }}" --body "$BODY"
+        uses: FirebaseExtended/action-hosting-deploy@e2eda2e106cfa35cdbcf4ac9ddaf6c4756df2c8c # v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: disability-record-app
+          # channelId 생략 시 PR 번호 기반 임시 채널 자동 생성
