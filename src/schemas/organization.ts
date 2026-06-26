@@ -64,7 +64,9 @@ export const organizationSchema = z.object({
      * Storage URL이 아니라 data URI(PNG)로 저장한다 — 출력 PDF가 html2canvas 캡처를 쓰는데
      * Storage 이미지는 버킷 CORS 미설정 시 캔버스를 오염시켜 직인이 누락되기 때문(투명 배경 보존 위해 PNG).
      */
-    sealImageDataUrl: z.string().regex(/^data:image\/(png|jpeg|jpg|gif);base64,/, "올바른 이미지 data URI 형식이 아닙니다.").optional().catch(undefined),
+    // 빈 문자열("")은 직인 삭제 상태의 정상 값이므로 허용한다(handleSealDelete가 ""로 저장).
+    // 빈 문자열을 막으면 삭제 후 로드 시 검증 실패→.catch(undefined) 예외 경로에 의존하게 된다.
+    sealImageDataUrl: z.string().regex(/^$|^data:image\/(png|jpeg|jpg|gif);base64,/, "올바른 이미지 data URI 형식이 아닙니다.").optional().catch(undefined),
 });
 
 export type OrganizationSchemaType = z.infer<typeof organizationSchema>;
