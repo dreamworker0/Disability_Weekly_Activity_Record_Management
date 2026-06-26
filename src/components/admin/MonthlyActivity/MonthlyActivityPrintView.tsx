@@ -173,9 +173,9 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
       <table className="w-full border-collapse border text-center text-[10px] mb-2">
         <colgroup>
           <col className="w-[8%]" />
+          <col className="w-[10%]" />
+          <col className="w-[9%]" />
           <col className="w-[7%]" />
-          <col className="w-[7%]" />
-          <col className="w-[12%]" />
           <col className="w-[8%]" />
           <col className="w-[8%]" />
           <col className="w-[18%]" />
@@ -209,14 +209,18 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
           </tr>
           <tr className="h-7">
             <th className="border border-black bg-gray-100" rowSpan={2}>수급시간</th>
-            <td className="border border-black" rowSpan={2}>
-              <div className="text-[9px]">국비</div>
-              <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
-              <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
+            <td className="border border-black py-1.5" rowSpan={2}>
+              <div className="flex flex-col items-center gap-1 leading-tight">
+                <div className="text-[9px] text-gray-500">국비</div>
+                <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
+                <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
+              </div>
             </td>
-            <td className="border border-black" rowSpan={2}>
-              <div className="text-[9px]">시비</div>
-              <div>■ 월 {cityHours}시간</div>
+            <td className="border border-black py-1.5" rowSpan={2}>
+              <div className="flex flex-col items-center gap-1 leading-tight">
+                <div className="text-[9px] text-gray-500">시비</div>
+                <div>■ 월 {cityHours}시간</div>
+              </div>
             </td>
             <th className="border border-black bg-pink-100" colSpan={3} rowSpan={2}>총 활동시간<br/><span className="font-bold">{fmt(totalActivityTime)}</span></th>
             <td className="border border-black text-left pl-1">자체 내부 프로그램 이용시간</td>
@@ -306,7 +310,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName 
               const p = r.planSlots[j];
               const rec = r.recordSlots[j];
               return (
-                <tr key={`${i}-${j}`} className={`min-h-[24px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
+                <tr key={`${i}-${j}`} className={`min-h-[31px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}

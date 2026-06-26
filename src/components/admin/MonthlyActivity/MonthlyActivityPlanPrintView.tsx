@@ -169,9 +169,9 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
       <table className="w-full border-collapse border text-center text-[10px] mb-2">
         <colgroup>
           <col className="w-[8%]" />
+          <col className="w-[10%]" />
+          <col className="w-[9%]" />
           <col className="w-[7%]" />
-          <col className="w-[7%]" />
-          <col className="w-[12%]" />
           <col className="w-[8%]" />
           <col className="w-[8%]" />
           <col className="w-[18%]" />
@@ -295,7 +295,7 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
             return Array.from({ length: len }).map((_, j) => {
               const p = r.planSlots[j];
               return (
-                <tr key={`${i}-${j}`} className="min-h-[24px]">
+                <tr key={`${i}-${j}`} className="min-h-[31px]">
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
                   {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}
