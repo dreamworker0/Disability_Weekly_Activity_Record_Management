@@ -60,10 +60,12 @@ service cloud.firestore {
 
     // === 사용자 ===
     match /users/{userId} {
-      // 자기 자신 + superAdmin + 같은 기관 멤버만 읽기 가능
+      // 자기 자신 + superAdmin + 같은 기관 admin만 읽기 가능.
+      // employee는 본인 문서만 — 동료 연락처(이메일·전화) 무차별 열람 차단(최소권한).
+      // 직원 관리/반편성/대시보드 등 멤버 목록이 필요한 화면은 모두 admin 권한 경로다.
       allow read: if isOwner(userId)
                   || isSuperAdmin()
-                  || (isSignedIn() && resource != null && resource.data.organizationId == userOrgId());
+                  || (resource != null && isOrgAdmin(resource.data.organizationId));
       allow create: if isOwner(userId)
                     && request.auth.token.firebase.sign_in_provider != 'anonymous'
                     && request.resource.data.keys().hasAll(['email'])
