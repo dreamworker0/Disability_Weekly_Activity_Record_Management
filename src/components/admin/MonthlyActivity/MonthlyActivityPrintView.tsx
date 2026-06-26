@@ -220,18 +220,16 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
           </tr>
           <tr className="h-7">
             <th className="border border-black bg-gray-100" rowSpan={2}>수급시간</th>
-            <td className="border border-black py-1.5" rowSpan={2}>
-              <div className="flex flex-col items-center gap-1 leading-tight">
-                <div className="text-[9px] text-gray-500">국비</div>
-                <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
-                <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
-              </div>
+            {/* html2canvas(PDF 다운로드)는 이 좁은 rowSpan 셀의 flex 컬럼 내용을 잘라먹어
+                PDF에서 '■ 월 132시간' 등이 누락된다(#44 회귀). 단순 block div로 되돌린다. */}
+            <td className="border border-black" rowSpan={2}>
+              <div className="text-[9px]">국비</div>
+              <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
+              <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
             </td>
-            <td className="border border-black py-1.5" rowSpan={2}>
-              <div className="flex flex-col items-center gap-1 leading-tight">
-                <div className="text-[9px] text-gray-500">시비</div>
-                <div>■ 월 {cityHours}시간</div>
-              </div>
+            <td className="border border-black" rowSpan={2}>
+              <div className="text-[9px]">시비</div>
+              <div>■ 월 {cityHours}시간</div>
             </td>
             <th className="border border-black bg-pink-100" colSpan={3} rowSpan={2}>총 활동시간<br/><span className="font-bold">{fmt(totalActivityTime)}</span></th>
             <td className="border border-black text-left pl-1">자체 내부 프로그램 이용시간</td>
