@@ -219,15 +219,17 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
             <td className="border border-black bg-gray-100">{pct(sumFund('시비'))}%</td>
           </tr>
           <tr className="h-7">
-            <th className="border border-black bg-gray-100" rowSpan={2}>수급시간</th>
-            {/* html2canvas(PDF 다운로드)는 이 좁은 rowSpan 셀의 flex 컬럼 내용을 잘라먹어
-                PDF에서 '■ 월 132시간' 등이 누락된다(#44 회귀). 단순 block div로 되돌린다. */}
-            <td className="border border-black" rowSpan={2}>
+            {/* html2canvas(PDF 다운로드)는 rowSpan 셀의 세로 가운데 정렬(td/th 기본 vertical-align:middle)
+                콘텐츠를 첫 행 높이 기준으로 오프셋 계산해, 가운데/아래 줄('수급시간', '■ 월 132시간' 등)이
+                캡처에서 통째로 누락된다(#44 회귀). align-top 으로 정렬 오프셋을 없애 콘텐츠를 항상 렌더되는
+                위쪽(첫 행) 영역에 고정한다. 화면 미리보기는 셀이 늘어나 동일하게 보인다. */}
+            <th className="border border-black bg-gray-100 align-top" rowSpan={2}>수급시간</th>
+            <td className="border border-black align-top leading-tight" rowSpan={2}>
               <div className="text-[9px]">국비</div>
               <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
               <div>{allottedHours === 176 ? '■' : '□'} 월 176시간</div>
             </td>
-            <td className="border border-black" rowSpan={2}>
+            <td className="border border-black align-top leading-tight" rowSpan={2}>
               <div className="text-[9px]">시비</div>
               <div>■ 월 {cityHours}시간</div>
             </td>
