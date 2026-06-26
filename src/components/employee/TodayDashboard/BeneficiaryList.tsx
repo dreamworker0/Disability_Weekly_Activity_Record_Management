@@ -246,7 +246,7 @@ export default memo(function BeneficiaryList({
                                         {isMyRecord ? (
                                           <span className="text-primary-500 font-semibold">나</span>
                                         ) : (
-                                          <span>{rec.createdBy ? employees[rec.createdBy] : '타 직원'}</span>
+                                          <span>{employees[rec.createdBy] || '타 직원'}</span>
                                         )}
                                         {recTime && <> · {recTime} 작성</>}
                                       </span>
