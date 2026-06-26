@@ -42,25 +42,39 @@ jobs:
         run: npm run build
 
       - name: Deploy to Preview Channel
-        # firebase-tools CLI로 프리뷰 채널에 배포한다(deploy.yml의 호스팅과 동일 방침).
-        # 알려진 무해 오류: 채널 릴리스가 실제로 적용된 뒤에도 firebase-tools가 HTTP 400
-        # ("supplied version ... is the current active version")을 던지며 exit 1 한다.
-        # 채널 배포는 정상 완료되므로 이 특정 메시지만 성공으로 처리하고, 그 외 오류는 실패시킨다.
-        # 채널 ID는 PR 번호 기반(pr<번호>), 7일 후 만료. (액션도 동일 증상)
+        # firebase-tools CLI로 프리뷰 채널(pr<번호>, 7일 만료)에 배포한다.
+        # 두 가지 알려진 firebase-tools 증상을 처리한다:
+        #  (1) HTTP 409 "channel ... already exists": 채널이 이미 있으면 create 단계에서 죽는다.
+        #      → 채널을 삭제하고 재배포해 최신 내용으로 다시 만든다(멱등 보장).
+        #  (2) HTTP 400 "supplied version ... is the current active version": 릴리스가 실제로
+        #      적용된 뒤에도 던지는 무해 오류 → 이 메시지면 성공 처리. 그 외 오류는 실패.
         id: preview
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CHANNEL: pr${{ github.event.pull_request.number }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
+
+          deploy_channel() {
+            npx firebase-tools hosting:channel:deploy "$CHANNEL" \
+              --expires 7d --project disability-record-app 2>&1
+          }
+
           set +e
-          OUT=$(npx firebase-tools hosting:channel:deploy "pr${{ github.event.pull_request.number }}" \
-            --expires 7d --project disability-record-app 2>&1)
-          CODE=$?
+          OUT=$(deploy_channel); CODE=$?
+          # (1) 채널이 이미 존재하면 삭제 후 1회 재배포
+          if [ "$CODE" -ne 0 ] && echo "$OUT" | grep -q "already exists"; then
+            echo "::notice::채널 $CHANNEL 이(가) 이미 존재 — 삭제 후 재배포한다."
+            npx firebase-tools hosting:channel:delete "$CHANNEL" --force --project disability-record-app 2>&1 || true
+            OUT=$(deploy_channel); CODE=$?
+          fi
           set -e
           echo "$OUT"
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+
+          # (2) 무해한 'current active version' 400 외의 실패는 잡을 실패시킨다.
           if [ "$CODE" -ne 0 ] && ! echo "$OUT" | grep -q "is the current active version"; then
             exit "$CODE"
           fi
