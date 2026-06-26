@@ -129,15 +129,15 @@ export function CitySlotHeaderCells() {
   );
 }
 
-/** 시비 표 본문의 슬롯 5칸 (계획 또는 기록 슬롯) */
+/** 시비 표 본문의 슬롯 5칸 (계획 또는 기록 슬롯) — py-1.5 로 행 높이를 약 1.3배 확보 */
 export function CitySlotCells({ slot }: { slot?: CitySplitSlot }) {
   return (
     <>
-      <td className="border border-black">{slot?.fund || ''}</td>
-      <td className="border border-black">{slot?.category || ''}</td>
-      <td className="border border-black">{slot?.startTime || ''}</td>
-      <td className="border border-black">{slot?.endTime || ''}</td>
-      <td className="border border-black text-left px-1">{slot?.program || ''}</td>
+      <td className="border border-black py-1.5">{slot?.fund || ''}</td>
+      <td className="border border-black py-1.5">{slot?.category || ''}</td>
+      <td className="border border-black py-1.5">{slot?.startTime || ''}</td>
+      <td className="border border-black py-1.5">{slot?.endTime || ''}</td>
+      <td className="border border-black py-1.5 text-left px-1">{slot?.program || ''}</td>
     </>
   );
 }
@@ -148,10 +148,10 @@ export function CityCategoryHourCells({ slot }: { slot?: CitySplitSlot }) {
   const cat = slot?.category;
   return (
     <>
-      <td className="border border-black">{cat === '내부' ? fmtHours(hr) : '0.0'}</td>
-      <td className="border border-black">{cat === '외부' ? fmtHours(hr) : '0.0'}</td>
-      <td className="border border-black">{cat === '협력' ? fmtHours(hr) : '0.0'}</td>
-      <td className="border border-black">{cat === '송영' ? fmtHours(hr) : '0.0'}</td>
+      <td className="border border-black py-1.5">{cat === '내부' ? fmtHours(hr) : '0.0'}</td>
+      <td className="border border-black py-1.5">{cat === '외부' ? fmtHours(hr) : '0.0'}</td>
+      <td className="border border-black py-1.5">{cat === '협력' ? fmtHours(hr) : '0.0'}</td>
+      <td className="border border-black py-1.5">{cat === '송영' ? fmtHours(hr) : '0.0'}</td>
     </>
   );
 }
