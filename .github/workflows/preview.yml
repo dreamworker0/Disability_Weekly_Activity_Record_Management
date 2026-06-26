@@ -42,11 +42,39 @@ jobs:
         run: npm run build
 
       - name: Deploy to Preview Channel
-        # NOTE(2026-06): 최신 릴리스(v0.10.0)도 node20 선언 — Node 24 대응 릴리스 없음.
-        # 2026-06-16부터 GitHub이 Node 24로 강제 실행. 자세한 내용은 deploy.yml 주석 참고.
-        uses: FirebaseExtended/action-hosting-deploy@e2eda2e106cfa35cdbcf4ac9ddaf6c4756df2c8c # v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: disability-record-app
-          # channelId 생략 시 PR 번호 기반 임시 채널 자동 생성
+        # firebase-tools CLI로 프리뷰 채널에 배포한다(deploy.yml의 호스팅과 동일 방침).
+        # 알려진 무해 오류: 채널 릴리스가 실제로 적용된 뒤에도 firebase-tools가 HTTP 400
+        # ("supplied version ... is the current active version")을 던지며 exit 1 한다.
+        # 채널 배포는 정상 완료되므로 이 특정 메시지만 성공으로 처리하고, 그 외 오류는 실패시킨다.
+        # 채널 ID는 PR 번호 기반(pr<번호>), 7일 후 만료. (액션도 동일 증상)
+        id: preview
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
+          set +e
+          OUT=$(npx firebase-tools hosting:channel:deploy "pr${{ github.event.pull_request.number }}" \
+            --expires 7d --project disability-record-app 2>&1)
+          CODE=$?
+          set -e
+          echo "$OUT"
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+          if [ "$CODE" -ne 0 ] && ! echo "$OUT" | grep -q "is the current active version"; then
+            exit "$CODE"
+          fi
+          URL=$(echo "$OUT" | grep -oE 'https://[A-Za-z0-9.-]+--pr[0-9]+-[A-Za-z0-9]+\.web\.app' | head -1)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "::notice::PR 미리보기 URL: ${URL:-(추출 실패 — 위 로그 확인)}"
+
+      - name: Comment preview URL
+        # 미리보기 URL을 PR에 코멘트(기존 코멘트가 있으면 갱신해 중복 방지). 실패해도 잡은 통과.
+        if: steps.preview.outputs.url != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BODY="🔍 PR 미리보기 배포 완료: ${{ steps.preview.outputs.url }} (7일 후 만료)"
+          gh pr comment "${{ github.event.pull_request.number }}" --body "$BODY" --edit-last \
+            || gh pr comment "${{ github.event.pull_request.number }}" --body "$BODY"

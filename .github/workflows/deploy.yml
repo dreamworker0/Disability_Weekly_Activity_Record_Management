@@ -76,18 +76,30 @@ jobs:
 
       - name: Deploy Hosting
         # firebase-tools CLI로 직접 배포한다(아래 Functions 단계와 동일한 검증된 방식).
-        # 과거 FirebaseExtended/action-hosting-deploy(channelId: live)는 라이브 릴리스 직후
-        # 동일 버전을 한 번 더 릴리스하려다 HTTP 400("supplied version ... is the current
-        # active version")으로 잡을 매번 실패 표시했다(#42·#44·#45 모두). CLI 배포는
-        # 업로드+릴리스를 한 번만 수행해 이 멱등성 오류가 없고, node20 액션 deprecation도 회피.
+        # 알려진 무해 오류: 릴리스가 라이브에 실제로 적용된 뒤에도 firebase-tools가
+        # HTTP 400("supplied version ... is the current active version")을 던지며 exit 1
+        # 한다(콘텐츠 무변경이거나 릴리스 재시도 레이스 시). 라이브 갱신은 정상 완료되므로
+        # (Last-Modified 갱신으로 확인) 이 특정 메시지만 성공으로 처리한다. 그 외 오류는 실패.
+        # 액션(action-hosting-deploy)도 동일 증상이라 액션→CLI 전환만으로는 해결되지 않음.
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
-          npx firebase-tools deploy --only hosting --force --project disability-record-app
+          set +e
+          OUT=$(npx firebase-tools deploy --only hosting --force --project disability-record-app 2>&1)
+          CODE=$?
+          set -e
+          echo "$OUT"
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+          if [ "$CODE" -ne 0 ]; then
+            if echo "$OUT" | grep -q "is the current active version"; then
+              echo "::notice::호스팅 릴리스가 'current active version' 400을 반환했으나 라이브에 이미 반영됨 — 성공 처리(firebase-tools 알려진 무해 오류)."
+            else
+              exit "$CODE"
+            fi
+          fi
 
       - name: Build Functions
         run: cd functions && npm run build
