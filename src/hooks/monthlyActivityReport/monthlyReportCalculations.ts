@@ -57,7 +57,9 @@ export function computeVoucherComparisonHours(dayVouchers: VoucherPayment[]): nu
   const cancelMins: number[] = [];   // 승인·매입취소 분
   let acknowledgedAdj = 0;           // 인정결제 차감(기존 computeVoucherHours 동작 보존)
   for (const v of dayVouchers) {
-    const mins = Math.abs(v.totalMinutes || ((v.usedHours ?? 0) * 60));
+    // 바우처 시간은 분 단위 정수 — usedHours*60 의 부동소수점 오차(예: 10분→9.999…)로
+    // 짝짓기(=== 비교)가 어긋나지 않도록 정수 분으로 반올림한다.
+    const mins = Math.round(Math.abs(v.totalMinutes || ((v.usedHours ?? 0) * 60)));
     if (v.serviceType === '인정결제') { acknowledgedAdj += computeVoucherHours(v); continue; }
     if (v.paymentType === '정상결제' || v.paymentType === '소급결제') positiveMins.push(mins);
     else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') cancelMins.push(mins);

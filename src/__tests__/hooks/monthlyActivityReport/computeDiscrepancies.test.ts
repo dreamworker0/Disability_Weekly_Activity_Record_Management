@@ -433,4 +433,11 @@ describe('computeVoucherComparisonHours — 취소 짝 상쇄(하루치 대조 �
   it('짝 없는 취소만 있으면 0 (음수로 내려가지 않음)', () => {
     expect(computeVoucherComparisonHours([v('승인취소', 30)])).toBe(0);
   });
+
+  it('usedHours 부동소수점(10분=10/60h)도 정수 분 반올림으로 totalMinutes 와 짝 상쇄된다', () => {
+    // 정상 totalMinutes:10 vs 취소 usedHours:10/60(→9.999…) — 반올림 없으면 짝이 어긋나 10/60h 잔류.
+    const positive = { paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 10 } as any;
+    const cancel = { paymentType: '승인취소', serviceType: '주간활동', totalMinutes: 0, usedHours: 10 / 60 } as any;
+    expect(computeVoucherComparisonHours([positive, cancel])).toBe(0);
+  });
 });
