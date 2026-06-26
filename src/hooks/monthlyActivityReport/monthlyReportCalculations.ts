@@ -35,6 +35,41 @@ export function computeVoucherHours(v: VoucherPayment): number {
   return hours;
 }
 
+/**
+ * 활동기록 대조용 '하루치 바우처 결제 시간(시간 단위)'을 계산한다. (테스트를 위해 export)
+ *
+ * computeVoucherHours 의 단순 부호 합산과 달리, 승인취소·매입취소를 **같은 금액(분)의
+ * 정상/소급결제와 1:1로 짝지어 상쇄**한다. 짝이 없는 취소는 무시한다.
+ *
+ * 전자바우처는 한 결제의 '부분취소'가 아니라 항목 단위 '전액취소 후 재결제' 구조다. 따라서
+ * 금액(분)이 다른 취소는 그 정상결제를 줄이는 게 아니라 **다른 라인아이템(예: 송영 결제)을
+ * 취소**한 것이다. 그 라인아이템(송영 등)은 활동기록 시간에 포함되지 않으므로, 무관한
+ * 주간활동 정상결제 시간에서 빼면 안 된다(단순 부호 합산의 거짓 '시간다름' 원인).
+ *
+ * 예) 6/2 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영) → 30분과 같은 정상결제가 없어
+ *     취소를 무시 → 6.5h (활동기록 6.5h와 일치). 단순 합산이면 6.0h 가 되어 거짓 불일치.
+ * 예) 정상결제 150분 + 승인취소 150분(전액취소) → 짝 성립으로 둘 다 제거 → 0h (결제누락).
+ *
+ * 인정결제(serviceType)는 기존 부호 규칙(차감)을 그대로 따른다.
+ */
+export function computeVoucherComparisonHours(dayVouchers: VoucherPayment[]): number {
+  const positiveMins: number[] = []; // 정상·소급(인정결제 제외) 결제 분
+  const cancelMins: number[] = [];   // 승인·매입취소 분
+  let acknowledgedAdj = 0;           // 인정결제 차감(기존 computeVoucherHours 동작 보존)
+  for (const v of dayVouchers) {
+    const mins = Math.abs(v.totalMinutes || ((v.usedHours ?? 0) * 60));
+    if (v.serviceType === '인정결제') { acknowledgedAdj += computeVoucherHours(v); continue; }
+    if (v.paymentType === '정상결제' || v.paymentType === '소급결제') positiveMins.push(mins);
+    else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') cancelMins.push(mins);
+  }
+  // 취소를 같은 분(分)의 정상/소급결제와 1:1로 짝지어 제거(짝 없으면 무시 — 다른 항목의 취소)
+  for (const c of cancelMins) {
+    const idx = positiveMins.findIndex(m => m === c);
+    if (idx >= 0) positiveMins.splice(idx, 1);
+  }
+  return positiveMins.reduce((s, m) => s + m, 0) / 60 + acknowledgedAdj;
+}
+
 export interface DiscrepancyContext {
   activeClients: Beneficiary[];
   clientMapByName: Map<string, Beneficiary>;
@@ -82,14 +117,21 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
 
     // 바우처 결제 시간을 (서비스일자 P열 × 이용자)별로 합산한다.
     // 활동 기록지 대조 기준 날짜는 A열(승인일시)이 아니라 P열(시작시간)이다.
-    const voucherHoursByKey = new Map<string, number>();
+    // 합산은 computeVoucherComparisonHours 로 — 취소를 같은 금액 정상결제와 짝지어 상쇄하고
+    // 짝 없는 취소(예: 송영 결제 취소)는 무관한 주간활동 시간을 깎지 않도록 무시한다.
+    const vouchersByKey = new Map<string, VoucherPayment[]>();
     vouchers.forEach(v => {
       const serviceDate = resolveVoucherServiceDate(v.startTime, v.approvedAt);
       if (!/^\d{4}-\d{2}-\d{2}/.test(serviceDate)) return;
       const client = clientMapByName.get(String(v.beneficiaryName || '').replace(/\s/g, ''));
       if (!client) return;
       const key = `${serviceDate}_${client.id}`;
-      voucherHoursByKey.set(key, (voucherHoursByKey.get(key) ?? 0) + computeVoucherHours(v));
+      const arr = vouchersByKey.get(key);
+      if (arr) arr.push(v); else vouchersByKey.set(key, [v]);
+    });
+    const voucherHoursByKey = new Map<string, number>();
+    vouchersByKey.forEach((arr, key) => {
+      voucherHoursByKey.set(key, computeVoucherComparisonHours(arr));
     });
     const stats: DiscrepanciesByClient = {};
     activeClients.forEach(c => {

@@ -8,7 +8,7 @@ import type { User as AppUser } from '../../types/user';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
-import { computeVoucherHours } from '../../hooks/monthlyActivityReport/monthlyReportCalculations';
+import { computeVoucherComparisonHours } from '../../hooks/monthlyActivityReport/monthlyReportCalculations';
 
 import { ActivityRecordReadOnly } from './ActivityRecord/ActivityRecordReadOnly';
 import { ActivityRecordEditable } from './ActivityRecord/ActivityRecordEditable';
@@ -94,8 +94,9 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
     clientGroup,
     getSlotDefaultTime: modalState.getSlotDefaultTime,
   });
-  // 승인취소·매입취소·인정결제를 차감한 순(net) 결제 시간 — 화면 "시간다름" 검수와 동일 기준.
-  const voucherNetMins = Math.round(dayVouchers.reduce((s, v) => s + computeVoucherHours(v), 0) * 60);
+  // 활동기록 대조용 결제 시간 — 검수(computeDiscrepancies)와 동일하게 취소를 같은 금액
+  // 정상결제와 짝지어 상쇄하고, 짝 없는 취소(예: 송영 결제 취소)는 무시한다.
+  const voucherNetMins = Math.round(computeVoucherComparisonHours(dayVouchers) * 60);
   const diffMins = activityMins - voucherNetMins;
   // 검수의 30초(1/120시간 ≈ 0.5분) 허용오차와 동등 — 비십진 분수 누적 오차를 일치로 흡수.
   const isTimeMatch = Math.abs(diffMins) <= 0.5;

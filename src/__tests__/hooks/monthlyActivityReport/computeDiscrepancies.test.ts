@@ -12,7 +12,7 @@
  *  - 부동소수점 허용오차(30초) 비교 — 누적 가산 오차로 인한 거짓 불일치 방지
  */
 import { describe, it, expect } from 'vitest';
-import { computeDiscrepancies, computeVoucherHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
+import { computeDiscrepancies, computeVoucherHours, computeVoucherComparisonHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
 import { DEFAULT_TEMPLATE } from '../../../hooks/monthlyActivityReport/utils';
 
 const MON = '2026-06-08'; // 월요일
@@ -137,6 +137,22 @@ describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대�
     }));
     expect(stats.b1.mismatch).toBe(1);
     expect(stats.b1.mismatchDates).toEqual([MON]);
+  });
+
+  it('송영 결제 취소(금액 다른 취소)는 주간활동 정상결제 시간을 깎지 않는다', () => {
+    // 실데이터 회귀(2026-06-26 김기훈): 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영 취소).
+    // 30분과 같은 금액의 정상결제가 없어 취소는 무시 → 6.5h. 활동기록 6.5h(09:30~16:00)와 일치.
+    // 단순 부호 합산이면 390-30=360분(6.0h)이 되어 거짓 시간다름이 발생했다.
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [groupPlan(MON, '오후1', '체육', '09:30', '16:00')]]]),
+      recordsByDate: new Map([[MON, [rec(MON, '오후1', '체육', { startTime: '09:30', endTime: '16:00' })]]]),
+      vouchers: [
+        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: `${MON} 09:30`, approvedAt: `${MON} 09:54:00`, totalMinutes: 390 },
+        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '주간활동', startTime: `${MON} 09:30`, approvedAt: `${MON} 16:14:00`, totalMinutes: 30 },
+      ],
+    }));
+    expect(stats.b1.mismatch).toBe(0);
+    expect(stats.b1.match).toBe(1);
   });
 
   it('기록은 있는데 그날 결제가 0이면 시간다름이 아니라 결제누락만 잡는다', () => {
@@ -387,5 +403,34 @@ describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', (
 
   it('알 수 없는 결제구분은 가산도 차감도 하지 않는다', () => {
     expect(computeVoucherHours(v({ paymentType: '환불' }))).toBe(0);
+  });
+});
+
+describe('computeVoucherComparisonHours — 취소 짝 상쇄(하루치 대조 시간)', () => {
+  const v = (paymentType: string, totalMinutes: number, serviceType = '주간활동') =>
+    ({ paymentType, serviceType, totalMinutes }) as any;
+
+  it('금액 다른 취소(송영)는 무시 — 정상 390 + 취소 30 = 6.5h', () => {
+    expect(computeVoucherComparisonHours([v('정상결제', 390), v('승인취소', 30)])).toBeCloseTo(6.5, 5);
+  });
+
+  it('같은 금액 전액취소는 짝 상쇄 — 정상 150 + 취소 150 = 0', () => {
+    expect(computeVoucherComparisonHours([v('정상결제', 150), v('승인취소', 150)])).toBe(0);
+  });
+
+  it('취소 후 재결제(전액취소) — 정상 420 + 취소 420 + 정상 390 = 6.5h', () => {
+    expect(computeVoucherComparisonHours([v('정상결제', 420), v('승인취소', 420), v('정상결제', 390)])).toBeCloseTo(6.5, 5);
+  });
+
+  it('정상 + 송영정상 + 송영취소(같은 금액 짝) = 6.5h (3행 케이스도 동일 결과)', () => {
+    expect(computeVoucherComparisonHours([v('정상결제', 390), v('정상결제', 30), v('승인취소', 30)])).toBeCloseTo(6.5, 5);
+  });
+
+  it('인정결제 정상결제는 0 으로 상쇄(기존 부호 동작 보존)', () => {
+    expect(computeVoucherComparisonHours([v('정상결제', 360, '인정결제')])).toBe(0);
+  });
+
+  it('짝 없는 취소만 있으면 0 (음수로 내려가지 않음)', () => {
+    expect(computeVoucherComparisonHours([v('승인취소', 30)])).toBe(0);
   });
 });
