@@ -54,6 +54,10 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       const yearMonthStr = targetDateStr.substring(0, 7);
       
       // members 는 대시보드 전용 5분 캐시(getCachedMembers)를 유지하기 위해 헬퍼와 분리해 병렬 실행한다.
+      // 단, users 컬렉션 전체 조회는 admin/superAdmin만 가능(firestore.rules) — employee는
+      // 본인 문서만 읽을 수 있으므로 멤버 조회를 건너뛴다. 작성자명 표시는 빈 맵이어도
+      // BeneficiaryList 가 '나'/'타 직원' 으로 안전하게 폴백한다.
+      const canReadMembers = userData.role === 'admin' || userData.role === 'superAdmin';
       const [data, members] = await Promise.all([
         fetchMonthlyOrgData(userData.organizationId, yearMonthStr, {
           plans: true,
@@ -63,7 +67,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
           templates: true,
           monthlyActivities: true,
         }),
-        getCachedMembers(userData.organizationId),
+        canReadMembers ? getCachedMembers(userData.organizationId) : Promise.resolve([]),
       ]);
       const allPlans = data.plans ?? [];
       const benList = data.beneficiaries ?? [];

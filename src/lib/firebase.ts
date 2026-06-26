@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence, connectFirestoreEmulator } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence, connectFirestoreEmulator, doc as fsDoc, getDoc as fsGetDoc } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
 import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 import { initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'firebase/app-check';
@@ -318,6 +318,16 @@ if (USE_EMULATORS && typeof window !== 'undefined') {
     (window as unknown as Record<string, unknown>).__E2E__ = {
         signIn: (email: string, password: string) => signInWithEmailAndPassword(auth, email, password),
         signOut: () => signOut(auth),
+        // 테스트 전용: firestore.rules read 인가를 직접 검증한다(allow/deny).
+        readDoc: async (path: string) => {
+            try {
+                const snap = await fsGetDoc(fsDoc(db, path));
+                return { ok: true, exists: snap.exists() };
+            } catch (e: unknown) {
+                const code = (e as { code?: string })?.code ?? String(e);
+                return { ok: false, code };
+            }
+        },
     };
 }
 
