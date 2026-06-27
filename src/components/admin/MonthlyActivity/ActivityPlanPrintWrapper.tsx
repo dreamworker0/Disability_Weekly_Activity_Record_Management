@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMonthlyActivityReport } from '../../../hooks/useMonthlyActivityReport';
 import { useAuth } from '../../../hooks/useAuth';
 import MonthlyActivityPlanPrintView from './MonthlyActivityPlanPrintView';
@@ -12,7 +12,6 @@ interface Props {
 
 export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth }: Props) {
   const { userData } = useAuth();
-  const printRef = useRef<HTMLDivElement>(null);
   const [selectedClientId, setSelectedClientId] = useState('');
 
   const {
@@ -21,7 +20,6 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
     client,
     assignedStaff,
     reportData,
-    handlePdfDownload,
     setCurrentMonth,
     setSelectedClient,
     organization,
@@ -100,7 +98,6 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
       assignedStaff={assignedStaff}
       currentMonth={initialMonth}
       reportData={reportData}
-      handlePdfDownload={() => handlePdfDownload(printRef)}
       onClose={() => {
         setSelectedClientId('');
         setSelectedClient('');
@@ -109,7 +106,6 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
       userName={userData?.name}
       organizationName={organization?.name}
       sealImageDataUrl={organization?.sealImageDataUrl}
-      printRef={printRef}
     />
   );
 }

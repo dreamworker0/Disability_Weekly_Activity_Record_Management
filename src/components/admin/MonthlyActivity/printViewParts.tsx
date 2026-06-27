@@ -120,11 +120,11 @@ export function NationalTotalsRow({ labelColSpan, summary }: { labelColSpan: num
 export function CitySlotHeaderCells() {
   return (
     <>
-      <th className="border border-black py-0.5">재원</th>
-      <th className="border border-black py-0.5">구분</th>
-      <th className="border border-black py-0.5">시작</th>
-      <th className="border border-black py-0.5">종료</th>
-      <th className="border border-black py-0.5">프로그램</th>
+      <th className="border border-black py-1.5">재원</th>
+      <th className="border border-black py-1.5">구분</th>
+      <th className="border border-black py-1.5">시작</th>
+      <th className="border border-black py-1.5">종료</th>
+      <th className="border border-black py-1.5">프로그램</th>
     </>
   );
 }
