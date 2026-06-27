@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { format } from 'date-fns';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
@@ -41,13 +41,11 @@ interface Props {
     reducedHoursReason?: string;
     cityReportData?: CityReportData | null;
   };
-  handlePdfDownload: (ref: React.RefObject<HTMLDivElement | null>) => void;
   onClose: () => void;
   userName?: string;
   organizationName?: string;
   /** 기관 직인 data URI(PNG) — 있으면 '직인 포함' 토글이 노출되고 푸터에 합성된다. */
   sealImageDataUrl?: string;
-  printRef: React.RefObject<HTMLDivElement | null>;
 }
 
 export default function MonthlyActivityPlanPrintView({
@@ -55,11 +53,9 @@ export default function MonthlyActivityPlanPrintView({
   assignedStaff,
   currentMonth,
   reportData,
-  handlePdfDownload,
   onClose,
   organizationName,
-  sealImageDataUrl,
-  printRef
+  sealImageDataUrl
 }: Props) {
   const { rows, cityReportData } = reportData;
   const isCity = !!cityReportData;
@@ -71,8 +67,6 @@ export default function MonthlyActivityPlanPrintView({
   return (
     <PrintViewShell
       title="활동계획지 미리보기"
-      printRef={printRef}
-      onPdfDownload={() => handlePdfDownload(printRef)}
       onClose={onClose}
       headerExtras={sealImageDataUrl ? <SealToggle checked={includeSeal} onChange={setIncludeSeal} /> : undefined}
     >
@@ -288,7 +282,7 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
           <col className="w-[8%]" />
         </colgroup>
         <thead>
-          <tr className="bg-blue-50">
+          <tr className="bg-blue-50 h-9">
             <th className="border border-black py-1" rowSpan={2}>날짜</th>
             <th className="border border-black py-1" rowSpan={2}>요일</th>
             <th className="border border-black py-1" rowSpan={2}>서비스<br/>제공자</th>
@@ -299,7 +293,7 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
             <th className="border border-black py-1" rowSpan={2}>송영</th>
             <th className="border border-black py-1" rowSpan={2}>합계</th>
           </tr>
-          <tr className="bg-blue-50">
+          <tr className="bg-blue-50 h-8">
             <CitySlotHeaderCells />
           </tr>
         </thead>
@@ -307,16 +301,20 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
           {rows.map((r, i) => {
             const len = Math.max(1, r.planSlots.length);
             const daySum = r.planSlots.reduce((s, x) => s + x.hours, 0);
+            // rowSpan 대신 매 행에 셀을 두고 내부 가로선만 숨겨 '병합'처럼 보이게 한다(dc-* + PrintViewShell CSS).
+            // html2canvas 가 rowSpan 행높이를 틀리게 잡아 줄바꿈된 프로그램명을 PDF에서 잘라먹는 버그 회피.
+            const mid = Math.floor((len - 1) / 2);
+            const dc = (j: number) => (len === 1 ? '' : j === 0 ? 'dc-top' : j === len - 1 ? 'dc-bot' : 'dc-mid');
             return Array.from({ length: len }).map((_, j) => {
               const p = r.planSlots[j];
               return (
                 <tr key={`${i}-${j}`} className="h-[31px]">
-                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
-                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
-                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}
+                  <td className={`border border-black align-middle ${dc(j)}`}>{j === mid ? r.dayStr : ''}</td>
+                  <td className={`border border-black align-middle ${dc(j)}`}>{j === mid ? r.dayOfWeek : ''}</td>
+                  <td className={`border border-black align-middle ${dc(j)}`}>{j === mid ? r.provider : ''}</td>
                   <CitySlotCells slot={p} />
                   <CityCategoryHourCells slot={p} />
-                  {j === 0 && <td className="border border-black align-middle font-bold" rowSpan={len}>{daySum > 0 ? fmt(daySum) : ''}</td>}
+                  <td className={`border border-black align-middle font-bold ${dc(j)}`}>{j === mid ? (daySum > 0 ? fmt(daySum) : '') : ''}</td>
                 </tr>
               );
             });

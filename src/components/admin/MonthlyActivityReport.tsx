@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useRef } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useMonthlyActivityReport } from '../../hooks/useMonthlyActivityReport';
 
@@ -13,7 +13,6 @@ const MonthlyActivityPrintView = lazy(() => import('./MonthlyActivity/MonthlyAct
 
 export default function MonthlyActivityReport() {
   const { userData } = useAuth();
-  const printRef = useRef<HTMLDivElement>(null);
 
   const {
     loading,
@@ -36,7 +35,6 @@ export default function MonthlyActivityReport() {
     assignedStaffName,
     discrepancies,
     reportData,
-    handlePdfDownload,
     // dependencies for modal
     classMatchings,
     plans,
@@ -216,12 +214,10 @@ export default function MonthlyActivityReport() {
               assignedStaffName={assignedStaffName}
               currentMonth={currentMonth}
               reportData={reportData}
-              handlePdfDownload={() => handlePdfDownload(printRef)}
               onClose={() => setSelectedClient('')}
               userName={userData?.name}
               organizationName={organization?.name}
               sealImageDataUrl={organization?.sealImageDataUrl}
-              printRef={printRef}
             />
           </Suspense>
         </ErrorBoundary>

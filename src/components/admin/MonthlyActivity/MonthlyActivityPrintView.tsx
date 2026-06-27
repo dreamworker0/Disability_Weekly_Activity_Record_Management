@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { format } from 'date-fns';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
@@ -46,13 +46,11 @@ interface Props {
     reducedHoursReason?: string;
     cityReportData?: CityReportData | null;
   };
-  handlePdfDownload: (ref: React.RefObject<HTMLDivElement | null>) => void;
   onClose: () => void;
   userName?: string;
   organizationName?: string;
   /** 기관 직인 data URI(PNG) — 있으면 '직인 포함' 토글이 노출되고 푸터에 합성된다. */
   sealImageDataUrl?: string;
-  printRef: React.RefObject<HTMLDivElement | null>;
 }
 
 export default function MonthlyActivityPrintView({
@@ -61,11 +59,9 @@ export default function MonthlyActivityPrintView({
   assignedStaffName,
   currentMonth,
   reportData,
-  handlePdfDownload,
   onClose,
   organizationName,
-  sealImageDataUrl,
-  printRef
+  sealImageDataUrl
 }: Props) {
   const { rows, cityReportData } = reportData;
   const isCity = !!cityReportData;
@@ -78,8 +74,6 @@ export default function MonthlyActivityPrintView({
     <PrintViewShell
       title="활동 기록지 미리보기"
       headerClassName="relative z-10"
-      printRef={printRef}
-      onPdfDownload={() => handlePdfDownload(printRef)}
       onClose={onClose}
       headerExtras={sealImageDataUrl ? <SealToggle checked={includeSeal} onChange={setIncludeSeal} /> : undefined}
     >
@@ -183,10 +177,10 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
 
       <table className="w-full border-collapse border text-center text-[10px] mb-2">
         <colgroup>
-          <col className="w-[8%]" />
           <col className="w-[10%]" />
-          <col className="w-[9%]" />
-          <col className="w-[12%]" />
+          <col className="w-[10%]" />
+          <col className="w-[8%]" />
+          <col className="w-[11%]" />
           <col className="w-[3%]" />
           <col className="w-[5%]" />
           <col className="w-[21%]" />
@@ -220,10 +214,10 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
           </tr>
           {/* html2canvas(PDF)는 rowSpan=2 셀 내용을 '첫 번째 행 높이'까지만 그리고 그 아래를 자른다.
               h-7(≈2줄)이면 국비 박스 3번째 줄('□ 월 176시간')이 잘리므로(#44 회귀), 이 첫 행을
-              3줄이 들어가는 h-12로 키운다. align-top 과 함께 써야 내용이 잘리는 아래가 아닌 위에 고정된다.
+              충분한 높이(h-16)로 키운다. align-top 과 함께 써야 내용이 잘리는 아래가 아닌 위에 고정된다.
               화면 미리보기는 셀이 콘텐츠에 맞게 늘어나므로 동일하게 보인다. */}
-          <tr className="h-12">
-            <th className="border border-black bg-gray-100 align-top pt-1.5" rowSpan={2}>수급시간</th>
+          <tr className="h-16">
+            <th className="border border-black bg-gray-100 align-top pt-1" rowSpan={2} style={{ minHeight: '52px' }}>수급시간</th>
             <td className="border border-black align-top leading-tight pt-1" rowSpan={2}>
               <div className="text-[9px]">국비</div>
               <div>{allottedHours === 132 ? '■' : '□'} 월 132시간</div>
@@ -259,7 +253,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
             <td className="border border-black bg-gray-100">{pct(totals.협력.합계)}%</td>
           </tr>
           <tr className="h-7">
-            <th className="border border-black bg-gray-100">계획시간 축소 사유</th>
+            <th className="border border-black bg-gray-100 text-[9px] leading-tight px-0.5">계획시간<br/>축소 사유</th>
             <td className="border border-black text-left px-1 whitespace-pre-wrap" colSpan={2}>{reducedHoursReason || ''}</td>
             <td className="border border-black bg-pink-50 font-bold">{fmt(programTime)}</td>
             <td className="border border-black bg-pink-50 font-bold" colSpan={2}>{fmt(transTime)}</td>
@@ -295,7 +289,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
           <col className="w-[5%]" />
         </colgroup>
         <thead>
-          <tr className="bg-blue-50">
+          <tr className="bg-blue-50 h-9">
             <th className="border border-black py-1" rowSpan={2}>날짜</th>
             <th className="border border-black py-1" rowSpan={2}>요일</th>
             <th className="border border-black py-1" rowSpan={2}>서비스<br/>제공자</th>
@@ -308,7 +302,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
             <th className="border border-black py-1" rowSpan={2}>송영</th>
             <th className="border border-black py-1" rowSpan={2}>합계</th>
           </tr>
-          <tr className="bg-blue-50">
+          <tr className="bg-blue-50 h-8">
             <CitySlotHeaderCells />
             <CitySlotHeaderCells />
           </tr>
@@ -317,19 +311,23 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
           {rows.map((r, i) => {
             const len = Math.max(1, r.planSlots.length, r.recordSlots.length);
             const daySum = r.recordSlots.reduce((s, x) => s + x.hours, 0);
+            // rowSpan 대신 매 행에 셀을 두고 내부 가로선만 숨겨 '병합'처럼 보이게 한다(dc-* + PrintViewShell CSS).
+            // html2canvas 가 rowSpan 행높이를 틀리게 잡아 줄바꿈된 프로그램명을 PDF에서 잘라먹는 버그 회피.
+            const mid = Math.floor((len - 1) / 2);
+            const dc = (j: number) => (len === 1 ? '' : j === 0 ? 'dc-top' : j === len - 1 ? 'dc-bot' : 'dc-mid');
             return Array.from({ length: len }).map((_, j) => {
               const p = r.planSlots[j];
               const rec = r.recordSlots[j];
               return (
                 <tr key={`${i}-${j}`} className={`h-[31px] ${r.hasIssue ? 'bg-[#ffebee]' : ''}`}>
-                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayStr}</td>}
-                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.dayOfWeek}</td>}
-                  {j === 0 && <td className="border border-black align-middle" rowSpan={len}>{r.provider}</td>}
+                  <td className={`border border-black align-middle ${dc(j)}`}>{j === mid ? r.dayStr : ''}</td>
+                  <td className={`border border-black align-middle ${dc(j)}`}>{j === mid ? r.dayOfWeek : ''}</td>
+                  <td className={`border border-black align-middle ${dc(j)}`}>{j === mid ? r.provider : ''}</td>
                   <CitySlotCells slot={p} />
                   <CitySlotCells slot={rec} />
-                  {j === 0 && <td className="border border-black align-middle text-left px-1 whitespace-pre-wrap" rowSpan={len}>{r.noteText}</td>}
+                  <td className={`border border-black align-middle text-left px-1 whitespace-pre-wrap ${dc(j)}`}>{j === 0 ? r.noteText : ''}</td>
                   <CityCategoryHourCells slot={rec} />
-                  {j === 0 && <td className="border border-black align-middle font-bold" rowSpan={len}>{daySum > 0 ? fmt(daySum) : ''}</td>}
+                  <td className={`border border-black align-middle font-bold ${dc(j)}`}>{j === mid ? (daySum > 0 ? fmt(daySum) : '') : ''}</td>
                 </tr>
               );
             });

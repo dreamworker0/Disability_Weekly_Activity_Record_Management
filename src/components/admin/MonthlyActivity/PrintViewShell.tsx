@@ -1,19 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ZoomIn, ZoomOut, Download, Printer, X } from 'lucide-react';
+import { ZoomIn, ZoomOut, Printer, X } from 'lucide-react';
 
 interface Props {
   /** 상단 미리보기 바 제목 (예: '행정 문서 미리보기', '활동계획지 미리보기') */
   title: string;
   /** 상단 바 기본 클래스 앞에 덧붙일 클래스 (예: 'relative z-10') */
   headerClassName?: string;
-  /**
-   * PDF 캡처 대상 A4 컨테이너에 연결되는 ref.
-   * useMonthlyDownloads.handlePdfDownload가 이 요소(printRef.current)를 html2pdf로 캡처하고,
-   * #print-zoom-container의 inline transform을 직접 읽고 쓰므로
-   * 이 컴포넌트의 id·ref·`.print-doc` 스타일 구조를 변경하면 안 된다.
-   */
-  printRef: React.RefObject<HTMLDivElement | null>;
-  onPdfDownload: () => void;
   onClose: () => void;
   /** 헤더 컨트롤 영역(인쇄 시 숨김)에 덧붙일 추가 컨트롤 — 예: '직인 포함' 토글 */
   headerExtras?: React.ReactNode;
@@ -23,9 +15,11 @@ interface Props {
 
 /**
  * 월별 활동 기록지/계획지 인쇄 미리보기 공통 골격.
- * 풀스크린 오버레이 + 줌/PDF/인쇄/닫기 컨트롤 + A4(794px) 캡처 컨테이너 + 인쇄용 CSS.
+ * 풀스크린 오버레이 + 줌/인쇄/닫기 컨트롤 + A4(794px) 컨테이너 + 인쇄용 CSS.
+ * 출력은 브라우저 네이티브 인쇄(→ 'PDF로 저장')로 처리한다. 인쇄는 벡터 출력이라
+ * 표 선·글자가 선명하고 파일도 작다(과거 html2canvas 비트맵 캡처는 수십 MB로 비대해 제거됨).
  */
-export default function PrintViewShell({ title, headerClassName, printRef, onPdfDownload, onClose, headerExtras, children }: Props) {
+export default function PrintViewShell({ title, headerClassName, onClose, headerExtras, children }: Props) {
   const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
@@ -55,18 +49,11 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
         <div className="flex items-center gap-3">
           {headerExtras}
           <button
-            onClick={onPdfDownload}
+            onClick={handlePrint}
             className="btn bg-primary-600 hover:bg-primary-700 text-white font-bold py-2 flex items-center gap-2 transition-colors shadow-sm"
           >
-            <Download className="w-4 h-4" />
-            <span className="hidden sm:inline">PDF 다운로드</span>
-          </button>
-          <button
-            onClick={handlePrint}
-            className="btn bg-surface-700 hover:bg-surface-800 text-white font-bold py-2 flex items-center gap-2 transition-colors shadow-sm"
-          >
             <Printer className="w-4 h-4" />
-            <span className="hidden sm:inline">인쇄</span>
+            <span className="hidden sm:inline">인쇄 / PDF 저장</span>
           </button>
           <div className="w-px h-6 bg-surface-300 dark:bg-surface-600 mx-1"></div>
           <button
@@ -107,7 +94,7 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
               `}
             </style>
             {/* A4 용지 비율에 맞춘 컨테이너 (세로) */}
-            <div ref={printRef} className="min-w-[794px] max-w-[794px] mx-auto bg-white text-black text-[11px] print:w-full print:max-w-none print:min-w-0 font-sans print-doc" style={{ fontFamily: '"Malgun Gothic", "Dotum", sans-serif' }}>
+            <div className="min-w-[794px] max-w-[794px] mx-auto bg-white text-black text-[11px] print:w-full print:max-w-none print:min-w-0 font-sans print-doc" style={{ fontFamily: '"Malgun Gothic", "Dotum", sans-serif' }}>
               <style type="text/css">
                 {`
                   .print-doc, .print-doc * {
@@ -151,6 +138,12 @@ export default function PrintViewShell({ title, headerClassName, printRef, onPdf
                     color: #6b7280 !important;
                   }
                   .print-doc table, .print-doc th, .print-doc td { border-color: #666666 !important; }
+                  /* rowSpan 대체: 시비 표의 날짜/요일/제공자/특이사항/합계를 매 행에 두고 내부
+                     가로선만 숨겨 '병합'처럼 보이게 한다. dc-top: 첫 행(아래선 제거),
+                     dc-mid: 중간(위·아래선 제거), dc-bot: 끝 행(위선 제거). 화면·인쇄 공통. */
+                  .print-doc td.dc-top { border-bottom: none !important; }
+                  .print-doc td.dc-mid { border-top: none !important; border-bottom: none !important; }
+                  .print-doc td.dc-bot { border-top: none !important; }
                   /* 기관 직인 — 위의 .print-doc * 흰배경 강제를 무력화해 투명 PNG 가 흰 박스로
                      보이지 않게 한다(선택자 더 구체적 + !important 로 우선). */
                   .print-doc img.seal-stamp { background-color: transparent !important; }

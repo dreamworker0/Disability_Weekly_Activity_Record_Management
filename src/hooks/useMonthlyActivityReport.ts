@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { format } from 'date-fns';
 import { useMonthlyDataFetch } from './monthlyActivityReport/useMonthlyDataFetch';
 import { useMonthlyCalculations } from './monthlyActivityReport/useMonthlyCalculations';
-import { useMonthlyDownloads } from './monthlyActivityReport/useMonthlyDownloads';
 
 // Export these for backwards compatibility if anyone imports them from here
 export { calculateDurationHours, DEFAULT_TEMPLATE } from './monthlyActivityReport/utils';
@@ -60,14 +59,6 @@ export function useMonthlyActivityReport(organizationId?: string) {
     vouchers
   });
 
-  const { handlePdfDownload } = useMonthlyDownloads({
-    currentMonth,
-    selectedClient,
-    client,
-    assignedStaff,
-    reportData
-  });
-
   // 월 이동/선택은 '선택 월'만 바꾼다(페칭 미발생). [조회] 시 적용 월로 커밋한다.
   const handlePrevMonth = () => setSelectedMonth(new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() - 1, 1));
   const handleNextMonth = () => setSelectedMonth(new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 1));
@@ -96,7 +87,6 @@ export function useMonthlyActivityReport(organizationId?: string) {
     assignedStaffName,
     discrepancies,
     reportData,
-    handlePdfDownload,
     // dependencies for modal
     classMatchings,
     plans,
