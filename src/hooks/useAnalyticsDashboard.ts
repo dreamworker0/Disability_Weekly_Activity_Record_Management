@@ -2,7 +2,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
+import { getVoucherPaymentsByYearMonth } from '../lib/firestore/voucherPayments';
+import { getPaymentThresholdSettings } from '../lib/firestore/paymentThresholdSettings';
+import { getApplicableTiers, getEffectiveTiers, type PaymentThresholdTier } from '../types/paymentThresholdSetting';
+import { getBeneficiaryHoursForMonth } from '../lib/beneficiaryUtils';
+import { aggregateBeneficiarySettlement, type BeneficiarySettlement } from './monthlyActivityReport/monthlyReportCalculations';
 import { logger } from '../lib/logger';
+
+export type { BeneficiarySettlement };
 
 // ─── 타입 정의 ────────────────────────────────────────────────────────────────
 
@@ -90,6 +97,9 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
   const [weekdayData, setWeekdayData] = useState<WeekdayPattern[]>([]);
   const [groupData, setGroupData] = useState<GroupAchievement[]>([]);
   const [beneficiaryRanking, setBeneficiaryRanking] = useState<BeneficiaryMissing[]>([]);
+  const [beneficiarySettlement, setBeneficiarySettlement] = useState<BeneficiarySettlement[]>([]);
+  const [paymentTiers, setPaymentTiers] = useState<PaymentThresholdTier[]>([]);
+  const [paymentTiersDefaulted, setPaymentTiersDefaulted] = useState(false);
 
   const fetchAll = useCallback(async () => {
     if (!orgId) return;
@@ -225,6 +235,37 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
         setBeneficiaryRanking([]);
       }
 
+      // ── 7. 당사자별 누적 환산시간/총금액 + 인정결제 기준 달성 (선택한 달 기준) ──
+      // 6개월 fan-out 없이 선택한 달 1회만 조회한다. 실패해도 위 통계는 유지.
+      try {
+        const [vouchers, thresholdSettings] = await Promise.all([
+          getVoucherPaymentsByYearMonth(orgId, yearMonth),
+          getPaymentThresholdSettings(orgId).catch(() => []),
+        ]);
+        // 저장된 기준이 없는 달도 시스템 기본 80%로 폴백 → 어떤 달이든 결제율 달성 여부 표시
+        const savedTiers = getApplicableTiers(thresholdSettings, yearMonth);
+        setPaymentTiers(getEffectiveTiers(thresholdSettings, yearMonth));
+        setPaymentTiersDefaulted(savedTiers.length === 0); // 저장 기준 없이 기본값 적용됨
+
+        // 당사자명(공백 제거)으로 기준시간(해당 월 배정시간)을 붙인다 — 결제율 달성 판정용.
+        const beneficiaries = beneficiariesResult.status === 'fulfilled' ? beneficiariesResult.value : [];
+        const byName = new Map(beneficiaries.map(b => [b.name.replace(/\s/g, ''), b]));
+
+        const settlement = aggregateBeneficiarySettlement(vouchers).map(s => {
+          const matched = byName.get(s.beneficiaryName.replace(/\s/g, ''));
+          const allottedHours = matched
+            ? getBeneficiaryHoursForMonth(matched, yearMonth).allottedHours
+            : null;
+          return { ...s, allottedHours };
+        });
+        setBeneficiarySettlement(settlement);
+      } catch (e) {
+        logger.error('[useAnalyticsDashboard] 바우처 결제 집계 실패:', e);
+        setBeneficiarySettlement([]);
+        setPaymentTiers([]);
+        setPaymentTiersDefaulted(false);
+      }
+
     } catch (error) {
       logger.error('[useAnalyticsDashboard] 통계 로드 실패:', error);
     } finally {
@@ -243,6 +284,9 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
     weekdayData,
     groupData,
     beneficiaryRanking,
+    beneficiarySettlement,
+    paymentTiers,
+    paymentTiersDefaulted,
     refetch: fetchAll,
   };
 }

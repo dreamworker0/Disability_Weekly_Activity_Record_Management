@@ -17,6 +17,7 @@ import HolidayManager from './HolidayManager';
 import EmployeeMenuPermissionsManager from './EmployeeMenuPermissionsManager';
 
 const ScheduleSettingsManager = lazy(() => import('./ScheduleSettingsManager'));
+const PaymentThresholdManager = lazy(() => import('./PaymentThresholdManager'));
 import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
@@ -173,6 +174,11 @@ function Settings() {
             {/* 활동계획 기본 설정 (이력 관리) */}
             <Suspense fallback={<div className="p-4 text-sm text-surface-500 dark:text-surface-400">설정 로드 중...</div>}>
               <ScheduleSettingsManager />
+            </Suspense>
+
+            {/* 인정결제 기준 설정 (이력 관리) */}
+            <Suspense fallback={<div className="p-4 text-sm text-surface-500 dark:text-surface-400">설정 로드 중...</div>}>
+              <PaymentThresholdManager />
             </Suspense>
 
             <EmployeeMenuPermissionsManager />
