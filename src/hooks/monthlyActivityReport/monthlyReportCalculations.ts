@@ -72,6 +72,53 @@ export function computeVoucherComparisonHours(dayVouchers: VoucherPayment[]): nu
   return positiveMins.reduce((s, m) => s + m, 0) / 60 + acknowledgedAdj;
 }
 
+/**
+ * 바우처 결제 1건의 금액(원)을 결제구분 부호와 함께 계산한다.
+ * computeVoucherHours 와 동일한 부호 규칙(정상/소급 +, 취소 −, 인정결제 −)을 적용해
+ * 취소·인정결제가 누적에서 차감되도록 한다. (raw 단순합이 아닌 결제 net)
+ */
+export function computeVoucherAmount(v: VoucherPayment): number {
+  const base = Math.abs(v.amount || 0);
+  let amt = 0;
+  if (v.paymentType === '정상결제' || v.paymentType === '소급결제') amt += base;
+  else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') amt -= base;
+  if (v.serviceType === '인정결제') amt -= base;
+  return amt;
+}
+
+/** 당사자별 누적 결제 현황 (통계 화면 표시용) */
+export interface BeneficiarySettlement {
+  beneficiaryName: string;
+  /** 누적 환산시간 (net, 소수 1자리) */
+  convertedHours: number;
+  /** 누적 총금액 (net, 원) */
+  totalAmount: number;
+  /** 해당 월의 기준시간(총 수급시간). 이름으로 당사자를 못 찾으면 null. (인정결제 기준 달성 판정용) */
+  allottedHours?: number | null;
+}
+
+/**
+ * 바우처 결제 배열을 당사자(대상자명)별로 묶어 누적 환산시간·총금액을 집계한다.
+ * 바우처엔 beneficiaryId 가 없어 이름 기준으로 그룹핑하며, computeDiscrepancies 와
+ * 동일하게 공백을 제거한 키로 묶는다(표기 차이 흡수). 표시는 첫 등장 원본 이름을 쓴다.
+ * 정렬은 누적 총금액 내림차순.
+ */
+export function aggregateBeneficiarySettlement(vouchers: VoucherPayment[]): BeneficiarySettlement[] {
+  const byKey = new Map<string, BeneficiarySettlement>();
+  vouchers.forEach(v => {
+    const name = String(v.beneficiaryName || '').trim();
+    if (!name) return;
+    const key = name.replace(/\s/g, '');
+    const cur = byKey.get(key) ?? { beneficiaryName: name, convertedHours: 0, totalAmount: 0 };
+    cur.convertedHours += computeVoucherHours(v);
+    cur.totalAmount += computeVoucherAmount(v);
+    byKey.set(key, cur);
+  });
+  return [...byKey.values()]
+    .map(r => ({ ...r, convertedHours: Math.round(r.convertedHours * 10) / 10 }))
+    .sort((a, b) => b.totalAmount - a.totalAmount);
+}
+
 export interface DiscrepancyContext {
   activeClients: Beneficiary[];
   clientMapByName: Map<string, Beneficiary>;
