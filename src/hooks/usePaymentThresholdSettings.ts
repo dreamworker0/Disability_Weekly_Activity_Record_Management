@@ -19,11 +19,23 @@ import type {
 import { getApplicableTiers } from '../types/paymentThresholdSetting';
 import { logger } from '../lib/logger';
 
-/** 폼 데이터를 저장 가능한 형태로 정규화한다(빈 단계 제거, 비율/이름 정리). */
+/**
+ * 폼 데이터를 저장 가능한 형태로 정규화한다.
+ * - 빈/비정상 단계 제거, 비율은 1~100 범위로 제한(통계 표 레이아웃 보호)
+ * - 같은 비율 중복 제거(중복 열 렌더 방지) — 라벨 있는 쪽을 우선 채택
+ * - 비율 오름차순 정렬
+ */
 function normalize(data: PaymentThresholdSettingFormData): PaymentThresholdSettingFormData {
-    const tiers = data.tiers
-        .map(t => ({ label: t.label.trim(), ratio: Number(t.ratio) }))
-        .filter(t => Number.isFinite(t.ratio) && t.ratio > 0)
+    const byRatio = new Map<number, string>();
+    data.tiers.forEach(t => {
+        const ratio = Number(t.ratio);
+        if (!Number.isFinite(ratio) || ratio <= 0 || ratio > 100) return;
+        const label = t.label.trim();
+        // 이미 있는 비율이면, 라벨이 비어있을 때만 새 라벨로 덮어쓴다(라벨 있는 쪽 우선).
+        if (!byRatio.has(ratio) || (label && !byRatio.get(ratio))) byRatio.set(ratio, label);
+    });
+    const tiers = [...byRatio.entries()]
+        .map(([ratio, label]) => ({ label, ratio }))
         .sort((a, b) => a.ratio - b.ratio);
     return { effectiveFrom: data.effectiveFrom, tiers };
 }
@@ -45,18 +57,22 @@ export default function usePaymentThresholdSettings() {
             setLoading(false); // orgId 없으면 즉시 로딩 해제
             return;
         }
+        // 늦게 도착한 이전 orgId 의 응답이 현재 상태를 덮어쓰지 않도록 가드.
+        let active = true;
         const fetch = async () => {
             try {
                 const data = await getPaymentThresholdSettings(orgId);
-                setSettings(data);
+                if (active) setSettings(data);
             } catch (err) {
+                if (!active) return;
                 logger.error('인정결제 기준 이력 로드 실패:', err);
                 showToast('인정결제 기준 이력을 불러오지 못했습니다.', 'error');
             } finally {
-                setLoading(false);
+                if (active) setLoading(false);
             }
         };
         fetch();
+        return () => { active = false; };
     }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // 추가
