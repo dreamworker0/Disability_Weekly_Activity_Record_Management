@@ -15,8 +15,14 @@ import { logger } from '../lib/logger';
 
 const membersCache: Record<string, { data: Awaited<ReturnType<typeof getOrganizationMembers>>, timestamp: number }> = {};
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+let cacheOwnerUid: string | undefined; // 캐시를 채운 세션(uid) — 계정 전환 시 이전 세션 데이터 폐기용
 
-async function getCachedMembers(orgId: string) {
+async function getCachedMembers(orgId: string, ownerUid: string) {
+  // 로그아웃/계정 전환으로 세션(uid)이 바뀌면 이전 세션의 모듈 캐시를 즉시 폐기해 stale 데이터가 남지 않게 한다.
+  if (cacheOwnerUid !== ownerUid) {
+    for (const k of Object.keys(membersCache)) delete membersCache[k];
+    cacheOwnerUid = ownerUid;
+  }
   const nowMs = Date.now();
   if (membersCache[orgId] && (nowMs - membersCache[orgId].timestamp) < CACHE_TTL_MS) {
     return membersCache[orgId].data;
@@ -67,7 +73,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
           templates: true,
           monthlyActivities: true,
         }),
-        canReadMembers ? getCachedMembers(userData.organizationId) : Promise.resolve([]),
+        canReadMembers ? getCachedMembers(userData.organizationId, userId) : Promise.resolve([]),
       ]);
       const allPlans = data.plans ?? [];
       const benList = data.beneficiaries ?? [];
@@ -189,7 +195,8 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
 
     } catch (err) {
       logger.error(err);
-        toast.error('오류가 발생했습니다.');} finally {
+      toast.error('오류가 발생했습니다.');
+    } finally {
       setIsLoading(false);
     }
   }, [userData, targetDateStr]);

@@ -7,6 +7,7 @@ import type { Program, ProgramFormData } from '../../types/program';
 import { ProgramSchema, ProgramFormDataSchema } from '../../types/program';
 import { logger } from '../logger';
 import { createDocParser } from './parseDoc';
+import { localCache } from '../localCache';
 
 const COL = 'programs';
 
@@ -14,18 +15,21 @@ const COL = 'programs';
 const fromDoc = createDocParser(ProgramSchema, 'Program');
 
 export async function getPrograms(orgId: string): Promise<Program[]> {
-  const q = query(
-    collection(db, COL),
-    where('orgId', '==', orgId)
-  );
-  const snap = await getDocs(q);
-  return snap.docs
-    .map(d => fromDoc(d.id, d.data()))
-    .sort((a, b) => {
-      if (a.mainCategory !== b.mainCategory) return a.mainCategory.localeCompare(b.mainCategory);
-      if (a.midCategory !== b.midCategory) return a.midCategory.localeCompare(b.midCategory);
-      return a.subCategory.localeCompare(b.subCategory);
-    });
+  // fetchMonthlyOrgData 등에서 월 화면 진입마다 호출되므로 60초 캐시로 프로그램 풀스캔을 줄인다.
+  return localCache.getOrFetch(`${COL}_${orgId}`, async () => {
+    const q = query(
+      collection(db, COL),
+      where('orgId', '==', orgId)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map(d => fromDoc(d.id, d.data()))
+      .sort((a, b) => {
+        if (a.mainCategory !== b.mainCategory) return a.mainCategory.localeCompare(b.mainCategory);
+        if (a.midCategory !== b.midCategory) return a.midCategory.localeCompare(b.midCategory);
+        return a.subCategory.localeCompare(b.subCategory);
+      });
+  }, 60000);
 }
 
 export async function addProgram(orgId: string, data: ProgramFormData): Promise<string> {
@@ -35,16 +39,20 @@ export async function addProgram(orgId: string, data: ProgramFormData): Promise<
     orgId,
     createdAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix(`${COL}_${orgId}`);
   return ref.id;
 }
 
 export async function updateProgram(id: string, data: Partial<ProgramFormData>): Promise<void> {
   const parsedData = ProgramFormDataSchema.partial().parse(data);
   await updateDoc(doc(db, COL, id), parsedData);
+  // id 단위 호출이라 orgId 를 모르므로 프로그램 캐시 전체를 무효화한다.
+  localCache.invalidatePrefix(`${COL}_`);
 }
 
 export async function deleteProgram(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
+  localCache.invalidatePrefix(`${COL}_`);
 }
 
 /**
@@ -95,15 +103,21 @@ export async function bulkAddPrograms(
   orgId: string,
   rows: ProgramFormData[]
 ): Promise<{ addedCount: number; skippedCount: number }> {
-  // 기존 데이터 소분류 집합 생성
-  const existing = await getPrograms(orgId);
-  const existingKeys = new Set(
-    existing.map(p => p.subCategory)
-  );
+  // 프로그램 식별자는 (대분류+중분류+소분류) 조합. 소분류명만으로 비교하면
+  // 대/중분류가 다른 동일 소분류가 잘못 스킵되어 데이터가 유실된다.
+  const keyOf = (p: { mainCategory: string; midCategory: string; subCategory: string }) =>
+    `${p.mainCategory}|${p.midCategory}|${p.subCategory}`;
 
-  const toAdd = rows.filter(
-    r => !existingKeys.has(r.subCategory)
-  );
+  const existing = await getPrograms(orgId);
+  const seenKeys = new Set(existing.map(keyOf));
+
+  // 기존 데이터뿐 아니라 업로드 행 내부 중복도 함께 스킵
+  const toAdd = rows.filter(r => {
+    const k = keyOf(r);
+    if (seenKeys.has(k)) return false;
+    seenKeys.add(k);
+    return true;
+  });
 
   if (toAdd.length === 0) {
     return { addedCount: 0, skippedCount: rows.length };
@@ -124,6 +138,7 @@ export async function bulkAddPrograms(
     await batch.commit();
   }
 
+  localCache.invalidatePrefix(`${COL}_${orgId}`);
   return { addedCount: toAdd.length, skippedCount: rows.length - toAdd.length };
 }
 

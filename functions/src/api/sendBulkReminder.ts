@@ -15,13 +15,22 @@ export const sendBulkReminder = onCall(
         
         const db = getFirestore();
         const orgsSnap = await db.collection("organizations").where("status", "==", "approved").get();
+
+        // 멤버 존재 여부를 기관별 쿼리(N+1) 대신 users 1회 조회로 판별한다.
+        // organizationId 필드만 select 해 페이로드를 줄인다.
+        const usersSnap = await db.collection("users").select("organizationId").get();
+        const orgsWithMembers = new Set<string>();
+        usersSnap.docs.forEach(u => {
+            const oid = u.get("organizationId");
+            if (typeof oid === "string" && oid) orgsWithMembers.add(oid);
+        });
+
         const results: { orgName: string; phone: string; success: boolean; message?: string }[] = [];
         let sentCount = 0; let failCount = 0; let noPhoneCount = 0;
 
         for (const orgDoc of orgsSnap.docs) {
             const org = orgDoc.data();
-            const membersSnap = await db.collection("users").where("organizationId", "==", orgDoc.id).limit(1).get();
-            if (!membersSnap.empty) continue;
+            if (orgsWithMembers.has(orgDoc.id)) continue; // 멤버 1명 이상이면 활성 기관 → 스킵
 
             const phone = org.applicantPhone || org.phone;
             if (!phone) { noPhoneCount++; results.push({ orgName: org.name, phone: "-", success: false, message: "전화번호 없음" }); continue; }

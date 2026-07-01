@@ -68,8 +68,12 @@ export const notifyNewApplication = onDocumentWritten(
                 : new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul" });
 
             // 수신자는 환경변수로 설정 (functions/.env / CI ENV_FILE 시크릿의 NEW_ORG_ALERT_EMAIL).
-            // CI 시크릿에 키 추가가 확인되면 하드코딩 폴백은 제거할 것.
-            const adminEmail = process.env.NEW_ORG_ALERT_EMAIL || "ehsheh@gmail.com";
+            // 하드코딩 폴백 제거: 미설정 시 개인 이메일로 신청자 PII 가 유출되지 않도록 이메일 발송을 건너뛴다.
+            const adminEmail = process.env.NEW_ORG_ALERT_EMAIL;
+            if (!adminEmail) {
+                console.error("NEW_ORG_ALERT_EMAIL 환경변수가 설정되지 않아 신규 기관 이메일 알림을 건너뜁니다.");
+                return;
+            }
 
             const mailOptions = {
                 from: `"장애인활동지원 기록관리 시스템" <${process.env.GMAIL_USER}>`,

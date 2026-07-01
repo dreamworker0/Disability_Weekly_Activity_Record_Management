@@ -32,7 +32,8 @@ export async function saveClassMatchings(organizationId: string, matchings: Clas
       match.id = doc(collection(db, COLLECTION_NAME)).id;
     }
     const docRef = doc(db, COLLECTION_NAME, match.id);
-    wb.set(docRef, match);
+    // organizationId 는 페이로드 신뢰 대신 함수 인자(신뢰된 값)로 강제 — 교차 기관 오염 방지(rules 방어와 이중화)
+    wb.set(docRef, { ...match, organizationId });
   }
 
   await wb.commit();
@@ -69,7 +70,8 @@ export async function saveClassMatchingsAndGroups(
         matchId = doc(collection(db, COLLECTION_NAME)).id;
       }
       const docRef = doc(db, COLLECTION_NAME, matchId);
-      const toSave = { ...match, id: matchId };
+      // organizationId 는 함수 인자(신뢰된 값)로 강제 — 교차 기관 오염 방지
+      const toSave = { ...match, id: matchId, organizationId };
       transaction.set(docRef, toSave);
     }
   });

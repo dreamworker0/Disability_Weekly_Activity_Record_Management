@@ -47,6 +47,26 @@ export async function computeAllDashboardStats(): Promise<void> {
         pendingAppsCount: pendingAppSnap.data().count
     };
 
+    // 2-1. 기관별 통계용 사전 버킷팅.
+    // buildDashboardStats 는 orgFilterId 로 각 컬렉션을 필터링하므로, 기관마다 전체 배열을 재순회하면
+    // O(기관수 × 전체문서수) 가 된다. 큰 배열(users/logs/beneficiaries/reservations)만 orgId 로 미리 버킷팅해
+    // 기관별 호출에는 해당 기관 문서만 넘긴다(필터 결과 동일 → 출력 불변). orgs/favorites/hipassCards/
+    // totalLogsCount/pendingAppsCount 는 builder 가 전역으로 쓰거나(즐겨찾기 map·전역 로그수) 자체 필터하므로 그대로 전달한다.
+    const bucketBy = (arr: any[], keyOf: (d: any) => string | undefined): Map<string, any[]> => {
+        const m = new Map<string, any[]>();
+        for (const d of arr) {
+            const k = keyOf(d);
+            if (!k) continue;
+            const list = m.get(k);
+            if (list) list.push(d); else m.set(k, [d]);
+        }
+        return m;
+    };
+    const usersByOrg = bucketBy(parsedData.users, d => d.organizationId);
+    const logsByOrg = bucketBy(parsedData.logs, d => d.organizationId || d.orgId);
+    const benByOrg = bucketBy(parsedData.beneficiaries, d => d.organizationId || d.orgId);
+    const resByOrg = bucketBy(parsedData.reservations, d => d.organizationId);
+
     // 3. 글로벌 통계 생성
     const allStats = buildDashboardStats(parsedData, null, startTime);
     
@@ -55,10 +75,21 @@ export async function computeAllDashboardStats(): Promise<void> {
     writeChunks.push({ docRef: db.doc("system/dashboardTimeSeries"), data: allStats.dashboardTimeSeries });
     writeChunks.push({ docRef: db.doc("system/dashboardOrgRankings"), data: allStats.dashboardOrgRankings });
 
-    // 4. 각 승인된 기관별 통계 생성
+    // 4. 각 승인된 기관별 통계 생성 (버킷팅한 부분 집합만 넘겨 전체 재순회 회피)
     const approvedOrgs = allStats.dashboardOrgRankings.topOrgs;
     for (const org of approvedOrgs) {
-        const orgStats = buildDashboardStats(parsedData, org.id, startTime);
+        const orgParsed: ParsedData = {
+            orgs: parsedData.orgs,
+            users: usersByOrg.get(org.id) ?? [],
+            logs: logsByOrg.get(org.id) ?? [],
+            beneficiaries: benByOrg.get(org.id) ?? [],
+            reservations: resByOrg.get(org.id) ?? [],
+            hipassCards: parsedData.hipassCards,
+            favorites: parsedData.favorites,
+            totalLogsCount: parsedData.totalLogsCount,
+            pendingAppsCount: parsedData.pendingAppsCount,
+        };
+        const orgStats = buildDashboardStats(orgParsed, org.id, startTime);
         writeChunks.push({ docRef: db.doc(`system/dashboardStats_${org.id}`), data: orgStats.dashboardStats });
         writeChunks.push({ docRef: db.doc(`system/dashboardTimeSeries_${org.id}`), data: orgStats.dashboardTimeSeries });
     }

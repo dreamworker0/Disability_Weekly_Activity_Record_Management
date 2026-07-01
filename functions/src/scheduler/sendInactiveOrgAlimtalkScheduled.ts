@@ -90,16 +90,23 @@ export const sendInactiveOrgAlimtalkScheduled = onSchedule(
         let failCount = 0;
         let noPhoneCount = 0;
 
-        for (const orgDoc of orgsSnap.docs) {
+        // 직원 존재 여부를 먼저 병렬로 확인한다(대상 org 집합은 지난주 신규 가입분이라 작음).
+        // 발송(외부 프록시 호출)은 rate-limit 안전을 위해 이후 순차로 처리한다.
+        const memberChecks = await Promise.all(
+            orgsSnap.docs.map(async (orgDoc) => {
+                const membersSnap = await db.collection("users")
+                    .where("organizationId", "==", orgDoc.id)
+                    .limit(1)
+                    .get();
+                return { orgDoc, hasMember: !membersSnap.empty };
+            })
+        );
+
+        for (const { orgDoc, hasMember } of memberChecks) {
             const org = orgDoc.data();
 
-            // 직원이 있는지 확인 (1명이라도 있으면 활성화된 것으로 간주)
-            const membersSnap = await db.collection("users")
-                .where("organizationId", "==", orgDoc.id)
-                .limit(1)
-                .get();
-
-            if (!membersSnap.empty) continue; 
+            // 직원이 1명이라도 있으면 활성화된 것으로 간주하고 스킵
+            if (hasMember) continue;
 
             const phone = org.applicantPhone || org.phone;
             if (!phone) {
