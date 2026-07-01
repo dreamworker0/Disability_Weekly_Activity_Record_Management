@@ -213,13 +213,13 @@ export default function ActivityPlanTab() {
         </div>
         
         <div className="flex items-center gap-4 w-full sm:w-auto bg-surface-50 dark:bg-surface-800/50 p-2 rounded-xl justify-between">
-          <button onClick={handlePrevMonth} className="p-2 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
+          <button aria-label="이전 달" onClick={handlePrevMonth} className="p-2 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
             <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
           </button>
           <span className="font-bold text-lg text-surface-900 dark:text-surface-50 min-w-[120px] text-center">
             {format(currentMonth, 'yyyy년 M월', { locale: ko })}
           </span>
-          <button onClick={handleNextMonth} className="p-2 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
+          <button aria-label="다음 달" onClick={handleNextMonth} className="p-2 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
             <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
           </button>
         </div>
@@ -238,7 +238,7 @@ export default function ActivityPlanTab() {
         {/* Calendar Grid */}
         <div className="grid grid-cols-7 auto-rows-[minmax(120px,auto)] relative">
           {loading && (
-            <div className="absolute inset-0 bg-white/50 dark:bg-surface-900/50 z-10 flex items-center justify-center backdrop-blur-sm">
+            <div role="status" aria-label="불러오는 중" className="absolute inset-0 bg-white/50 dark:bg-surface-900/50 z-10 flex items-center justify-center backdrop-blur-sm">
               <span className="animate-spin text-primary-500 text-3xl">⏳</span>
             </div>
           )}
@@ -305,7 +305,8 @@ export default function ActivityPlanTab() {
                       >
                         <div className="font-semibold flex justify-between items-center">
                           <span>{plan.group ? plan.timeSlot : plan.startTime}</span>
-                          <button 
+                          <button
+                            aria-label="일정 삭제"
                             onClick={(e) => handleDeletePlan(e, plan.id)}
                             className="opacity-0 group-hover:opacity-100 p-0.5 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 rounded absolute right-1 top-1 z-10 bg-white/80 dark:bg-surface-900/80"
                           >
@@ -333,7 +334,7 @@ export default function ActivityPlanTab() {
                 {editingId ? <Edit2 className="w-5 h-5 text-primary-500" /> : <Plus className="w-5 h-5 text-primary-500" />}
                 {format(selectedDate, 'M월 d일 (E)', { locale: ko })} 일정 {editingId ? '수정' : '등록'}
               </h3>
-              <button onClick={() => setIsModalOpen(false)} className="p-1 text-surface-400 hover:text-surface-600 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800">
+              <button aria-label="닫기" onClick={() => setIsModalOpen(false)} className="p-1 text-surface-400 hover:text-surface-600 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800">
                 <X className="w-5 h-5" />
               </button>
             </div>

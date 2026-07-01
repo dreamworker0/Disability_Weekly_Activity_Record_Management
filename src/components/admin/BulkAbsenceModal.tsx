@@ -224,6 +224,7 @@ export default function BulkAbsenceModal({
             연속 결석 등록
           </h2>
           <button
+            aria-label="닫기"
             onClick={onClose}
             className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 p-1.5 rounded-lg transition-colors"
           >

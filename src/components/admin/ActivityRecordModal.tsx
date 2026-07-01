@@ -118,8 +118,9 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
       )}
     >
       <div className="glass-card p-4 sm:p-5 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg flex flex-col max-h-[calc(100vh-3rem)] relative">
-        <button 
-          onClick={onClose} 
+        <button
+          aria-label="닫기"
+          onClick={onClose}
           className="absolute top-4 right-4 sm:top-5 sm:right-5 text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors shrink-0 z-10"
         >
           <X className="w-5 h-5" />

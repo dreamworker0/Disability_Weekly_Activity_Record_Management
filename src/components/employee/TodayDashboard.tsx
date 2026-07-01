@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTodayDashboard } from '../../hooks/useTodayDashboard';
 import { useAuth } from '../../hooks/useAuth';
 import { format, addDays, isSameDay, isBefore, startOfDay, isWeekend } from 'date-fns';
@@ -77,7 +77,8 @@ export default function TodayDashboard() {
 
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
 
-  const handleOpenMatchingModal = (match: ClassMatching) => {
+  // memo 된 BeneficiaryList 에 넘기는 핸들러 — useCallback 으로 안정화해 불필요한 리렌더 방지
+  const handleOpenMatchingModal = useCallback((match: ClassMatching) => {
     setActiveModal({
       mode: 'create',
       source: 'matching',
@@ -93,9 +94,9 @@ export default function TodayDashboard() {
       endTime: '',
       attendance: 'present',
     });
-  };
+  }, []);
 
-  const handleOpenEditModal = (record: ActivityRecord) => {
+  const handleOpenEditModal = useCallback((record: ActivityRecord) => {
     setActiveModal({
       mode: 'edit',
       source: 'matching',
@@ -113,7 +114,7 @@ export default function TodayDashboard() {
       endTime: record.endTime || '',
       attendance: record.status === 'absent' ? 'absent' : 'present',
     });
-  };
+  }, []);
 
   const handleSaveRecord = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,6 +186,24 @@ export default function TodayDashboard() {
     }
   };
 
+  // memo 된 BeneficiaryList 에 넘기는 파생 컬렉션 — useMemo 로 참조 안정화 (조기 return 앞에서 계산해 hooks 규칙 준수)
+  const filteredPlans = useMemo(
+    () => (selectedGroup ? plans.filter(p => p.group === selectedGroup) : plans),
+    [plans, selectedGroup]
+  );
+  const filteredMatchings = useMemo(
+    () => (selectedGroup ? myMatchings.filter(m => m.group === selectedGroup) : myMatchings),
+    [myMatchings, selectedGroup]
+  );
+  const matchingsByGroup = useMemo(
+    () => filteredMatchings.reduce((acc, m) => {
+      if (!acc[m.group]) acc[m.group] = [];
+      acc[m.group].push(m);
+      return acc;
+    }, {} as Record<string, ClassMatching[]>),
+    [filteredMatchings]
+  );
+
   const isTransitioning = fetchedDateStr !== selectedDateStr;
   if (isLoading || isTransitioning) {
     return (
@@ -200,15 +219,6 @@ export default function TodayDashboard() {
     setSelectedDate(startOfDay(date));
     setShowCalendar(false);
   };
-
-  const filteredPlans = selectedGroup ? plans.filter(p => p.group === selectedGroup) : plans;
-  const filteredMatchings = selectedGroup ? myMatchings.filter(m => m.group === selectedGroup) : myMatchings;
-
-  const matchingsByGroup = filteredMatchings.reduce((acc, m) => {
-    if (!acc[m.group]) acc[m.group] = [];
-    acc[m.group].push(m);
-    return acc;
-  }, {} as Record<string, ClassMatching[]>);
 
   return (
     <div className="space-y-8 animate-fade-in pb-20">

@@ -241,6 +241,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
             </p>
           </div>
           <button
+            aria-label="닫기"
             onClick={onClose}
             className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
           >

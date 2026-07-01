@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Trash2, Plus, Loader2, Info } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import type { Program, ProgramFormData } from '../../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../../types/program';
 import { addProgram, updateProgram } from '../../lib/firestore/programs';
@@ -7,7 +7,7 @@ import { useBulkRows } from '../../hooks/useBulkRows';
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
-import ModalShell from '../common/ModalShell';
+import BulkPasteGridShell from './common/BulkPasteGridShell';
 
 interface ProgramInputRow {
   id: string;           // 로컬 식별용
@@ -185,154 +185,115 @@ function ProgramBulkInputModal({
   const validCount = rows.filter(r => r.subCategory.trim() !== '').length;
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass="max-w-5xl" containerClassName="h-[90vh]">
-        {/* Header */}
-        <div className="px-6 py-4 bg-primary-600 flex items-center justify-between shrink-0">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            프로그램 분류표 일괄 관리 및 등록 (엑셀 붙여넣기 지원)
-          </h2>
-          <button onClick={onClose} className="text-white/80 hover:text-white transition-colors">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 flex flex-col p-6 overflow-hidden gap-4">
-          {/* Guide */}
-          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-200 dark:border-blue-800 shrink-0 text-sm text-blue-800 dark:text-blue-300">
-            <div className="flex items-start gap-2">
-              <Info className="w-5 h-5 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold mb-1">엑셀(스프레드시트) 복사/붙여넣기 가이드</p>
-                <p>1. 엑셀에서 아래 열 순서에 맞춰 데이터를 작성하고 복사하세요.</p>
-                <p className="font-mono bg-white dark:bg-surface-800 px-2 py-1 rounded my-1 font-semibold text-xs border border-blue-100 dark:border-blue-700 inline-block">
-                  대분류 | 중분류 | 소분류 | 활성여부(Y/N)
-                </p>
-                <p>2. 아래 표의 입력칸(대분류 부분 등)을 클릭한 후 <strong>Ctrl + V (붙여넣기)</strong> 하시면 일괄 입력됩니다.</p>
-                <p>3. 소분류가 입력된 행만 저장됩니다. (<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</p>
-                <p className="mt-1 text-xs">
-                  대분류 가능 값:{' '}
-                  {PROGRAM_MAIN_CATEGORIES.map(c => (
-                    <code key={c} className="bg-white dark:bg-surface-800 px-1 rounded mx-0.5">{c}</code>
-                  ))}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Data Grid */}
-          <div className="flex-1 overflow-auto rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 relative">
-            <table className="w-full text-sm text-left relative" onPaste={handlePaste}>
-              <thead className="sticky top-0 z-10 bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-300 font-semibold border-b border-surface-200 dark:border-surface-700 shadow-sm">
-                <tr>
-                  <th className="px-3 py-3 w-10 text-center">No</th>
-                  <th className="px-3 py-3 w-40">대분류</th>
-                  <th className="px-3 py-3 w-32">중분류</th>
-                  <th className="px-3 py-3">소분류*</th>
-                  <th className="px-3 py-3 w-16 text-center">활성</th>
-                  <th className="px-3 py-3 w-16 text-center">삭제</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => {
-                  const isExisting = !!row.originalId;
-                  return (
-                    <tr
-                      key={row.id}
-                      className={`border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${
-                        isExisting
-                          ? 'bg-surface-50/50 dark:bg-surface-800/30'
-                          : 'bg-white dark:bg-surface-900'
-                      }`}
-                      onFocus={() => setActiveRowIndex(index)}
-                    >
-                      <td className="px-3 py-2 text-center text-surface-400 font-medium">
-                        {index + 1}
-                      </td>
-                      <td className="px-2 py-1">
-                        <select
-                          value={row.mainCategory}
-                          onChange={e => changeRow(row.id, 'mainCategory', e.target.value)}
-                          onFocus={() => setActiveColIndex(0)}
-                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                        >
-                          {PROGRAM_MAIN_CATEGORIES.map(c => (
-                            <option key={c} value={c} className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">{c}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="px-2 py-1">
-                        <input
-                          type="text"
-                          value={row.midCategory}
-                          onChange={e => changeRow(row.id, 'midCategory', e.target.value)}
-                          onFocus={() => setActiveColIndex(1)}
-                          placeholder="중분류"
-                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                        />
-                      </td>
-                      <td className="px-2 py-1">
-                        <input
-                          type="text"
-                          value={row.subCategory}
-                          onChange={e => changeRow(row.id, 'subCategory', e.target.value)}
-                          onFocus={() => setActiveColIndex(2)}
-                          placeholder="소분류 (필수)"
-                          className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
-                        />
-                      </td>
-                      <td className="px-2 py-1 text-center">
-                        <label className="flex items-center justify-center cursor-pointer p-1">
-                          <input
-                            type="checkbox"
-                            checked={row.isActive}
-                            onChange={e => changeRow(row.id, 'isActive', e.target.checked)}
-                            onFocus={() => setActiveColIndex(3)}
-                            className="w-4 h-4 text-primary-600 rounded border-surface-300"
-                          />
-                        </label>
-                      </td>
-                      <td className="px-2 py-1 text-center">
-                        <button
-                          onClick={() => removeRow(row.id)}
-                          className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
-                          title="행 삭제"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex justify-start">
-            <button
-              onClick={addRow}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              입력 칸 추가
-            </button>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-surface-100 dark:border-surface-800 bg-surface-50 dark:bg-surface-800/30 flex justify-end gap-3 shrink-0">
-          <div className="mr-auto text-sm text-surface-500 dark:text-surface-400 font-medium flex items-center">
-            {validCount}건 저장 가능 (소분류 필수)
-          </div>
-          <button onClick={onClose} className="btn btn-outline" disabled={loading}>
-            취소
-          </button>
-          <button onClick={handleSave} className="btn btn-primary" disabled={loading}>
-            {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-            {loading ? '저장 중...' : '일괄 저장'}
-          </button>
-        </div>
-    </ModalShell>
+    <BulkPasteGridShell
+      isOpen={isOpen}
+      title="프로그램 분류표 일괄 관리 및 등록 (엑셀 붙여넣기 지원)"
+      onClose={onClose}
+      onSave={handleSave}
+      onAddRow={addRow}
+      onPaste={handlePaste}
+      loading={loading}
+      maxWidthClass="max-w-5xl"
+      guideContent={
+        <>
+          <p className="font-bold mb-1">엑셀(스프레드시트) 복사/붙여넣기 가이드</p>
+          <p>1. 엑셀에서 아래 열 순서에 맞춰 데이터를 작성하고 복사하세요.</p>
+          <p className="font-mono bg-white dark:bg-surface-800 px-2 py-1 rounded my-1 font-semibold text-xs border border-blue-100 dark:border-blue-700 inline-block">
+            대분류 | 중분류 | 소분류 | 활성여부(Y/N)
+          </p>
+          <p>2. 아래 표의 입력칸(대분류 부분 등)을 클릭한 후 <strong>Ctrl + V (붙여넣기)</strong> 하시면 일괄 입력됩니다.</p>
+          <p>3. 소분류가 입력된 행만 저장됩니다. (<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</p>
+          <p className="mt-1 text-xs">
+            대분류 가능 값:{' '}
+            {PROGRAM_MAIN_CATEGORIES.map(c => (
+              <code key={c} className="bg-white dark:bg-surface-800 px-1 rounded mx-0.5">{c}</code>
+            ))}
+          </p>
+        </>
+      }
+      headerCells={
+        <>
+          <th className="px-3 py-3 w-10 text-center">No</th>
+          <th className="px-3 py-3 w-40">대분류</th>
+          <th className="px-3 py-3 w-32">중분류</th>
+          <th className="px-3 py-3">소분류*</th>
+          <th className="px-3 py-3 w-16 text-center">활성</th>
+          <th className="px-3 py-3 w-16 text-center">삭제</th>
+        </>
+      }
+      footerCountText={`${validCount}건 저장 가능 (소분류 필수)`}
+    >
+      {rows.map((row, index) => {
+        const isExisting = !!row.originalId;
+        return (
+          <tr
+            key={row.id}
+            className={`border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${
+              isExisting
+                ? 'bg-surface-50/50 dark:bg-surface-800/30'
+                : 'bg-white dark:bg-surface-900'
+            }`}
+            onFocus={() => setActiveRowIndex(index)}
+          >
+            <td className="px-3 py-2 text-center text-surface-400 font-medium">
+              {index + 1}
+            </td>
+            <td className="px-2 py-1">
+              <select
+                value={row.mainCategory}
+                onChange={e => changeRow(row.id, 'mainCategory', e.target.value)}
+                onFocus={() => setActiveColIndex(0)}
+                className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+              >
+                {PROGRAM_MAIN_CATEGORIES.map(c => (
+                  <option key={c} value={c} className="bg-white text-surface-900 dark:bg-surface-800 dark:text-surface-100">{c}</option>
+                ))}
+              </select>
+            </td>
+            <td className="px-2 py-1">
+              <input
+                type="text"
+                value={row.midCategory}
+                onChange={e => changeRow(row.id, 'midCategory', e.target.value)}
+                onFocus={() => setActiveColIndex(1)}
+                placeholder="중분류"
+                className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+              />
+            </td>
+            <td className="px-2 py-1">
+              <input
+                type="text"
+                value={row.subCategory}
+                onChange={e => changeRow(row.id, 'subCategory', e.target.value)}
+                onFocus={() => setActiveColIndex(2)}
+                placeholder="소분류 (필수)"
+                className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+              />
+            </td>
+            <td className="px-2 py-1 text-center">
+              <label className="flex items-center justify-center cursor-pointer p-1">
+                <input
+                  type="checkbox"
+                  checked={row.isActive}
+                  onChange={e => changeRow(row.id, 'isActive', e.target.checked)}
+                  onFocus={() => setActiveColIndex(3)}
+                  className="w-4 h-4 text-primary-600 rounded border-surface-300"
+                />
+              </label>
+            </td>
+            <td className="px-2 py-1 text-center">
+              <button
+                onClick={() => removeRow(row.id)}
+                className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
+                title="행 삭제"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </td>
+          </tr>
+        );
+      })}
+    </BulkPasteGridShell>
   );
 }
 
