@@ -1,7 +1,6 @@
 import { signInWithPopup, signOut, getRedirectResult } from 'firebase/auth';
 import type { AuthError } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
-import { toast } from 'react-hot-toast';
 import { logger } from './logger';
 import { isNativeApp } from './env';
 
@@ -27,7 +26,7 @@ export const signInWithGoogle = async () => {
     } catch (error) {
         const authErr = error as AuthError;
         logger.error('Google 로그인 실패:', authErr?.code, authErr?.message, error);
-        toast.error('Google 로그인 실패:');
+        
         throw error;
     }
 };
@@ -50,7 +49,7 @@ export const handleRedirectResult = async () => {
         }
         const authErr = error as AuthError;
         logger.error('Redirect 로그인 결과 처리 실패:', authErr.code, authErr.message);
-        toast.error('Redirect 로그인 결과 처리 실패:');throw error;
+        throw error;
     }
 };
 
@@ -65,7 +64,7 @@ export const logout = async () => {
         }
     } catch (error) {
         logger.error('로그아웃 실패:', error);
-        toast.error('로그아웃 실패:');
+        
         throw error;
     }
 };

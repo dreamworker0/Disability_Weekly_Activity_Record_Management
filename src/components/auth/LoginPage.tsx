@@ -4,7 +4,6 @@ import { signInWithGoogle } from '../../lib/auth';
 import { isInAppBrowser, openInExternalBrowser, copyUrlToClipboard } from '../../lib/inAppBrowser';
 import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
-import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
 export default function LoginPage() {
@@ -31,7 +30,7 @@ export default function LoginPage() {
                 setError('로그인에 실패했습니다. 다시 시도해주세요.');
             }
             logger.error('Google 로그인 실패:', firebaseErr.code, firebaseErr.message, err);
-        toast.error('Google 로그인 실패:');} finally {
+        } finally {
             setLoading(false);
         }
     };

@@ -1,7 +1,6 @@
 import { collection, getDocs, query, where, getCountFromServer, Timestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import type { NotificationSetters } from './types';
-import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
 const NOTIF_TYPE_LABELS_LOCAL: Record<string, string> = {
@@ -94,5 +93,5 @@ export async function loadNotificationStats(
         );
     } catch (err) {
         logger.error('알림 통계 로드 실패:', err);
-        toast.error('알림 통계 로드 실패:');}
+        }
 }

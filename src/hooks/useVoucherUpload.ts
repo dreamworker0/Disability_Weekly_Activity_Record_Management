@@ -106,7 +106,7 @@ export function useVoucherUpload() {
             setSavedList(rawList);
         } catch (err) {
             logger.error('[VoucherUpload] 조회 실패:', err);
-        toast.error('[VoucherUpload] 조회 실패:');} finally {
+        } finally {
             setLoadingSaved(false);
         }
     }, [orgId]);
@@ -148,7 +148,7 @@ export function useVoucherUpload() {
                 setAllTimeStats({ ...stats, loading: false });
             } catch (err) {
                 logger.error('[VoucherUpload] 전체 통계 조회 실패:', err);
-        toast.error('[VoucherUpload] 전체 통계 조회 실패:');setAllTimeStats(prev => ({ ...prev, loading: false }));
+        setAllTimeStats(prev => ({ ...prev, loading: false }));
             }
         };
         fetchAllTimeStats();

@@ -10,7 +10,6 @@ import { useAuth } from '../../hooks/useAuth';
 import imageCompression from 'browser-image-compression';
 import type { CreateFeedbackData } from '../../types/feedback';
 import AskAIModal from './AskAIModal';
-import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
 interface FeedbackFormProps {
@@ -48,7 +47,7 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                 fileType: 'image/jpeg'
             });
         } catch (e) {
-            { logger.error('피드백 첨부 이미지 압축 실패:', e); toast.error('피드백 첨부 이미지 압축 실패:'); };
+            logger.error('피드백 첨부 이미지 압축 실패:', e);
             return file; // 실패 시 원본
         }
     };
@@ -137,7 +136,7 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                 onClose?.();
             }, 2000);
         } catch (err) {
-            { logger.error('피드백 전송 실패:', err); toast.error('피드백 전송 실패:'); };
+            logger.error('피드백 전송 실패:', err);
             setError('전송 중 오류가 발생했습니다. 다시 시도해주세요.');
         } finally {
             setSending(false);

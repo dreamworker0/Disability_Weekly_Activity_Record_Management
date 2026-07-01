@@ -70,7 +70,7 @@ export const ocrDocument = onCall(
         timeoutSeconds: 120,
         memory: "512MiB",
         enforceAppCheck: true,
-        minInstances: 1,
+        // minInstances는 0 유지 — 상시 워밍 512MiB 인스턴스가 Cloud Run 비용 1위였음(2026-06-27 제거). 재도입 금지.
         concurrency: 5,
         secrets: [geminiApiKey],
     },

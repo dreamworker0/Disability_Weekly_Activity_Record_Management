@@ -14,7 +14,6 @@ import FeedbackForm from '../common/FeedbackForm';
 import UserManual from '../common/UserManual';
 import AskAIModal from '../common/AskAIModal';
 import InstallGuideModal from '../common/InstallGuideModal';
-import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
 export default function MorePage() {
@@ -129,7 +128,7 @@ export default function MorePage() {
                         await leaveOrganization(user!.uid);
                     } catch (err) {
                         logger.error('leaveOrganization 실패:', err);
-        toast.error('leaveOrganization 실패:');showToast('기관 나가기에 실패했습니다.', 'error');
+        showToast('기관 나가기에 실패했습니다.', 'error');
                     }
                 }} className="w-full flex items-center gap-3 p-4 hover:bg-orange-50 dark:hover:bg-orange-900/30 transition-colors text-left">
                     <svg className="w-5 h-5 text-orange-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" /></svg>

@@ -5,7 +5,6 @@ import { getStorage, connectStorageEmulator } from 'firebase/storage';
 import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 import { initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'firebase/app-check';
 // firebase/analytics, firebase/messaging은 동적 import (번들 최적화)
-import { toast } from 'react-hot-toast';
 import { logger } from './logger';
 
 // === E2E 에뮬레이터 모드 ===
@@ -177,7 +176,7 @@ async function attemptCacheRecovery() {
         }
     } catch (err) {
         logger.error('[Firestore] 캐시 자동 복구 실패:', err);
-        toast.error('[Firestore] 캐시 자동 복구 실패:');} finally {
+        } finally {
         isRecoveringCache = false;
     }
 }

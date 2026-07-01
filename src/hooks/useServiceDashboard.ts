@@ -5,7 +5,6 @@ import { db, firebaseFunctions } from '../lib/firebase';
 import { useDashboardSort } from './serviceDashboard/useDashboardSort';
 import { useDashboardAlerts } from './serviceDashboard/useDashboardAlerts';
 import { useDashboardCacheState } from './serviceDashboard/useDashboardCacheState';
-import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
 export default function useServiceDashboard(orgFilterId: string = 'ALL') {
@@ -44,7 +43,7 @@ export default function useServiceDashboard(orgFilterId: string = 'ALL') {
                     console.info('[Dashboard] 초기 시딩 완료');
                 } catch (seedErr) {
                     logger.error('[Dashboard] 자동 초기 시딩 실패:', seedErr);
-        toast.error('[Dashboard] 자동 초기 시딩 실패:');}
+        }
             } else {
                 cacheState.applyCacheDocuments(statsDoc, timeSeriesDoc, orgRankingsDoc);
             }
@@ -79,7 +78,7 @@ export default function useServiceDashboard(orgFilterId: string = 'ALL') {
             await loadAllStats(false);
         } catch (err) {
             logger.error('[Dashboard] 서버 갱신 실패:', err);
-        toast.error('[Dashboard] 서버 갱신 실패:');throw err;
+        throw err;
         } finally {
             setLoading(false);
         }
