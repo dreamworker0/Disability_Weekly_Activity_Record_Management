@@ -31,6 +31,7 @@ describe('getBeneficiaryHoursForMonth', () => {
     expect(result).toEqual({
       allottedHours: 176,
       cityHours: 44,
+      cityGroupType: null,
       isActive: false
     });
   });
@@ -55,6 +56,7 @@ describe('getBeneficiaryHoursForMonth', () => {
     expect(resultMarch).toEqual({
       allottedHours: 176,
       cityHours: 44,
+      cityGroupType: null,
       isActive: true
     });
 
@@ -63,6 +65,7 @@ describe('getBeneficiaryHoursForMonth', () => {
     expect(resultApril).toEqual({
       allottedHours: 176,
       cityHours: 44,
+      cityGroupType: null,
       isActive: true
     });
   });
@@ -89,6 +92,7 @@ describe('getBeneficiaryHoursForMonth', () => {
     expect(result).toEqual({
       allottedHours: 132,
       cityHours: null,
+      cityGroupType: null,
       isActive: true
     });
   });
@@ -172,7 +176,29 @@ describe('getBeneficiaryHoursForMonth', () => {
     expect(result).toEqual({
       allottedHours: 176,
       cityHours: 44,
+      cityGroupType: null,
       isActive: true
     });
+  });
+
+  it('이력에 시비 그룹형태가 있으면 cityGroupType을 함께 반환해야 한다', () => {
+    const beneficiary: Beneficiary = {
+      ...mockBaseBeneficiary,
+      history: [
+        {
+          appliedYearMonth: '2026-04',
+          allottedHours: 132,
+          cityHours: 44,
+          cityGroupType: '2인',
+          isActive: true,
+          updatedAt: '2026-04-01T10:00:00Z',
+          reason: '시비 그룹형태 지정'
+        }
+      ]
+    };
+
+    const result = getBeneficiaryHoursForMonth(beneficiary, '2026-04');
+    expect(result.cityGroupType).toBe('2인');
+    expect(result.cityHours).toBe(44);
   });
 });

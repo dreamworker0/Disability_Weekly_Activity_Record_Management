@@ -1,25 +1,12 @@
-import { useState, useMemo, Suspense, lazy } from 'react';
+import { useState, useMemo } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { useThemeStore } from '../../store/useThemeStore';
 import { useAnalyticsDashboard } from '../../hooks/useAnalyticsDashboard';
-
-
-const TrendChart = lazy(() => import('./analytics/TrendChart'));
-const WeekdayChart = lazy(() => import('./analytics/WeekdayChart'));
 
 // ─── 유틸리티 ─────────────────────────────────────────────────────────────────
 
 function getYearMonth() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function ChartSpinner() {
-    return (
-        <div className="flex h-full items-center justify-center">
-            <div className="w-7 h-7 spinner" />
-        </div>
-    );
 }
 
 // ─── 요약 카드 ────────────────────────────────────────────────────────────────
@@ -67,10 +54,9 @@ function SectionTitle({ children, sub }: { children: React.ReactNode; sub?: stri
 export default function AnalyticsDashboard() {
     const { userData } = useAuth();
     const orgId = userData?.organizationId ?? '';
-    const isDark = useThemeStore(state => state.theme) === 'dark';
     const [yearMonth, setYearMonth] = useState(getYearMonth());
 
-    const { loading, monthStats, trendData, weekdayData, beneficiarySettlement, paymentTiers, paymentTiersDefaulted } =
+    const { loading, monthStats, beneficiarySettlement, citySettlement, paymentTiers, paymentTiersDefaulted } =
         useAnalyticsDashboard(orgId, yearMonth);
 
     // 당사자별 누적 결제의 월 합계 (요약 카드용)
@@ -79,6 +65,13 @@ export default function AnalyticsDashboard() {
         const amount = beneficiarySettlement.reduce((s, b) => s + b.totalAmount, 0);
         return { hours: Math.round(hours * 10) / 10, amount };
     }, [beneficiarySettlement]);
+
+    // 당사자별 시비 누적의 월 합계
+    const cityTotals = useMemo(() => {
+        const hours = citySettlement.reduce((s, b) => s + b.cityHours, 0);
+        const amount = citySettlement.reduce((s, b) => s + b.amount, 0);
+        return { hours: Math.round(hours * 10) / 10, amount };
+    }, [citySettlement]);
 
     const monthLabel = yearMonth.split('-')[1];
 
@@ -146,37 +139,10 @@ export default function AnalyticsDashboard() {
                         />
                     </div>
 
-                    {/* ── 6개월 트렌드 차트 ────────────────────────────────── */}
-                    <div className="glass-card p-6">
-                        <SectionTitle sub="최근 6개월간 활동 기록 시간 추이">
-                            📈 월별 추이 (최근 6개월)
-                        </SectionTitle>
-                        <div className="h-72">
-                            <Suspense fallback={<ChartSpinner />}>
-                                <TrendChart data={trendData} isDark={isDark} currentYearMonth={yearMonth} />
-                            </Suspense>
-                        </div>
-                    </div>
-
-                    {/* ── 요일별 패턴 + 반별 달성률 ───────────────────────── */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {/* 요일별 패턴 */}
-                        <div className="glass-card p-6">
-                            <SectionTitle sub={`${yearMonth.split('-')[1]}월 요일별 활동 기록 건수`}>
-                                📅 요일별 활동 패턴
-                            </SectionTitle>
-                            <div className="h-56">
-                                <Suspense fallback={<ChartSpinner />}>
-                                    <WeekdayChart data={weekdayData} isDark={isDark} />
-                                </Suspense>
-                            </div>
-                        </div>
-                        </div>
-
-                    {/* ── 당사자별 누적 현황 (바우처 결제 기준) ─────────────── */}
+                    {/* ── 당사자별 누적 현황 (국비 · 바우처 결제 기준) ─────────────── */}
                     <div className="glass-card p-6">
                         <SectionTitle sub={`${monthLabel}월 바우처 결제 기준 · 당사자별 누적`}>
-                            👤 당사자별 누적 현황
+                            👤 당사자별 누적 현황 (국비)
                         </SectionTitle>
                         {beneficiarySettlement.length === 0 ? (
                             <p className="text-sm text-surface-400 py-8 text-center">
@@ -279,6 +245,68 @@ export default function AnalyticsDashboard() {
                                             {paymentTiers.length > 0 && <td className="py-2 px-3" />}
                                             {paymentTiers.map((_, i) => <td key={i} className="py-2 px-3" />)}
                                             <td className="py-2 px-3 text-right tabular-nums">₩{settlementTotals.amount.toLocaleString()}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* ── 당사자별 누적 현황 (시비 · 활동기록 국비 초과분 기준) ─────── */}
+                    <div className="glass-card p-6">
+                        <SectionTitle sub={`${monthLabel}월 활동기록 기준 · 국비 배정시간 초과분 × 그룹형태 단가`}>
+                            👤 당사자별 누적 현황 (시비)
+                        </SectionTitle>
+                        {citySettlement.length === 0 ? (
+                            <p className="text-sm text-surface-400 py-8 text-center">
+                                시비 그룹형태가 지정되고 활동기록이 국비 배정시간을 초과한 당사자가 없습니다.
+                                (이용자 관리에서 시비 그룹형태를 지정하고, 설정에서 그룹형태 단가를 등록하세요)
+                            </p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm" aria-label="당사자별 시비 누적 시간 및 금액">
+                                    <thead>
+                                        <tr className="border-b border-surface-200 dark:border-surface-700 text-surface-500">
+                                            <th scope="col" className="text-left font-semibold py-2 px-3">당사자명</th>
+                                            <th scope="col" className="text-center font-semibold py-2 px-3">그룹형태</th>
+                                            <th scope="col" className="text-right font-semibold py-2 px-3 whitespace-nowrap">시비 시간</th>
+                                            <th scope="col" className="text-right font-semibold py-2 px-3 whitespace-nowrap">단가(원/시간)</th>
+                                            <th scope="col" className="text-right font-semibold py-2 px-3">시비 금액</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {citySettlement.map(b => (
+                                            <tr
+                                                key={b.beneficiaryId}
+                                                className="border-b border-surface-100 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800/50"
+                                            >
+                                                <td className="py-2 px-3 text-surface-800 dark:text-surface-100">{b.beneficiaryName}</td>
+                                                <td className="py-2 px-3 text-center">
+                                                    <span className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300">
+                                                        {b.groupType}
+                                                    </span>
+                                                </td>
+                                                <td className="py-2 px-3 text-right tabular-nums text-surface-700 dark:text-surface-200">
+                                                    {b.cityHours.toLocaleString()}h
+                                                </td>
+                                                <td className="py-2 px-3 text-right tabular-nums text-surface-500 dark:text-surface-400">
+                                                    {b.unitPrice > 0
+                                                        ? `₩${b.unitPrice.toLocaleString()}`
+                                                        : <span className="text-red-500" title="설정 > 시비 그룹형태에서 단가를 등록하세요">단가 미설정</span>}
+                                                </td>
+                                                <td className="py-2 px-3 text-right tabular-nums font-medium text-surface-800 dark:text-surface-100">
+                                                    ₩{b.amount.toLocaleString()}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                    <tfoot>
+                                        <tr className="border-t-2 border-surface-300 dark:border-surface-600 font-bold text-surface-900 dark:text-surface-50">
+                                            <td className="py-2 px-3">합계</td>
+                                            <td className="py-2 px-3" />
+                                            <td className="py-2 px-3 text-right tabular-nums">{cityTotals.hours.toLocaleString()}h</td>
+                                            <td className="py-2 px-3" />
+                                            <td className="py-2 px-3 text-right tabular-nums">₩{cityTotals.amount.toLocaleString()}</td>
                                         </tr>
                                     </tfoot>
                                 </table>

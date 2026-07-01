@@ -3,6 +3,8 @@ import type { Beneficiary } from '../types/beneficiary';
 export interface BeneficiaryHoursInfo {
   allottedHours: number;
   cityHours: number | null;
+  /** 시비 그룹형태 이름 (이력 우선). 없으면 null. */
+  cityGroupType: string | null;
   isActive: boolean;
 }
 
@@ -21,6 +23,7 @@ export function getBeneficiaryHoursForMonth(
   const defaultInfo: BeneficiaryHoursInfo = {
     allottedHours: beneficiary.allottedHours,
     cityHours: beneficiary.cityHours ?? null,
+    cityGroupType: beneficiary.cityGroupType ?? null,
     isActive: beneficiary.isActive,
   };
 
@@ -51,6 +54,7 @@ export function getBeneficiaryHoursForMonth(
   return {
     allottedHours: activeHistory.allottedHours,
     cityHours: activeHistory.cityHours ?? null,
+    cityGroupType: activeHistory.cityGroupType ?? null,
     isActive: activeHistory.isActive,
   };
 }

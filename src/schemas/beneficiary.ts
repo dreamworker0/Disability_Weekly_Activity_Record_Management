@@ -5,6 +5,8 @@ export const BeneficiaryHistorySchema = z.object({
   appliedYearMonth: z.string().regex(/^\d{4}-\d{2}$/, "YYYY-MM 형식이어야 합니다.").catch(withCatchLog('')),
   allottedHours: z.coerce.number().catch(withCatchLog<132>(132)),
   cityHours: z.coerce.number().optional().nullable().catch(withCatchLog(undefined)),
+  /** 시비 그룹형태 이름 (설정의 그룹형태 label과 이름으로 연결). 시비 미신청 시 null/undefined. */
+  cityGroupType: z.string().optional().nullable().catch(withCatchLog(undefined)),
   isActive: z.boolean().catch(withCatchLog(true)),
   updatedAt: z.string().catch(withCatchLog('')),
   reason: z.string().catch(withCatchLog(''))
@@ -20,6 +22,8 @@ export const BeneficiarySchema = z.object({
   gender: z.string().catch(withCatchLog<'남'>('남')),
   allottedHours: z.coerce.number().catch(withCatchLog<132>(132)),
   cityHours: z.coerce.number().optional().nullable().catch(withCatchLog(undefined)),
+  /** 최신 시비 그룹형태 이름 캐시 (이력 우선, 상세/통계 표시용) */
+  cityGroupType: z.string().optional().nullable().catch(withCatchLog(undefined)),
   disabilityType: z.string().catch(withCatchLog('')),
   group: z.string().optional().catch(withCatchLog(undefined)),
   emoji: z.string().optional().catch(withCatchLog(undefined)),
@@ -58,6 +62,7 @@ export type BeneficiaryBasicFormData = z.infer<typeof BeneficiaryBasicFormDataSc
 export const BeneficiaryAdditionalFormDataSchema = BeneficiarySchema.pick({
   allottedHours: true,
   cityHours: true,
+  cityGroupType: true,
   isActive: true,
   registrationDate: true
 }).extend({

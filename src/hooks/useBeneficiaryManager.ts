@@ -3,6 +3,9 @@ import { useAuth } from './useAuth';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
 import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
+import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
+import { getApplicableGroupTypes } from '../types/cityGroupTypeSetting';
+import { getBeneficiaryHoursForMonth } from '../lib/beneficiaryUtils';
 import { toLocalDateStr } from '../lib/dateUtils';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
@@ -22,6 +25,8 @@ export function useBeneficiaryManager() {
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [currentCityHoursDefault, setCurrentCityHoursDefault] = useState<number | null>(null);
+  // 현재 월 기준 적용 중인 시비 그룹형태 이름 목록 (추가정보 폼의 그룹형태 select 옵션)
+  const [cityGroupTypeOptions, setCityGroupTypeOptions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   
@@ -53,6 +58,7 @@ export function useBeneficiaryManager() {
   const [additionalFormData, setAdditionalFormData] = useState<BeneficiaryAdditionalFormData>({
     allottedHours: 132,
     cityHours: null,
+    cityGroupType: null,
     isActive: true,
     registrationDate: today,
     appliedYearMonth: currentYM,
@@ -81,10 +87,11 @@ export function useBeneficiaryManager() {
     if (!userData?.organizationId) return;
     try {
       setLoading(true);
-      const [benData, orgData, cityHoursData] = await Promise.all([
+      const [benData, orgData, cityHoursData, groupTypeData] = await Promise.all([
         getBeneficiaries(userData.organizationId),
         getOrganization(userData.organizationId),
         getCityHoursSettings(userData.organizationId),
+        getCityGroupTypeSettings(userData.organizationId).catch(() => []),
       ]);
       setBeneficiaries(benData);
       setOrganization(orgData as Organization | null);
@@ -95,6 +102,10 @@ export function useBeneficiaryManager() {
         .filter(s => s.effectiveFrom <= currentYM)
         .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
       setCurrentCityHoursDefault(applicable[0]?.cityHours ?? null);
+      // 현재 월 기준 적용 중인 시비 그룹형태 이름 목록
+      setCityGroupTypeOptions(
+        getApplicableGroupTypes(groupTypeData, currentYM).map(g => g.label).filter(Boolean)
+      );
     } catch (error) {
       logger.error('Error fetching data:', error);
       toast.error('데이터를 불러오는데 실패했습니다.');
@@ -199,6 +210,7 @@ export function useBeneficiaryManager() {
     setAdditionalFormData({
       allottedHours: b.allottedHours,
       cityHours: b.cityHours || null,
+      cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
       isActive: b.isActive,
       registrationDate: b.registrationDate || today,
       appliedYearMonth: currentYM,
@@ -220,16 +232,22 @@ export function useBeneficiaryManager() {
 
       let newHistory = original.history || [];
 
+      // 시비 미신청(cityHours null)이면 그룹형태도 저장하지 않는다.
+      const cityGroupType = additionalFormData.cityHours
+        ? (additionalFormData.cityGroupType || null)
+        : null;
+
       // 항상 명시적으로 이력 추가
       const historyItem = {
         appliedYearMonth: additionalFormData.appliedYearMonth || currentYM,
         allottedHours: additionalFormData.allottedHours,
         cityHours: additionalFormData.cityHours || null,
+        cityGroupType,
         isActive: additionalFormData.isActive,
         updatedAt: new Date().toISOString(),
         reason: additionalFormData.changeReason || '정책 정보 변경'
       };
-      
+
       newHistory = [
         ...newHistory.filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
         historyItem
@@ -238,6 +256,7 @@ export function useBeneficiaryManager() {
       await updateBeneficiary(editingAdditionalId, {
         allottedHours: additionalFormData.allottedHours,
         cityHours: additionalFormData.cityHours || null,
+        cityGroupType,
         isActive: additionalFormData.isActive,
         registrationDate: additionalFormData.registrationDate,
         history: newHistory
@@ -349,6 +368,7 @@ export function useBeneficiaryManager() {
         appliedYearMonth: currentYM,
         allottedHours: b.allottedHours,
         cityHours: b.cityHours || null,
+        cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
         isActive: nextActive,
         updatedAt: now.toISOString(),
         reason: nextActive ? '당사자 이용 재개 (활성화)' : '당사자 이용 일시 중단 (비활성화)'
@@ -380,6 +400,7 @@ export function useBeneficiaryManager() {
     beneficiaries,
     organization,
     currentCityHoursDefault,
+    cityGroupTypeOptions,
     loading,
     searchTerm,
     setSearchTerm,

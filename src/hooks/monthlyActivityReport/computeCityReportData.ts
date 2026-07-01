@@ -52,7 +52,7 @@ export function computeCityReportData(ctx: CityReportContext): CityReportData | 
   const ym = format(currentMonth, 'yyyy-MM');
   const capInfo = selectedBeneficiary
     ? getBeneficiaryHoursForMonth(selectedBeneficiary, ym)
-    : { allottedHours: 132, cityHours: null, isActive: true };
+    : { allottedHours: 132, cityHours: null, cityGroupType: null, isActive: true };
   const nationalCap = capInfo.allottedHours;
 
   // 월별 '이번 달 시비 적용' 토글이 켜져 있으면, 기관 cityHoursSettings 이력에서

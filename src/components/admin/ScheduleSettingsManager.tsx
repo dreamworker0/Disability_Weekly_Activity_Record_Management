@@ -1,14 +1,17 @@
 /**
  * ScheduleSettingsManager — 기관 활동계획 기본 설정 UI
  * - 시비(시 추가급여) 기본 시간 이력 (월별 독립 관리)
+ * - 시비 그룹형태 · 단가 이력 (월별 독립 관리)
  * - 주말/공휴일 제외 설정 이력
  *
  * 각 섹션은 ScheduleSettings/ 하위 컴포넌트로 분리하고, 여기서는 훅 연결과
- * 통합 로딩 표시, 두 섹션의 조합만 담당한다.
+ * 통합 로딩 표시, 섹션들의 조합만 담당한다.
  */
 import useScheduleSettings from '../../hooks/useScheduleSettings';
 import useCityHoursSettings from '../../hooks/useCityHoursSettings';
+import useCityGroupTypeSettings from '../../hooks/useCityGroupTypeSettings';
 import CityHoursSection from './ScheduleSettings/CityHoursSection';
+import CityGroupTypeSection from './ScheduleSettings/CityGroupTypeSection';
 import ScheduleExclusionSection from './ScheduleSettings/ScheduleExclusionSection';
 
 export default function ScheduleSettingsManager() {
@@ -30,7 +33,16 @@ export default function ScheduleSettingsManager() {
         handleDelete: handleCityDelete,
     } = useCityHoursSettings();
 
-    const isLoading = scheduleLoading || cityLoading;
+    const {
+        settings: groupTypeSettings,
+        loading: groupTypeLoading,
+        saving: groupTypeSaving,
+        handleAdd: handleGroupTypeAdd,
+        handleUpdate: handleGroupTypeUpdate,
+        handleDelete: handleGroupTypeDelete,
+    } = useCityGroupTypeSettings();
+
+    const isLoading = scheduleLoading || cityLoading || groupTypeLoading;
 
     if (isLoading) {
         return (
@@ -56,6 +68,17 @@ export default function ScheduleSettingsManager() {
                 onAdd={handleCityAdd}
                 onUpdate={handleCityUpdate}
                 onDelete={handleCityDelete}
+            />
+
+            {/* ── 구분선 ── */}
+            <div className="border-t border-surface-200 dark:border-surface-700 mb-6" />
+
+            <CityGroupTypeSection
+                settings={groupTypeSettings}
+                saving={groupTypeSaving}
+                onAdd={handleGroupTypeAdd}
+                onUpdate={handleGroupTypeUpdate}
+                onDelete={handleGroupTypeDelete}
             />
 
             {/* ── 구분선 ── */}

@@ -157,6 +157,12 @@ service cloud.firestore {
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
+      // 시비 그룹형태(단가) 이력 (서브컬렉션)
+      match /cityGroupTypeSettings/{settingId} {
+        allow read: if isOrgMember(orgId) || isSuperAdmin();
+        allow write: if isOrgAdmin(orgId) || isSuperAdmin();
+      }
+
       // 하루 계획틀 (서브컬렉션)
       match /dailyPlanTemplates/{templateId} {
         allow read: if isOrgMember(orgId) || isSuperAdmin();

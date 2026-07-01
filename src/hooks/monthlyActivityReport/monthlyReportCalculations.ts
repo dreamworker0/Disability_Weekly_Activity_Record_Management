@@ -14,8 +14,11 @@ import type { ClassMatching } from '../../types/classMatching';
 
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
+import type { CityGroupTypeSetting } from '../../types/cityGroupTypeSetting';
+import { getGroupTypeRate } from '../../types/cityGroupTypeSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { VoucherPayment } from '../../types/voucherPayment';
+import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 import { computeDailyRow } from './computeDailyRow';
 import { computeCityReportData } from './computeCityReportData';
@@ -117,6 +120,52 @@ export function aggregateBeneficiarySettlement(vouchers: VoucherPayment[]): Bene
   return [...byKey.values()]
     .map(r => ({ ...r, convertedHours: Math.round(r.convertedHours * 10) / 10 }))
     .sort((a, b) => b.totalAmount - a.totalAmount);
+}
+
+/** 당사자별 시비 누적 정산 (통계 화면 시비 표 표시용) */
+export interface CityBeneficiarySettlement {
+  /** 당사자 고유 id (React key·동명이인 식별용) */
+  beneficiaryId: string;
+  beneficiaryName: string;
+  /** 시비 그룹형태 이름 (예: '2인') */
+  groupType: string;
+  /** 시비 시간 = max(0, 실제 활동기록 총시간 − 국비 배정시간), 소수 1자리 */
+  cityHours: number;
+  /** 그룹형태 시간당 단가 (원/시간). 설정 누락 시 0. */
+  unitPrice: number;
+  /** 시비 금액 = cityHours × unitPrice (원) */
+  amount: number;
+}
+
+/**
+ * 당사자별 시비 누적 정산을 집계한다.
+ * - 해당 월에 시비 그룹형태가 지정된 당사자만 대상.
+ * - 시비 시간 = max(0, 실제 활동기록 총시간 − 국비 배정시간). 초과분이 없으면 제외.
+ * - 단가는 그룹형태 설정(effectiveFrom 이력)에서 그룹형태 이름으로 조회. 없으면 0원.
+ * activityHoursById: 당사자 id → 해당 월 실제 활동기록 총시간(시간 단위).
+ *   (이름 매칭은 동명이인이 있으면 활동시간이 합산되어 오정산되므로 고유 id 로 매칭한다.)
+ * 정렬은 시비 금액 내림차순.
+ */
+export function aggregateCitySettlement(
+  beneficiaries: Beneficiary[],
+  activityHoursById: Map<string, number>,
+  groupTypeSettings: CityGroupTypeSetting[],
+  yearMonth: string,
+): CityBeneficiarySettlement[] {
+  const result: CityBeneficiarySettlement[] = [];
+  beneficiaries.forEach(b => {
+    const info = getBeneficiaryHoursForMonth(b, yearMonth);
+    const groupType = info.cityGroupType;
+    if (!groupType) return; // 시비 그룹형태 미지정 → 제외
+    const activity = activityHoursById.get(b.id) ?? 0;
+    const rawCityHours = activity - info.allottedHours;
+    if (rawCityHours <= 0) return; // 국비 초과분 없음 → 제외
+    const cityHours = Math.round(rawCityHours * 10) / 10;
+    const unitPrice = getGroupTypeRate(groupTypeSettings, yearMonth, groupType) ?? 0;
+    const amount = Math.round(cityHours * unitPrice);
+    result.push({ beneficiaryId: b.id, beneficiaryName: b.name, groupType, cityHours, unitPrice, amount });
+  });
+  return result.sort((a, b) => b.amount - a.amount);
 }
 
 export interface DiscrepancyContext {

@@ -12,6 +12,7 @@ interface Props {
   handleCancelAdditional: () => void;
   handleSaveAdditional: (e: React.FormEvent) => void;
   cityHoursDefault: number | null;
+  cityGroupTypeOptions: string[];
   monthlyActivities: BeneficiaryMonthlyActivity[];
 }
 
@@ -24,6 +25,7 @@ function BeneficiaryAdditionalInfo({
   handleCancelAdditional,
   handleSaveAdditional,
   cityHoursDefault,
+  cityGroupTypeOptions,
   monthlyActivities,
 }: Props) {
   return (
@@ -71,6 +73,31 @@ function BeneficiaryAdditionalInfo({
               </div>
             </div>
 
+            {/* 시비 신청 시 그룹형태 선택 */}
+            {additionalFormData.cityHours != null && (
+              <div className="space-y-1 p-2.5 bg-orange-50/40 dark:bg-orange-900/10 rounded-lg border border-orange-100 dark:border-orange-900/30">
+                <label htmlFor="additional-grouptype" className="text-xs font-semibold text-orange-700 dark:text-orange-400">시비 그룹 형태 *</label>
+                {cityGroupTypeOptions.length > 0 ? (
+                  <select
+                    id="additional-grouptype"
+                    className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900"
+                    value={additionalFormData.cityGroupType ?? ''}
+                    onChange={e => setAdditionalFormData({ ...additionalFormData, cityGroupType: e.target.value || null })}
+                    required
+                  >
+                    <option value="">그룹 형태 선택</option>
+                    {cityGroupTypeOptions.map(label => (
+                      <option key={label} value={label}>{label}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-[11px] text-orange-600 dark:text-orange-400">
+                    설정 &gt; 시비 그룹형태 이력을 먼저 등록해주세요.
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label htmlFor="additional-regdate" className="text-xs font-medium text-surface-750 dark:text-surface-300">등록일자 *</label>
@@ -115,6 +142,7 @@ function BeneficiaryAdditionalInfo({
         // 이력 기반 값 우선, 없으면 문서 필드 폴백
         const effectiveCityHours = currentHistoryCityHours ?? selectedB.cityHours;
         const hasCityHours = effectiveCityHours != null && effectiveCityHours > 0;
+        const effectiveGroupType = sortedHistory[0]?.cityGroupType ?? selectedB.cityGroupType ?? null;
         // 시비 "값"과 별개로, 이번 달 실제 시비 적용 여부(월별 토글)를 확인
         const currentMonthEnabled =
           monthlyActivities.find(m => m.yearMonth === currentYM)?.cityHoursEnabled ?? false;
@@ -126,7 +154,12 @@ function BeneficiaryAdditionalInfo({
             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.allottedHours}시간</p>
           </div>
           <div>
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">시비 시간 <span className="font-normal text-surface-400">({currentYM} 기준)</span></p>
+            <p className="font-semibold text-surface-400 text-xs mb-0.5">
+              시비 시간 <span className="font-normal text-surface-400">({currentYM} 기준)</span>
+              {hasCityHours && effectiveGroupType && (
+                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 border border-orange-200/50 dark:border-orange-800/30 align-middle">{effectiveGroupType}</span>
+              )}
+            </p>
             {!hasCityHours ? (
               <p className="text-surface-800 dark:text-surface-100 font-medium"><span className="text-surface-400">미신청</span></p>
             ) : currentMonthEnabled ? (

@@ -27,6 +27,7 @@ interface Props {
   handleCancelAdditional: () => void;
   handleSaveAdditional: (e: FormEvent) => void;
   cityHoursDefault: number | null;
+  cityGroupTypeOptions: string[];
 }
 
 export default function BeneficiaryDetailPanel({
@@ -47,6 +48,7 @@ export default function BeneficiaryDetailPanel({
   handleCancelAdditional,
   handleSaveAdditional,
   cityHoursDefault,
+  cityGroupTypeOptions,
 }: Props) {
   const { monthlyActivities } = useBeneficiaryMonthlyActivities(orgId, selectedBeneficiaryId);
   const selectedB = useMemo(() => beneficiaries.find(b => b.id === selectedBeneficiaryId), [beneficiaries, selectedBeneficiaryId]);
@@ -104,6 +106,7 @@ export default function BeneficiaryDetailPanel({
           handleCancelAdditional={handleCancelAdditional}
           handleSaveAdditional={handleSaveAdditional}
           cityHoursDefault={cityHoursDefault}
+          cityGroupTypeOptions={cityGroupTypeOptions}
           monthlyActivities={monthlyActivities}
         />
 
