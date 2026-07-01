@@ -53,7 +53,7 @@ jobs:
         #    빨갛게 표시하므로, repoToken을 생략해 체크런/코멘트를 만들지 않는다.
         #    (미리보기 URL은 이 스텝 로그에서 확인)
         continue-on-error: true
-        uses: FirebaseExtended/action-hosting-deploy@e2eda2e106cfa35cdbcf4ac9ddaf6c4756df2c8c # v0
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: disability-record-app
