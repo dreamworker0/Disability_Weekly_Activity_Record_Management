@@ -11,6 +11,7 @@ import type { ClassMatching } from '../../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 import toast from 'react-hot-toast';
 import { logger } from '../../../lib/logger';
+import { DEFAULT_TIME_SLOTS } from '../../../lib/constants';
 import BulkUploadShell, {
   BulkUploadStep,
   BulkUploadStepDivider,
@@ -329,7 +330,7 @@ export default function ActivityPlanBulkUploadModal({
                   </tbody>
                 </table>
               </div>
-              <p className="text-xs text-surface-400">오전/오후 가능 값: {(REQUIRED_SLOTS.length > 0 ? REQUIRED_SLOTS : ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영']).map((slot, i, arr) => (
+              <p className="text-xs text-surface-400">오전/오후 가능 값: {(REQUIRED_SLOTS.length > 0 ? REQUIRED_SLOTS : DEFAULT_TIME_SLOTS).map((slot, i, arr) => (
                 <span key={slot}>
                   <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">{slot}</code>
                   {i < arr.length - 1 && ', '}

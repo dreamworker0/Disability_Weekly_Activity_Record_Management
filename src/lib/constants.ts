@@ -7,6 +7,9 @@
 export const TIME_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영', '기타'] as const;
 export type TimeSlot = typeof TIME_SLOTS[number];
 
+// 일괄 입력/업로드 모달의 기본 타임슬롯 (TIME_SLOTS 에서 '기타' 제외한 6개)
+export const DEFAULT_TIME_SLOTS: string[] = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
+
 // 프로그램 대분류 카테고리
 export const PROGRAM_MAIN_CATEGORIES = ['내부', '외부', '협력', '송영', '기타'] as const;
 export type ProgramMainCategory = typeof PROGRAM_MAIN_CATEGORIES[number];

@@ -240,12 +240,16 @@ export function useActivityRecordManager() {
       const createdRecords: ActivityRecord[] = [];
       const nowIso = new Date().toISOString();
 
+      // 각 구성원의 deletes/updates/creates 는 서로 다른 문서를 대상으로 하므로(디스조인트)
+      // 순차 await 대신 동시에 실행해 라운드트립 지연을 줄인다. CRUD 함수의 검증·스탬핑·
+      // 캐시 무효화 의미는 그대로 유지된다. 낙관적 병합용 누적 맵은 await 전에 동기로 채운다.
+      const writeOps: Promise<unknown>[] = [];
       for (const m of members) {
         const name = beneficiaries.find(b => b.id === m.beneficiaryId)?.name ?? '';
         const plan = planMemberInsert(m.beneficiaryId, group, date, startTime, endTime, prog);
         for (const id of plan.deletes) {
-          await deleteActivityRecord(id);
           deletedIds.push(id);
+          writeOps.push(deleteActivityRecord(id));
         }
         for (const u of plan.updates) {
           const fields = {
@@ -255,8 +259,8 @@ export function useActivityRecordManager() {
             programCategory: u.piece.programCategory,
             status: 'completed' as const,
           };
-          await updateActivityRecord(u.id, fields);
           updatedMap.set(u.id, fields);
+          writeOps.push(updateActivityRecord(u.id, fields));
         }
         for (const c of plan.creates) {
           const data: ActivityRecordFormData = {
@@ -272,10 +276,14 @@ export function useActivityRecordManager() {
             paymentApproved: false,
             paymentModified: false,
           };
-          const docId = await addActivityRecord(orgId, uid, data);
-          createdRecords.push({ id: docId, orgId, createdBy: uid, createdAt: nowIso, updatedAt: nowIso, ...data } as ActivityRecord);
+          writeOps.push(
+            addActivityRecord(orgId, uid, data).then(docId => {
+              createdRecords.push({ id: docId, orgId, createdBy: uid, createdAt: nowIso, updatedAt: nowIso, ...data } as ActivityRecord);
+            })
+          );
         }
       }
+      await Promise.all(writeOps);
 
       // 로컬 records 즉시 갱신 (실시간 스냅샷 지연 대비, id 기준 병합으로 중복 방지)
       const deletedSet = new Set(deletedIds);

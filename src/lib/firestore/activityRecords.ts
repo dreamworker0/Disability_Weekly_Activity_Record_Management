@@ -9,6 +9,8 @@ import { ActivityRecordSchema } from '../../types/activityRecord';
 import { createDocParser } from './parseDoc';
 import { logger } from '../logger';
 import { localCache } from '../localCache';
+import { replaceByKeyPairsBatch } from './batchReplace';
+import { syncMonth } from './monthlySync';
 
 const COL = 'activityRecords';
 
@@ -38,18 +40,14 @@ export async function getActivityRecordsByMonth(orgId: string, yearMonth: string
 
   const cacheKey = `activityRecords_${orgId}_${yearMonth}`;
   return localCache.getOrFetch(cacheKey, async () => {
-    const startDate = `${yearMonth}-01`;
-    const endDate = `${yearMonth}-31`;
-    const q = query(
-      collection(db, COL),
-      where('orgId', '==', orgId),
-      where('date', '>=', startDate),
-      where('date', '<=', endDate),
-      orderBy('date'),
-      orderBy('beneficiaryName')
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map(d => fromDoc(d.id, d.data()));
+    // 서버 경로는 monthlySync.syncMonth 델타 동기화를 탄다 — 재진입 시 「변경분 + 집계 약간」만 읽고,
+    // 인덱스 누락 등 실패 시 전체 페치로 자동 폴백한다(= 기존 동작). activityPlans 와 동일 패턴.
+    // syncMonth 는 (date, id) 순으로 반환하므로, 기존 (date, beneficiaryName) 표시 순서를 유지하기 위해 재정렬한다.
+    const records = await syncMonth<ActivityRecord>({ col: COL, orgId, yearMonth, schema: ActivityRecordSchema, fromDoc });
+    return records.sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return (a.beneficiaryName || '').localeCompare(b.beneficiaryName || '');
+    });
   }, 60000);
 }
 
@@ -413,56 +411,23 @@ export async function uploadActivityRecordsBatch(
   uid: string,
   records: ActivityRecordFormData[]
 ): Promise<number> {
-  // 1. 삭제 대상 키(날짜 + 이용자) 수집
-  const uniquePairs = new Map<string, { date: string; beneficiaryId: string }>();
-  records.forEach(r => {
-    if (r.date && r.beneficiaryId) {
-      uniquePairs.set(`${r.date}_${r.beneficiaryId}`, { date: r.date, beneficiaryId: r.beneficiaryId });
-    }
+  // (날짜 + 이용자) 조합이 같은 기존 기록을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
+  await replaceByKeyPairsBatch(COL, orgId, records, {
+    keyFields: ['date', 'beneficiaryId'],
+    keyOf: r => (r.date && r.beneficiaryId) ? [r.date, r.beneficiaryId] : null,
+    buildDoc: r => {
+      const parsedData = ActivityRecordFormDataSchema.parse(r);
+      return {
+        ...parsedData,
+        orgId,
+        // yearMonth: 목록형 뷰(getActivityRecordsPaginated)의 쿼리 키로도 사용된다
+        yearMonth: parsedData.date ? parsedData.date.substring(0, 7) : '',
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    },
   });
-
-  const docsToDelete: DocumentReference[] = [];
-  for (const pair of uniquePairs.values()) {
-    const q = query(
-      collection(db, COL),
-      where('orgId', '==', orgId),
-      where('date', '==', pair.date),
-      where('beneficiaryId', '==', pair.beneficiaryId)
-    );
-    const snap = await getDocs(q);
-    snap.docs.forEach(d => docsToDelete.push(d.ref));
-  }
-
-  // 2. 삭제 + 삽입 작업 목록 구성
-  const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: ActivityRecordFormData }[] = [];
-  docsToDelete.forEach(ref => operations.push({ type: 'delete', ref }));
-  records.forEach(r => {
-    const parsedData = ActivityRecordFormDataSchema.parse(r);
-    operations.push({ type: 'set', ref: doc(collection(db, COL)), data: parsedData });
-  });
-
-  // 3. Firestore 배치 제한(500)을 고려하여 450개씩 처리
-  const CHUNK_SIZE = 450;
-  for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
-    const chunk = operations.slice(i, i + CHUNK_SIZE);
-    const batch = writeBatch(db);
-    chunk.forEach(op => {
-      if (op.type === 'delete') {
-        batch.delete(op.ref);
-      } else {
-        batch.set(op.ref, {
-          ...op.data,
-          orgId,
-          // yearMonth: 목록형 뷰(getActivityRecordsPaginated)의 쿼리 키로도 사용된다
-          yearMonth: op.data?.date ? op.data.date.substring(0, 7) : '',
-          createdBy: uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-    await batch.commit();
-  }
 
   return records.length;
 }

@@ -10,6 +10,7 @@ import { ActivityPlanSchema } from '../../types/activityPlan';
 import { createDocParser } from './parseDoc';
 import { syncMonth } from './monthlySync';
 import { removeIds, removeIdEverywhere, dropMonths } from '../monthCache';
+import { replaceByKeyPairsBatch } from './batchReplace';
 
 const COL = 'activityPlans';
 
@@ -144,64 +145,27 @@ export async function uploadExcelActivityPlansBatch(
   uid: string,
   plans: ActivityPlanFormData[]
 ): Promise<void> {
-  const uniquePairs = new Map<string, { date: string; group: string }>();
-  plans.forEach(p => {
-    if (p.date && p.group) {
-      uniquePairs.set(`${p.date}_${p.group}`, { date: p.date, group: p.group });
-    }
-  });
-
-  const docsToDelete: DocumentReference[] = [];
-  
-  // 기존 문서들 찾기 (엑셀이나 모달에 포함된 날짜-반 조합 대상)
-  for (const pair of uniquePairs.values()) {
-    const q = query(
-      collection(db, COL),
-      where('orgId', '==', orgId),
-      where('date', '==', pair.date),
-      where('group', '==', pair.group)
-    );
-    const snap = await getDocs(q);
-    snap.docs.forEach(d => docsToDelete.push(d.ref));
-  }
-
-  const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: ActivityPlanFormData }[] = [];
-  docsToDelete.forEach(ref => {
-    operations.push({ type: 'delete', ref });
-  });
-  plans.forEach(p => {
-    if (!p.beneficiaryId) {
-      logger.warn('Warning: Attempted to save activity plan without beneficiaryId. Skipped.', p);
-      return;
-    }
-    const parsedData = ActivityPlanFormDataSchema.parse(p);
-    // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
-    delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
-    operations.push({ type: 'set', ref: doc(collection(db, COL)), data: parsedData });
-  });
-
-  // Firestore 배치 제한(500)을 고려하여 450개씩 끊어서 처리
-  const CHUNK_SIZE = 450;
-  for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
-    const chunk = operations.slice(i, i + CHUNK_SIZE);
-    const batch = writeBatch(db);
-
-    chunk.forEach(op => {
-      if (op.type === 'delete') {
-        batch.delete(op.ref);
-      } else {
-        batch.set(op.ref, {
-          ...op.data,
-          orgId,
-          createdBy: uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        });
+  // (날짜 + 반) 조합이 같은 기존 계획을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
+  await replaceByKeyPairsBatch(COL, orgId, plans, {
+    keyFields: ['date', 'group'],
+    keyOf: p => (p.date && p.group) ? [p.date, p.group] : null,
+    buildDoc: p => {
+      if (!p.beneficiaryId) {
+        logger.warn('Warning: Attempted to save activity plan without beneficiaryId. Skipped.', p);
+        return null;
       }
-    });
-
-    await batch.commit();
-  }
+      const parsedData = ActivityPlanFormDataSchema.parse(p);
+      // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
+      delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
+      return {
+        ...parsedData,
+        orgId,
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+    },
+  });
 
   // 대량 교체이므로 영향받은 월의 캐시는 통째로 폐기 (다음 진입 시 전체 페치 1회)
   const affectedMonths = [...new Set(plans.map(p => (p.date || '').slice(0, 7)).filter(m => m.length === 7))];

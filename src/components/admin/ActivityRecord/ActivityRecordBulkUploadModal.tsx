@@ -9,6 +9,7 @@ import type { User } from '../../../types/user';
 import toast from 'react-hot-toast';
 import { logger } from '../../../lib/logger';
 import { toHHmm } from '../../../lib/excelTime';
+import { DEFAULT_TIME_SLOTS } from '../../../lib/constants';
 import BulkUploadShell, {
   BulkUploadStep,
   BulkUploadStepDivider,
@@ -25,8 +26,6 @@ interface Props {
   organizationId: string;
   userId: string;
 }
-
-const DEFAULT_SLOTS = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
 
 /** 양식 생성 기간 상한 (월). 월 단위로 계획·반편성 등을 페칭하므로 과도한 범위를 막는다. */
 const MAX_TEMPLATE_MONTHS = 12;
@@ -181,7 +180,7 @@ export default function ActivityRecordBulkUploadModal({
         beneficiaries: beneficiaries.map(b => b.name),
         staffNames: employees.map(e => e.name || '').filter(Boolean),
         programs: programNames,
-        timeSlots: DEFAULT_SLOTS,
+        timeSlots: DEFAULT_TIME_SLOTS,
         startDate,
         endDate,
         excludeWeekends,

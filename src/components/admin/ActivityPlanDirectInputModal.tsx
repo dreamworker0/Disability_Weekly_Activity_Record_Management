@@ -12,6 +12,8 @@ import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyA
 import toast from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ModalShell from '../common/ModalShell';
+import { useBulkRows } from '../../hooks/useBulkRows';
+import { DEFAULT_TIME_SLOTS } from '../../lib/constants';
 
 interface InputRow {
   id: string;
@@ -51,32 +53,12 @@ export default function ActivityPlanDirectInputModal({
   const [excludeHolidays, setExcludeHolidays] = useState(true);
   const [selectedGroups, setSelectedGroups] = useState<string[]>(allGroups);
 
-  const [rows, setRows] = useState<InputRow[]>([]);
+  const createNewRow = (): InputRow => ({ id: crypto.randomUUID(), date: '', group: '', timeSlot: '', program: '' });
+  // rows 상태 + Ctrl+Z 실행취소 히스토리는 공통 훅으로 위임 (당사자/프로그램 일괄입력 모달과 동일 로직)
+  const { rows, setRows, pushHistory } = useBulkRows<InputRow>(isOpen, createNewRow);
   const [loading, setLoading] = useState(false);
-  const [, setPastRows] = useState<InputRow[][]>([]);
-
-  const pushHistory = (currentRows: InputRow[]) => {
-    setPastRows(prev => [...prev, currentRows]);
-  };
 
   const uniqueDates = useMemo(() => Array.from(new Set(rows.map(r => r.date))), [rows]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        setPastRows(prev => {
-          if (prev.length === 0) return prev;
-          const lastState = prev[prev.length - 1];
-          setRows(lastState);
-          return prev.slice(0, -1);
-        });
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
 
   // isOpen될 때 currentMonth 기준으로 날짜 및 설정 초기화
   useEffect(() => {
@@ -129,7 +111,7 @@ export default function ActivityPlanDirectInputModal({
 
       if (templatesToUse.length === 0) {
         // 계획틀 지정이 없는 경우 기본 슬롯 사용
-        const defaultSlots = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'];
+        const defaultSlots = DEFAULT_TIME_SLOTS;
         validDays.forEach(day => {
           const dateStr = format(day, 'yyyy-MM-dd');
           defaultSlots.forEach(slot => {
@@ -298,7 +280,7 @@ export default function ActivityPlanDirectInputModal({
             <Edit2 className="w-5 h-5" />
             활동계획 일괄 직접 입력
           </h2>
-          <button onClick={onClose} className="text-white/80 hover:text-white transition-colors">
+          <button aria-label="닫기" onClick={onClose} className="text-white/80 hover:text-white transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
