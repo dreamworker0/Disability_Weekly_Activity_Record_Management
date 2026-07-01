@@ -5,7 +5,6 @@ import type { Program, ProgramFormData } from '../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../types/program';
 import { useConfirmStore } from '../store/useConfirmStore';
 import { useToastStore } from '../store/useToastStore';
-import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
 export interface ExcelUploadResult {
@@ -31,7 +30,7 @@ export function useProgramManager() {
       setPrograms(await getPrograms(userData.organizationId));
     } catch (err) {
       logger.error('fetchData error:', err);
-        toast.error('fetchData error:');showToast('데이터를 불러오는데 실패했습니다.', 'error');
+        showToast('데이터를 불러오는데 실패했습니다.', 'error');
     } finally {
       setLoading(false);
     }
@@ -68,20 +67,23 @@ export function useProgramManager() {
       fetchData();
     } catch (err) {
       logger.error('handleSave error:', err);
-        toast.error('handleSave error:');showToast('저장에 실패했습니다.', 'error');
+        showToast('저장에 실패했습니다.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (p: Program, onSuccess?: () => void) => {
+    if (!userData?.organizationId) {
+      showToast('기관 정보를 불러올 수 없습니다. 다시 로그인해 주세요.', 'error');
+      return;
+    }
+
     // 사용 중인 프로그램을 삭제하면 대분류(외부 등)가 사라지고 계획 재저장 시
     // 잘못 재등록될 수 있으므로, 먼저 사용량을 확인하고 경고한다.
     let usage: { plans: number; records: number } | null = null;
     try {
-      if (userData?.organizationId) {
-        usage = await countProgramUsage(userData.organizationId, p.subCategory);
-      }
+      usage = await countProgramUsage(userData.organizationId, p.subCategory);
     } catch (err) {
       // 사용량 확인 실패는 삭제를 막지 않는다 (기존 삭제 confirm 으로 진행)
       logger.warn('countProgramUsage 확인 실패:', err);
@@ -112,7 +114,7 @@ export function useProgramManager() {
       fetchData();
     } catch (err) {
       logger.error('handleDelete error:', err);
-        toast.error('handleDelete error:');showToast('삭제에 실패했습니다.', 'error');
+        showToast('삭제에 실패했습니다.', 'error');
     }
   };
 
@@ -137,7 +139,7 @@ export function useProgramManager() {
       fetchData();
     } catch (err) {
       logger.error('handleDeleteAll error:', err);
-        toast.error('handleDeleteAll error:');showToast('전체 삭제에 실패했습니다.', 'error');
+        showToast('전체 삭제에 실패했습니다.', 'error');
       setLoading(false);
     }
   };
@@ -148,7 +150,7 @@ export function useProgramManager() {
       setPrograms(prev => prev.map(x => x.id === p.id ? { ...x, isActive: !p.isActive } : x));
     } catch (err) {
       logger.error('handleToggleActive error:', err);
-        toast.error('handleToggleActive error:');showToast('상태 변경에 실패했습니다.', 'error');
+        showToast('상태 변경에 실패했습니다.', 'error');
     }
   };
 
@@ -158,7 +160,7 @@ export function useProgramManager() {
       await downloadProgramsExcel(programs, '프로그램_분류표');
     } catch (err) {
       logger.error('handleExcelDownload error:', err);
-        toast.error('handleExcelDownload error:');showToast('엑셀 다운로드에 실패했습니다.', 'error');
+        showToast('엑셀 다운로드에 실패했습니다.', 'error');
     }
   };
 
@@ -221,7 +223,7 @@ export function useProgramManager() {
       return { addedCount, skippedCount, errors };
     } catch (err) {
       logger.error('handleExcelUpload error:', err);
-        toast.error('handleExcelUpload error:');showToast('엑셀 파일 처리 중 오류가 발생했습니다.', 'error');
+        showToast('엑셀 파일 처리 중 오류가 발생했습니다.', 'error');
       return null;
     } finally {
       setUploading(false);

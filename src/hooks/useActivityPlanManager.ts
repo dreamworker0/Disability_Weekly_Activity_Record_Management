@@ -48,8 +48,10 @@ export function useActivityPlanManager() {
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [allGroups, setAllGroups] = useState<string[]>([]);
   const [employees, setEmployees] = useState<AppUser[]>([]);
-  const [programs, setPrograms] = useState<string[]>([]);
-  const [programObjects, setProgramObjects] = useState<Program[]>([]);
+  const [allProgramObjects, setAllProgramObjects] = useState<Program[]>([]);
+  // programs/programObjects 는 allProgramObjects 에서 파생 — 별도 상태 동기화 불필요 (Gemini 리뷰)
+  const programObjects = useMemo(() => allProgramObjects.filter(p => p.isActive), [allProgramObjects]);
+  const programs = useMemo(() => Array.from(new Set(programObjects.map(p => p.subCategory))), [programObjects]);
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<DailyPlanTemplate[]>([]);
   const [classMatchings, setClassMatchings] = useState<ClassMatching[]>([]);
   const [beneficiaryActivities, setBeneficiaryActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
@@ -71,8 +73,17 @@ export function useActivityPlanManager() {
   const dailyPlanTemplate = orgSettings.dailyPlanTemplate || [];
   const REQUIRED_SLOTS = dailyPlanTemplate.map(t => t.name);
 
-  // 프로그램명 → {대분류, 중분류} 맵 (저장 시 계획에 분류를 denormalize 하는 데 사용)
-  const programCategoryMap = useMemo(() => buildProgramCategoryMap(programObjects), [programObjects]);
+  // 프로그램명 → {대분류, 중분류} 맵 (저장 시 계획에 분류를 denormalize 하는 데 사용).
+  // 비활성 프로그램도 포함한 전체 목록으로 만든다 — 그러지 않으면 비활성 프로그램을 쓰는
+  // 계획을 재저장할 때 분류표에 값이 있는데도 대분류/중분류가 유실된다.
+  const programCategoryMap = useMemo(() => buildProgramCategoryMap(allProgramObjects), [allProgramObjects]);
+  // '신규 프로그램' 판별용 이름 집합도 전체 목록 기준. 비활성 프로그램은 이미 등록된
+  // 것이므로 신규로 잡아 중복 등록(addProgram)하지 않도록 한다. (드롭다운 옵션인
+  // programs/programObjects 는 활성만 노출)
+  const knownProgramNames = useMemo(
+    () => new Set(allProgramObjects.map(p => p.subCategory).filter(Boolean)),
+    [allProgramObjects]
+  );
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -155,10 +166,8 @@ export function useActivityPlanManager() {
       setEmployees((data.members ?? []).filter(e => !e.disabledAt));
       setHolidays(data.holidays ?? {});
 
-      const programsData = data.programs ?? [];
-      setProgramObjects(programsData.filter(p => p.isActive));
-      const progNames = Array.from(new Set(programsData.filter(p => p.isActive).map(p => p.subCategory)));
-      setPrograms(progNames);
+      // programs/programObjects 는 allProgramObjects 파생값이라 여기서 별도로 세팅하지 않는다.
+      setAllProgramObjects(data.programs ?? []);
     };
 
     // stale-while-revalidate: 마지막 페칭 스냅샷이 있으면 스피너 없이 즉시 그리고,
@@ -255,7 +264,8 @@ export function useActivityPlanManager() {
   const checkAndSubmit = (plansToCheck: ActivityPlanFormData[], executeSubmit: () => Promise<void>) => {
     if (!userData?.organizationId) return;
     const usedPrograms = Array.from(new Set(plansToCheck.map(p => p.program).filter(Boolean))) as string[];
-    const newProgNames = usedPrograms.filter(p => !programs.includes(p));
+    // 비활성 포함 전체 이름 기준으로 신규 판별 (활성 목록 programs 를 쓰면 비활성 프로그램이 신규로 잡힘)
+    const newProgNames = usedPrograms.filter(p => !knownProgramNames.has(p));
 
     if (newProgNames.length > 0) {
       // 삭제된 프로그램이 계획에 대분류를 남겼다면 그 값으로 복원(예: 외부), 없으면 '기타'
