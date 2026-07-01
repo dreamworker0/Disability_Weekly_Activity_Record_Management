@@ -29,7 +29,7 @@
 | **필수 파라미터** | `storagePath` (string) 또는 `imageBase64` (string) 중 하나 필수. 선택: `mimeType` (string) |
 | **응답 형식** | `{ orgName, bizNumber, repName, address, phone, isNonProfit, orgType, confidence, raw }` |
 | **권한 요구사항** | 인증된 사용자 (로그인 필수) |
-| **비고** | `memory: 512MiB`, `minInstances: 1`, `concurrency: 5`, `enforceAppCheck: true`, secrets: `GEMINI_API_KEY`. Rate Limit: 사용자당 분당 3회. 이미지 크기 최대 5MB |
+| **비고** | `memory: 512MiB`, `minInstances: 0`(상시 워밍 제거 — Cloud Run 비용 절감, 2026-07 재도입 금지), `concurrency: 5`, `enforceAppCheck: true`, secrets: `GEMINI_API_KEY`. Rate Limit: 사용자당 분당 3회. 이미지 크기 최대 5MB |
 
 ---
 
