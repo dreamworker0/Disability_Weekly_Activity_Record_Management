@@ -1,8 +1,9 @@
 // Playwright globalSetup — 에뮬레이터 기동 확인 후 기준 데이터를 시드한다.
 // 직접 `playwright test --config playwright.emulator.config.ts`를 실행하면
 // 에뮬레이터가 없어 실패하므로, 반드시 `npm run test:e2e:emulator`로 실행한다.
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { AUTH_EMULATOR_HOST, FIRESTORE_EMULATOR_HOST } from './constants';
-import { seedEmulators } from './seed';
 
 async function assertEmulatorUp(name: string, host: string) {
     try {
@@ -18,5 +19,8 @@ async function assertEmulatorUp(name: string, host: string) {
 export default async function globalSetup() {
     await assertEmulatorUp('Auth', AUTH_EMULATOR_HOST);
     await assertEmulatorUp('Firestore', FIRESTORE_EMULATOR_HOST);
-    await seedEmulators();
+    // firebase-admin 을 playwright 로더 컨텍스트에서 동적 import 하면 gaxios→uuid(ESM override)
+    // require 링킹이 깨진다. 시드는 별도 tsx 프로세스로 실행해 로더 상호작용을 회피한다.
+    const seedCli = fileURLToPath(new URL('./seed-cli.ts', import.meta.url));
+    execFileSync('npx', ['tsx', seedCli], { stdio: 'inherit', shell: true });
 }

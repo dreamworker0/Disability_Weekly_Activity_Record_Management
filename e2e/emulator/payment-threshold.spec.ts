@@ -12,26 +12,18 @@
  *    전용 이용자(정산갑/정산을)를 직접 시드하고 afterAll 에서 정리해 다른 스펙과 격리한다.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { signInAs } from './helpers';
-import {
-    ORG_ID,
-    GROUP_NAME,
-    E2E_USERS,
-    E2E_PROJECT_ID,
-    AUTH_EMULATOR_HOST,
-    FIRESTORE_EMULATOR_HOST,
-} from './constants';
 
 const now = new Date();
-const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-// 인정결제 기준을 저장하지 않은 '과거 달' — 기본 80% 폴백 검증용
+// 인정결제 기준을 저장하지 않은 '과거 달' — 기본 80% 폴백 검증용 (당월 시드는 setup 스크립트가 담당)
 const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
 const prevYearMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
 
 // 이 스펙 전용 이용자/바우처 — 공유 시드(홍길동/김이음)와 분리해 다른 스펙 오염을 막는다.
 const BEN_PASS = { id: 'e2e-pt-ben-pass', name: '정산갑' };
 const BEN_FAIL = { id: 'e2e-pt-ben-fail', name: '정산을' };
-const VOUCHER_IDS = ['e2e-vp-pass-cur', 'e2e-vp-fail-cur', 'e2e-vp-pass-prev'];
 
 /** signInAs 직후 인앱 리다이렉트와 겹쳐 발생하는 net::ERR_ABORTED 를 재시도로 흡수한다. */
 async function gotoWithRetry(page: Page, path: string): Promise<void> {
@@ -49,69 +41,19 @@ async function gotoWithRetry(page: Page, path: string): Promise<void> {
     }
 }
 
-async function getAdminDb() {
-    process.env.FIREBASE_AUTH_EMULATOR_HOST = AUTH_EMULATOR_HOST;
-    process.env.FIRESTORE_EMULATOR_HOST = FIRESTORE_EMULATOR_HOST;
-    const { initializeApp, getApps } = await import('firebase-admin/app');
-    const { getFirestore } = await import('firebase-admin/firestore');
-    const app = getApps()[0] ?? initializeApp({ projectId: E2E_PROJECT_ID });
-    return getFirestore(app);
+// firebase-admin 을 playwright 로더에서 import 하면 gaxios→uuid(ESM override) 링킹이 깨지므로,
+// 시드/정리는 별도 tsx 프로세스로 실행한다.
+function runAdminScript(fileName: string) {
+    const script = fileURLToPath(new URL(`./${fileName}`, import.meta.url));
+    execFileSync('npx', ['tsx', script], { stdio: 'inherit', shell: true });
 }
 
-test.beforeAll(async () => {
-    const db = await getAdminDb();
-    const createdAt = new Date('2026-01-01T00:00:00+09:00'); // Admin SDK가 Timestamp 로 변환
-
-    // 전용 이용자 2명(기준시간 132h) — 분석 통계 byName 매칭/기준시간 산출용
-    for (const ben of [BEN_PASS, BEN_FAIL]) {
-        await db.doc(`beneficiaries/${ben.id}`).set({
-            orgId: ORG_ID,
-            name: ben.name,
-            birthDate: '1995-03-01',
-            gender: '남',
-            allottedHours: 132,
-            disabilityType: '지적장애',
-            group: GROUP_NAME,
-            isActive: true,
-            assignedStaffUids: [E2E_USERS.employee.uid],
-            history: [],
-            createdAt,
-            updatedAt: createdAt,
-        });
-    }
-
-    const base = {
-        orgId: ORG_ID,
-        yearMonth,
-        paymentType: '정상결제',
-        serviceType: '주간활동',
-        approvedAt: `${yearMonth}-05 10:00:00`,
-        startTime: `${yearMonth}-05 09:00:00`,
-        endTime: `${yearMonth}-05 18:00:00`,
-        uploadedBy: 'e2e-admin',
-    };
-    // 고정 doc ID + set() 으로 멱등 시드 (재시도/재실행 시 중복 누적 방지)
-    await db.collection('voucherPayments').doc('e2e-vp-pass-cur').set({ ...base, beneficiaryName: BEN_PASS.name, amount: 1000000, totalMinutes: 6600 }); // 110h → 달성
-    await db.collection('voucherPayments').doc('e2e-vp-fail-cur').set({ ...base, beneficiaryName: BEN_FAIL.name, amount: 900000, totalMinutes: 6000 });  // 100h → 미달
-
-    // 과거 달(기준 미저장) 바우처 — 기본 80% 폴백 검증용
-    const prevBase = {
-        ...base,
-        yearMonth: prevYearMonth,
-        approvedAt: `${prevYearMonth}-05 10:00:00`,
-        startTime: `${prevYearMonth}-05 09:00:00`,
-        endTime: `${prevYearMonth}-05 18:00:00`,
-    };
-    await db.collection('voucherPayments').doc('e2e-vp-pass-prev').set({ ...prevBase, beneficiaryName: BEN_PASS.name, amount: 1000000, totalMinutes: 6600 }); // 110h → 기본80% 달성
+test.beforeAll(() => {
+    runAdminScript('payment-threshold.setup.ts');
 });
 
-test.afterAll(async () => {
-    // 다른 스펙과 공유하는 에뮬레이터를 깨끗이 — 전용 이용자/바우처/저장한 기준 제거
-    const db = await getAdminDb();
-    for (const id of VOUCHER_IDS) await db.collection('voucherPayments').doc(id).delete();
-    for (const ben of [BEN_PASS, BEN_FAIL]) await db.doc(`beneficiaries/${ben.id}`).delete();
-    const tSnap = await db.collection('organizations').doc(ORG_ID).collection('paymentThresholdSettings').get();
-    await Promise.all(tSnap.docs.map(d => d.ref.delete()));
+test.afterAll(() => {
+    runAdminScript('payment-threshold.teardown.ts');
 });
 
 test('인정결제 기준 설정 저장 + 통계 표 결제율 표시', async ({ page }) => {
