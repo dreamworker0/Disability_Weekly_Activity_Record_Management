@@ -11,7 +11,7 @@ description: 장애인 주간 활동 지원 관리 앱 디자인 시스템 규�
 
 ## 1. 색상 팔레트
 
-> `tailwind.config.js`에 정의된 커스텀 색상만 사용한다. Tailwind 기본 `blue`, `green`, `slate` 등을 직접 쓰지 않는다.
+> `src/index.css`의 `@theme` 블록에 정의된 커스텀 색상 토큰만 사용한다 (Tailwind v4 CSS-first — 별도 `tailwind.config.js` 파일 없음). Tailwind 기본 `blue`, `green`, `slate` 등을 직접 쓰지 않는다.
 
 | 토큰 | 용도 | 실제 색상 |
 |------|------|-----------|
@@ -86,6 +86,10 @@ btn-secondary  — 보조 액션 (회색 배경, 보더)
 btn-danger     — 삭제/위험 (빨간색)
 btn-success    — 승인/성공 (초록색)
 btn-ghost      — 텍스트 버튼 (배경 없음)
+btn-soft-primary — 은은한 주요 액션 (연한 primary 배경/글자)
+btn-soft-blue    — 은은한 파랑 (연한 배경/글자)
+btn-soft-amber   — 은은한 주황/경고 (연한 배경/글자)
+btn-soft-red     — 은은한 삭제/위험 (연한 빨강 배경/글자, solid btn-danger 보다 덜 강조)
 btn-sm         — 작은 크기 수정자
 btn-lg         — 큰 크기 수정자
 btn-icon       — 아이콘 전용 (정사각형 패딩)
@@ -177,7 +181,7 @@ const BENEFICIARY_COLORS = [
 
 ## 6. 애니메이션 & 상호작용
 
-### 6.1 Tailwind 커스텀 애니메이션 (tailwind.config.js)
+### 6.1 Tailwind 커스텀 애니메이션 (`src/index.css`의 `@theme` — `--animate-*` + `@keyframes`)
 | 클래스 | 용도 |
 |--------|------|
 | `animate-fade-in` | 페이지/섹션 진입 |

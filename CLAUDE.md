@@ -63,7 +63,7 @@ Every org-scoped Firestore doc carries an org-isolation field — but the **fiel
 ### UI conventions
 - **Toasts**: In React components, use `useToast()` hook. In `src/lib/` utilities (outside React tree), import `react-hot-toast` directly: `import { toast } from 'react-hot-toast'; toast.success('msg');`.
 - **Confirms**: `useConfirm()` hook → `await confirm({ message, title, confirmColor })`. `window.alert/confirm/prompt` are ESLint-banned.
-- TailwindCSS **v4** (`@tailwindcss/vite`; CSS-first config — `@import "tailwindcss"` + `@theme` in `src/index.css`, no tailwind.config file). v4 emits `oklch()` palette colors, which html2canvas-based DOM capture (PDF download) cannot parse — reuse the `inlineModernColors` conversion in `useMonthlyDownloads.ts` for any new capture feature. Dark mode is system+user toggle (`useTheme`, `useForceLightMode` for landing/auth).
+- TailwindCSS **v4** (`@tailwindcss/vite`; CSS-first config — `@import "tailwindcss"` + `@theme` in `src/index.css`, no tailwind.config file). v4 emits `oklch()` palette colors. Print/PDF output is **native browser print** (`window.print()`) via `PrintViewShell.tsx` (A4 `@page` + print-only CSS), not DOM capture — the old html2canvas/html2pdf.js PDF-download path was removed 2026-06 (do not reintroduce; see `.agent/skills/add-print-view/SKILL.md`). Dark mode is system+user toggle (`useTheme`, `useForceLightMode` for landing/auth).
 - PWA: service worker config generated at build time by `scripts/generate-sw-config.ts`; `public/firebase-messaging-sw.js` handles FCM.
 - **Accessibility**: All interactive elements need `aria-label`/`role` attributes. This is a disability service app — accessibility is non-negotiable.
 

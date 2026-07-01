@@ -18,7 +18,7 @@ Firestore 컬렉션의 스키마 필드가 변경되었거나, 기존 레거시 
 > 프로덕션 DB를 다룰 때는 항상 1~2개 도큐먼트로 먼저 테스트하고 전체 배치를 실행하세요.
 
 ```javascript
-// scripts/migrate-legacy-activity-plans.js
+// scripts/migrate-<name>.js  (예시 파일명 — 실제 프로젝트 마이그레이션 스크립트는 `scripts/migrate-*.ts` 를 tsx 로 실행)
 const admin = require("firebase-admin");
 const serviceAccount = require("./service-account.json");
 

@@ -15,7 +15,7 @@ hooks/monthlyActivityReport/
 ├── useMonthlyActivityReport.ts     ← 진입점 훅 (facade)
 ├── useMonthlyDataFetch.ts          ← Firestore 데이터 페치
 ├── useMonthlyCalculations.ts       ← 시비/자부담 시간 계산 핵심 로직
-├── useMonthlyDownloads.ts          ← PDF·Excel 다운로드
+├── monthlyReportCalculations.ts    ← 보고서 계산 로직
 └── utils.ts                        ← 순수 계산 유틸
 
 lib/firestore/

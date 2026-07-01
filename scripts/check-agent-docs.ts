@@ -9,6 +9,8 @@
  *  [ERROR] 1. .agent/skills 활성 스킬 ↔ CLAUDE.md 표 양방향 일치
  *            - 표가 아카이브(_archive)/존재하지 않는 스킬을 가리키면 실패
  *            - 활성 스킬이 표에서 누락되면 실패
+ *            - AGENTS_SHARED.md 스킬표도 아카이브/부재 스킬을 가리키면 실패 (표→디스크 단방향;
+ *              AGENTS_SHARED.md 표는 CLAUDE.md 표의 큐레이션된 부분집합이라 역방향은 검사 안 함)
  *  [ERROR] 2. 모든 SKILL.md(.agent/skills + .claude/skills)에
  *            name·description 프론트매터 존재 + name == 디렉터리명
  *  [WARN]  3. 스킬·룰·CLAUDE.md 마크다운이 참조하는 코드 파일 경로가
@@ -37,6 +39,8 @@ const SKILLS_DIR = path.join(root, '.agent', 'skills');
 const CLAUDE_SKILLS_DIR = path.join(root, '.claude', 'skills');
 const CLAUDE_MD = path.join(root, 'CLAUDE.md');
 const RULES_DIR = path.join(root, '.agent', 'rules');
+const AGENTS_SHARED_MD = path.join(root, 'AGENTS_SHARED.md');
+const README_MD = path.join(root, 'README.md');
 
 /** 디렉터리 하위의 직속 스킬 폴더명 목록 (_archive 등 _ 접두 폴더 제외) */
 function listSkillDirs(dir: string): string[] {
@@ -114,6 +118,44 @@ for (const name of activeSkills) {
     }
 }
 
+// ── 1b. AGENTS_SHARED.md 스킬표(백틱 안 bare 스킬명 컬럼) 검증 ─────────────────
+// CLAUDE.md 표는 위에서 강제되지만, 크로스에이전트 문서 AGENTS_SHARED.md 는 별도 표를 둔다.
+// 여기 표가 아카이브/부재 스킬을 가리키면 드리프트다(과거 dashboard-ui-pattern·handle-inapp-browser
+// 가 _archive 로 옮겨졌는데도 표에 남아 있던 사례). 표→디스크 단방향만 검사한다.
+function extractTableSkillRefs(file: string): Set<string> {
+    const refs = new Set<string>();
+    if (!fs.existsSync(file)) return refs;
+    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+    let inTable = false;
+    let skillCol = -1;                                     // '스킬' 컬럼 인덱스(헤더에서 동적 탐색)
+    for (const line of lines) {
+        if (!inTable) {
+            // 스킬표 헤더 행: '| 카테고리 | 작업 | 스킬 |' — 컬럼 순서·공백에 견고하도록 '스킬' 위치를 찾는다
+            if (/\|/.test(line) && /스킬/.test(line) && /카테고리/.test(line)) {
+                skillCol = line.split('|').map(c => c.trim()).findIndex(c => c === '스킬');
+                if (skillCol !== -1) inTable = true;
+            }
+            continue;
+        }
+        if (!line.trim().startsWith('|')) break;          // 표 끝(빈 줄/--- 등)
+        if (/^[|\s:-]+$/.test(line)) continue;            // 구분선 |---|---|
+        const skillCell = line.split('|').map(c => c.trim())[skillCol] ?? '';
+        const m = skillCell.match(/`([a-z0-9][a-z0-9-]*)`/);
+        if (m) refs.add(m[1]);
+    }
+    return refs;
+}
+
+for (const ref of extractTableSkillRefs(AGENTS_SHARED_MD)) {
+    if (!activeSkills.includes(ref)) {
+        const archived = fs.existsSync(path.join(SKILLS_DIR, '_archive', ref));
+        errors.push(
+            `AGENTS_SHARED.md 표가 ${archived ? '아카이브된' : '존재하지 않는'} 스킬을 가리킴: ${ref} ` +
+            `(표에서 제거하거나 _archive 에서 복구하세요)`
+        );
+    }
+}
+
 // ── 3. 문서 내 코드 파일 참조의 죽은 링크 탐지 (경고) ──────────────────────
 // 확장자 교체는 tsx? 형태로 — ts 가 tsx 보다 먼저 매치돼 .tsx 가 .ts 로 잘리는 걸 방지
 const PATH_RE = /(?:src|functions\/src|scripts|e2e|tests)\/[A-Za-z0-9_./-]+\.(?:tsx?|jsx?|json)/g;
@@ -147,6 +189,8 @@ function walkMd(dir: string, label: string): void {
 walkMd(SKILLS_DIR, 'skills');
 walkMd(RULES_DIR, 'rules');
 scanRefs(CLAUDE_MD, 'CLAUDE.md');
+scanRefs(AGENTS_SHARED_MD, 'AGENTS_SHARED.md');
+scanRefs(README_MD, 'README.md');
 
 // ── 리포트 ────────────────────────────────────────────────────────────────
 console.log(`🔍 에이전트 문서 동기화 검사 — 활성 스킬 ${activeSkills.length}개, 표 참조 ${referenced.size}개\n`);

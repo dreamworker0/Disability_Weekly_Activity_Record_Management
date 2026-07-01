@@ -143,7 +143,7 @@ function Settings() {
                                     <button
                                         type="button"
                                         onClick={handleSealDelete}
-                                        className="text-xs text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                                        className="btn btn-soft-red text-sm"
                                     >
                                         직인 삭제
                                     </button>
