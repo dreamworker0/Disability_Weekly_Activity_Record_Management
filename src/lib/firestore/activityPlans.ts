@@ -219,7 +219,8 @@ export async function upsertCommonSlotActivityPlansBatch(
   timeSlots: string[],
   program: string,
   uid: string,
-  classMatchings: { group: string; beneficiaryId: string }[]
+  classMatchings: { group: string; beneficiaryId: string }[],
+  category?: { programMainCategory?: string | null; programMidCategory?: string | null }
 ): Promise<void> {
   if (!timeSlots || timeSlots.length === 0) return;
 
@@ -264,6 +265,9 @@ export async function upsertCommonSlotActivityPlansBatch(
           group: m.group,
           timeSlot: slot,
           program,
+          // 삭제된 프로그램 복원용 denormalize (값이 있을 때만 저장)
+          ...(category?.programMainCategory ? { programMainCategory: category.programMainCategory } : {}),
+          ...(category?.programMidCategory ? { programMidCategory: category.programMidCategory } : {}),
           beneficiaryId: m.beneficiaryId,
           createdBy: uid,
           createdAt: serverTimestamp(),

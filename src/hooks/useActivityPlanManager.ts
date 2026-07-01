@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useAuth } from './useAuth';
 import { addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch, getActivityPlansByDate } from '../lib/firestore/activityPlans';
@@ -23,6 +23,7 @@ import type { GroupCustomSlot } from '../components/admin/ActivityPlan/ActivityP
 import { useDebouncedMonthEffect } from './useDebouncedMonthEffect';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';
+import { buildProgramCategoryMap, enrichPlanCategory, resolveNewProgramDefaults } from '../lib/activityPlanProgramCategory';
 
 /** 그룹 모달의 임의 슬롯 행 id 생성 */
 const genCustomSlotId = () => Math.random().toString(36).substring(2, 9);
@@ -69,6 +70,9 @@ export function useActivityPlanManager() {
 
   const dailyPlanTemplate = orgSettings.dailyPlanTemplate || [];
   const REQUIRED_SLOTS = dailyPlanTemplate.map(t => t.name);
+
+  // 프로그램명 → {대분류, 중분류} 맵 (저장 시 계획에 분류를 denormalize 하는 데 사용)
+  const programCategoryMap = useMemo(() => buildProgramCategoryMap(programObjects), [programObjects]);
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -254,7 +258,8 @@ export function useActivityPlanManager() {
     const newProgNames = usedPrograms.filter(p => !programs.includes(p));
 
     if (newProgNames.length > 0) {
-      setPendingNewPrograms(newProgNames.map(p => ({ subCategory: p, mainCategory: '기타', midCategory: '' })));
+      // 삭제된 프로그램이 계획에 대분류를 남겼다면 그 값으로 복원(예: 외부), 없으면 '기타'
+      setPendingNewPrograms(resolveNewProgramDefaults(newProgNames, plans));
       setSubmitCallback(() => executeSubmit);
       setNewProgramModalOpen(true);
     } else {
@@ -388,9 +393,12 @@ export function useActivityPlanManager() {
       });
     });
 
+    // 저장 직전 각 계획에 프로그램 대분류/중분류를 denormalize (삭제 후 복원용)
+    const plansToSave = newPlans.map(p => enrichPlanCategory(p, programCategoryMap));
+
     const exec = async () => {
       try {
-        await replaceGroupActivityPlansBatch(userData.organizationId!, dateStr, group, newPlans, userData.id!);
+        await replaceGroupActivityPlansBatch(userData.organizationId!, dateStr, group, plansToSave, userData.id!);
         toast.success(group + '반 일정이 저장되었습니다.');
         setIsGroupEditing(false);
         refetchDates([dateStr]);
@@ -399,7 +407,7 @@ export function useActivityPlanManager() {
         toast.error('일정 저장에 실패했습니다.');
       }
     };
-    checkAndSubmit(newPlans, exec);
+    checkAndSubmit(plansToSave, exec);
   };
 
   const handleCommonInputSubmit = async (date: Date, templateId: string, timeSlots: string[], program: string) => {
@@ -418,6 +426,7 @@ export function useActivityPlanManager() {
       return;
     }
 
+    const commonCategory = programCategoryMap.get(program);
     const exec = async () => {
       try {
         await upsertCommonSlotActivityPlansBatch(
@@ -426,7 +435,8 @@ export function useActivityPlanManager() {
           timeSlots,
           program,
           userData.id!,
-          targetMatchings.map(m => ({ group: m.group, beneficiaryId: m.beneficiaryId }))
+          targetMatchings.map(m => ({ group: m.group, beneficiaryId: m.beneficiaryId })),
+          commonCategory ? { programMainCategory: commonCategory.main, programMidCategory: commonCategory.mid || null } : undefined
         );
         toast.success(`${dateStr}의 ${timeSlots.length}개 슬롯에 일정이 공통 적용되었습니다.`);
         setIsCommonModalOpen(false);
@@ -517,12 +527,14 @@ export function useActivityPlanManager() {
     }
 
     try {
-      const planData = { ...formData } as ActivityPlanFormData;
+      const rawPlanData = { ...formData } as ActivityPlanFormData;
       if (planType === '1:1') {
-        delete planData.group; delete planData.program; delete planData.timeSlot;
+        delete rawPlanData.group; delete rawPlanData.program; delete rawPlanData.timeSlot;
       } else {
-        delete planData.startTime; delete planData.endTime; delete planData.activityType;
+        delete rawPlanData.startTime; delete rawPlanData.endTime; delete rawPlanData.activityType;
       }
+      // 저장 직전 프로그램 대분류/중분류 denormalize (group 계획에서만 program 존재)
+      const planData = enrichPlanCategory(rawPlanData, programCategoryMap);
 
       const exec = async () => {
         // 날짜를 바꿔 수정하면 원래 날짜와 새 날짜 모두 갱신해야 한다

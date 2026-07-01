@@ -20,6 +20,7 @@ function ProgramManager() {
     userData,
     
     searchTerm, setSearchTerm,
+    statusFilter, setStatusFilter,
     selectedProgramId, setSelectedProgramId,
     editingId, setEditingId,
     showAddForm, setShowAddForm,
@@ -31,6 +32,7 @@ function ProgramManager() {
 
     filteredPrograms,
     grouped,
+    counts,
 
     openAdd,
     openEdit,
@@ -84,6 +86,9 @@ function ProgramManager() {
         <ProgramListPanel
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          counts={counts}
           loading={loading}
           filteredPrograms={filteredPrograms}
           grouped={grouped}

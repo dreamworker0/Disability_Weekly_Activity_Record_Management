@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import type { Program, ProgramFormData } from '../../types/program';
 import { useProgramManager, type ExcelUploadResult } from '../useProgramManager';
-import { useProgramCalculations } from './useProgramCalculations';
+import { useProgramCalculations, type ProgramStatusFilter } from './useProgramCalculations';
 
 export const EMPTY_FORM: ProgramFormData = {
   mainCategory: '내부',
@@ -15,6 +15,7 @@ export function useProgramFacade() {
   
   // 패널 및 폼 상태
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ProgramStatusFilter>('all');
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -29,7 +30,7 @@ export function useProgramFacade() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 파생 데이터 (계산 로직)
-  const { filteredPrograms, grouped } = useProgramCalculations(manager.programs, searchTerm);
+  const { filteredPrograms, grouped, counts } = useProgramCalculations(manager.programs, searchTerm, statusFilter);
 
   // 이벤트 핸들러
   const openAdd = () => {
@@ -103,6 +104,7 @@ export function useProgramFacade() {
     
     // UI 상태
     searchTerm, setSearchTerm,
+    statusFilter, setStatusFilter,
     selectedProgramId, setSelectedProgramId,
     editingId, setEditingId,
     showAddForm, setShowAddForm,
@@ -116,6 +118,7 @@ export function useProgramFacade() {
     // 파생 데이터
     filteredPrograms,
     grouped,
+    counts,
 
     // 핸들러
     openAdd,
