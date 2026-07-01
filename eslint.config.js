@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
-export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'ios', 'android', 'public']), {
+export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'ios', 'android', 'public', 'scripts/print-css-repro']), {
   files: ['**/*.{js,jsx}'],
   extends: [
     js.configs.recommended,

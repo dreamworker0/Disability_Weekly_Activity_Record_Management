@@ -27,7 +27,8 @@ export async function downloadDataExcel(
     }
 
     // 2. xlsx 동적 import (번들 최적화) ★매우 중요
-    const XLSX = await import('xlsx');
+    // 실제 설치 패키지는 @e965/xlsx (미러). bare 'xlsx'는 vite alias로 여기 해석되지만, 신규 코드는 @e965/xlsx 명시 권장.
+    const XLSX = await import('@e965/xlsx');
 
     // 3. 데이터 매핑 (사용자가 보기 편하게 한글 헤더 사용)
     const rows = records.map((rec) => ({

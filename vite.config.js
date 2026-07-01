@@ -13,7 +13,8 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       '@': __dirname + 'src',
-      'xlsx': 'xlsx/dist/xlsx.mini.min.js',
+      // 실제 설치 패키지는 @e965/xlsx (미러). bare 'xlsx' import도 여기로 해석되게 재지정.
+      'xlsx': '@e965/xlsx/dist/xlsx.mini.min.js',
     },
   },
   plugins: [
