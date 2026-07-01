@@ -1,6 +1,8 @@
 import React from 'react';
 import { Search, Loader2, Trash2 } from 'lucide-react';
 import type { Program } from '../../../types/program';
+import type { ProgramStatusFilter } from '../../../hooks/programManager/useProgramCalculations';
+import ProgramStatusTabs from './ProgramStatusTabs';
 
 interface GroupedProgram {
   category: string;
@@ -10,6 +12,9 @@ interface GroupedProgram {
 interface Props {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
+  statusFilter: ProgramStatusFilter;
+  setStatusFilter: (value: ProgramStatusFilter) => void;
+  counts: { all: number; active: number; inactive: number };
   loading: boolean;
   filteredPrograms: Program[];
   grouped: GroupedProgram[];
@@ -24,6 +29,9 @@ interface Props {
 function ProgramListPanel({
   searchTerm,
   setSearchTerm,
+  statusFilter,
+  setStatusFilter,
+  counts,
   loading,
   filteredPrograms,
   grouped,
@@ -36,6 +44,8 @@ function ProgramListPanel({
 }: Props) {
   return (
     <div className="flex-1 w-full min-w-0 flex flex-col gap-4">
+      <ProgramStatusTabs value={statusFilter} onChange={setStatusFilter} counts={counts} />
+
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400" />
         <input
@@ -53,7 +63,11 @@ function ProgramListPanel({
         </div>
       ) : filteredPrograms.length === 0 ? (
         <div className="card p-12 text-center text-surface-500">
-          검색 결과가 없습니다.
+          {!searchTerm && statusFilter === 'active'
+            ? '활성 프로그램이 없습니다.'
+            : !searchTerm && statusFilter === 'inactive'
+            ? '비활성 프로그램이 없습니다.'
+            : '검색 결과가 없습니다.'}
         </div>
       ) : (
         <div className="space-y-6">
@@ -88,12 +102,13 @@ function ProgramListPanel({
                       </div>
                       <div className="flex flex-col items-end gap-2 flex-shrink-0">
                         <button
+                          aria-label={`${p.subCategory} ${p.isActive ? '비활성화' : '활성화'}`}
                           onClick={(e) => { e.stopPropagation(); handleToggleActive(p); }}
                           className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none ${p.isActive ? 'bg-primary-500' : 'bg-surface-200 dark:bg-surface-700'}`}
                         >
                           <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${p.isActive ? 'translate-x-5' : 'translate-x-1'}`} />
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); onDeleteClick(p); }} className="btn-icon btn-sm text-surface-400 hover:text-red-500 p-0">
+                        <button aria-label={`${p.subCategory} 삭제`} onClick={(e) => { e.stopPropagation(); onDeleteClick(p); }} className="btn-icon btn-sm text-surface-400 hover:text-red-500 p-0">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
