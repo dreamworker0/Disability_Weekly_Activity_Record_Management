@@ -3,8 +3,11 @@ import {
     toLocalYmd,
     monthlyRecordRowToCells,
     buildActivityRecordTemplateRows,
+    cityRecordDayToCells,
     type ExcelMonthlyActivityRecordRow,
+    type ExcelCityRecordRow,
 } from '../../lib/excel/activityRecord';
+import type { CitySplitSlot } from '../../hooks/monthlyActivityReport/utils';
 
 describe('toLocalYmd', () => {
     it('로컬 날짜를 YYYY-MM-DD 로 0 패딩해 반환한다', () => {
@@ -60,6 +63,79 @@ describe('monthlyRecordRowToCells', () => {
         r.dailyTrans = 0;
         const cells = monthlyRecordRowToCells(r);
         expect(cells.slice(6)).toEqual([0, 0, 0, 0]);
+    });
+});
+
+describe('cityRecordDayToCells', () => {
+    const slot = (over: Partial<CitySplitSlot>): CitySplitSlot => ({
+        date: '2026-06-26',
+        fund: '국',
+        category: '내부',
+        startTime: '10:00',
+        endTime: '11:30',
+        program: 'e스포츠',
+        hours: 1.5,
+        ...over,
+    });
+    const baseRow = (over: Partial<ExcelCityRecordRow> = {}): ExcelCityRecordRow => ({
+        dayStr: '26',
+        dayOfWeek: '금',
+        provider: '손혜진',
+        noteText: '',
+        planSlots: [slot({})],
+        recordSlots: [slot({})],
+        ...over,
+    });
+
+    it('슬롯 1개 하루는 19열 1행으로 변환한다', () => {
+        const cells = cityRecordDayToCells(baseRow());
+        expect(cells).toHaveLength(1);
+        expect(cells[0]).toHaveLength(19);
+        expect(cells[0]).toEqual([
+            '26', '금', '손혜진',
+            '국', '내부', '10:00', '11:30', 'e스포츠',
+            '국', '내부', '10:00', '11:30', 'e스포츠',
+            '', 1.5, 0, 0, 0, 1.5,
+        ]);
+    });
+
+    it('카테고리에 해당하는 시간 칸에만 값이 들어간다 (송영)', () => {
+        const s = slot({ category: '송영', hours: 0.5, program: '오전송영' });
+        const cells = cityRecordDayToCells(baseRow({ planSlots: [s], recordSlots: [s] }));
+        // col14~17 = 내부/외부/협력/송영, col18 = 합계
+        expect(cells[0].slice(14)).toEqual([0, 0, 0, 0.5, 0.5]);
+    });
+
+    it('하루 여러 슬롯: 날짜/요일/제공자/특이사항/합계는 첫 행에만, 합계는 그날 기록시간 합', () => {
+        const a = slot({ category: '내부', hours: 1.5, program: '음악활동' });
+        const b = slot({ category: '송영', hours: 0.5, program: '오후송영' });
+        const cells = cityRecordDayToCells(baseRow({ noteText: '컨디션 양호', planSlots: [a, b], recordSlots: [a, b] }));
+        expect(cells).toHaveLength(2);
+        // 첫 행: 날짜/요일/제공자/특이사항 채움, 합계 = 1.5 + 0.5 = 2.0
+        expect(cells[0][0]).toBe('26');
+        expect(cells[0][13]).toBe('컨디션 양호');
+        expect(cells[0][18]).toBe(2);
+        // 둘째 행: 날짜/요일/제공자/특이사항/합계 모두 빈칸
+        expect(cells[1][0]).toBe('');
+        expect(cells[1][1]).toBe('');
+        expect(cells[1][2]).toBe('');
+        expect(cells[1][13]).toBe('');
+        expect(cells[1][18]).toBe('');
+        // 각 행의 카테고리 시간
+        expect(cells[0].slice(14, 18)).toEqual([1.5, 0, 0, 0]);
+        expect(cells[1].slice(14, 18)).toEqual([0, 0, 0, 0.5]);
+    });
+
+    it('계획·기록 슬롯 수가 다르면 max 만큼 행을 만들고 없는 쪽은 빈칸이다', () => {
+        const p1 = slot({ program: '계획A' });
+        const p2 = slot({ program: '계획B' });
+        const r1 = slot({ program: '기록A' });
+        const cells = cityRecordDayToCells(baseRow({ planSlots: [p1, p2], recordSlots: [r1] }));
+        expect(cells).toHaveLength(2);
+        // 둘째 행: 계획 프로그램 존재, 기록 슬롯 없음 → 기록 5칸 빈칸, 카테고리 시간 0
+        expect(cells[1][7]).toBe('계획B');   // 계획-프로그램
+        expect(cells[1][12]).toBe('');       // 기록-프로그램
+        expect(cells[1].slice(14, 18)).toEqual([0, 0, 0, 0]);
     });
 });
 

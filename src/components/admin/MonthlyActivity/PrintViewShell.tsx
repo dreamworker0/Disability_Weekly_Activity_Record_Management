@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ZoomIn, ZoomOut, Printer, X } from 'lucide-react';
+import { ZoomIn, ZoomOut, Printer, X, FileSpreadsheet } from 'lucide-react';
 
 interface Props {
   /** 상단 미리보기 바 제목 (예: '행정 문서 미리보기', '활동계획지 미리보기') */
@@ -9,6 +9,8 @@ interface Props {
   onClose: () => void;
   /** 헤더 컨트롤 영역(인쇄 시 숨김)에 덧붙일 추가 컨트롤 — 예: '직인 포함' 토글 */
   headerExtras?: React.ReactNode;
+  /** 있으면 인쇄 버튼 왼쪽에 '엑셀 저장' 버튼을 노출하고 클릭 시 호출한다. */
+  onExportExcel?: () => void;
   /** A4 문서 내용 (제목·표·서명란) */
   children: React.ReactNode;
 }
@@ -19,7 +21,7 @@ interface Props {
  * 출력은 브라우저 네이티브 인쇄(→ 'PDF로 저장')로 처리한다. 인쇄는 벡터 출력이라
  * 표 선·글자가 선명하고 파일도 작다(과거 html2canvas 비트맵 캡처는 수십 MB로 비대해 제거됨).
  */
-export default function PrintViewShell({ title, headerClassName, onClose, headerExtras, children }: Props) {
+export default function PrintViewShell({ title, headerClassName, onClose, headerExtras, onExportExcel, children }: Props) {
   const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
@@ -48,6 +50,16 @@ export default function PrintViewShell({ title, headerClassName, onClose, header
         </div>
         <div className="flex items-center gap-3">
           {headerExtras}
+          {onExportExcel && (
+            <button
+              onClick={onExportExcel}
+              className="btn bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 flex items-center gap-2 transition-colors shadow-sm"
+              aria-label="엑셀 파일로 저장"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span className="hidden sm:inline">엑셀 저장</span>
+            </button>
+          )}
           <button
             onClick={handlePrint}
             className="btn bg-primary-600 hover:bg-primary-700 text-white font-bold py-2 flex items-center gap-2 transition-colors shadow-sm"

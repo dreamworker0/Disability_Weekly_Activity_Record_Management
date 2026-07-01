@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { format } from 'date-fns';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
+import { useToast } from '../../../hooks/useToast';
+import { logger } from '../../../lib/logger';
 import PrintViewShell from './PrintViewShell';
 import {
   NationalSummaryTable,
@@ -66,15 +68,85 @@ export default function MonthlyActivityPrintView({
   const { rows, cityReportData } = reportData;
   const isCity = !!cityReportData;
   const staffName = assignedStaffName || assignedStaff?.name || '';
+  const { showToast } = useToast();
   // 기본 ON: 직인이 등록돼 있으면 출력물에 포함한다. 체크 해제 시 미표시.
   const [includeSeal, setIncludeSeal] = useState(true);
   const effectiveSeal = includeSeal ? sealImageDataUrl : undefined;
+
+  // 화면 전체 내용을 엑셀로 저장 (시비/국비 양식 자동 분기). 직인은 인쇄 전용이라 제외.
+  const handleExcelExport = async () => {
+    const filename = `월별활동기록지_${client.name}_${format(currentMonth, 'yyyyMM')}`;
+    try {
+      const excel = await import('../../../lib/excel/activityRecord');
+      if (isCity && cityReportData) {
+        await excel.downloadMonthlyCityActivityRecordExcel(
+          {
+            monthLabel: format(currentMonth, 'M월'),
+            month: format(currentMonth, 'yyyy-MM'),
+            todayStr: format(new Date(), 'yyyy. MM. dd.'),
+            clientName: client.name,
+            providerName: staffName,
+            organizationName: organizationName || '',
+            allottedHours: cityReportData.allottedHours,
+            cityHours: cityReportData.cityHours,
+            totalActivityTime: cityReportData.totalActivityTime,
+            totalPlannedTime: cityReportData.totalPlannedTime,
+            programTime: cityReportData.programTime,
+            transTime: cityReportData.transTime,
+            reducedHoursReason: cityReportData.reducedHoursReason,
+            totals: cityReportData.totals,
+            rows: cityReportData.rows,
+          },
+          filename,
+          { onError: (m) => showToast(m, 'error') },
+        );
+      } else {
+        await excel.downloadMonthlyNationalActivityRecordExcel(
+          {
+            monthLabel: format(currentMonth, 'yyyy년 MM월'),
+            month: format(currentMonth, 'yyyy-MM'),
+            todayStr: format(new Date(), 'yyyy-MM-dd'),
+            clientName: client.name,
+            providerName: staffName,
+            organizationName: organizationName || '',
+            allottedHours: client.allottedHours ?? 0,
+            totalInternalTime: reportData.totalInternalTime,
+            totalExternalTime: reportData.totalExternalTime,
+            totalCoopTime: reportData.totalCoopTime,
+            totalTransTime: reportData.totalTransTime,
+            totalPlannedTime: reportData.totalPlannedTime,
+            totalActivityTime: reportData.totalActivityTime,
+            programTime: reportData.programTime,
+            reducedHoursReason: reportData.reducedHoursReason || '',
+            rows: rows.map((r) => ({
+              dayStr: r.dayStr ?? '',
+              dayOfWeek: r.dayOfWeek ?? '',
+              provider: r.provider ?? '',
+              planText: r.planText ?? '',
+              recordText: r.recordText ?? '',
+              noteText: r.noteText ?? '',
+              dailyInternal: r.dailyInternal,
+              dailyExternal: r.dailyExternal,
+              dailyCoop: r.dailyCoop,
+              dailyTrans: r.dailyTrans,
+            })),
+          },
+          filename,
+          { onError: (m) => showToast(m, 'error') },
+        );
+      }
+    } catch (e) {
+      logger.error('월별 활동기록지 엑셀 저장 실패:', e);
+      showToast('엑셀 저장 중 오류가 발생했습니다.', 'error');
+    }
+  };
 
   return (
     <PrintViewShell
       title="활동 기록지 미리보기"
       headerClassName="relative z-10"
       onClose={onClose}
+      onExportExcel={handleExcelExport}
       headerExtras={sealImageDataUrl ? <SealToggle checked={includeSeal} onChange={setIncludeSeal} /> : undefined}
     >
       {isCity && cityReportData ? (

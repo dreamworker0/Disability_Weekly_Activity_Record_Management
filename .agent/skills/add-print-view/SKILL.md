@@ -5,9 +5,11 @@ description: 화면 데이터를 A4 인쇄·PDF 출력용 React 뷰로 내보내
 
 # 인쇄 뷰 (Print View) 추가 스킬
 
-`MonthlyActivityPlanPrintView`, `ActivityPlanPrintWrapper`, `MonthlyActivityPrintView` 등 **A4 출력물**을 만드는 기능의 공통 패턴이다. 화면을 캡처해 PDF로 저장하는 방식으로, `src/components/{role}/{Feature}/` 에 위치한다.
+`MonthlyActivityPlanPrintView`, `MonthlyActivityPrintView` 등 **A4 출력물**을 만드는 기능의 공통 패턴이다. 출력은 **브라우저 네이티브 인쇄**(`window.print()` → 인쇄 대화상자에서 "PDF로 저장")로 처리한다. 인쇄는 벡터 출력이라 표 선·글자가 선명하고 파일도 작다. 컴포넌트는 `src/components/{role}/{Feature}/`에 둔다.
 
-> ⚠️ 이 패턴은 [add-export-feature](../add-export-feature/SKILL.md)의 `window.open()` + `document.write()` 팝업 인쇄와 **다른 기법**이다. 표/서식이 복잡한 **A4 양식 출력물**은 이 스킬(React 컴포넌트 + `printRef` + `html2pdf.js`)을, 단순 텍스트/표 인쇄는 add-export-feature를 사용한다.
+> ⚠️ **DOM 캡처 방식(html2canvas/html2pdf.js) 재도입 금지.** 과거 PDF 다운로드는 html2canvas 비트맵 캡처(수십 MB로 비대·oklch 색/rowSpan 잘림 문제)여서 2026-06 제거되고 네이티브 인쇄로 일원화됐다. 다시 "PDF 다운로드" 요청이 오면 인쇄 대화상자의 "PDF로 저장"으로 안내한다.
+
+> ⚠️ 이 패턴은 [add-export-feature](../add-export-feature/SKILL.md)의 `window.open()` + `document.write()` 팝업 인쇄와 **다른 기법**이다. 표/서식이 복잡한 **A4 양식 출력물**은 이 스킬(React 컴포넌트 + `PrintViewShell` + `window.print()`)을, 단순 텍스트/표 인쇄는 add-export-feature를 사용한다.
 
 ---
 
@@ -16,19 +18,18 @@ description: 화면 데이터를 A4 인쇄·PDF 출력용 React 뷰로 내보내
 | 컴포넌트 | 역할 |
 |---|---|
 | `{Feature}PrintWrapper.tsx` | 모달 컨테이너. 대상(이용자/월 등) **선택 UI** 제공 → 선택 완료 시 PrintView 렌더 |
-| `{Feature}PrintView.tsx` | 실제 **A4 출력 본문**. 줌 컨트롤·다운로드/인쇄 버튼·`printRef` 보유 |
+| `{Feature}PrintView.tsx` | 실제 **A4 출력 본문**. 공통 골격 `PrintViewShell`로 감싸고 표/서식만 채운다 |
 
-데이터·`handlePdfDownload`는 도메인 훅(예: `useMonthlyActivityReport`)에서 받아 Wrapper가 PrintView로 내려준다. PrintView는 표시 전용 — Firestore를 직접 호출하지 않는다 (D9).
+데이터는 도메인 훅(예: `useMonthlyActivityReport`)에서 받아 Wrapper가 PrintView로 내려준다. PrintView는 표시 전용 — Firestore를 직접 호출하지 않는다 (D9).
 
 ```tsx
 // {Feature}PrintWrapper.tsx — 선택 → PrintView 전환
 export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth }: Props) {
   const { userData } = useAuth();
-  const printRef = useRef<HTMLDivElement>(null);
   const [selectedClientId, setSelectedClientId] = useState('');
   const {
-    loading, activeClients, client, assignedStaff, reportData,
-    handlePdfDownload, setCurrentMonth, setSelectedClient, organization,
+    loading, activeClients, client, reportData,
+    setCurrentMonth, setSelectedClient, organization,
   } = useMonthlyActivityReport(userData?.organizationId ?? undefined);
 
   if (!isOpen) return null;
@@ -38,15 +39,13 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
     return (/* glass 모달 + <select> 로 activeClients 선택 */);
   }
 
-  // 2) 선택 완료 → 출력 뷰 (printRef 전달)
+  // 2) 선택 완료 → 출력 뷰
   return (
     <MonthlyActivityPlanPrintView
       client={client}
       reportData={reportData}
-      handlePdfDownload={() => handlePdfDownload(printRef)}
-      printRef={printRef}
-      onClose={() => { setSelectedClientId(''); setSelectedClient(''); onClose(); }}
       organizationName={organization?.name}
+      onClose={() => { setSelectedClientId(''); setSelectedClient(''); onClose(); }}
     />
   );
 }
@@ -54,60 +53,58 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
 
 ---
 
-## 2. PDF 다운로드 — `html2pdf.js` 동적 import
+## 2. 출력 골격 — `PrintViewShell` 로 감싼다
 
-PDF 생성 로직은 도메인 훅(예: `hooks/monthlyActivityReport/useMonthlyDownloads.ts`)에 두고, `printRef`를 인자로 받는다. `html2pdf.js`는 무겁기 때문에 **함수 내부에서 동적 import** 한다 (D15·번들 보호).
+`src/components/admin/MonthlyActivity/PrintViewShell.tsx`가 공통 골격이다. 풀스크린 오버레이 + 줌/인쇄/닫기 컨트롤 + A4(794px) 컨테이너 + **인쇄용 CSS**를 모두 제공하므로, PrintView는 골격에 표/서식(`children`)만 채운다.
 
-```ts
-const handlePdfDownload = async (printRef: React.RefObject<HTMLDivElement | null>) => {
-  if (!printRef.current) { toast.error('이용자를 먼저 선택해주세요.'); return; }
-
-  // 줌 변형이 캡처에 끼지 않도록 캡처 직전 transform 해제 → finally 에서 복원
-  const zoomContainer = document.getElementById('print-zoom-container');
-  const originalTransform = zoomContainer?.style.transform;
-  if (zoomContainer) zoomContainer.style.transform = 'none';
-
-  const opt = {
-    margin: 10,
-    filename: `월별활동기록지_${client.name}_${format(currentMonth, 'yyyy-MM')}.pdf`,
-    image: { type: 'jpeg' as const, quality: 1 },
-    html2canvas: { scale: 2, useCORS: true, windowWidth: 794, width: 794 }, // A4 폭 794px(96dpi)
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' as const },
-  };
-
-  try {
-    toast.loading('PDF를 생성하고 있습니다...', { id: 'pdf-toast' });
-    const html2pdf = (await import('html2pdf.js')).default;
-    await html2pdf().set(opt).from(printRef.current).save();
-    toast.success('PDF 파일이 다운로드되었습니다.', { id: 'pdf-toast' });
-  } catch {
-    toast.error('PDF 생성에 실패했습니다.', { id: 'pdf-toast' });
-  } finally {
-    if (zoomContainer && originalTransform) zoomContainer.style.transform = originalTransform;
-  }
-};
+```tsx
+// {Feature}PrintView.tsx
+export default function MonthlyActivityPrintView({ client, reportData, organizationName, onClose }: Props) {
+  return (
+    <PrintViewShell
+      title="월별 활동 기록지 미리보기"
+      onClose={onClose}
+      onExportExcel={() => downloadExcel(reportData)}  // 선택: 있으면 '엑셀 저장' 버튼 노출
+      headerExtras={<SealToggle .../>}                  // 선택: '직인 포함' 등 추가 컨트롤(인쇄 시 숨김)
+    >
+      {/* A4 본문 — 제목·표·서명란. bg-white text-black 고정 */}
+      <PrintDocHeader organizationName={organizationName} />
+      <MonthlyTable rows={reportData.rows} />
+      <SignatureBlock />
+    </PrintViewShell>
+  );
+}
 ```
 
-> 토스트는 `lib`/훅 레이어이므로 `react-hot-toast`의 `toast`를 **직접 import** 한다 (`useToast` 훅 호출 불가 — [coding-conventions §5.5](../../rules/coding-conventions.md)).
+`PrintViewShell` props: `title`(미리보기 바 제목), `onClose`, `children`(A4 본문) 필수 / `onExportExcel`·`headerExtras`·`headerClassName` 선택. 인쇄 버튼은 골격 안에서 `window.print()`를 호출한다 — PrintView가 별도 인쇄 핸들러를 만들 필요 없다.
+
+### 골격이 내부에서 처리하는 인쇄 CSS (직접 다시 쓰지 말 것)
+- `@page { size: A4 portrait; margin: 10mm; }`
+- **문서만 인쇄**: `body * { visibility: hidden }` → `#print-zoom-container, * { visibility: visible }` (오버레이 뒤 화면·다크 배경이 종이에 안 찍히게).
+- **다크모드 대응**: 인쇄 시 `html { color-scheme: light !important }` + `background:#fff` 강제.
+- **셀 배경색 보존**: `print-color-adjust: exact`.
+- **줌 해제**: 화면 줌은 `#print-zoom-container`의 `transform: scale()`, 인쇄 시 `transform: none !important`.
 
 ---
 
 ## 3. 출력 본문 작성 규칙
 
-- **A4 폭 고정 794px**: 출력 본문 컨테이너 폭을 `794px`로 두면 `html2canvas` 캡처와 1:1 정합. `windowWidth`/`width`와 반드시 일치시킨다.
-- **줌은 별도 래퍼**: 화면 미리보기용 줌은 `id="print-zoom-container"`에 `transform: scale()`로 적용하고, `printRef`는 그 **안쪽 실제 본문**에 단다. (캡처 시 줌이 해제되도록 §2 참고)
-- **다크모드 무관**: 출력물은 항상 흰 배경·검은 글씨. 본문 루트에 `bg-white text-black`을 명시하고 `dark:` 페어링을 두지 않는다. 단, **모달 셸·버튼 등 화면 UI**에는 D7/D8(커스텀 토큰 + `dark:`)을 정상 적용한다.
-- **인쇄 시 숨길 요소**: 줌 버튼·닫기 버튼 등 컨트롤은 `printRef` **바깥**에 두어 PDF에 포함되지 않게 한다.
+- **A4 폭 고정 794px**: 본문 컨테이너를 `min-w-[794px] max-w-[794px]`로 둔다(골격이 이미 적용). 화면은 이 폭, 인쇄는 `print:w-full`로 용지에 맞춘다.
+- **다크모드 무관**: 출력물은 항상 흰 배경·검은 글씨. 본문에 `bg-white text-black`을 명시하고 `dark:` 페어링을 두지 않는다(골격의 `.print-doc` 규칙이 흰배경/검은글씨/회색 보더를 강제). 단, **모달 셸·버튼 등 화면 UI**에는 D7/D8(커스텀 토큰 + `dark:`)을 정상 적용한다.
+- **인쇄 시 숨길 요소**: 줌/닫기/인쇄 버튼 등 컨트롤은 골격 헤더(`print:hidden`)에 있다. 본문에 화면 전용 강조(예: 검수 이슈 분홍 행)를 두면 `@media print`에서 흰색으로 되돌린다.
+- **rowSpan 금지 → dc-top/dc-mid/dc-bot**: 세로 병합이 필요한 표(날짜/요일/제공자/합계)는 `rowSpan` 대신 매 행에 셀을 두고 `dc-top`(아래선 제거)·`dc-mid`(위·아래선 제거)·`dc-bot`(위선 제거) 클래스로 내부 가로선만 숨겨 '병합'처럼 보이게 한다. (`rowSpan`은 과거 캡처 버그의 잔재였고, 시비 표에서 잘림을 유발 → 제거됨.)
+- **기관 직인**: 투명 PNG는 `img.seal-stamp` 클래스를 달아 골격의 흰배경 강제를 무력화한다. 직인은 Storage URL이 아니라 **Firestore data URI(PNG)** 로 저장한다(캡처/인쇄 CORS 회피).
 
 ---
 
 ## 4. 체크리스트
 
 - [ ] Wrapper(선택 UI) / PrintView(출력 본문) 2분리 구조
-- [ ] 데이터·`handlePdfDownload`는 도메인 훅에서 주입 (PrintView는 표시 전용, Firestore 직접 호출 금지 → D9)
-- [ ] `html2pdf.js` **함수 내부 동적 import**
-- [ ] 출력 본문 폭 = `html2canvas.width`/`windowWidth` = `794px`
-- [ ] 캡처 직전 줌 `transform` 해제, `finally`에서 복원
-- [ ] 출력 본문은 라이트 고정(`bg-white text-black`), 컨트롤은 `printRef` 바깥
+- [ ] 데이터는 도메인 훅에서 주입 (PrintView는 표시 전용, Firestore 직접 호출 금지 → D9)
+- [ ] 출력 본문을 `PrintViewShell`로 감쌈 (인쇄 CSS·줌·컨트롤 재사용, `window.print()` 사용)
+- [ ] **html2canvas/html2pdf.js 등 DOM 캡처 미사용** (네이티브 인쇄로 일원화)
+- [ ] 출력 본문 폭 `794px`, 라이트 고정(`bg-white text-black`), 컨트롤은 골격 헤더(`print:hidden`)
+- [ ] 세로 병합은 `rowSpan` 대신 `dc-top/dc-mid/dc-bot`
+- [ ] 직인은 `img.seal-stamp` + Firestore data URI
 - [ ] 화면 UI(모달/버튼)는 D7·D8·터치타겟 48px(D16) 준수
-- [ ] 자동 교정 루프 실행 (§2)
+- [ ] **실기기/브라우저 인쇄 미리보기로 검증** (헤드리스에서 재현 안 되는 인쇄 레이아웃 이슈 있음)

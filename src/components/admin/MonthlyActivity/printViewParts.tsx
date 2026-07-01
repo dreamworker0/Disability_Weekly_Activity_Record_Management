@@ -215,7 +215,7 @@ export function PrintFooter({ textSizeClass, confirmationText, organizationLabel
           {/* 기관명 줄 — 직인은 '(인)' 오른쪽에 살짝 겹쳐 배치(날인 느낌). html2canvas 는
               mix-blend-mode 미지원이라 글자 위 큰 겹침은 흰 박스로 글자를 가릴 수 있어 옆 배치로 둔다.
               .print-doc 의 흰배경 강제를 이기도록 .seal-stamp 배경은 transparent 로 오버라이드(PrintViewShell). */}
-          <div className="mb-2 flex items-center justify-end gap-0.5">
+          <div className="mb-10 relative">
             <span>{organizationLabel} (인)</span>
             {!!sealImageDataUrl && (
               <img
@@ -223,10 +223,13 @@ export function PrintFooter({ textSizeClass, confirmationText, organizationLabel
                 alt="기관 직인"
                 className="seal-stamp"
                 style={{
-                  width: '44px',
-                  height: '44px',
+                  position: 'absolute',
+                  right: '-32px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: '66px',
+                  height: '66px',
                   objectFit: 'contain',
-                  marginLeft: '-6px',
                   mixBlendMode: 'multiply',
                   pointerEvents: 'none',
                 }}
