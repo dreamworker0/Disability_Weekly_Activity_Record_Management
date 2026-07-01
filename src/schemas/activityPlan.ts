@@ -12,6 +12,10 @@ export const ActivityPlanSchema = z.object({
   dailyPlanTemplateLabel: z.string().nullish().catch(null),  // 엑셀 업로드 시 하루 계획틀 이름 (Firestore 미저장)
   program: z.string().nullish().catch(null),
   programId: z.string().nullish().catch(null),
+  // 프로그램 대분류/중분류 denormalize (분류표에서 프로그램이 삭제되어도
+  // 계획 재저장 시 원래 분류로 복원할 수 있게 함) — 하위호환 위해 nullish
+  programMainCategory: z.string().nullish().catch(null),
+  programMidCategory: z.string().nullish().catch(null),
   timeSlot: z.string().nullish().catch(null),
 
   // -- (1:1) 활동지원서비스의 경우 --

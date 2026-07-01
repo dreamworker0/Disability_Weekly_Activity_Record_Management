@@ -1,6 +1,6 @@
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc,
-  query, where, serverTimestamp, writeBatch
+  query, where, serverTimestamp, writeBatch, getCountFromServer, limit
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import type { Program, ProgramFormData } from '../../types/program';
@@ -45,6 +45,45 @@ export async function updateProgram(id: string, data: Partial<ProgramFormData>):
 
 export async function deleteProgram(id: string): Promise<void> {
   await deleteDoc(doc(db, COL, id));
+}
+
+/**
+ * 프로그램(소분류명)이 활동계획/활동기록에서 사용 중인지 개수를 센다.
+ * - activityPlans: `program` 필드가 프로그램명(소분류)을 담는다.
+ * - activityRecords: `programCategory` 필드가 프로그램명을 담는다.
+ * 등가 필터만 사용하므로 기본 단일필드 인덱스로 충족(복합 인덱스 불필요).
+ * getCountFromServer 실패 시 limit(1) 존재 확인으로 폴백한다.
+ */
+export async function countProgramUsage(
+  orgId: string,
+  programName: string
+): Promise<{ plans: number; records: number }> {
+  const plansQ = query(
+    collection(db, 'activityPlans'),
+    where('orgId', '==', orgId),
+    where('program', '==', programName)
+  );
+  const recordsQ = query(
+    collection(db, 'activityRecords'),
+    where('orgId', '==', orgId),
+    where('programCategory', '==', programName)
+  );
+
+  try {
+    const [plansSnap, recordsSnap] = await Promise.all([
+      getCountFromServer(plansQ),
+      getCountFromServer(recordsQ),
+    ]);
+    return { plans: plansSnap.data().count, records: recordsSnap.data().count };
+  } catch (err) {
+    // 카운트 집계 미지원/실패 시 존재 여부만 확인 (0 또는 1로 표기)
+    logger.warn('countProgramUsage: getCountFromServer 실패, 존재 확인으로 폴백', err);
+    const [plansSnap, recordsSnap] = await Promise.all([
+      getDocs(query(plansQ, limit(1))),
+      getDocs(query(recordsQ, limit(1))),
+    ]);
+    return { plans: plansSnap.size, records: recordsSnap.size };
+  }
 }
 
 /**

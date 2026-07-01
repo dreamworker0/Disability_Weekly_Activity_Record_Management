@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
-import { getPrograms, addProgram, updateProgram, deleteProgram, bulkAddPrograms } from '../lib/firestore/programs';
+import { getPrograms, addProgram, updateProgram, deleteProgram, bulkAddPrograms, countProgramUsage } from '../lib/firestore/programs';
 import type { Program, ProgramFormData } from '../types/program';
 import { PROGRAM_MAIN_CATEGORIES } from '../types/program';
 import { useConfirmStore } from '../store/useConfirmStore';
@@ -75,13 +75,36 @@ export function useProgramManager() {
   };
 
   const handleDelete = async (p: Program, onSuccess?: () => void) => {
-    const ok = await confirm({
-      title: '삭제 확인',
-      message: `'${p.subCategory}' 프로그램을 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`,
-      confirmText: '삭제',
-      confirmColor: 'danger',
-    });
-    if (!ok) return;
+    // 사용 중인 프로그램을 삭제하면 대분류(외부 등)가 사라지고 계획 재저장 시
+    // 잘못 재등록될 수 있으므로, 먼저 사용량을 확인하고 경고한다.
+    let usage: { plans: number; records: number } | null = null;
+    try {
+      if (userData?.organizationId) {
+        usage = await countProgramUsage(userData.organizationId, p.subCategory);
+      }
+    } catch (err) {
+      // 사용량 확인 실패는 삭제를 막지 않는다 (기존 삭제 confirm 으로 진행)
+      logger.warn('countProgramUsage 확인 실패:', err);
+    }
+
+    if (usage && usage.plans + usage.records > 0) {
+      const proceed = await confirm({
+        title: '사용 중인 프로그램',
+        message: `'${p.subCategory}'은(는) 활동계획 ${usage.plans}건, 활동기록 ${usage.records}건에서 사용 중입니다.\n삭제하면 대분류(외부 등)가 사라지고, 계획을 다시 저장할 때 잘못된 분류로 재등록될 수 있습니다.\n삭제 대신 '비활성' 처리를 권장합니다.\n\n그래도 삭제하시겠습니까?`,
+        confirmText: '그래도 삭제',
+        confirmColor: 'danger',
+      });
+      if (!proceed) return;
+    } else {
+      const ok = await confirm({
+        title: '삭제 확인',
+        message: `'${p.subCategory}' 프로그램을 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`,
+        confirmText: '삭제',
+        confirmColor: 'danger',
+      });
+      if (!ok) return;
+    }
+
     try {
       await deleteProgram(p.id);
       showToast('삭제되었습니다.', 'success');
