@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { subscribeNotifications, markNotificationRead, getNotifications, deleteNotification } from '../../lib/firestore';
 import type { Notification } from '../../types/notification';
-import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
 const URL_REGEX = /(https?:\/\/[^\s]+)/g;
@@ -102,7 +101,7 @@ export default function NotificationBell() {
             setNotifications(prev => prev.filter(n => n.id !== id));
         } catch (error) {
             logger.error('Failed to delete notification:', error);
-        toast.error('Failed to delete notification:');}
+        }
     };
 
     const unreadCount = notifications.length;

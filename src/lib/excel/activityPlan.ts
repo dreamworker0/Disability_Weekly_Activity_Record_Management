@@ -1,4 +1,3 @@
-import { toast } from 'react-hot-toast';
 import { logger } from '../logger';
 import { toLocalDateStr } from '../dateUtils';
 
@@ -237,6 +236,6 @@ export async function downloadActivityPlanTemplateExcel(
         saveAs(new Blob([buffer]), `${filename}.xlsx`);
     } catch (err) {
         logger.error('엑셀 생성 오류:', err);
-        toast.error('엑셀 생성 오류:');if (onError) onError('엑셀 양식 생성 중 오류가 발생했습니다.');
+        if (onError) onError('엑셀 양식 생성 중 오류가 발생했습니다.');
     }
 }

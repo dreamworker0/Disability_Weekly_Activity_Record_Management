@@ -4,7 +4,6 @@ import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
 import { getProgramChangeLogsByMonth } from '../../lib/firestore/programChangeLogs';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { ProgramChangeLog } from '../../schemas/programChangeLog';
-import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 
@@ -34,7 +33,7 @@ function LogManager() {
                 }
             } catch (error) {
                 logger.error('데이터 조회 오류:', error);
-        toast.error('데이터 조회 오류:');} finally {
+            } finally {
                 setLoading(false);
             }
         };

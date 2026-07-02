@@ -14,6 +14,12 @@ export default function useServiceDashboard(orgFilterId: string = 'ALL') {
     const alertsState = useDashboardAlerts();
     const sortState = useDashboardSort(cacheState.topOrgs);
 
+    // cacheState/alertsState 객체는 렌더마다 새로 만들어지므로 deps에 넣으면
+    // loadAllStats → effect → setState → 재렌더로 이어지는 무한 재조회 루프가 생긴다.
+    // 안정적인(useCallback([])) 내부 콜백만 꺼내서 의존한다.
+    const { applyCacheDocuments } = cacheState;
+    const { fetchAlertStats } = alertsState;
+
     const loadAllStats = useCallback(async (isBackground = false) => {
         if (!isBackground) setLoading(true);
         try {
@@ -39,24 +45,22 @@ export default function useServiceDashboard(orgFilterId: string = 'ALL') {
                         getDoc(doc(db, 'system', timeSeriesDocName)),
                         getDoc(doc(db, 'system', orgRankingsDocName)),
                     ]);
-                    cacheState.applyCacheDocuments(s2, ts2, r2);
+                    applyCacheDocuments(s2, ts2, r2);
                     console.info('[Dashboard] 초기 시딩 완료');
                 } catch (seedErr) {
                     logger.error('[Dashboard] 자동 초기 시딩 실패:', seedErr);
         }
             } else {
-                cacheState.applyCacheDocuments(statsDoc, timeSeriesDoc, orgRankingsDoc);
+                applyCacheDocuments(statsDoc, timeSeriesDoc, orgRankingsDoc);
             }
 
-            await Promise.all([
-                alertsState.fetchAlertStats(),
-            ]);
+            await fetchAlertStats();
 
             sessionStorage.setItem(`svc_dashboard_cache_time_${orgFilterId}`, Date.now().toString());
         } finally {
             if (!isBackground) setLoading(false);
         }
-    }, [cacheState, alertsState, orgFilterId]);
+    }, [applyCacheDocuments, fetchAlertStats, orgFilterId]);
 
     useEffect(() => {
         const cachedTime = sessionStorage.getItem(`svc_dashboard_cache_time_${orgFilterId}`);

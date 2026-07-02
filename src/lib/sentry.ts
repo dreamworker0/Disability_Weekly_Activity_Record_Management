@@ -1,12 +1,12 @@
-import * as Sentry from '@sentry/react';
 import { toast } from 'react-hot-toast';
-import { logger } from './logger';
+import { withSentry, type SentryApi } from './sentryLazy';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
 
 export function initSentry() {
     if (!SENTRY_DSN) return;
 
+    withSentry(Sentry => {
     Sentry.init({
         dsn: SENTRY_DSN,
         environment: import.meta.env.MODE,
@@ -121,8 +121,9 @@ export function initSentry() {
 
     // 프로덕션에서 Web Vitals 수집
     if (import.meta.env.PROD) {
-        reportWebVitals();
+        reportWebVitals(Sentry);
     }
+    });
 }
 
 /**
@@ -132,31 +133,36 @@ export function initSentry() {
  */
 export function setSentryUser(userInfo: { uid: string; email?: string; role?: string; organizationId?: string } | null) {
     if (!SENTRY_DSN) return;
-    if (userInfo) {
-        Sentry.setUser({
-            id: userInfo.uid,
-            email: userInfo.email || undefined,
-        });
-        Sentry.setTag('user.role', userInfo.role || 'unknown');
-        if (userInfo.organizationId) {
-            Sentry.setTag('organizationId', userInfo.organizationId);
+    withSentry(Sentry => {
+        if (userInfo) {
+            Sentry.setUser({
+                id: userInfo.uid,
+                email: userInfo.email || undefined,
+            });
+            Sentry.setTag('user.role', userInfo.role || 'unknown');
+            if (userInfo.organizationId) {
+                Sentry.setTag('organizationId', userInfo.organizationId);
+            }
+        } else {
+            Sentry.setUser(null);
         }
-    } else {
-        Sentry.setUser(null);
-    }
+    });
 }
 
 export function captureError(error: unknown, context: Record<string, unknown> = {}) {
+    // logger.error를 거치면 내부의 captureException과 겹쳐 같은 에러가 Sentry에 2건 보고된다.
+    // 여기서는 콘솔 출력 + 컨텍스트를 담은 단일 보고만 수행한다.
+    console.error(error);
     if (SENTRY_DSN) {
-        Sentry.captureException(error, { extra: context });
+        withSentry(Sentry => Sentry.captureException(error, { extra: context }));
     }
-    logger.error(error);
-        toast.error('오류가 발생했습니다.');}
+    toast.error('오류가 발생했습니다.');
+}
 
 /**
  * Web Vitals(LCP, FID, CLS, FCP, TTFB) 수집 → Sentry Custom Measurements
  */
-function reportWebVitals() {
+function reportWebVitals(Sentry: SentryApi) {
     import('web-vitals').then(({ onCLS, onFCP, onLCP, onTTFB, onINP }) => {
         const sendToSentry = (metric: { name: string; value: number }) => {
             Sentry.setMeasurement(metric.name, metric.value, metric.name === 'CLS' ? '' : 'millisecond');

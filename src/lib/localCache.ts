@@ -5,6 +5,9 @@ type CacheItem<T> = {
 
 class LocalMemoryCache {
   private cache: Map<string, CacheItem<unknown>> = new Map();
+  // 콜드/만료 상태에서 같은 키를 동시에 요청하면 fetcher가 중복 실행(=중복 풀스캔)되므로
+  // 진행 중인 fetch 프로미스를 공유한다(single-flight).
+  private pending: Map<string, Promise<unknown>> = new Map();
   // 무효화 구독자: prefix → 콜백 집합. 마운트된 소비 화면이 다른 화면의 mutation으로
   // 인한 캐시 무효화를 즉시 감지해 refetch 하도록 한다(예: 계획틀 수정 → 활동계획 관리 화면 갱신).
   private listeners: Map<string, Set<() => void>> = new Map();
@@ -23,9 +26,27 @@ class LocalMemoryCache {
       return cached.data as T;
     }
 
-    const data = await fetcher();
-    this.cache.set(key, { data, timestamp: now });
-    return data;
+    const inFlight = this.pending.get(key);
+    if (inFlight) {
+      return inFlight as Promise<T>;
+    }
+
+    const fetchPromise = (async () => {
+      const data = await fetcher();
+      this.cache.set(key, { data, timestamp: Date.now() });
+      return data;
+    })();
+    this.pending.set(key, fetchPromise);
+
+    // invalidate 후 새 fetch가 시작됐을 수 있으므로 내 프로미스일 때만 정리한다
+    const cleanup = () => {
+      if (this.pending.get(key) === fetchPromise) {
+        this.pending.delete(key);
+      }
+    };
+    fetchPromise.then(cleanup, cleanup);
+
+    return fetchPromise;
   }
 
   /**
@@ -33,6 +54,8 @@ class LocalMemoryCache {
    */
   invalidate(key: string) {
     this.cache.delete(key);
+    // 무효화 이후의 요청이 무효화 이전에 시작된 fetch 결과에 합류하지 않도록 끊는다
+    this.pending.delete(key);
     this.notify(key);
   }
 
@@ -45,6 +68,11 @@ class LocalMemoryCache {
         this.cache.delete(key);
       }
     }
+    for (const key of this.pending.keys()) {
+      if (key.startsWith(prefix)) {
+        this.pending.delete(key);
+      }
+    }
     this.notify(prefix);
   }
 
@@ -53,6 +81,7 @@ class LocalMemoryCache {
    */
   clear() {
     this.cache.clear();
+    this.pending.clear();
     for (const cbs of this.listeners.values()) {
       cbs.forEach(cb => cb());
     }

@@ -12,7 +12,6 @@ import { formatDateKr } from '../lib/dateUtils';
 import { formatPhoneNumber } from './useOrgApplication';
 import type { Organization } from '../types/organization';
 import type { CustomHoliday } from '../types/holiday';
-import imageCompression from 'browser-image-compression';
 import { logger } from '../lib/logger';
 
 /** Blob → data URI(base64) 문자열 변환 */
@@ -166,6 +165,8 @@ export default function useSettings() {
         }
         setSealUploading(true);
         try {
+            // 압축 라이브러리(~20KB gz)는 실제 업로드 시점에만 로드
+            const { default: imageCompression } = await import('browser-image-compression');
             const compressed = await imageCompression(file, {
                 maxSizeMB: 0.2,
                 maxWidthOrHeight: 500,

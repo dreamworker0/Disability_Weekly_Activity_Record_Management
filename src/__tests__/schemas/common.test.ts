@@ -9,20 +9,28 @@ vi.mock('../../lib/sentry', () => ({
   captureError: vi.fn(),
 }));
 
+// sentryApi 가 재수출하는 심볼 전부를 제공해야 re-export 해석이 깨지지 않는다
 vi.mock('@sentry/react', () => ({
+  init: vi.fn(),
+  captureException: vi.fn(),
   captureMessage: vi.fn(),
+  setUser: vi.fn(),
+  setTag: vi.fn(),
+  setMeasurement: vi.fn(),
+  browserTracingIntegration: vi.fn(),
 }));
 
 describe('schemas/common', () => {
   describe('withCatchLog', () => {
-    it('should return the fallback value when validation fails', () => {
+    it('should return the fallback value when validation fails', async () => {
       // String schema that falls back to 'default' using withCatchLog
       const schema = z.string().catch(withCatchLog('default'));
-      
+
       const result = schema.parse(123); // Invalid input (number instead of string)
-      
+
       expect(result).toBe('default');
-      expect(Sentry.captureMessage).toHaveBeenCalled();
+      // Sentry 리포팅은 withSentry(동적 import) 뒤에 비동기로 일어난다
+      await vi.waitFor(() => expect(Sentry.captureMessage).toHaveBeenCalled());
     });
 
     it('should return the parsed value when validation succeeds', () => {

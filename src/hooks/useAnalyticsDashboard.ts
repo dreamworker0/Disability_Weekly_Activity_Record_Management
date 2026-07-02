@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { getActivityRecordsByMonth } from '../lib/firestore/activityRecords';
+import type { ActivityRecord } from '../types/activityRecord';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getVoucherPaymentsByYearMonth } from '../lib/firestore/voucherPayments';
 import { getPaymentThresholdSettings } from '../lib/firestore/paymentThresholdSettings';
@@ -25,7 +25,7 @@ export interface MonthStats {
 
 // ─── 유틸리티 ─────────────────────────────────────────────────────────────────
 
-function calcHours(startTime?: string, endTime?: string): number {
+function calcHours(startTime?: string | null, endTime?: string | null): number {
   if (!startTime || !endTime) return 0;
   const [sh, sm] = startTime.split(':').map(Number);
   const [eh, em] = endTime.split(':').map(Number);
@@ -34,24 +34,17 @@ function calcHours(startTime?: string, endTime?: string): number {
 }
 
 // ─── 단일 달 통계 조회 ────────────────────────────────────────────────────────
-async function fetchMonthStats(orgId: string, ym: string): Promise<{ aHours: number; docs: import('firebase/firestore').QueryDocumentSnapshot[] }> {
-  const startDate = `${ym}-01`;
-  const endDate = `${ym}-31`;
-
-  const aSnap = await getDocs(query(
-    collection(db, 'activityRecords'),
-    where('orgId', '==', orgId),
-    where('date', '>=', startDate),
-    where('date', '<=', endDate),
-  ));
+// 같은 org+월 데이터를 직접 풀스캔하지 않고 getActivityRecordsByMonth(델타 캐시 + 60초
+// localCache)를 공유한다 — 재진입/월 이동 시 전체 재과금 대신 변경분 읽기만 발생.
+async function fetchMonthStats(orgId: string, ym: string): Promise<{ aHours: number; records: ActivityRecord[] }> {
+  const records = await getActivityRecordsByMonth(orgId, ym);
 
   let aHours = 0;
-  aSnap.docs.forEach(d => {
-    const data = d.data();
-    aHours += calcHours(data.startTime as string, data.endTime as string);
+  records.forEach(r => {
+    aHours += calcHours(r.startTime, r.endTime);
   });
 
-  return { aHours, docs: aSnap.docs };
+  return { aHours, records };
 }
 
 // ─── 메인 훅 ──────────────────────────────────────────────────────────────────
@@ -72,10 +65,10 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
 
     try {
       // ── 1. 현재 달 활동기록 + 요약 통계 (단일 달 조회) ────────────────────
-      let currentDocs: import('firebase/firestore').QueryDocumentSnapshot[] = [];
+      let currentRecords: ActivityRecord[] = [];
       try {
-        const { aHours, docs } = await fetchMonthStats(orgId, yearMonth);
-        currentDocs = docs;
+        const { aHours, records } = await fetchMonthStats(orgId, yearMonth);
+        currentRecords = records;
         setMonthStats({ activityHours: Math.round(aHours * 10) / 10 });
       } catch (e) {
         logger.error('[useAnalyticsDashboard] 월 통계 로드 실패:', e);
@@ -109,16 +102,14 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
         setBeneficiarySettlement(settlement);
 
         // ── 시비 정산: 실제 활동기록 국비 초과분 × 그룹형태 단가 ──────────────
-        // 국비 표(바우처 기준)와 달리 시비는 활동기록(currentDocs)에서 산정한다.
+        // 국비 표(바우처 기준)와 달리 시비는 활동기록(currentRecords)에서 산정한다.
         // 동명이인이 있으면 이름 매칭 시 활동시간이 합산되어 오정산되므로 고유 id 로 집계한다.
         const activityHoursById = new Map<string, number>();
-        currentDocs.forEach(d => {
-          const data = d.data();
-          const id = data.beneficiaryId as string;
-          if (!id) return;
+        currentRecords.forEach(r => {
+          if (!r.beneficiaryId) return;
           activityHoursById.set(
-            id,
-            (activityHoursById.get(id) ?? 0) + calcHours(data.startTime as string, data.endTime as string),
+            r.beneficiaryId,
+            (activityHoursById.get(r.beneficiaryId) ?? 0) + calcHours(r.startTime, r.endTime),
           );
         });
         setCitySettlement(aggregateCitySettlement(beneficiaries, activityHoursById, groupTypeSettings, yearMonth));

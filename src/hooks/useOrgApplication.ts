@@ -5,7 +5,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { auth as firebaseAuth, firebaseFunctions } from '../lib/firebase';
 import { httpsCallable } from 'firebase/functions';
-import imageCompression from 'browser-image-compression';
 
 // 허용 파일 타입
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
@@ -16,6 +15,8 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
  */
 async function compressImage(file: File): Promise<File> {
     try {
+        // 압축 라이브러리(~20KB gz)는 파일 선택 시점에만 로드 — 경량 /apply 첫 로드에서 제외
+        const { default: imageCompression } = await import('browser-image-compression');
         return await imageCompression(file, {
             maxSizeMB: 1,
             maxWidthOrHeight: 1200,

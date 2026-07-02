@@ -12,7 +12,6 @@ import { useTheme } from '../../hooks/useTheme';
 
 
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
-import { toast } from 'react-hot-toast';
 import { logger } from '../../lib/logger';
 
 const OrgApplicationList = lazyWithRetry(() => import('./OrgApplicationList'));
@@ -92,7 +91,7 @@ export default function SuperAdminLayout() {
                 }
             } catch(e) {
                 logger.error("SuperAdmin 뱃지 카운트 조회 에러:", e);
-        toast.error("SuperAdmin 뱃지 카운트 조회 에러:");}
+            }
         };
 
         fetchCounts();

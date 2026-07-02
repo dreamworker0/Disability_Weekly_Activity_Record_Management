@@ -7,7 +7,7 @@
  *
  * useActivityRecordManager 에서 분리한 응집 단위 — 동작은 동일하다.
  */
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { StaffPopoverInfo } from '../../components/admin/ActivityCalendarCell';
 
 interface Options {
@@ -58,14 +58,15 @@ export function useActivityRecordPopovers({ openModalDate, focusUserId, searchPa
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [popoverDate]);
 
-  const openModal = (dateStr: string, clientId: string) => {
+  // memo된 달력 셀(ActivityCalendarCell)에 props로 내려가므로 참조를 고정한다.
+  const openModal = useCallback((dateStr: string, clientId: string) => {
     setSelectedDate(dateStr);
     setSelectedClient(clientId);
     setPopoverDate(null);
     setIsModalOpen(true);
-  };
+  }, []);
 
-  const handleStaffRecordClick = (info: StaffPopoverInfo) => {
+  const handleStaffRecordClick = useCallback((info: StaffPopoverInfo) => {
     let maxRight: number | undefined;
     if (calendarContainerRef.current) {
       maxRight = calendarContainerRef.current.getBoundingClientRect().right;
@@ -75,15 +76,15 @@ export function useActivityRecordPopovers({ openModalDate, focusUserId, searchPa
     setSelectedClient(info.clientId);
     setPopoverDate(null);
     setIsModalOpen(true);
-  };
+  }, []);
 
-  const handleCellClick = (e: React.MouseEvent<HTMLDivElement>, dateStr: string) => {
+  const handleCellClick = useCallback((e: React.MouseEvent<HTMLDivElement>, dateStr: string) => {
     if ((e.target as HTMLElement).closest('button')) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     setPopoverDate(dateStr);
     setPopoverAnchor({ top: rect.bottom + window.scrollY + 4, left: rect.left + window.scrollX });
     setSearchTerm('');
-  };
+  }, []);
 
   return {
     isModalOpen,

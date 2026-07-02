@@ -10,8 +10,11 @@ description: "PWA 기능, 서비스워커 및 오프라인 상태 관련 로직�
 ## 1. 네트워크 감지 패턴
 단순히 `navigator.onLine`만을 사용하는 것을 지양합니다. 상태 관리를 통해 전역으로 UI를 핸들링합니다.
 
+현재 앱의 실제 구현은 `src/components/common/NetworkStatusManager.tsx`(전역 토스트)와
+`src/components/common/OfflineBanner.tsx`입니다. 화면별로 상태가 필요하면 아래 패턴의 훅을 새로 만드세요.
+
 ```typescript
-// src/hooks/useNetworkStatus.ts (권장 훅 사용 예시)
+// 권장 훅 패턴 예시 (필요 시 src/hooks/에 신규 작성)
 import { useState, useEffect } from 'react';
 
 export function useNetworkStatus() {

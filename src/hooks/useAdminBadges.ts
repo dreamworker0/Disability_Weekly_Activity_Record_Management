@@ -6,7 +6,6 @@ import { useState, useEffect } from 'react';
 import { collection, query, where, getCountFromServer } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from './useAuth';
-import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
 interface AdminBadges {
@@ -36,7 +35,7 @@ export default function useAdminBadges(): AdminBadges {
         }
       } catch (err) {
         logger.error('Failed to fetch admin badges:', err);
-        toast.error('Failed to fetch admin badges:');}
+      }
     };
 
     fetchCounts();

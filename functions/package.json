@@ -2,7 +2,7 @@
     "name": "functions",
     "description": "Cloud Functions for 차량운행일지",
     "scripts": {
-        "prebuild": "node -e \"require('fs').copyFileSync('../src/lib/faqData.ts','./src/faqData.ts')\"",
+        "prebuild": "node -e \"require('fs').copyFileSync('../src/lib/faqData.ts','./src/utils/faqData.ts')\"",
         "build": "tsc",
         "build:watch": "tsc --watch",
         "test": "jest --verbose --testPathIgnorePatterns=emulator",
@@ -18,7 +18,6 @@
     },
     "main": "lib/index.js",
     "dependencies": {
-        "@emailjs/nodejs": "^5.0.2",
         "@google/genai": "^2.10.0",
         "@sentry/node": "^10.45.0",
         "firebase-admin": "^13.0.0",

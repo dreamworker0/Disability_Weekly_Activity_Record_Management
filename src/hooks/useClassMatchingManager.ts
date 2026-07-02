@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getOrganizationMembers, getOrganization } from '../lib/firestore';
@@ -218,16 +218,21 @@ export function useClassMatchingManager() {
     setMatchings(prev => prev.map(m => m.group === group ? { ...m, staffNameOverride: name } : m));
   };
 
-  const getBeneficiaryName = (id: string) => beneficiaries.find(b => b.id === id)?.name || id;
+  // 검색 키 입력마다 전체가 재렌더되므로 파생값들은 원본이 바뀔 때만 재계산한다.
+  const beneficiaryNameMap = useMemo(() => new Map(beneficiaries.map(b => [b.id, b.name])), [beneficiaries]);
+  const getBeneficiaryName = useCallback((id: string) => beneficiaryNameMap.get(id) || id, [beneficiaryNameMap]);
 
   const prevMonth = () => { if (selectedMonth === 1) { setSelectedYear(y => y - 1); setSelectedMonth(12); } else setSelectedMonth(m => m - 1); };
   const nextMonth = () => { if (selectedMonth === 12) { setSelectedYear(y => y + 1); setSelectedMonth(1); } else setSelectedMonth(m => m + 1); };
 
-  const unassigned = matchings.filter(m => !m.group);
-  const filteredUnassigned = unassigned.filter(m => getBeneficiaryName(m.beneficiaryId).includes(unassignedSearch));
+  const unassigned = useMemo(() => matchings.filter(m => !m.group), [matchings]);
+  const filteredUnassigned = useMemo(
+    () => unassigned.filter(m => getBeneficiaryName(m.beneficiaryId).includes(unassignedSearch)),
+    [unassigned, getBeneficiaryName, unassignedSearch]
+  );
 
   // 현재 상태와 저장된 스냅샷 비교 → 미저장 변경 감지
-  const isDirty = (() => {
+  const isDirty = useMemo(() => {
     if (deletedMatchingIds.length > 0) return true;
     if (matchings.length !== savedMatchings.length) return true;
     const toKey = (m: ClassMatching) => JSON.stringify({
@@ -243,10 +248,10 @@ export function useClassMatchingManager() {
     if (currentKeys.size !== savedKeys.size) return true;
     for (const k of currentKeys) if (!savedKeys.has(k)) return true;
     return false;
-  })();
+  }, [deletedMatchingIds, matchings, savedMatchings]);
 
   // 새로 배정 가능한 후보 = 재직(active) 직원만. status 미설정 레거시 데이터는 재직으로 간주.
-  const assignableStaffs = staffs.filter(s => (s.status ?? 'active') === 'active');
+  const assignableStaffs = useMemo(() => staffs.filter(s => (s.status ?? 'active') === 'active'), [staffs]);
 
   return {
     userData,

@@ -13,9 +13,12 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       '@': __dirname + 'src',
-      // 실제 설치 패키지는 @e965/xlsx (미러). bare 'xlsx' import도 여기로 해석되게 재지정.
-      'xlsx': '@e965/xlsx/dist/xlsx.mini.min.js',
     },
+  },
+  optimizeDeps: {
+    // 동적 import로만 로드되는 의존성은 dev 서버가 늦게 발견해 재최적화 + 전체 리로드를
+    // 유발한다(E2E 병렬 실행 중 다른 테스트를 죽임). 시작 시점에 미리 번들한다.
+    include: ['@sentry/react', 'browser-image-compression'],
   },
   plugins: [
     tailwindcss(),
@@ -47,7 +50,6 @@ export default defineConfig(({ mode }) => ({
         // 특정 라우트/액션에서만 쓰는 무거운 청크는 precache에서 제외하고 sw.ts에서 런타임 캐싱한다.
         // (초기 SW 설치 시 ~2MB 가량의 불필요한 선다운로드 제거 — 모바일/종량제 최적화)
         globIgnores: [
-          '**/pdf-*.js',
           '**/excel-*.js',
           '**/recharts-*.js',
           '**/xlsx-*.js',
@@ -107,9 +109,6 @@ export default defineConfig(({ mode }) => ({
           }
           if (id.includes('exceljs') || id.includes('file-saver')) {
             return 'excel';
-          }
-          if (id.includes('html2pdf.js')) {
-            return 'pdf';
           }
           if (id.includes('browser-image-compression')) {
             return 'image';

@@ -101,7 +101,6 @@ src/
 | `useOrientationLock` | 화면 회전 잠금 (PDF 출력 시) |
 | `useBackButton` | 모바일 뒤로가기 처리 |
 | `useRetry` | 에러 발생 시 자동 재시도 |
-| `useNetworkStatus` | 온/오프라인 네트워크 상태 감지 |
 
 #### 인증 서브모듈 (`hooks/auth/`)
 | 훅 | 역할 |

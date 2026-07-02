@@ -22,13 +22,13 @@ export async function computeAllDashboardStats(): Promise<void> {
     const thirtyDaysAgoStr = `${thirtyDaysAgo.getFullYear()}-${String(thirtyDaysAgo.getMonth() + 1).padStart(2, "0")}-${String(thirtyDaysAgo.getDate()).padStart(2, "0")}`;
 
     // 1. 컬렉션 병렬 조회
-    const [orgSnap, userSnap, logSnap, logCountSnap, beneficiarySnap, hipassCardSnap, favoriteSnap, pendingAppSnap, reservationSnap] = await Promise.all([
+    // hipassCards 는 builder 가 레거시 더미(0)로만 처리하므로 스캔하지 않는다 (죽은 풀스캔 제거).
+    const [orgSnap, userSnap, logSnap, logCountSnap, beneficiarySnap, favoriteSnap, pendingAppSnap, reservationSnap] = await Promise.all([
         db.collection("organizations").get(),
         db.collection("users").get(),
         db.collection("activityRecords").where("date", ">=", thirtyDaysAgoStr).get(),
         db.collection("activityRecords").count().get(),
         db.collection("beneficiaries").get(),
-        db.collection("hipassCards").get(),
         db.collection("favorites").get(),
         db.collection("orgApplications").where("status", "==", "pending").count().get(),
         db.collection("reservations").where("date", ">=", thirtyDaysAgoStr).get(),
@@ -41,7 +41,6 @@ export async function computeAllDashboardStats(): Promise<void> {
         logs: logSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         totalLogsCount: logCountSnap.data().count,
         beneficiaries: beneficiarySnap.docs.map(d => ({ id: d.id, ...d.data() })),
-        hipassCards: hipassCardSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         favorites: favoriteSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         reservations: reservationSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         pendingAppsCount: pendingAppSnap.data().count
@@ -50,7 +49,7 @@ export async function computeAllDashboardStats(): Promise<void> {
     // 2-1. 기관별 통계용 사전 버킷팅.
     // buildDashboardStats 는 orgFilterId 로 각 컬렉션을 필터링하므로, 기관마다 전체 배열을 재순회하면
     // O(기관수 × 전체문서수) 가 된다. 큰 배열(users/logs/beneficiaries/reservations)만 orgId 로 미리 버킷팅해
-    // 기관별 호출에는 해당 기관 문서만 넘긴다(필터 결과 동일 → 출력 불변). orgs/favorites/hipassCards/
+    // 기관별 호출에는 해당 기관 문서만 넘긴다(필터 결과 동일 → 출력 불변). orgs/favorites/
     // totalLogsCount/pendingAppsCount 는 builder 가 전역으로 쓰거나(즐겨찾기 map·전역 로그수) 자체 필터하므로 그대로 전달한다.
     const bucketBy = (arr: any[], keyOf: (d: any) => string | undefined): Map<string, any[]> => {
         const m = new Map<string, any[]>();
@@ -84,7 +83,6 @@ export async function computeAllDashboardStats(): Promise<void> {
             logs: logsByOrg.get(org.id) ?? [],
             beneficiaries: benByOrg.get(org.id) ?? [],
             reservations: resByOrg.get(org.id) ?? [],
-            hipassCards: parsedData.hipassCards,
             favorites: parsedData.favorites,
             totalLogsCount: parsedData.totalLogsCount,
             pendingAppsCount: parsedData.pendingAppsCount,

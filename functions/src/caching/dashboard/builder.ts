@@ -5,7 +5,6 @@ export interface ParsedData {
     users: any[];
     logs: any[];
     beneficiaries: any[];
-    hipassCards: any[];
     favorites: any[];
     reservations: any[];
     pendingAppsCount: number;

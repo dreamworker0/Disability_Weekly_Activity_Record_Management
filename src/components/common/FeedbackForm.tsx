@@ -7,7 +7,6 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../lib/firebase';
 import { createFeedback } from '../../lib/firestore/feedbacks';
 import { useAuth } from '../../hooks/useAuth';
-import imageCompression from 'browser-image-compression';
 import type { CreateFeedbackData } from '../../types/feedback';
 import AskAIModal from './AskAIModal';
 import { logger } from '../../lib/logger';
@@ -40,6 +39,8 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
 
     const compressImage = async (file: File): Promise<File> => {
         try {
+            // 압축 라이브러리(~20KB gz)는 첨부 시점에만 로드
+            const { default: imageCompression } = await import('browser-image-compression');
             return await imageCompression(file, {
                 maxSizeMB: 1,
                 maxWidthOrHeight: 1200,

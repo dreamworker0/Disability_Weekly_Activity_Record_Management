@@ -82,7 +82,8 @@ export function useActivityRecordManager() {
   const yearMonth = format(currentMonth, 'yyyy-MM');
   const { records, setRecords } = useMonthlyActivityRecords(userData?.organizationId || undefined, yearMonth);
   const { beneficiaries: rawBeneficiaries } = useBeneficiaries(userData?.organizationId || undefined);
-  const beneficiaries = rawBeneficiaries.filter(b => b.isActive);
+  // 렌더마다 새 배열이 되면 activeClients useMemo와 memo된 달력 셀들이 전부 무효화된다.
+  const beneficiaries = useMemo(() => rawBeneficiaries.filter(b => b.isActive), [rawBeneficiaries]);
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
 

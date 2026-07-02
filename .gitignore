@@ -78,6 +78,7 @@ functions/lib/
 test-results/
 playwright-report/
 coverage/
+e2e/emulator/.artifacts/
 
 # OS
 Thumbs.db

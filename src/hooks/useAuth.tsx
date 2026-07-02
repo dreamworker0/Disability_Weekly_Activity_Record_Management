@@ -1,10 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
+import { useState, useEffect, useMemo, createContext, useContext, ReactNode } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { auth, authReady } from '../lib/firebase';
 import { handleRedirectResult } from '../lib/auth';
 import type { User as UserDoc } from '../types/user';
-import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
 import { useUserSync } from './auth/useUserSync';
 import { useVisibilityTokenRefresh } from './auth/useVisibilityTokenRefresh';
@@ -36,8 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
             // Redirect 로그인 복귀 시 에러 확인
             handleRedirectResult().catch((err) => {
-                logger.error('Redirect 로그인 에러:', err); 
-                toast.error('Redirect 로그인 에러:');
+                logger.error('Redirect 로그인 에러:', err);
             });
 
             const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
@@ -85,20 +83,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 최종 로딩 상태는 auth, sync 가 끝나기를 기다리거나, 타임아웃 발생 시 해제됨
     const isOverallLoading = (!authReadyFinished || authLoading || syncLoading) && !isTimeout;
 
-    const refreshUserData = async () => {
-        // onSnapshot이 자동으로 처리하므로 수동 새로고침 불필요
-    };
-
     const isSuperAdmin = userData?.role === 'superAdmin';
 
-    const value = {
+    // Provider가 전체 앱을 감싸므로 value 참조가 렌더마다 바뀌면 모든 useAuth 소비자가 재렌더된다.
+    const value = useMemo<AuthContextType>(() => ({
         user,
         userData,
         loading: isOverallLoading,
         isSuperAdmin,
         orgDeleted,
-        refreshUserData,
-    };
+        refreshUserData: async () => {
+            // onSnapshot이 자동으로 처리하므로 수동 새로고침 불필요
+        },
+    }), [user, userData, isOverallLoading, isSuperAdmin, orgDeleted]);
 
     return (
         <AuthContext.Provider value={value}>

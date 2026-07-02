@@ -37,17 +37,22 @@ export async function replaceByKeyPairsBatch<T>(
     if (key) uniquePairs.set(`${key[0]}_${key[1]}`, key);
   }
 
-  // 2. 기존 문서 조회 (조합별)
+  // 2. 기존 문서 조회 (조합별) — 서로 독립인 쿼리이므로 병렬 실행한다.
+  //    대형 업로드에서 조합 수만큼 직렬 왕복하면 수십 초가 걸리므로, 연결 폭주를 피할
+  //    수준(20개)씩 청크로 나눠 Promise.all 한다. (순서는 Promise.all이 보존 → 결과 동일)
   const docsToDelete: DocumentReference[] = [];
-  for (const [v1, v2] of uniquePairs.values()) {
-    const q = query(
-      collection(db, col),
-      where('orgId', '==', orgId),
-      where(field1, '==', v1),
-      where(field2, '==', v2),
+  const pairs = [...uniquePairs.values()];
+  const LOOKUP_CHUNK = 20;
+  for (let i = 0; i < pairs.length; i += LOOKUP_CHUNK) {
+    const snaps = await Promise.all(
+      pairs.slice(i, i + LOOKUP_CHUNK).map(([v1, v2]) => getDocs(query(
+        collection(db, col),
+        where('orgId', '==', orgId),
+        where(field1, '==', v1),
+        where(field2, '==', v2),
+      )))
     );
-    const snap = await getDocs(q);
-    snap.docs.forEach(d => docsToDelete.push(d.ref));
+    snaps.forEach(snap => snap.docs.forEach(d => docsToDelete.push(d.ref)));
   }
 
   // 3. 삭제 + 삽입 작업 목록 구성 (삭제 먼저)

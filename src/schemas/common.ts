@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Timestamp, WithFieldValue, PartialWithFieldValue, SetOptions } from 'firebase/firestore';
 import type { QueryDocumentSnapshot, DocumentData, FirestoreDataConverter } from 'firebase/firestore';
 import { captureError } from '../lib/sentry';
-import * as Sentry from '@sentry/react';
+import { withSentry } from '../lib/sentryLazy';
 
 /**
  * Zod `.catch()` 시 발생하는 에러를 로깅(Sentry)하고 폴백값을 반환하는 유틸리티
@@ -23,14 +23,14 @@ export function withCatchLog<T>(fallbackValue: T): (ctx: { error: unknown; input
         console.warn(errorMsg, ctx?.error, 'Input:', ctx?.input);
         
         // Sentry를 직접 호출하여 토스트 알림을 띄우지 않고, 레벨을 warning으로 설정
-        Sentry.captureMessage(errorMsg, {
+        withSentry(Sentry => Sentry.captureMessage(errorMsg, {
             level: 'warning',
             extra: {
                 input: ctx?.input,
                 fallbackValue,
                 zodError: ctx?.error && typeof (ctx.error as Record<string, unknown>).format === 'function' ? (ctx.error as z.ZodError).format() : ctx?.error
             }
-        });
+        }));
         
         return fallbackValue;
     };

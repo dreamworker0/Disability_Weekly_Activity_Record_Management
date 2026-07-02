@@ -6,6 +6,10 @@ import type { useActivityRecordManager } from '../../../hooks/useActivityRecordM
 
 type ActivityRecordCalendarProps = ReturnType<typeof useActivityRecordManager>;
 
+// 빈 날짜 셀에 매번 새 []를 만들면 memo된 셀의 props 동등성이 깨진다.
+const EMPTY_PLANS: ActivityRecordCalendarProps['plansByDate'][string] = [];
+const EMPTY_RECORDS: ActivityRecordCalendarProps['recordsByDate'][string] = [];
+
 export default function ActivityRecordCalendar({
   searchParams,
   setSearchParams,
@@ -163,8 +167,8 @@ export default function ActivityRecordCalendar({
             const isCurrentMonth = currentMonth.getMonth() === day.getMonth();
             const isToday = new Date().toDateString() === day.toDateString();
             const dateStr = format(day, 'yyyy-MM-dd');
-            const dayPlans = plansByDate[dateStr] || [];
-            const dayRecords = recordsByDate[dateStr] || [];
+            const dayPlans = plansByDate[dateStr] || EMPTY_PLANS;
+            const dayRecords = recordsByDate[dateStr] || EMPTY_RECORDS;
             const isHoliday = !!holidays[dateStr];
 
             return (
