@@ -83,7 +83,7 @@ function CityGroupTypeForm({
                                 <input
                                     type="number"
                                     min={1}
-                                    step={10}
+                                    step={1}
                                     value={gt.unitPrice || ''}
                                     onChange={e => updateGroupType(idx, { unitPrice: Number(e.target.value) })}
                                     className="input w-28"
