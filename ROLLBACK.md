@@ -26,7 +26,7 @@
 
 ### 방법 B: CLI
 ```bash
-firebase hosting:rollback --project vehicle-drive-log
+firebase hosting:rollback --project disability-record-app
 ```
 
 ### 방법 C: 이전 커밋으로 재배포
@@ -47,7 +47,7 @@ git checkout master                     # 원래 브랜치로 복귀
 git log --oneline -5                    # 이전 정상 커밋 확인
 git checkout <commit-hash>              # 해당 커밋으로 이동
 cd functions && npm ci && npm run build # 의존성 설치 + 빌드
-cd .. && firebase deploy --only functions --project vehicle-drive-log
+cd .. && firebase deploy --only functions --project disability-record-app
 git checkout master                     # 원래 브랜치로 복귀
 ```
 
@@ -59,7 +59,7 @@ git checkout master                     # 원래 브랜치로 복귀
 ### 특정 함수만 롤백
 ```bash
 # 특정 함수만 재배포
-firebase deploy --only functions:ocrDashboard,functions:joinOrganization
+firebase deploy --only functions:ocrDocument,functions:joinOrganization
 ```
 
 ---
@@ -75,13 +75,13 @@ firebase deploy --only functions:ocrDashboard,functions:joinOrganization
 ```bash
 git log --oneline -- firestore.rules    # 이전 정상 버전 확인
 git checkout <commit-hash> -- firestore.rules
-firebase deploy --only firestore:rules --project vehicle-drive-log
+firebase deploy --only firestore:rules --project disability-record-app
 ```
 
 ### Storage Rules도 동일
 ```bash
 git checkout <commit-hash> -- storage.rules
-firebase deploy --only storage --project vehicle-drive-log
+firebase deploy --only storage --project disability-record-app
 ```
 
 ---
@@ -96,7 +96,7 @@ firebase deploy --only storage --project vehicle-drive-log
 - [ ] `npx tsc --noEmit` 타입 체크 통과
 - [ ] Firestore Rules 변경 시 → `firebase deploy --only firestore:rules` 먼저 단독 배포
 
-> **💡 Tip**: 워크플로우 `/deploy`를 사용하면 빌드→테스트→배포를 한 번에 실행합니다.
+> **💡 Tip**: 표준 배포는 master 푸시 → GitHub Actions(`deploy.yml`) 자동 배포다. `/deploy` 워크플로우 참고.
 
 ---
 

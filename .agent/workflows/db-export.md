@@ -1,15 +1,23 @@
 ---
-description: Firestore 주요 데이터 백업 및 오프라인 보관 자동화 스크립트 도우미
+description: 프로덕션 Firestore 주요 컬렉션을 로컬 JSON으로 백업 (scripts/db-export.ts)
 ---
-# /db-export (Firestore 로컬 백업) 워크플로우
 
-로컬 에뮬레이터에서 프로덕션과 유사한 데이터 환경을 구축해야 하거나, 만일을 대비한 데이터셋(`backup_data` / `seeds`)을 만들어 보관할 때 사용합니다.
+# Firestore 로컬 백업 (DB Export)
 
-1. **원격 Firestore 데이터 추출 (예: gcloud 활용)**
-   원래 GCP CLI가 필요하지만, 간이로 Node 스크립트를 짜서 `admin.firestore().collection('activityRecords').get()` 로 특정 컬렉션만 JSON으로 내려받습니다.
-   
-2. **에이전트에게 백업 스크립트 생성 요청**
-   데이터 백업 스크립트는 `scripts/db-export.ts` 위치에 생성해 달라고 하고, 이를 Node를 통해 실행합니다.
-   
-3. **Seed 데이터 보관**
-   결과물인 `activityRecords.json` 등을 `seeds/` 디렉토리에 보관하여 테스트 환경에서 `import` 할 수 있게 유지합니다.
+프로덕션 Firestore의 주요 컬렉션을 JSON으로 내려받아 보관한다.
+스크립트는 이미 존재한다: `scripts/db-export.ts` (`npm run db-export`).
+
+> ⚠️ **프로덕션 데이터를 읽는다.** GCP 인증이 선행돼야 한다:
+> `gcloud auth application-default login` 또는 `GOOGLE_APPLICATION_CREDENTIALS` 환경변수.
+
+## 실행
+
+```bash
+npm run db-export
+```
+
+## 참고
+
+- 백업 대상 컬렉션 목록은 `scripts/db-export.ts`의 `TARGET_COLLECTIONS`에서 관리한다.
+  새 핵심 컬렉션을 추가했으면 이 목록도 갱신할 것.
+- 롤백/장애 대응 전 현재 상태 백업 용도로도 사용한다 (→ `/rollback`, `ROLLBACK.md`).

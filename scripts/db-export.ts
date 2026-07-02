@@ -25,13 +25,18 @@ if (!admin.apps || admin.apps.length === 0) {
 
 const db = admin.firestore();
 
-// 백업할 대상 컬렉션 목록
+// 백업할 대상 컬렉션 목록 (조직 핵심 데이터 — 컬렉션명은 .agent/rules/coding-conventions.md §3.3 대조표 기준)
+// 주의: 서브컬렉션(예: organizations/{id}/cityHoursSettings)은 이 스크립트가 내려받지 않는다.
 const TARGET_COLLECTIONS = [
   'organizations',
   'users',
-  'clients',
+  'beneficiaries',
+  'groups',
+  'classMatchings',
   'programs',
-  'activityPlans'
+  'activityPlans',
+  'activityRecords',
+  'voucherPayments'
 ];
 
 async function exportCollection(collectionName: string, outputDir: string) {

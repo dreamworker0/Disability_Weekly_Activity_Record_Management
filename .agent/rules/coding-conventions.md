@@ -45,8 +45,6 @@ src/
 │   ├── inAppBrowser.ts ← 인앱 브라우저 감지·안내
 │   ├── sentry.ts       ← Sentry 초기화
 │   ├── lazyWithRetry.ts← Lazy loading 재시도 유틸
-│   ├── offlineSync.ts  ← 오프라인 큐 등록 (PWA 지원)
-│   ├── offlineSyncProcessor.ts ← 오프라인 큐 처리·재전송
 │   ├── tokenRefresh.ts ← 토큰 갱신 유틸
 │   ├── faqData.ts      ← FAQ 데이터
 │   ├── manualSections.ts← 사용 설명서 섹션 데이터

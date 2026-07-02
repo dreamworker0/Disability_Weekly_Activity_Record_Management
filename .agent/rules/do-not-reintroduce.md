@@ -1,0 +1,34 @@
+---
+description: 과거 장애·비용 사고로 제거된 것들의 재도입 금지 목록. 리팩토링·의존성 정리·"기능 복구" 요청 시 반드시 대조한다.
+---
+
+# ⛔ 재도입 금지 목록 (Do Not Reintroduce)
+
+과거에 실제 장애·비용 폭증·보안 문제를 일으켜 **의도적으로 제거된 것들**의 목록이다.
+리팩토링 중 "빠진 것 같은 코드"를 복원하거나, 라이브러리를 업그레이드·추가하거나,
+사용자가 "예전의 그 기능 다시 만들어줘"라고 요청할 때 **이 표를 먼저 대조한다**.
+
+> 실제 사례: 2026-07 광범위 리팩터 커밋이 아래 4번(`minInstances: 1`)을 "정리" 명목으로
+> 재도입해 Cloud Run 상시 워밍 비용이 되살아난 적이 있다. 제거된 코드는 버그가 아니라 결정이다.
+
+| # | 재도입 금지 항목 | 제거 시점·사유 | 대안 / 증거 위치 |
+|---|----------------|---------------|-----------------|
+| R1 | **html2canvas / html2pdf.js 등 DOM 캡처 PDF 다운로드** | 2026-06-27 제거 — 비트맵 PDF가 수십 MB로 비대, oklch 색·rowSpan 잘림 | 네이티브 인쇄(`window.print()` + `PrintViewShell.tsx`). "PDF 다운로드" 요청은 인쇄 대화상자의 "PDF로 저장"으로 안내 → [add-print-view](../skills/add-print-view/SKILL.md) |
+| R2 | **vite-plugin-pwa `includeAssets` 옵션** | 2026-06-12 SW 평가 실패 장애 — `globPatterns`와 중복 프리캐시 리비전 생성 | `globPatterns`가 이미 svg·png를 프리캐시함 (`vite.config.js` 주석 참고). 빌드 후처리 플러그인 추가 시 `dist/sw.js`의 중복 항목 검사 |
+| R3 | **Firestore 강제 롱 폴링** (`experimentalForceLongPolling`) | 2026-06-11 제거 — WebChannel 정상 환경에서 불필요한 성능 저하 | 기본 자동 감지 사용. 특정 네트워크 이슈는 개별 진단 후 처리 |
+| R4 | **`ocrDocument`의 `minInstances: 1`** | 2026-06-27 제거 — 상시 워밍 512MiB 인스턴스가 월 청구액의 87.5% 차지 | `minInstances: 0` 유지 (`functions/src/api/ocrDocument.ts` 주석). OCR 첫 호출 콜드스타트 2~4초는 허용된 트레이드오프 |
+| R5 | **`functions/`의 firebase-admin v14 업그레이드** | firebase-functions peer가 `^11\|\|^12\|\|^13`까지만 지원 | functions는 ^13 유지. **root(devDependencies)는 14 가능** (peer 충돌 없음, 이미 14.1) |
+| R6 | **원본 `xlsx` 패키지** | SheetJS가 npm 발행 중단 — 보안 패치 없음 | 패치된 미러 `@e965/xlsx` 사용 (API 동일). 신규 import도 미러로 |
+| R7 | **functions에 `googleapis` 추가** | 미사용으로 제거됨 (전이 취약점·번들 비대) | 필요한 개별 `@google-cloud/*` 클라이언트만 추가 |
+| R8 | **`computeDashboardStats` 스케줄 빈도 상향** (시간당 등) | 시간당 대시보드 풀스캔이 Firestore 읽기 폭증 주범 → 6시간 간격·평일로 완화 | 현행 스케줄 유지. 실시간성이 필요하면 델타 캐시 방식으로 설계 |
+| R9 | **자체 구현 오프라인 쓰기 큐** | 2026-06-06 죽은 큐(`offlineSync.ts` 등) 제거 — 실사용 경로 없음 | Firestore 네이티브 오프라인 퍼시스턴스 + `useRetry().runWithRetry` + `OfflineBanner` 유지 |
+
+---
+
+## 운영 원칙
+
+- **항목 추가**: 장애·비용·보안 사고로 무언가를 제거했다면, 같은 커밋/PR에서 이 표에 행을 추가한다.
+  가능하면 제거 지점 코드에도 한 줄 주석을 남긴다 (R2·R4처럼 — 표와 코드 주석 이중 방어).
+- **항목 해제**: 전제가 바뀌어 재도입이 정당해지면(예: 업스트림 peer 지원 추가) 행을 삭제하지 말고
+  ~~취소선~~ + 해제 사유·날짜를 남긴 뒤 다음 정리 때 제거한다.
+- 이 목록은 [agents.md §1 Don'ts](../agents.md)의 연장이며, 충돌 해소 시 같은 우선순위 체계를 따른다.

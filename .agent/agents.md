@@ -33,7 +33,8 @@
 | D17 | `aria-label` / `role` 등 접근성 속성 누락 (인터랙티브 요소) | 모든 인터랙티브 요소에 접근성 속성 확보 | [pwa-mobile-first §2](rules/pwa-mobile-first.md) |
 
 | D18 | 브라우저 서브 에이전트 자의적 실행 | 사용자 명시적 요청 시에만 | [browser-subagent](rules/browser-subagent.md) |
-| D19 | 사용자에게 질문/확인을 요청한 뒤 승인 없이 임의 단계 진행 | 반드시 사용자의 명확한 답변/승인을 기다린 후 다음 태스크 수행 | [user_global](rules) |
+| D19 | 사용자에게 질문/확인을 요청한 뒤 승인 없이 임의 단계 진행 | 반드시 사용자의 명확한 답변/승인을 기다린 후 다음 태스크 수행 | 전역 원칙 |
+| D20 | 과거 사고로 제거된 항목 재도입 (html2pdf, `includeAssets`, OCR `minInstances` 등) | 재도입 금지 목록 대조 후 대안 사용 | [do-not-reintroduce](rules/do-not-reintroduce.md) |
 
 ### 1.3 충돌 해소 원칙
 
@@ -41,7 +42,7 @@ Don'ts 항목 간 충돌, 또는 금지 항목과 기능 요구가 충돌할 때
 
 ```
 🔴 보안 (D10, D11, D12)  →  데이터 유출/권한 탈취 위험
-🟠 무결성 (D9, D13, D14) →  데이터 오염/시스템 장애 위험
+🟠 무결성 (D9, D13, D14, D20) →  데이터 오염/시스템 장애/비용 사고 위험
 🟡 품질 (D4~D8, D15~D16) →  유지보수/UX 품질 저하
 🔵 편의 (D1~D3, D5, D18) →  개발 편의/코드 청결
 ```
@@ -60,7 +61,7 @@ Don'ts 항목 간 충돌, 또는 금지 항목과 기능 요구가 충돌할 때
 
 ```
 Step 1: ESLint ──────── npm run lint
-Step 2: TypeScript ──── npx tsc --noEmit
+Step 2: TypeScript ──── npm run type-check
 Step 3: Build ───────── npm run build
 Step 4: Test ────────── npm test (변경 파일 관련 테스트만)
 ```
@@ -113,7 +114,7 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 
 ## §3. 프리커밋 훅 (Pre-commit Hook)
 
-Git 커밋 시 `Husky` + `lint-staged`가 스테이징 파일에 ESLint를 자동 실행한다 (2~3초).
+Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 동기화 검사) → lint-staged(ESLint --fix + `vitest related`)**를 자동 실행한다.
 상세 설정은 [pre-commit](rules/pre-commit.md) 참고, 설치/재설치는 `/pre-commit` 워크플로우 참고.
 
 ---

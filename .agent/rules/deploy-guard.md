@@ -13,11 +13,24 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 
 ---
 
-## 2. 배포 전 필수 검증 순서
+## 2. 표준 배포 경로 — master 푸시 (GitHub Actions)
+
+**표준 배포는 `master` 푸시 → `deploy.yml`이 Hosting+Functions+Rules를 자동 배포**한다.
+로컬 `firebase deploy`는 rules-only 핫픽스 등 예외 상황에만 쓴다.
+
+- **"수정함 ≠ 배포됨"**: 브랜치에만 있는 수정은 프로덕션에 반영되지 않는다 (`deploy.yml`은 master push에만 반응).
+  master 머지까지 확인해야 배포가 완료된 것이다.
+- `deploy.yml`은 `paths-ignore: ['.github/**', '**.md']` — 문서 전용 커밋은 배포를 유발하지 않는다.
+- **푸시 후 감시**: 사용자에게 결과를 묻지 말고 `gh run list` / `gh run watch <run-id>`로 Actions를 직접 감시하고,
+  실패 시 `gh run view <run-id> --log-failed`로 원인을 진단한다.
+
+---
+
+## 3. 배포(푸시) 전 필수 검증 순서
 
 ```
 Step 1: TypeScript 타입 검사
-  └── npx tsc --noEmit
+  └── npm run type-check
 
 Step 2: ESLint 검사
   └── npm run lint
@@ -34,7 +47,7 @@ Step 4: (Functions 포함 시) Functions 빌드 확인
 
 ---
 
-## 3. 빠른 검증 — /ci-check 워크플로우 활용
+## 4. 빠른 검증 — /ci-check 워크플로우 활용
 
 ```bash
 # 위 단계를 한번에 실행하는 워크플로우
@@ -45,18 +58,18 @@ Step 4: (Functions 포함 시) Functions 빌드 확인
 
 ---
 
-## 4. 배포 대상별 지침
+## 5. 배포 대상별 지침
 
-| 배포 대상 | 사전 검증 | 배포 명령 |
+| 배포 대상 | 사전 검증 | 배포 방법 |
 |----------|----------|----------|
-| Hosting (프론트엔드) | tsc + lint + build | `firebase deploy --only hosting` |
-| Functions | functions tsc + lint + build | `firebase deploy --only functions` |
-| Firestore Rules | 규칙 문법 검토 | `firebase deploy --only firestore:rules` |
-| 전체 | 모든 단계 통과 | `/deploy` 워크플로우 사용 |
+| 전체 (표준) | 모든 단계 통과 | **master 푸시 → GH Actions 자동 배포 + `gh run watch` 감시** |
+| Hosting만 (수동 예외) | tsc + lint + build | `firebase deploy --only hosting` |
+| Functions만 (수동 예외) | functions tsc + lint + build | `firebase deploy --only functions[:함수명]` |
+| Firestore/Storage Rules만 | `--dry-run` 문법 검증 | `/deploy-rules` 워크플로우 |
 
 ---
 
-## 5. 에이전트 체크리스트
+## 6. 에이전트 체크리스트
 
 - [ ] `npx tsc --noEmit` — 타입 에러 없음 확인
 - [ ] `npm run lint` — ESLint 경고/에러 없음 확인

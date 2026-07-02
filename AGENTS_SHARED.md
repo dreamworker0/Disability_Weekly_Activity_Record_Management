@@ -2,8 +2,10 @@
 
 > 이 문서는 **Antigravity**와 **Claude Code** 양쪽 에이전트가 모두 참조하는 공유 규칙이다.
 > 각 에이전트의 전용 설정은 별도로 관리된다:
-> - **Antigravity**: `.agent/agents.md` → `.agent/rules/` → `.agent/skills/`
-> - **Claude Code**: `CLAUDE.md` → `.claude/memory/`
+> - **Antigravity**: `.agent/agents.md` → `.agent/rules/` → `.agent/skills/` → `.agent/workflows/`
+> - **Claude Code**: `CLAUDE.md` → `.claude/skills/` (+ 세션 간 자동 메모리는 사용자 홈 `~/.claude/projects/<이 프로젝트>/memory/`)
+>
+> 문서↔디스크 정합성은 `npm run check:agent-docs`가 CI·프리커밋에서 강제한다.
 
 ---
 
@@ -20,6 +22,7 @@
 | S5 | 403/permission-denied에서 강제 로그아웃 | 토큰 갱신 시도 → 사용자에게 UI 피드백 | [AI_RULES.md](AI_RULES.md) Rule 2 |
 | S6 | `window.alert/confirm/prompt` 사용 | `useConfirm()` / `useToast()` / `react-hot-toast` | ESLint `no-restricted-globals` |
 | S7 | 시크릿(API키 등) 코드 하드코딩 | `.env` 또는 환경변수로 관리 | [secure-coding-guidelines](.agent/rules/secure-coding-guidelines.md) |
+| S8 | 과거 사고로 제거된 항목 재도입 (html2pdf, `includeAssets`, OCR `minInstances`, 원본 `xlsx` 등) | 재도입 금지 목록 대조 후 대안 사용 | [do-not-reintroduce](.agent/rules/do-not-reintroduce.md) |
 
 ---
 
@@ -33,7 +36,8 @@
 | Routing | React Router | v7 | — |
 | Backend | Firebase | v9+ Modular SDK | Auth, Firestore, Functions, Storage |
 | Functions | Cloud Functions | v6 (2nd gen, ESM) | Node 22, 리전 `asia-northeast3` |
-| Build | Vite | — | HMR, ESM, 분할 엔트리 |
+| Build | Vite | — | HMR, ESM, 분할 엔트리 (`build`가 `npx cap copy` 포함) |
+| Native | Capacitor | v8 | Android/iOS 래퍼 (`capacitor.config.ts`) |
 | Test | Vitest + Playwright | — | jsdom, E2E emulator 지원 |
 
 ---

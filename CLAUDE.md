@@ -2,8 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **First, read [AGENTS_SHARED.md](AGENTS_SHARED.md)** — cross-agent shared rules (prohibitions S1–S7, tech stack, data patterns) that apply to both Antigravity and Claude Code.
-> **Then, read [.agent/agents.md](.agent/agents.md)** — the project's agent constitution (D1~D19 prohibitions and conflict-resolution priority). It is the authoritative entry point; this file is a quick orientation that links into it.
+> **First, read [AGENTS_SHARED.md](AGENTS_SHARED.md)** — cross-agent shared rules (prohibitions S1–S8, tech stack, data patterns) that apply to both Antigravity and Claude Code.
+> **Then, read [.agent/agents.md](.agent/agents.md)** — the project's agent constitution (D1~D20 prohibitions and conflict-resolution priority). It is the authoritative entry point; this file is a quick orientation that links into it.
+> **Before restoring "missing" code or re-adding a library, check [.agent/rules/do-not-reintroduce.md](.agent/rules/do-not-reintroduce.md)** — things deliberately removed after real incidents (R1~R9).
 
 ## Project
 
@@ -16,12 +17,14 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Vite dev server at localhost:5173 |
-| `npm run build` | Production build (runs `generate-sw-config.ts` pre, `check-bundle-size.ts` post) |
+| `npm run build` | Production build (pre: `generate-sw-config.ts`; then `npx cap copy` for Capacitor; post: `check-bundle-size.ts`) |
 | `npm run lint` | ESLint (flat config in `eslint.config.js`); enforces `no-explicit-any` and `no-restricted-globals` for `alert`/`confirm`/`prompt` |
 | `npm run type-check` | `tsc --noEmit` |
 | `npm test` | Vitest unit tests (jsdom) |
 | `npm run test:e2e` | Playwright (mock 인증, 비로그인 화면 위주) |
 | `npm run test:e2e:emulator` | Playwright + Firebase Auth/Firestore 에뮬레이터 — 실제 인증·rules·실데이터 플로우 (`e2e/emulator/README.md` 참고) |
+| `npm run test:rules` | Firestore security rules unit tests (`npm run test:rules:ci` wraps in emulator) |
+| `npm run check:agent-docs` | Agent docs/skills sync check (also runs in CI + pre-commit) — keeps `.agent/`·CLAUDE.md·skill tables aligned with disk |
 | `npm run audit` / `health` / `db-export` / `db-seed` | Custom `tsx scripts/*.ts` utilities |
 | `cd functions && npm test` | Jest (ts-jest) for Cloud Functions; emulator tests run separately via `npm run test:emulator` |
 | `cd functions && npm run build` | Compile Functions TS → `functions/lib/` (also copies `src/lib/faqData.ts` into functions tree) |
@@ -29,7 +32,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 
 Single test: `npx vitest run path/to/file.test.ts` (frontend) or `cd functions && npx jest path/to/file.test.ts` (backend).
 
-Pre-commit runs lint-staged: ESLint --fix + `vitest related --run` on staged JS/TS only. Type-check and full build are NOT in the hook — they run in CI / before push.
+Pre-commit hook (`.husky/pre-commit`) runs three gates: `npm run type-check` → `npm run check:agent-docs` → lint-staged (ESLint --fix + `vitest related --run` on staged JS/TS). Full build is NOT in the hook — it runs in CI / before push. Deploys go through GitHub Actions: **pushing to master IS a production deploy** (`deploy.yml`; `.md`-only commits excluded) — watch it with `gh run list` / `gh run watch`, don't ask the user to relay errors.
 
 ## Architecture
 
@@ -78,7 +81,7 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 `src/main.tsx` is the standard entry. `src/lightEntry.tsx` and `src/appEntry.tsx` exist for split entries (lighter bundle for landing vs full app) — check `vite.config.js` before changing entry behavior.
 
 ## Key references
-- `.agent/rules/` — authoritative coding conventions (`coding-conventions.md`), Cloud Functions (`cloud-functions.md`), Firestore rules (`firestore-rules.md`), RBAC (`role-based-access.md`), error handling, offline-first, PWA mobile-first, design system, state management, secure coding, pre-commit, monthly-activity-report.
+- `.agent/rules/` — authoritative coding conventions (`coding-conventions.md`), Cloud Functions (`cloud-functions.md`), Firestore rules (`firestore-rules.md`), RBAC (`role-based-access.md`), **do-not-reintroduce (`do-not-reintroduce.md` — removed-for-a-reason list)**, deploy guard (`deploy-guard.md`), error handling, offline-first, PWA mobile-first, design system, state management, secure coding, pre-commit, monthly-activity-report.
 - `.agent/skills/` — task playbooks. **Consult the relevant SKILL.md before non-trivial changes** in its area:
 
 | Task | Skill path |

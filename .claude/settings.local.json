@@ -2,24 +2,7 @@
   "permissions": {
     "allow": [
       "Bash(npx tsc *)",
-      "Bash(npx firebase *)",
-      "Bash(grep -E \"\\\\.\\(ts|tsx|js\\)$\")",
-      "Bash(git -C /d/app/Disability_Weekly_Activity_Record_Management ls-files)",
-      "Bash(xargs cat *)",
-      "Bash(xargs grep *)",
-      "Bash(grep -r \"// @\\\\|//@\" /d/app/Disability_Weekly_Activity_Record_Management/src --include=\"*.tsx\" --include=\"*.ts\")",
-      "PowerShell($file = \"d:\\\\apps\\\\Disability_Weekly_Activity_Record_Management\\\\src\\\\components\\\\admin\\\\AdminLayout.tsx\"; $lines = Get-Content $file; $kept = @\\(\\); for \\($i=0; $i -lt $lines.Length; $i++\\) { if \\($i -ge 100 -and $i -le 115\\) { continue } $kept += $lines[$i] }; Set-Content -Path $file -Value $kept -Encoding utf8)",
-      "Bash(Find \"d:\\\\apps\\\\Disability_Weekly_Activity_Record_Management\\\\src\\\\components\" -name \"*.tsx\" -type f -exec wc -l {} \\\\;)",
-      "Bash(xargs wc -l)",
-      "Bash(node -e \"const m = require\\('./node_modules/react-window/index.js'\\); console.log\\(typeof m.FixedSizeList, typeof m.default?.FixedSizeList, Object.keys\\(m\\).slice\\(0,10\\)\\)\")",
-      "Bash(node -e \"const m = require\\('./node_modules/react-window/dist/react-window.cjs'\\); console.log\\(typeof m.FixedSizeList, typeof m.default, Object.keys\\(m\\)\\)\")",
-      "PowerShell(npm run type-check 2>&1)",
-      "PowerShell(npx eslint src/components/admin/ActivityRecord/ActivityRecordCommonProgramModal.tsx src/hooks/useActivityRecordManager.ts src/lib/firestore/activityRecords.ts src/lib/firestore/programChangeLogs.ts src/schemas/programChangeLog.ts 2>&1)",
-      "PowerShell(npx vitest run src/__tests__/hooks/assignFundSources.test.ts 2>&1)",
-      "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(json.dumps\\(d.get\\('scripts',{}\\), ensure_ascii=False, indent=2\\)\\)\")",
-      "Bash(node -e \"const p=require\\('./package.json'\\); console.log\\('type:', p.type||'\\(none/commonjs\\)'\\); console.log\\('firebase-admin:', \\(p.dependencies&&p.dependencies['firebase-admin']\\)||\\(p.devDependencies&&p.devDependencies['firebase-admin']\\)||'NOT FOUND'\\)\")",
-      "PowerShell(npm run lint 2>&1)",
-      "PowerShell(npx vitest run src/__tests__/hooks/monthlyActivityReport/computeDiscrepancies.test.ts src/__tests__/hooks/monthlyReportRegression.test.ts 2>&1)"
+      "Bash(npx firebase *)"
     ]
   }
 }

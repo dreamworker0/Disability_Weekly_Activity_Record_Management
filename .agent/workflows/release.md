@@ -24,6 +24,7 @@ description: 프로젝트 버전업 및 배포 전 릴리즈 태그와 노트 �
 5. **Git push**
    생성된 Tag와 함께 푸시합니다.
    ```bash
-   git push origin main
+   git push origin master
    git push origin --tags
    ```
+   > ⚠️ master 푸시는 `deploy.yml`을 통해 프로덕션 자동 배포를 유발한다 — `/deploy-gh-actions`로 감시.
