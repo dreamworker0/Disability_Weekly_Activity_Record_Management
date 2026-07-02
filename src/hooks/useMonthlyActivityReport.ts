@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { format } from 'date-fns';
 import { useMonthlyDataFetch } from './monthlyActivityReport/useMonthlyDataFetch';
 import { useMonthlyCalculations } from './monthlyActivityReport/useMonthlyCalculations';
 
@@ -7,11 +6,9 @@ import { useMonthlyCalculations } from './monthlyActivityReport/useMonthlyCalcul
 export { calculateDurationHours, DEFAULT_TEMPLATE } from './monthlyActivityReport/utils';
 
 export function useMonthlyActivityReport(organizationId?: string) {
-  // currentMonth = 실제로 데이터가 로드된 '적용 월'(페칭·계산·다운로드 기준).
-  // selectedMonth = 헤더에서 사용자가 둘러보는 '선택 월'. [조회]를 눌러야 적용 월로 커밋된다.
-  // → 월을 ◀/▶/피커로 바꿔도 페칭하지 않고, [조회] 시에만 1회 페칭한다(중간 월 낭비 제거).
+  // currentMonth = 데이터가 로드된 기준 월. 달력 피커에서 월을 고르면 즉시 적용(페칭)된다.
+  // ◀/▶ 연속 이동 UI가 없으므로 중간 월 낭비 페칭 문제는 발생하지 않는다.
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [selectedClient, setSelectedClient] = useState('');
   
   const [editingRecordClient, setEditingRecordClient] = useState<string | null>(null);
@@ -59,21 +56,9 @@ export function useMonthlyActivityReport(organizationId?: string) {
     vouchers
   });
 
-  // 월 이동/선택은 '선택 월'만 바꾼다(페칭 미발생). [조회] 시 적용 월로 커밋한다.
-  const handlePrevMonth = () => setSelectedMonth(new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() - 1, 1));
-  const handleNextMonth = () => setSelectedMonth(new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 1));
-  const handleSearch = () => setCurrentMonth(selectedMonth);
-  const isMonthDirty = format(selectedMonth, 'yyyy-MM') !== format(currentMonth, 'yyyy-MM');
-
   return {
     loading,
     currentMonth,
-    selectedMonth,
-    setSelectedMonth,
-    handlePrevMonth,
-    handleNextMonth,
-    handleSearch,
-    isMonthDirty,
     setCurrentMonth,
     selectedClient,
     setSelectedClient,

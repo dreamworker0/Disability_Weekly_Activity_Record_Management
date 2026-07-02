@@ -1,6 +1,6 @@
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import ActivityCalendarCell from '../ActivityCalendarCell';
 import type { useActivityRecordManager } from '../../../hooks/useActivityRecordManager';
 
@@ -35,8 +35,6 @@ export default function ActivityRecordCalendar({
   openModal,
   handleStaffRecordClick,
   handleCellClick,
-  handlePrevMonth,
-  handleNextMonth,
   beneficiaries,
   holidays,
   orgSettings
@@ -89,20 +87,19 @@ export default function ActivityRecordCalendar({
           </div>
         </div>
 
-        {/* 중앙: 날짜 네비게이션 */}
+        {/* 중앙: 월 선택기 */}
         <div className="flex justify-center shrink-0">
-          <div className="flex items-center gap-2 w-full sm:w-auto bg-surface-50 dark:bg-surface-800/50 p-1.5 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700 shrink-0">
-            <button onClick={handlePrevMonth} className="p-1.5 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
-              <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-            </button>
-            <span className="text-sm font-bold w-32 text-center text-surface-900 dark:text-surface-100 flex items-center justify-center gap-1">
-              <CalendarIcon className="w-4 h-4 text-surface-400" />
-              {viewType === 'month' ? format(currentMonth, 'yyyy년 M월') : viewType === 'week' ? format(currentMonth, 'M월 w주차') : format(currentMonth, 'M월 d일')}
-            </span>
-            <button onClick={handleNextMonth} className="p-1.5 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
-              <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-            </button>
-          </div>
+          <input
+            type="month"
+            value={format(currentMonth, 'yyyy-MM')}
+            onChange={(e) => {
+              if (e.target.value) {
+                setCurrentMonth(parseISO(e.target.value + '-01'));
+              }
+            }}
+            className="input w-auto dark:[color-scheme:dark]"
+            aria-label="활동기록 기준 월 선택"
+          />
         </div>
 
         {/* 오른쪽: 뷰어 제어 버튼 */}

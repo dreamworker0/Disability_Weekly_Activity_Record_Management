@@ -1,18 +1,11 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { format, parseISO } from 'date-fns';
-import { ko } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Printer, FileSpreadsheet, Search } from 'lucide-react';
+import { Printer, FileSpreadsheet } from 'lucide-react';
 import type { Beneficiary } from '../../../types/beneficiary';
 
 interface Props {
-  selectedMonth: Date;       // 헤더에서 둘러보는 '선택 월' (피커/◀▶가 바꾼다)
-  appliedMonth: Date;        // 실제 로드된 '적용 월' (조회로 커밋된 월)
-  onPrevMonth: () => void;
-  onNextMonth: () => void;
-  setSelectedMonth: (date: Date) => void;
-  onSearch: () => void;      // 선택 월을 적용 월로 커밋(이때만 페칭)
-  isMonthDirty: boolean;     // 선택 월 ≠ 적용 월
-  loading: boolean;
+  month: Date;                        // 데이터가 로드된 기준 월
+  onMonthChange: (date: Date) => void; // 달력에서 월 선택 시 즉시 적용(페칭)
   activeClients: Beneficiary[];
   selectedClient: string;
   setSelectedClient: (id: string) => void;
@@ -26,14 +19,8 @@ interface Props {
 }
 
 export default function MonthlyActivityReportHeader({
-  selectedMonth,
-  appliedMonth,
-  onPrevMonth,
-  onNextMonth,
-  setSelectedMonth,
-  onSearch,
-  isMonthDirty,
-  loading,
+  month,
+  onMonthChange,
   activeClients,
   selectedClient,
   setSelectedClient,
@@ -126,48 +113,25 @@ export default function MonthlyActivityReportHeader({
 
       <div className="print:hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-surface-900 p-4 rounded-xl shadow-sm border border-surface-200 dark:border-surface-800">
         <div className="flex flex-wrap items-center gap-3 sm:gap-4 w-full sm:w-auto">
-          <div className="flex items-center justify-center w-full sm:w-auto bg-surface-100 dark:bg-surface-800 p-1 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700">
-            <button onClick={onPrevMonth} aria-label="이전 달" className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
-              <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-            </button>
-
-            <input
-              type="month"
-              aria-label="조회할 월 선택"
-              value={format(selectedMonth, 'yyyy-MM')}
-              onChange={(e) => {
-                if (e.target.value) {
-                  setSelectedMonth(parseISO(`${e.target.value}-01`));
-                }
-              }}
-              className="input-field text-lg font-bold text-center w-auto min-w-[160px] px-2 py-1 bg-transparent hover:bg-surface-200 dark:hover:bg-surface-700/50 rounded-xl text-surface-900 dark:text-surface-100 [color-scheme:light] dark:[color-scheme:dark] cursor-pointer transition-colors border-none focus:ring-0"
-            />
-
-            <button onClick={onNextMonth} aria-label="다음 달" className="p-1.5 hover:bg-white dark:hover:bg-surface-700 rounded-lg transition-colors">
-              <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-            </button>
-          </div>
-
-          {/* 조회 버튼 — 선택 월을 적용 월로 커밋(이때만 페칭). 선택 월이 바뀌면 강조. */}
-          <button
-            type="button"
-            onClick={onSearch}
-            disabled={loading || !isMonthDirty}
-            aria-label="선택한 월 조회"
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-medium shadow-sm border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-              isMonthDirty
-                ? 'bg-primary-500 hover:bg-primary-600 text-white border-primary-500'
-                : 'bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-300 border-surface-200 dark:border-surface-700'
-            }`}
-          >
-            <Search className="w-4 h-4" />
-            조회
-          </button>
-          {isMonthDirty && (
-            <span className="text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
-              표시 중: {format(appliedMonth, 'yyyy년 M월', { locale: ko })} · 조회를 눌러주세요
-            </span>
-          )}
+          <input
+            type="month"
+            aria-label="조회할 월 선택"
+            value={format(month, 'yyyy-MM')}
+            onClick={(e) => {
+              // 기본 동작은 아이콘을 눌러야만 달력 패널이 열림 — 텍스트 클릭에도 열리게
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                // 미지원 브라우저는 기본 동작(세그먼트 편집) 유지
+              }
+            }}
+            onChange={(e) => {
+              if (e.target.value) {
+                onMonthChange(parseISO(`${e.target.value}-01`));
+              }
+            }}
+            className="input w-auto text-lg font-bold [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
+          />
 
           <select
             value={selectedGroup}

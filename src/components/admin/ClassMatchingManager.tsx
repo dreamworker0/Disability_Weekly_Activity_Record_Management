@@ -1,4 +1,4 @@
-import { Users, Loader2, Save, Calendar as CalendarIcon, Settings, Plus, X, UserPlus, ChevronLeft, ChevronRight, ClipboardList, AlertTriangle } from 'lucide-react';
+import { Users, Loader2, Save, Calendar as CalendarIcon, Settings, Plus, X, UserPlus, ClipboardList, AlertTriangle } from 'lucide-react';
 import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
 import StaffMultiSelect from './ClassMatching/StaffMultiSelect';
 import UnassignedChip from './ClassMatching/UnassignedChip';
@@ -19,8 +19,6 @@ function ClassMatchingManager() {
     assignableStaffs,
     groups,
     matchings,
-    selectedYear,
-    selectedMonth,
     yearMonth,
     isGroupManagerOpen,
     setIsGroupManagerOpen,
@@ -45,8 +43,7 @@ function ClassMatchingManager() {
     getGroupStaffNameOverride,
     setGroupStaffNameOverride,
     getBeneficiaryName,
-    prevMonth,
-    nextMonth,
+    setYearMonth,
     unassigned,
     filteredUnassigned,
     isDirty,
@@ -87,16 +84,15 @@ function ClassMatchingManager() {
 
       {/* 월 네비게이션 */}
       <div className="card p-3 flex items-center gap-3">
-        <button onClick={prevMonth} className="btn-icon bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700">
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-        <div className="flex items-center gap-2 font-bold text-lg text-surface-900 dark:text-surface-50 min-w-[130px] justify-center">
-          <CalendarIcon className="w-5 h-5 text-primary-500" />
-          {selectedYear}년 {selectedMonth}월
-        </div>
-        <button onClick={nextMonth} className="btn-icon bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700">
-          <ChevronRight className="w-5 h-5" />
-        </button>
+        <input
+          type="month"
+          value={yearMonth}
+          onChange={(e) => {
+            if (e.target.value) setYearMonth(e.target.value);
+          }}
+          className="input w-auto dark:[color-scheme:dark]"
+          aria-label="반별 매칭 기준 월 선택"
+        />
         {isDirty && (
           <span className="text-xs bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400 px-2.5 py-1 rounded-full font-medium whitespace-nowrap">미저장</span>
         )}
@@ -343,7 +339,7 @@ function ClassMatchingManager() {
               <h2 className="text-xl font-bold text-surface-900 dark:text-surface-50">반 관리</h2>
               <p className="text-sm text-surface-500 mt-1">이용자를 분류할 반 목록을 관리합니다.</p>
               <div className="mt-2 text-xs bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 p-2 rounded-lg">
-                ℹ️ 여기서 저장한 반 목록은 <strong>{selectedYear}년 {selectedMonth}월</strong>부터 적용됩니다.
+                ℹ️ 여기서 저장한 반 목록은 <strong>{yearMonth.split('-')[0]}년 {Number(yearMonth.split('-')[1])}월</strong>부터 적용됩니다.
               </div>
             </div>
             <div className="p-6 overflow-y-auto">

@@ -28,17 +28,24 @@ import { buildProgramCategoryMap, enrichPlanCategory, resolveNewProgramDefaults 
 /** 그룹 모달의 임의 슬롯 행 id 생성 */
 const genCustomSlotId = () => Math.random().toString(36).substring(2, 9);
 
-const FETCH_OPTIONS: MonthlyOrgDataOptions = {
-  plans: true,
+/** 월 무관 — 최초 1회 + mutation 후 재조회 시에만 */
+const STATIC_OPTIONS: MonthlyOrgDataOptions = {
   beneficiaries: true,
   organization: true,
   templates: true,
-  classMatchings: true,
-  monthlyActivities: true,
   members: true,
-  customHolidays: true,
   programs: true,
 };
+
+/** 월 종속 — 월이 바뀌면 다시 가져옴 */
+const MONTHLY_OPTIONS: MonthlyOrgDataOptions = {
+  plans: true,
+  classMatchings: true,
+  monthlyActivities: true,
+  customHolidays: true,
+};
+
+
 
 export function useActivityPlanManager() {
   const { userData } = useAuth();
@@ -67,7 +74,7 @@ export function useActivityPlanManager() {
 
   // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — 공용 훅 재사용 (이 화면은 focusMonth 없음 → null)
   const {
-    currentMonth, setCurrentMonth, viewType, setViewType, displayDays, handlePrevMonth, handleNextMonth,
+    currentMonth, setCurrentMonth, viewType, setViewType, displayDays,
   } = useActivityCalendarView(null, orgSettings.excludeWeekends);
 
   const dailyPlanTemplate = orgSettings.dailyPlanTemplate || [];
@@ -137,20 +144,16 @@ export function useActivityPlanManager() {
 
   // 월 빠른 전환 등으로 페칭이 겹칠 때 늦게 도착한 이전 응답이 상태를 덮지 않도록 한다.
   const fetchSeqRef = useRef(0);
+  // static 데이터 최초 로드 완료 여부 — 월 데이터는 static 로드 후에만 의미가 있으므로 순서 보호용.
+  const staticLoadedRef = useRef(false);
 
-  /**
-   * @param opts.skipSnapshot mutation 직후 재조회 시 true.
-   *   스냅샷은 mutation 이전 데이터라, 그리면 변경이 잠깐 되돌아간 것처럼 깜빡인다.
-   */
-  const fetchData = async (opts?: { skipSnapshot?: boolean }) => {
+  /** 월 무관 데이터 (beneficiaries, organization, templates, members, programs) 최초 1회 로드 */
+  const fetchStaticData = async () => {
     if (!userData?.organizationId) return;
-    const seq = ++fetchSeqRef.current;
-    const yearMonth = format(currentMonth, 'yyyy-MM');
-
-    const applyData = (data: MonthlyOrgData) => {
-      setPlans(data.plans ?? []);
+    try {
+      const yearMonth = format(currentMonth, 'yyyy-MM');
+      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, STATIC_OPTIONS);
       setBeneficiaries((data.beneficiaries ?? []).filter(b => b.isActive));
-
       const orgData = data.organization;
       const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
       setAllGroups(currentGroups);
@@ -159,56 +162,90 @@ export function useActivityPlanManager() {
         excludeHolidays: orgData?.excludeHolidays ?? true,
         dailyPlanTemplate: orgData?.dailyPlanTemplate,
       });
-
       setDailyPlanTemplatesData(data.templates ?? []);
+      setEmployees((data.members ?? []).filter(e => !e.disabledAt));
+      setAllProgramObjects(data.programs ?? []);
+      staticLoadedRef.current = true;
+    } catch (error) {
+      logger.error('Error fetching static data:', error);
+      toast.error('기본 데이터를 불러오지 못했습니다.');
+    }
+  };
+
+  /**
+   * 월 종속 데이터 (plans, classMatchings, monthlyActivities, holidays) 로드.
+   * @param opts.skipSnapshot mutation 직후 재조회 시 true.
+   */
+  const fetchMonthlyData = async (opts?: { skipSnapshot?: boolean }) => {
+    if (!userData?.organizationId) return;
+    const seq = ++fetchSeqRef.current;
+    const yearMonth = format(currentMonth, 'yyyy-MM');
+
+    const applyMonthlyData = (data: MonthlyOrgData) => {
+      setPlans(data.plans ?? []);
       setClassMatchings(data.classMatchings ?? []);
       setBeneficiaryActivities(data.monthlyActivities ?? []);
-      setEmployees((data.members ?? []).filter(e => !e.disabledAt));
       setHolidays(data.holidays ?? {});
-
-      // programs/programObjects 는 allProgramObjects 파생값이라 여기서 별도로 세팅하지 않는다.
-      setAllProgramObjects(data.programs ?? []);
+      // classMatchings가 새 월에 맞게 바뀌었으므로 allGroups도 재계산
+      // organization 조회 없이 classMatchings만으로 그룹 목록 도출
+      const uniqueGroups = Array.from(new Set((data.classMatchings ?? []).map(m => m.group).filter(Boolean))).sort();
+      if (uniqueGroups.length > 0) setAllGroups(uniqueGroups);
     };
 
-    // stale-while-revalidate: 마지막 페칭 스냅샷이 있으면 스피너 없이 즉시 그리고,
-    // 아래 서버 페칭으로 최신 데이터를 다시 반영한다.
+    // stale-while-revalidate: 마지막 페칭 스냅샷이 있으면 스피너 없이 즉시 그림.
     const cached = opts?.skipSnapshot
       ? null
-      : peekMonthlyOrgData(userData.organizationId, yearMonth, FETCH_OPTIONS);
-    if (cached) applyData(cached);
+      : peekMonthlyOrgData(userData.organizationId, yearMonth, MONTHLY_OPTIONS);
+    if (cached) applyMonthlyData(cached);
     else setLoading(true);
 
     // 콜드 로딩(메모리 스냅샷 없음): Firestore 로컬(IndexedDB) 캐시로 첫 화면을 먼저 그린다.
-    // 월 계획이 수천 건이라 서버 전체 다운로드가 수 초 걸리는 동안의 빈 화면을 줄인다.
-    // 서버 응답이 먼저 도착했으면 캐시 결과는 버린다.
     let serverApplied = false;
     if (!cached && !opts?.skipSnapshot) {
-      fetchMonthlyOrgData(userData.organizationId, yearMonth, FETCH_OPTIONS, { source: 'cache' })
+      fetchMonthlyOrgData(userData.organizationId, yearMonth, MONTHLY_OPTIONS, { source: 'cache' })
         .then(cacheData => {
           if (serverApplied || seq !== fetchSeqRef.current) return;
           if ((cacheData.plans?.length ?? 0) === 0) return;
-          applyData(cacheData);
+          applyMonthlyData(cacheData);
           setLoading(false);
         })
         .catch(() => { /* 캐시 선표시 실패는 무시 — 서버 페칭이 곧 그린다 */ });
     }
 
     try {
-      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, FETCH_OPTIONS);
+      const data = await fetchMonthlyOrgData(userData.organizationId, yearMonth, MONTHLY_OPTIONS);
       if (seq !== fetchSeqRef.current) return;
       serverApplied = true;
-      applyData(data);
+      applyMonthlyData(data);
     } catch (error) {
       if (seq !== fetchSeqRef.current) return;
-      logger.error('Error fetching data:', error);
-        toast.error('데이터를 불러오지 못했습니다.');
+      logger.error('Error fetching monthly data:', error);
+      toast.error('월별 데이터를 불러오지 못했습니다.');
     } finally {
       if (seq === fetchSeqRef.current) setLoading(false);
     }
   };
 
-  // 월 빠른 연속 이동 시 중간 월 페칭을 막는다 — 첫 진입은 즉시, 이후 변경은 디바운스.
-  useDebouncedMonthEffect(() => fetchData(), [currentMonth, userData?.organizationId], !!userData?.organizationId);
+  /** mutation 직후 전체 월 데이터 재조회 (skipSnapshot: true) */
+  const fetchData = () => fetchMonthlyData({ skipSnapshot: true });
+
+  // ── 최초 마운트 시 static 데이터 로드 → 완료 후 monthly 데이터 로드 ──
+  useEffect(() => {
+    if (!userData?.organizationId) return;
+    staticLoadedRef.current = false;
+    fetchStaticData().then(() => {
+      fetchMonthlyData();
+    });
+    // orgId 변경 시에만 재실행 (currentMonth 변경은 아래 useDebouncedMonthEffect가 담당)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userData?.organizationId]);
+
+  // 월 빠른 연속 이동 시 중간 월 페칭을 막는다 — 첫 진입은 위 useEffect에서 처리, 이후 변경만 디바운스.
+  useDebouncedMonthEffect(
+    () => { if (staticLoadedRef.current) fetchMonthlyData(); },
+    [currentMonth, userData?.organizationId],
+    !!userData?.organizationId,
+  );
 
   /**
    * mutation 직후 영향받은 날짜의 계획만 부분 재조회한다.
@@ -221,7 +258,7 @@ export function useActivityPlanManager() {
     if (!orgId) return;
     const uniq = Array.from(new Set(dates.filter((d): d is string => !!d)));
     if (uniq.length === 0) {
-      fetchData({ skipSnapshot: true });
+      fetchData();
       return;
     }
     try {
@@ -232,7 +269,7 @@ export function useActivityPlanManager() {
       new Set(uniq.map(d => d.slice(0, 7))).forEach(ym => invalidateMonthlyOrgDataSnapshot(orgId, ym));
     } catch (err) {
       logger.error('날짜 부분 재조회 실패 — 전체 재조회로 폴백:', err);
-      fetchData({ skipSnapshot: true });
+      fetchData();
     }
   };
 
@@ -587,8 +624,8 @@ export function useActivityPlanManager() {
     newProgramModalOpen, setNewProgramModalOpen, pendingNewPrograms, setPendingNewPrograms,
     submitCallback, setSubmitCallback,
     // 외부(일괄 업로드 onSuccess 등)에서는 mutation 직후에 호출하므로 스냅샷을 건너뛴다.
-    fetchData: () => fetchData({ skipSnapshot: true }),
-    handlePrevMonth, handleNextMonth, displayDays, getPlansForDay, getStaffName,
+    fetchData,
+    displayDays, getPlansForDay, getStaffName,
     handleGroupClick, handleGroupSubmit, handleGroupClear, handleCommonInputSubmit, handleEditPlan, handleDeletePlan, handleSubmit,
     REQUIRED_SLOTS
   };

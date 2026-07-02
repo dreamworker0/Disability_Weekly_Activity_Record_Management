@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { 
-  format, addMonths, subMonths, startOfMonth, endOfMonth, 
+  format, startOfMonth, endOfMonth, 
   startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, parseISO
 } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Plus, X, Calendar as CalendarIcon, Clock, User, FileText, Trash2, Edit2 } from 'lucide-react';
+import { Plus, X, Calendar as CalendarIcon, Clock, User, FileText, Trash2, Edit2 } from 'lucide-react';
 import { getActivityPlansByMonth, addActivityPlan, updateActivityPlan, deleteActivityPlan } from '../../lib/firestore/activityPlans';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
 import { getCustomHolidays } from '../../lib/firestore';
@@ -90,8 +90,7 @@ export default function ActivityPlanTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMonth, userData?.organizationId, userData?.uid]);
 
-  const handlePrevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
-  const handleNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
+
 
   // Calendar Days
   const startDay = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
@@ -212,16 +211,18 @@ export default function ActivityPlanTab() {
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">예정된 서비스 일정을 캘린더에서 관리하세요.</p>
         </div>
         
-        <div className="flex items-center gap-4 w-full sm:w-auto bg-surface-50 dark:bg-surface-800/50 p-2 rounded-xl justify-between">
-          <button aria-label="이전 달" onClick={handlePrevMonth} className="p-2 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
-            <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-          </button>
-          <span className="font-bold text-lg text-surface-900 dark:text-surface-50 min-w-[120px] text-center">
-            {format(currentMonth, 'yyyy년 M월', { locale: ko })}
-          </span>
-          <button aria-label="다음 달" onClick={handleNextMonth} className="p-2 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
-            <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-          </button>
+        <div className="flex items-center gap-4 w-full sm:w-auto">
+          <input
+            type="month"
+            value={format(currentMonth, 'yyyy-MM')}
+            onChange={(e) => {
+              if (e.target.value) {
+                setCurrentMonth(parseISO(e.target.value + '-01'));
+              }
+            }}
+            className="input w-auto dark:[color-scheme:dark]"
+            aria-label="활동계획 기준 월 선택"
+          />
         </div>
       </div>
 

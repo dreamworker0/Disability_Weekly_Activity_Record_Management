@@ -1,6 +1,4 @@
-import { format, isSameMonth, isSameDay } from 'date-fns';
-import { ko } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
+import { format, isSameMonth, isSameDay, parseISO } from 'date-fns';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
@@ -12,12 +10,11 @@ import ErrorBoundary from '../../common/ErrorBoundary';
 interface ActivityPlanCalendarProps {
   currentMonth: Date;
   setCurrentMonth: (date: Date) => void;
-  viewType: 'month' | 'week' | 'day';
-  setViewType: (view: 'month' | 'week' | 'day') => void;
+  viewType: 'month' | 'week';
+  setViewType: (view: 'month' | 'week') => void;
   filterTypes: string[];
   toggleFilter: (id: string) => void;
-  handlePrevMonth: () => void;
-  handleNextMonth: () => void;
+
   displayDays: Date[];
   orgSettings: { excludeWeekends?: boolean; excludeHolidays?: boolean; [key: string]: unknown };
   loading: boolean;
@@ -37,7 +34,7 @@ interface ActivityPlanCalendarProps {
 
 export default function ActivityPlanCalendar({
   currentMonth, setCurrentMonth, viewType, setViewType, filterTypes, toggleFilter,
-  handlePrevMonth, handleNextMonth, displayDays, orgSettings, loading,
+  displayDays, orgSettings, loading,
   holidays, allGroups, getPlansForDay, classMatchings, REQUIRED_SLOTS,
   dailyPlanTemplatesData, handleGroupClick, beneficiaryActivities
 }: ActivityPlanCalendarProps) {
@@ -79,20 +76,19 @@ export default function ActivityPlanCalendar({
           </div>
         </div>
 
-        {/* 중앙: 날짜 네비게이션 */}
+        {/* 중앙: 월 선택기 */}
         <div className="flex justify-center shrink-0">
-          <div className="flex items-center gap-2 w-full sm:w-auto bg-surface-50 dark:bg-surface-800/50 p-1.5 rounded-xl shadow-sm border border-surface-200 dark:border-surface-700 shrink-0">
-            <button onClick={handlePrevMonth} className="p-1.5 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
-              <ChevronLeft className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-            </button>
-            <span className="text-sm font-bold w-32 text-center text-surface-900 dark:text-surface-100 flex items-center justify-center gap-1">
-              <CalendarIcon className="w-4 h-4 text-surface-400" />
-              {viewType === 'month' ? format(currentMonth, 'yyyy년 M월') : viewType === 'week' ? format(currentMonth, 'M월 w주차') : format(currentMonth, 'M월 d일')}
-            </span>
-            <button onClick={handleNextMonth} className="p-1.5 hover:bg-surface-200 dark:hover:bg-surface-700 rounded-lg transition-colors">
-              <ChevronRight className="w-5 h-5 text-surface-600 dark:text-surface-300" />
-            </button>
-          </div>
+          <input
+            type="month"
+            value={format(currentMonth, 'yyyy-MM')}
+            onChange={(e) => {
+              if (e.target.value) {
+                setCurrentMonth(parseISO(e.target.value + '-01'));
+              }
+            }}
+            className="input w-auto dark:[color-scheme:dark]"
+            aria-label="활동계획 기준 월 선택"
+          />
         </div>
 
         {/* 오른쪽: 뷰어 제어 버튼 */}
@@ -105,7 +101,7 @@ export default function ActivityPlanCalendar({
               ].map(v => (
                 <button
                   key={v.id}
-                  onClick={() => setViewType(v.id as 'month' | 'week' | 'day')}
+                  onClick={() => setViewType(v.id as 'month' | 'week')}
                   className={`flex-1 sm:flex-none px-4 py-1.5 text-sm font-medium rounded-lg transition-colors ${
                     viewType === v.id 
                       ? 'bg-white dark:bg-surface-700 shadow-sm text-primary-600 dark:text-primary-400' 
@@ -117,10 +113,7 @@ export default function ActivityPlanCalendar({
               ))}
             </div>
             <button
-              onClick={() => {
-                setCurrentMonth(new Date());
-                if (viewType === 'day') setViewType('month');
-              }}
+              onClick={() => setCurrentMonth(new Date())}
               className="px-4 py-2 text-sm font-medium rounded-xl transition-colors bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-surface-600 dark:text-surface-400 hover:bg-surface-50 dark:hover:bg-surface-700 shadow-sm shrink-0"
             >
               오늘
@@ -131,22 +124,16 @@ export default function ActivityPlanCalendar({
 
       <div className="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-2xl relative min-w-0">
         {/* Calendar Header */}
-        {viewType !== 'day' ? (
-          <div className={`grid ${gridColsClass} border-b border-surface-200 dark:border-surface-700 bg-surface-100/50 dark:bg-surface-800/50`}>
-            {WEEKDAYS.map((day, idx) => (
-              <div key={day} className={`p-3 text-center text-sm font-semibold border-surface-200 dark:border-surface-700 ${idx !== colsCount - 1 ? 'border-r' : ''} ${day === '일' ? 'text-red-500' : day === '토' ? 'text-blue-500' : 'text-surface-600 dark:text-surface-400'}`}>
-                {day}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="border-b border-surface-200 dark:border-surface-700 bg-surface-100/50 dark:bg-surface-800/50 p-3 text-center text-sm font-semibold text-surface-600 dark:text-surface-400">
-            {format(currentMonth, 'M월 d일 (E)', { locale: ko })}
-          </div>
-        )}
+        <div className={`grid ${gridColsClass} border-b border-surface-200 dark:border-surface-700 bg-surface-100/50 dark:bg-surface-800/50`}>
+          {WEEKDAYS.map((day, idx) => (
+            <div key={day} className={`p-3 text-center text-sm font-semibold border-surface-200 dark:border-surface-700 ${idx !== colsCount - 1 ? 'border-r' : ''} ${day === '일' ? 'text-red-500' : day === '토' ? 'text-blue-500' : 'text-surface-600 dark:text-surface-400'}`}>
+              {day}
+            </div>
+          ))}
+        </div>
 
         {/* Calendar Grid */}
-        <div className={`grid ${viewType === 'day' ? 'grid-cols-1' : gridColsClass} auto-rows-[minmax(120px,auto)] relative bg-surface-200 dark:bg-surface-700 gap-[1px]`}>
+        <div className={`grid ${gridColsClass} auto-rows-[minmax(120px,auto)] relative bg-surface-200 dark:bg-surface-700 gap-[1px]`}>
           {loading && (
             <div className="absolute inset-0 bg-white/50 dark:bg-surface-900/50 z-10 flex items-center justify-center backdrop-blur-sm">
               <span className="animate-spin text-primary-500 text-3xl">⏳</span>

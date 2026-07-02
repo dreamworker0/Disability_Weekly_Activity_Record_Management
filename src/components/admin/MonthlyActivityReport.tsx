@@ -17,12 +17,7 @@ export default function MonthlyActivityReport() {
   const {
     loading,
     currentMonth,
-    selectedMonth,
-    setSelectedMonth,
-    handlePrevMonth,
-    handleNextMonth,
-    handleSearch,
-    isMonthDirty,
+    setCurrentMonth,
     selectedClient,
     setSelectedClient,
     editingRecordClient,
@@ -122,14 +117,8 @@ export default function MonthlyActivityReport() {
   return (
     <div className="space-y-6 print:space-y-0 print:m-0 print:p-0">
       <MonthlyActivityReportHeader
-        selectedMonth={selectedMonth}
-        appliedMonth={currentMonth}
-        onPrevMonth={handlePrevMonth}
-        onNextMonth={handleNextMonth}
-        setSelectedMonth={setSelectedMonth}
-        onSearch={handleSearch}
-        isMonthDirty={isMonthDirty}
-        loading={loading}
+        month={currentMonth}
+        onMonthChange={setCurrentMonth}
         activeClients={displayClients}
         selectedClient={selectedClient}
         setSelectedClient={setSelectedClient}

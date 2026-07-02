@@ -66,12 +66,10 @@ export default function ActivityPlanManager() {
           <ActivityPlanCalendar
             currentMonth={state.currentMonth}
             setCurrentMonth={state.setCurrentMonth}
-            viewType={state.viewType}
+            viewType={state.viewType as 'month' | 'week'}
             setViewType={state.setViewType}
             filterTypes={state.filterTypes}
             toggleFilter={state.toggleFilter}
-            handlePrevMonth={state.handlePrevMonth}
-            handleNextMonth={state.handleNextMonth}
             displayDays={state.displayDays}
             orgSettings={state.orgSettings}
             loading={state.loading}

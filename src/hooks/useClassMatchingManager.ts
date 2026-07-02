@@ -224,6 +224,12 @@ export function useClassMatchingManager() {
 
   const prevMonth = () => { if (selectedMonth === 1) { setSelectedYear(y => y - 1); setSelectedMonth(12); } else setSelectedMonth(m => m - 1); };
   const nextMonth = () => { if (selectedMonth === 12) { setSelectedYear(y => y + 1); setSelectedMonth(1); } else setSelectedMonth(m => m + 1); };
+  /** input type="month" 에서 직접 'YYYY-MM' 값을 받아 세팅 */
+  const setYearMonth = (ym: string) => {
+    const [y, m] = ym.split('-');
+    setSelectedYear(parseInt(y, 10));
+    setSelectedMonth(parseInt(m, 10));
+  };
 
   const unassigned = useMemo(() => matchings.filter(m => !m.group), [matchings]);
   const filteredUnassigned = useMemo(
@@ -291,6 +297,7 @@ export function useClassMatchingManager() {
     getBeneficiaryName,
     prevMonth,
     nextMonth,
+    setYearMonth,
     unassigned,
     filteredUnassigned,
     isDirty,
