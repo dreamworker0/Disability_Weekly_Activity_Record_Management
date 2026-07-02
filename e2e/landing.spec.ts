@@ -13,8 +13,8 @@ test.describe('랜딩 페이지', () => {
         // CTA 버튼 2개
         await expect(page.getByRole('button', { name: '서비스 도입 신청' })).toBeVisible();
         await expect(page.getByRole('button', { name: '직원 로그인' })).toBeVisible();
-        // 무료 안내 텍스트
-        await expect(page.getByText(/완전 무료/)).toBeVisible();
+        // 요금 안내 텍스트
+        await expect(page.getByText(/당사자 1인당 5,000원/)).toBeVisible();
     });
 
     test('3단계 시작 섹션이 표시된다', async ({ page }) => {
@@ -34,7 +34,7 @@ test.describe('랜딩 페이지', () => {
     });
 
     test('부가 기능 칩이 표시된다', async ({ page }) => {
-        const chips = ['당사자 매칭', '캘린더 스케줄링', '모바일 일지 작성', '오프라인 캐시 지원', '다크 모드', '글꼴 크기 조절', '권한 및 데이터 격리', '안전한 자동 백업', '결재 시스템', '의견 보내기'];
+        const chips = ['당사자 매칭', '캘린더 스케줄링', '모바일 일지 작성', '월간 기록지 인쇄', '엑셀 내보내기', '바우처 결제 대조', '기관 직인 출력', '결석 관리', '오프라인 캐시 지원', '다크 모드', '글꼴 크기 조절', '권한 및 데이터 격리', '안전한 자동 백업', '의견 보내기'];
         for (const label of chips) {
             await expect(page.getByText(label).first()).toBeVisible({ timeout: 10000 });
         }

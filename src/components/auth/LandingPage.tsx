@@ -33,7 +33,7 @@ const FEATURES: Feature[] = [
     {
         icon: '🏢',
         title: '기관 통합 모니터링',
-        desc: '직원 초대, 당사자 매칭, 권한 분리로 기관 전체의 활동 내역을 한눈에 파악하고 결재하세요.',
+        desc: '직원 초대, 당사자 매칭, 권한 분리로 기관 전체의 활동 내역과 통계·정산표까지 한눈에 파악하세요.',
     },
     {
         icon: '🔒',
@@ -80,12 +80,16 @@ const SUB_FEATURES: SubFeature[] = [
     { icon: '👥', label: '당사자 매칭' },
     { icon: '📅', label: '캘린더 스케줄링' },
     { icon: '📝', label: '모바일 일지 작성' },
+    { icon: '🖨️', label: '월간 기록지 인쇄' },
+    { icon: '📊', label: '엑셀 내보내기' },
+    { icon: '💳', label: '바우처 결제 대조' },
+    { icon: '🖋️', label: '기관 직인 출력' },
+    { icon: '🗓️', label: '결석 관리' },
     { icon: '📴', label: '오프라인 캐시 지원' },
     { icon: '🌙', label: '다크 모드' },
     { icon: '🔠', label: '글꼴 크기 조절' },
     { icon: '🔒', label: '권한 및 데이터 격리' },
     { icon: '💾', label: '안전한 자동 백업' },
-    { icon: '🤝', label: '결재 시스템' },
     { icon: '💬', label: '의견 보내기' },
 ];
 
@@ -148,7 +152,7 @@ export default function LandingPage() {
                 </div>
 
                 <div className="mt-6 flex flex-col items-center gap-3 animate-fade-in">
-                    <p className="text-slate-500 text-xs tracking-wider">✨ 완전 무료 · 광고 없음 · 클라우드 백업</p>
+                    <p className="text-slate-500 text-xs tracking-wider">✨ 당사자 1인당 5,000원 · 광고 없음 · 클라우드 백업</p>
                     <button 
                         onClick={() => setIsFeedbackModalOpen(true)}
                         className="text-indigo-400/90 hover:text-indigo-300 text-sm font-medium underline underline-offset-4 transition-colors"
