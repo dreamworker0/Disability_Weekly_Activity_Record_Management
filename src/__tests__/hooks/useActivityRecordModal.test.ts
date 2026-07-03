@@ -145,6 +145,51 @@ describe('useActivityRecordModal — 활동기록 작성 플로우', () => {
     expect(mockAddActivityRecord).not.toHaveBeenCalled();
   });
 
+  it('handleAddOrUpdate(programCategory): 분류표에 없는 프로그램이면 저장하지 않고 분류 지정 모달을 연다', async () => {
+    const { result } = renderHook(() => useActivityRecordModal(makeProps()));
+
+    await act(async () => {
+      await result.current.handleAddOrUpdate(undefined, undefined, '오전', 'programCategory', '바리스타');
+    });
+
+    // 즉시 저장하지 않는다 — 대분류/중분류 지정 후 콜백으로 저장
+    expect(mockAddActivityRecord).not.toHaveBeenCalled();
+    expect(result.current.newProgramModalOpen).toBe(true);
+    expect(result.current.pendingNewPrograms).toEqual([
+      { subCategory: '바리스타', mainCategory: '기타', midCategory: '' },
+    ]);
+    expect(typeof result.current.submitCallback).toBe('function');
+
+    // 모달 저장 콜백을 실행하면 실제 기록이 생성된다
+    await act(async () => {
+      await result.current.submitCallback!();
+    });
+    expect(mockAddActivityRecord).toHaveBeenCalledTimes(1);
+    const [, , data] = mockAddActivityRecord.mock.calls[0];
+    expect(data.programCategory).toBe('바리스타');
+    expect(data.timeSlot).toBe('오전');
+    expect(data.status).toBe('completed');
+  });
+
+  it('handleAddOrUpdate(programCategory): 이미 분류표에 있는 프로그램이면 모달 없이 즉시 저장한다', async () => {
+    mockGetPrograms.mockResolvedValue([
+      { id: 'p1', orgId: ORG, subCategory: '공원산책', midCategory: '', mainCategory: '외부', isActive: true, createdAt: '' },
+    ]);
+    const { result } = renderHook(() => useActivityRecordModal(makeProps()));
+
+    // 프로그램 목록이 로드될 때까지 대기
+    await waitFor(() => expect(result.current.programs.length).toBe(1));
+
+    await act(async () => {
+      await result.current.handleAddOrUpdate(undefined, undefined, '오전', 'programCategory', '공원산책');
+    });
+
+    expect(result.current.newProgramModalOpen).toBe(false);
+    expect(mockAddActivityRecord).toHaveBeenCalledTimes(1);
+    const [, , data] = mockAddActivityRecord.mock.calls[0];
+    expect(data.programCategory).toBe('공원산책');
+  });
+
   it('handleAddOrUpdate: 동시편집 충돌 시 기관 범위(orgId)로 최신본을 재조회한다', async () => {
     const existing = {
       id: 'r1',

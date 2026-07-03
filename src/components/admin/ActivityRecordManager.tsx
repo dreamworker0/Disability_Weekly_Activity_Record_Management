@@ -13,6 +13,8 @@ const ActivityRecordModal = lazy(() => import('./ActivityRecordModal'));
 const ActivityRecordCommonProgramModal = lazy(() => import('./ActivityRecord/ActivityRecordCommonProgramModal'));
 const BulkAbsenceModal = lazy(() => import('./BulkAbsenceModal'));
 const ActivityRecordBulkUploadModal = lazy(() => import('./ActivityRecord/ActivityRecordBulkUploadModal'));
+// 활동계획 화면과 공유하는 '새로운 프로그램 분류 지정' 모달 (분류표 미등록 프로그램 처리)
+const ActivityPlanNewProgramModal = lazy(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
 
 function ActivityRecordManager() {
   const managerState = useActivityRecordManager();
@@ -166,6 +168,19 @@ function ActivityRecordManager() {
           getPreview={managerState.getCommonProgramInsertPreview}
           dateBounds={managerState.commonProgramDateBounds}
           programs={managerState.programNames}
+        />
+      </Suspense>
+
+      {/* 새로운 프로그램 분류 지정 모달 — 공통 프로그램 변경 시 분류표에 없는 프로그램 처리 */}
+      <Suspense fallback={null}>
+        <ActivityPlanNewProgramModal
+          isOpen={managerState.newProgramModalOpen}
+          onClose={() => managerState.setNewProgramModalOpen(false)}
+          pendingNewPrograms={managerState.pendingNewPrograms}
+          setPendingNewPrograms={managerState.setPendingNewPrograms}
+          submitCallback={managerState.submitCallback}
+          setSubmitCallback={managerState.setSubmitCallback}
+          onSuccess={managerState.handleNewProgramSuccess}
         />
       </Suspense>
 

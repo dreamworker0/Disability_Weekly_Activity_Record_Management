@@ -8,6 +8,7 @@ import type { ActivityRecord, ActivityRecordFormData } from '../types/activityRe
 import type { Beneficiary } from '../types/beneficiary';
 import type { User as AppUser } from '../types/user';
 import type { Program } from '../types/program';
+import { resolveNewProgramDefaults } from '../lib/activityPlanProgramCategory';
 
 import { logger } from '../lib/logger';
 
@@ -55,6 +56,21 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
   const [programs, setPrograms] = useState<Program[]>([]);
   const [editingSlot, setEditingSlot] = useState<string | null>(null);
   const [isRecordEditing, setIsRecordEditing] = useState(false);
+
+  // '새로운 프로그램 분류 지정' 모달 상태 — 활동계획 화면과 동일하게, 분류표에 없는
+  // 프로그램명으로 활동내용을 수정하면 저장 전에 대분류/중분류를 지정하도록 한다.
+  // 지정하지 않으면 월별 보고서에서 대분류가 '내부'로 처리된다(useMonthlyCalculations).
+  const [newProgramModalOpen, setNewProgramModalOpen] = useState(false);
+  const [pendingNewPrograms, setPendingNewPrograms] = useState<{ subCategory: string; mainCategory: string; midCategory: string }[]>([]);
+  const [submitCallback, setSubmitCallback] = useState<(() => Promise<void>) | null>(null);
+
+  // 분류표 등록 여부 판별용 이름 집합. getPrograms 는 활성/비활성 전체를 반환하므로
+  // 비활성 프로그램을 신규로 오인해 중복 등록하지 않는다.
+  // 보고서 매칭(getSlotCategory: subCategory.trim() 비교)·사용자 입력(trim)과 일관되게 trim 후 비교
+  const knownProgramNames = useMemo(
+    () => new Set(programs.map(p => p.subCategory.trim()).filter(Boolean)),
+    [programs]
+  );
 
   const client = beneficiaries.find(b => b.id === selectedClient);
   const selectedClientName = client?.name || '';
@@ -148,7 +164,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     }
   };
 
-  const handleAddOrUpdate = async (record: ActivityRecord | undefined, sourcePlan: ActivityPlan | undefined, timeSlot: string, field: string, value: string) => {
+  const performAddOrUpdate = async (record: ActivityRecord | undefined, sourcePlan: ActivityPlan | undefined, timeSlot: string, field: string, value: string) => {
     try {
       if (record && record.id) {
         let newStatus = record.status;
@@ -215,6 +231,31 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       logger.error(err);
         toast.error('저장에 실패했습니다.');
     }
+  };
+
+  /**
+   * 진행 프로그램(programCategory)을 분류표에 없는 값으로 수정하면 저장 전에
+   * '새로운 프로그램 분류 지정' 모달을 띄워 대분류/중분류를 지정하게 한다.
+   * 그 외 필드(시간·특이사항 등)나 이미 등록된 프로그램은 즉시 저장한다.
+   */
+  const handleAddOrUpdate = async (record: ActivityRecord | undefined, sourcePlan: ActivityPlan | undefined, timeSlot: string, field: string, value: string) => {
+    if (field === 'programCategory') {
+      const name = (value || '').trim();
+      if (name && !knownProgramNames.has(name)) {
+        // 삭제된 프로그램이 계획에 대분류를 남겼다면 그 값으로 복원, 없으면 '기타'
+        setPendingNewPrograms(resolveNewProgramDefaults([name], plans));
+        setSubmitCallback(() => () => performAddOrUpdate(record, sourcePlan, timeSlot, field, name));
+        setNewProgramModalOpen(true);
+        return;
+      }
+    }
+    await performAddOrUpdate(record, sourcePlan, timeSlot, field, value);
+  };
+
+  /** 신규 프로그램 등록 후 분류표(programs)를 갱신해 콤보박스·재판별에 반영한다. */
+  const handleNewProgramSuccess = () => {
+    if (!organizationId) return;
+    getPrograms(organizationId).then(setPrograms).catch(logger.error);
   };
 
   const handleSubstituteStaffChange = async (
@@ -387,6 +428,14 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
     handleAddOrUpdate,
     handleSubstituteStaffChange,
     handleAddCustomSlot,
-    handleSaveAll
+    handleSaveAll,
+    // 새로운 프로그램 분류 지정 모달
+    newProgramModalOpen,
+    setNewProgramModalOpen,
+    pendingNewPrograms,
+    setPendingNewPrograms,
+    submitCallback,
+    setSubmitCallback,
+    handleNewProgramSuccess
   };
 }

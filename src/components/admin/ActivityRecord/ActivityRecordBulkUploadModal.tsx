@@ -1,8 +1,10 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { format, startOfYear } from 'date-fns';
 import { Download, Loader2 } from 'lucide-react';
 import { uploadActivityRecordsBatch } from '../../../lib/firestore/activityRecords';
+import { getPrograms } from '../../../lib/firestore/programs';
 import { fetchMonthlyOrgData } from '../../../lib/firestore/monthlyOrgData';
+import { resolveNewProgramDefaults } from '../../../lib/activityPlanProgramCategory';
 import type { ActivityRecordFormData } from '../../../types/activityRecord';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User } from '../../../types/user';
@@ -18,6 +20,9 @@ import BulkUploadShell, {
   BulkUploadErrorList,
 } from '../common/BulkUploadShell';
 import { useBulkUploadFile, readFirstSheetRows } from '../common/useBulkUploadFile';
+
+// 활동계획 화면과 공유하는 '새로운 프로그램 분류 지정' 모달 (분류표 미등록 프로그램 처리)
+const ActivityPlanNewProgramModal = lazy(() => import('../ActivityPlan/ActivityPlanNewProgramModal'));
 
 interface Props {
   isOpen: boolean;
@@ -71,6 +76,11 @@ export default function ActivityRecordBulkUploadModal({
   const [employees, setEmployees] = useState<User[]>([]);
   const [programNames, setProgramNames] = useState<string[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
+
+  // '새로운 프로그램 분류 지정' 모달 — 분류표에 없는 프로그램이 포함된 업로드 시 대분류/중분류 지정
+  const [newProgramModalOpen, setNewProgramModalOpen] = useState(false);
+  const [pendingNewPrograms, setPendingNewPrograms] = useState<{ subCategory: string; mainCategory: string; midCategory: string }[]>([]);
+  const [submitCallback, setSubmitCallback] = useState<(() => Promise<void>) | null>(null);
 
   // 모달 열릴 때 전체 이용자(비활성 포함)·직원(퇴사 포함)·프로그램·공휴일 로드
   useEffect(() => {
@@ -131,6 +141,16 @@ export default function ActivityRecordBulkUploadModal({
   const resetAndClose = () => {
     onClose();
     resetFile();
+  };
+
+  /** 신규 프로그램 등록 후 분류표(programNames)를 갱신해 재판별에 반영한다. */
+  const handleNewProgramSuccess = () => {
+    if (!organizationId) return;
+    getPrograms(organizationId)
+      .then(ps => setProgramNames(
+        Array.from(new Set(ps.map(p => p.subCategory.trim()).filter(Boolean))).sort()
+      ))
+      .catch(err => logger.error('프로그램 목록 갱신 실패', err));
   };
 
   const handleDownloadTemplate = async () => {
@@ -379,10 +399,34 @@ export default function ActivityRecordBulkUploadModal({
         return;
       }
 
-      const count = await uploadActivityRecordsBatch(organizationId, userId, newRecords);
-      toast.success(`${count}건의 활동기록이 업로드되었습니다.`);
-      resetAndClose();
-      onSuccess?.();
+      const doUpload = async () => {
+        // 분류 지정 모달을 거쳐 지연 실행될 때 여기서 던지면 모달의 catch가 '프로그램 분류
+        // 추가 중 오류' 라는 무관한 메시지를 띄운다 → 업로드 오류는 여기서 직접 처리한다.
+        try {
+          const count = await uploadActivityRecordsBatch(organizationId, userId, newRecords);
+          toast.success(`${count}건의 활동기록이 업로드되었습니다.`);
+          resetAndClose();
+          onSuccess?.();
+        } catch (err) {
+          logger.error(err);
+          toast.error('엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
+        }
+      };
+
+      // 분류표에 없는 프로그램이 포함되어 있으면 업로드 전에 대분류/중분류를 지정하게 한다
+      // (지정하지 않으면 월별 보고서에서 대분류가 '내부'로 처리된다)
+      // 판별은 최신 분류표(getPrograms 캐시)로 — 모달 로드 타이밍과 무관하게 중복 등록 방지
+      const known = new Set((await getPrograms(organizationId)).map(p => p.subCategory.trim()).filter(Boolean));
+      const newNames = Array.from(new Set(
+        newRecords.map(r => (r.programCategory || '').trim()).filter(Boolean)
+      )).filter(n => !known.has(n));
+      if (newNames.length > 0) {
+        setPendingNewPrograms(resolveNewProgramDefaults(newNames, []));
+        setSubmitCallback(() => doUpload);
+        setNewProgramModalOpen(true);
+        return;
+      }
+      await doUpload();
     } catch (err) {
       logger.error(err);
       toast.error('엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
@@ -394,6 +438,7 @@ export default function ActivityRecordBulkUploadModal({
   if (!isOpen) return null;
 
   return (
+    <>
     <BulkUploadShell
       isOpen={isOpen}
       title="실제 활동기록 엑셀 일괄 업로드"
@@ -464,5 +509,19 @@ export default function ActivityRecordBulkUploadModal({
             <BulkUploadErrorList errors={uploadErrors} />
         </BulkUploadStep>
     </BulkUploadShell>
+
+    {/* 새로운 프로그램 분류 지정 모달 — 업로드 데이터에 분류표 미등록 프로그램이 있을 때 표시 */}
+    <Suspense fallback={null}>
+      <ActivityPlanNewProgramModal
+        isOpen={newProgramModalOpen}
+        onClose={() => setNewProgramModalOpen(false)}
+        pendingNewPrograms={pendingNewPrograms}
+        setPendingNewPrograms={setPendingNewPrograms}
+        submitCallback={submitCallback}
+        setSubmitCallback={setSubmitCallback}
+        onSuccess={handleNewProgramSuccess}
+      />
+    </Suspense>
+    </>
   );
 }

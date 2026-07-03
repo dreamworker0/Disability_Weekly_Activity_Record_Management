@@ -11,8 +11,11 @@ import { useActivityCalendarView } from './activityRecord/useActivityCalendarVie
 import { useActivityRecordPopovers } from './activityRecord/useActivityRecordPopovers';
 import { confirmActivityRecord, unconfirmActivityRecord, addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../lib/firestore/activityRecords';
 import { addProgramChangeLog } from '../lib/firestore/programChangeLogs';
+import { getPrograms } from '../lib/firestore/programs';
 import { planCommonProgramInsert } from '../lib/commonProgramInsert';
+import { resolveNewProgramDefaults } from '../lib/activityPlanProgramCategory';
 import type { ActivityRecordFormData } from '../types/activityRecord';
+import type { Program } from '../types/program';
 import toast from 'react-hot-toast';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ClassMatching } from '../types/classMatching';
@@ -34,6 +37,8 @@ const FETCH_OPTIONS: MonthlyOrgDataOptions = {
   organization: true,
   members: true,
   customHolidays: true,
+  // 공통 프로그램 변경 시 분류표 미등록 여부 판별에 사용 (getPrograms 캐시 공유)
+  programs: true,
 };
 
 /** 공통 프로그램(일정 삽입) 미리보기 — 구성원 1명에 대한 적용 결과 */
@@ -71,7 +76,15 @@ export function useActivityRecordManager() {
 
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<import('../types/dailyPlanTemplate').DailyPlanTemplate[]>([]);
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
+  const [programObjects, setProgramObjects] = useState<Program[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // 분류표(programs) 등록 여부 판별용 이름 집합 — 활성/비활성 전체 기준.
+  // 보고서 매칭(getSlotCategory)·사용자 입력(trim)과 일관되게 trim 후 비교한다.
+  const knownProgramNames = useMemo(
+    () => new Set(programObjects.map(p => p.subCategory.trim()).filter(Boolean)),
+    [programObjects]
+  );
 
   // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — orgSettings.excludeWeekends 에 의존
   const {
@@ -110,6 +123,11 @@ export function useActivityRecordManager() {
   // 공통 프로그램 변경 모달
   const [isCommonProgramModalOpen, setIsCommonProgramModalOpen] = useState(false);
 
+  // '새로운 프로그램 분류 지정' 모달 — 분류표에 없는 프로그램으로 공통 변경 시 대분류/중분류 지정
+  const [newProgramModalOpen, setNewProgramModalOpen] = useState(false);
+  const [pendingNewPrograms, setPendingNewPrograms] = useState<{ subCategory: string; mainCategory: string; midCategory: string }[]>([]);
+  const [submitCallback, setSubmitCallback] = useState<(() => Promise<void>) | null>(null);
+
   // 모달·팝오버 UI 상태 (기록 입력 모달, 이용자/직원 팝오버, 달력 ref)
   const {
     isModalOpen, setIsModalOpen, selectedDate, setSelectedDate, selectedClient, setSelectedClient,
@@ -134,6 +152,7 @@ export function useActivityRecordManager() {
       setDailyPlanTemplatesData(data.templates ?? []);
       setMonthlyActivities(data.monthlyActivities ?? []);
       setClassMatchings(data.classMatchings ?? []);
+      setProgramObjects(data.programs ?? []);
 
       const orgData = data.organization;
       setOrgSettings({
@@ -226,12 +245,15 @@ export function useActivityRecordManager() {
       toast.error('시작·종료 시간과 프로그램명을 올바르게 입력하세요.');
       return;
     }
+    const members = classMatchings.filter(m => m.group === group);
+    if (members.length === 0) {
+      toast.error('반 구성원이 없습니다.');
+      return;
+    }
+
+    const exec = async () => {
+    if (!userData?.organizationId) return;
     try {
-      const members = classMatchings.filter(m => m.group === group);
-      if (members.length === 0) {
-        toast.error('반 구성원이 없습니다.');
-        return;
-      }
       const orgId = userData.organizationId;
       const uid = userData.uid ?? '';
 
@@ -325,6 +347,23 @@ export function useActivityRecordManager() {
       logger.error('일정 삽입 오류:', error);
       toast.error('일정 적용에 실패했습니다.');
     }
+    };
+
+    // 분류표에 없는 프로그램이면 먼저 대분류/중분류를 지정하도록 모달을 띄운다
+    // (지정하지 않으면 월별 보고서에서 대분류가 '내부'로 처리된다)
+    if (!knownProgramNames.has(prog)) {
+      setPendingNewPrograms(resolveNewProgramDefaults([prog], plans));
+      setSubmitCallback(() => exec);
+      setNewProgramModalOpen(true);
+      return;
+    }
+    await exec();
+  };
+
+  /** 신규 프로그램 등록 후 분류표(programObjects)를 갱신해 재판별에 반영한다. */
+  const handleNewProgramSuccess = () => {
+    if (!userData?.organizationId) return;
+    getPrograms(userData.organizationId).then(setProgramObjects).catch(logger.error);
   };
 
   /** 기존 기록에서 프로그램명 고유 목록 추출 (자동완성용) */
@@ -454,6 +493,14 @@ export function useActivityRecordManager() {
     getCommonProgramInsertPreview,
     commonProgramDateBounds,
     programNames,
+    // 새로운 프로그램 분류 지정 모달 (공통 프로그램 변경 경로)
+    newProgramModalOpen,
+    setNewProgramModalOpen,
+    pendingNewPrograms,
+    setPendingNewPrograms,
+    submitCallback,
+    setSubmitCallback,
+    handleNewProgramSuccess,
     // 외부(일괄 업로드 onSuccess 등)에서는 mutation 직후에 호출하므로 스냅샷을 건너뛴다.
     fetchData: () => fetchData({ skipSnapshot: true })
   };

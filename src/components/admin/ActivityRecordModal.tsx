@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { format, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, CreditCard, Scale } from 'lucide-react';
@@ -14,6 +15,9 @@ import { ActivityRecordReadOnly } from './ActivityRecord/ActivityRecordReadOnly'
 import { ActivityRecordEditable } from './ActivityRecord/ActivityRecordEditable';
 import { computeActivityRecordMinutes } from './ActivityRecord/activityRecordTotals';
 import { useActivityRecordModal } from '../../hooks/useActivityRecordModal';
+
+// 활동계획 화면과 공유하는 '새로운 프로그램 분류 지정' 모달 (분류표 미등록 프로그램 처리)
+const ActivityPlanNewProgramModal = lazy(() => import('./ActivityPlan/ActivityPlanNewProgramModal'));
 
 interface ActivityRecordModalProps {
   isOpen: boolean;
@@ -350,8 +354,8 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
               <button onClick={() => modalState.setIsRecordEditing(false)} className="btn btn-outline">
                 취소
               </button>
-              <button 
-                onClick={modalState.handleSaveAll} 
+              <button
+                onClick={modalState.handleSaveAll}
                 className="btn btn-primary"
               >
                 저장 및 닫기
@@ -359,6 +363,19 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
             </>
           )}
         </div>
+
+        {/* 새로운 프로그램 분류 지정 모달 — 분류표에 없는 프로그램으로 활동내용을 수정할 때 표시 */}
+        <Suspense fallback={null}>
+          <ActivityPlanNewProgramModal
+            isOpen={modalState.newProgramModalOpen}
+            onClose={() => modalState.setNewProgramModalOpen(false)}
+            pendingNewPrograms={modalState.pendingNewPrograms}
+            setPendingNewPrograms={modalState.setPendingNewPrograms}
+            submitCallback={modalState.submitCallback}
+            setSubmitCallback={modalState.setSubmitCallback}
+            onSuccess={modalState.handleNewProgramSuccess}
+          />
+        </Suspense>
       </div>
     </ErrorBoundary>
   );
