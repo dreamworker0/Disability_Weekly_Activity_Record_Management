@@ -1,84 +1,68 @@
 ---
 name: handle-sentry-and-appcheck
-description: Firebase App Check 500 에러 및 Facebook WebView 등에서 발생하는 노이즈 로그를 Sentry에서 필터링하는 전역 패턴 가이드
+description: Sentry 3파일 지연 로딩 구조(sentry.ts·sentryApi.ts·sentryLazy.ts)와 App Check 프로바이더 구성 설명. 에러 리포팅 추가, 노이즈 필터(ignoreErrors/beforeSend) 수정, App Check 관련 작업 시 참고
 ---
 
-# Sentry 및 Firebase App Check 노이즈 필터링 스킬
+# Sentry & Firebase App Check 구현 가이드
 
-최근 Sentry 대시보드에 중요하지 않은 인프라성 에러(App Check 500 토큰 발급 에러)나 특정 브라우저(Facebook WebView) 호환성 에러가 다량 발생하여 노이즈를 유발하는 문제를 해결하기 위한 패턴 가이드입니다.
+Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**. 이 스킬은 그 구현이 어디에 어떻게 있는지, 그리고 무엇을 어디서 고쳐야 하는지를 설명한다. 새로 구현하거나 예시 코드를 복붙해 평행 구현을 만들지 말 것.
 
-## 1. Firebase App Check 방어 로직 (초기화)
+---
 
-App Check는 종종 로컬 환경 또는 특정 앱 환경에서 일시적인 500 에러를 발생시킬 수 있습니다. 이를 애플리케이션 크래시로 이어지지 않게 하고 Sentry 로깅도 최소화해야 합니다.
+## 1. Sentry — 3파일 지연 로딩 구조 (2026-07-02, 트리셰이킹 유지)
 
-### 권장 패턴 (`src/lib/firebase.ts`)
+`@sentry/react`를 정적 import하면 경량 진입점(lightEntry)까지 ~47KB(gzip) SDK 청크가 끌려 들어가고, `import('@sentry/react')`를 직접 쓰면 네임스페이스 전체가 포함되어 트리셰이킹이 사라진다(청크 47KB→150KB gz). 그래서 세 파일로 분리되어 있다:
 
-```typescript
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+| 파일 | 역할 |
+|------|------|
+| `src/lib/sentryLazy.ts` | `withSentry(fn)` 파사드. `sentryApi`를 **동적 import**해 콜백에 넘긴다. SDK 로드 실패 시 리포팅만 조용히 생략. |
+| `src/lib/sentryApi.ts` | **`@sentry/react`를 import하는 유일한 파일.** 앱이 실제 쓰는 심볼만 재수출(`init`, `captureException`, `captureMessage`, `setUser`, `setTag`, `setMeasurement`, `browserTracingIntegration`). |
+| `src/lib/sentry.ts` | `initSentry()`(DSN·`ignoreErrors`·`denyUrls`·`beforeSend`·Web Vitals), `setSentryUser()`, `captureError()`. 앱 경로는 `src/appEntry.tsx`가 부팅 직후 `initSentry`를 호출. |
 
-let appCheck: ReturnType<typeof initializeAppCheck> | null = null;
+### 절대 규칙
 
-try {
-  // App Check 초기화 시도
-  if (import.meta.env.PROD) {
-    appCheck = initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider('YOUR_RECAPTCHA_SITE_KEY'),
-      isTokenAutoRefreshEnabled: true
-    });
-  }
-} catch (error) {
-  // 500 에러 등 실패 시 Sentry 로깅 제외 및 우회 로직
-  console.warn('[Firebase App Check] 초기화 실패. 일시적 네트워크 또는 환경 문제일 수 있습니다.', error);
-  // 이 에러는 Sentry로 보내지 않습니다 (혹은 매우 낮은 빈도로 샘플링)
-}
-```
+- **`@sentry/react`를 `sentryApi.ts` 밖에서 import(정적/동적 모두)하지 않는다.**
+- 새 Sentry 심볼이 필요하면 → `sentryApi.ts`의 재수출 목록에 추가한 뒤 `withSentry(Sentry => Sentry.심볼(...))`로 사용한다.
+- 스킬/문서의 `Sentry.init({...})` 정적 예시를 그대로 넣으면 이 구조가 깨진다. init 설정 변경은 `sentry.ts`의 기존 `initSentry` 내부를 수정한다.
 
-## 2. Sentry `beforeSend` 필터링 (노이즈 차단)
+### 앱 코드에서 에러를 보고하는 방법 (우선순위 순)
 
-사용자가 통제할 수 없는 인앱 브라우저나 브라우저 플러그인에 의한 에러는 Sentry에서 원천 차단합니다.
+1. **`logger.error(msg, err)`** (`src/lib/logger.ts`) — 표준 경로. 콘솔 출력 + `withSentry`로 `captureException`(Error 객체가 있으면) 또는 `captureMessage`. `logger.warn`은 warning 레벨 메시지, `logger.info`는 콘솔만.
+2. **`captureError(error, context)`** (`src/lib/sentry.ts`) — 콘솔 + 컨텍스트 포함 단일 보고 + 사용자 토스트까지 한 번에. ⚠️ `logger.error`와 함께 쓰면 같은 에러가 **2건 중복 보고**된다 — 하나만 쓴다.
+3. **`withSentry(Sentry => ...)`** (`src/lib/sentryLazy.ts`) — 태그·측정치 등 저수준 접근이 필요할 때만.
 
-### 권장 패턴 (`src/lib/sentry.ts` 또는 초기화 부분)
+---
 
-import * as Sentry from '@sentry/react';
+## 2. 노이즈 필터링 — 어디를 고치나
 
-Sentry.init({
-  dsn: "YOUR_SENTRY_DSN",
-  integrations: [...],
-  
-  beforeSend(event, hint) {
-    const error = hint.originalException;
-    const errorMessage = typeof error === 'string' ? error : (error as Error)?.message || '';
+노이즈(인앱 브라우저·브라우저 확장·인프라성 에러) 필터는 이미 광범위하게 구현되어 있다. 새 노이즈 패턴을 억제하려면:
 
-    // 1. App Check 500 에러 및 Unenforced 모드 경고 필터링
-    // 현재 App Check가 모니터링(Unenforced) 모드이므로 토큰 에러가 발생해도 실제 접근은 차단되지 않음
-    if (
-      errorMessage.includes('AppCheck') && 
-      (errorMessage.includes('500') || errorMessage.includes('403') || errorMessage.includes('permission-denied'))
-    ) {
-      return null; // 이벤트 드랍
-    }
+1. **`src/lib/sentry.ts`의 `ignoreErrors` 배열** — 1차 수단. 에러 메시지 문자열/정규식 매칭. 이미 App Check·reCAPTCHA, Facebook WebView, iOS IndexedDB, SW 업데이트 경합, ChunkLoadError 등 수십 개 패턴이 각각 사유 주석과 함께 등록되어 있다. **새 항목도 반드시 "왜 앱 버그가 아닌지" 주석을 단다.**
+2. **`sentry.ts`의 `beforeSend`** — 메시지 매칭으로 부족할 때. 현재: DEV 환경 전량 차단, 스택프레임이 `firebase-*` 번들/`recaptcha`에서 발생한 에러 드랍, DOM `removeChild`류 NotFoundError 드랍.
+3. **`sentry.ts`의 `denyUrls`** — 브라우저 확장(`chrome-extension://` 등) 출처 차단.
+4. **`src/lib/firebase.ts`의 전역 `error`/`unhandledrejection` 핸들러** — Sentry 도달 전 억제 계층. Firestore persistence/IndexedDB 노이즈 억제(+ 캐시 손상 자동 복구), `permission-denied` 중복 보고 억제, reCAPTCHA 타임아웃 억제.
 
-    // 2. Facebook WebView 등 인앱 브라우저 특유의 알 수 없는 에러 무시
-    // 예: mce-autosize-textarea 등 브라우저 확장이 주입한 스크립트 충돌
-    if (errorMessage.includes('mce-autosize-textarea') || errorMessage.includes('fb_xd_fragment')) {
-      return null; 
-    }
+주의: 중요 에러(사용자 동작 실패, DB 기록 실패)까지 삼키는 과잉 패턴을 넣지 않는다. 패턴은 가능한 한 좁게.
 
-    // 3. 브라우저 확장 프로그램 오류 무시
-    if (errorMessage.includes('chrome-extension://')) {
-      return null;
-    }
+---
 
-    return event;
-  },
-});
-```
+## 3. Firebase App Check — 실제 구성 (`src/lib/firebase.ts`)
 
-## 3. 체크리스트
+문서·예시에 흔한 `ReCaptchaEnterpriseProvider`가 **아니다**. 실제 구성:
 
-1. [ ] Firebase App Check 초기화 구간에 `try-catch`가 안전하게 감싸져 있는가?
-2. [ ] `beforeSend`에서 불필요한 노이즈 문구(에러 메시지 패턴)를 `return null` 처리했는가?
-3. [ ] 중요 에러(사용자 동작 실패, DB 기록 실패)는 여전히 Sentry로 정상 수집되고 있는가?
+- **PROD**: `ReCaptchaV3Provider(VITE_RECAPTCHA_V3_SITE_KEY)`. 키 미설정 시 경고만 남기고 App Check 비활성.
+- **DEV**: 항상 reject하는 `CustomProvider` — 디버그 토큰 모드에서는 SDK가 provider 대신 디버그 토큰을 교환하는데, `ReCaptchaV3Provider`는 그래도 invisible reCAPTCHA 위젯을 로드해 'reCAPTCHA Timeout' 콘솔 에러를 계속 뱉기 때문.
+- **디버그 토큰**: `initializeApp` **이전에** `self.FIREBASE_APPCHECK_DEBUG_TOKEN` 설정 (`VITE_APPCHECK_DEBUG_TOKEN` 있으면 그 UUID, 없으면 `true`로 SDK 자동 생성).
+- **에뮬레이터 모드**(`VITE_USE_EMULATORS === 'true'`): App Check 초기화 자체를 건너뛴다.
+- **동기 초기화 필수**: App Check를 지연 로딩하면 Firestore WebChannel이 프로바이더를 영원히 기다려 무한 로딩이 발생한다. 초기화 위치를 옮기지 말 것.
+- 초기화는 `try-catch`로 감싸져 있어 실패해도 앱은 뜬다 (`console.warn`만).
 
-## 4. 모니터링
-위 로직을 적용한 후 Sentry 대시보드의 'Issues'에서 노이즈 비율이 현저히 떨어지는지 모니터링해야 합니다.
+---
+
+## 4. 체크리스트 (수정 작업 시)
+
+1. [ ] `@sentry/react` import가 `sentryApi.ts` 이외 파일에 추가되지 않았는가? (`grep -rn "@sentry/react" src/`로 확인)
+2. [ ] 새 노이즈 필터에 "왜 앱 버그가 아닌지" 주석을 달았는가?
+3. [ ] `logger.error`와 `captureError`를 같은 에러에 중복 사용하지 않았는가?
+4. [ ] App Check 초기화 코드(위치·프로바이더 분기)를 건드렸다면 Firestore 무한 로딩 회귀를 실기기/에뮬레이터로 확인했는가?
+5. [ ] 필터 적용 후 Sentry Issues에서 노이즈 감소를 확인하되, 실제 버그 리포트가 사라지지 않았는지도 확인했는가?

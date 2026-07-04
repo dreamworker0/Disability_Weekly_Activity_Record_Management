@@ -2,7 +2,7 @@
 
 사회복지기관·비영리단체를 위한 **장애인 활동 지원 기록 및 계획 관리 웹 애플리케이션 (PWA)**
 
-> **서비스 URL**: [vehicle-drive-log.web.app](https://vehicle-drive-log.web.app) (추후 변경 예정)
+> **서비스 URL**: [disability-record-app.web.app](https://disability-record-app.web.app) (Firebase 프로젝트: `disability-record-app`)
 
 ---
 
@@ -76,41 +76,58 @@ npm run prepare
 루트에 `.env` 파일 생성:
 
 ```env
-# Firebase
+# Firebase (src/lib/firebase.ts)
 VITE_FIREBASE_API_KEY=...
 VITE_FIREBASE_AUTH_DOMAIN=...
 VITE_FIREBASE_PROJECT_ID=...
 VITE_FIREBASE_STORAGE_BUCKET=...
 VITE_FIREBASE_MESSAGING_SENDER_ID=...
 VITE_FIREBASE_APP_ID=...
+VITE_FIREBASE_MEASUREMENT_ID=...
 
-# EmailJS (프론트 수동 이메일)
-VITE_EMAILJS_SERVICE_ID=...
-VITE_EMAILJS_TEMPLATE_ID=...
-VITE_EMAILJS_PUBLIC_KEY=...
+# FCM (src/hooks/useNotification.ts)
+VITE_FIREBASE_VAPID_KEY=...
 
-# 공휴일 API
-VITE_HOLIDAY_API_KEY=...
+# App Check — reCAPTCHA v3 (src/lib/firebase.ts)
+VITE_RECAPTCHA_V3_SITE_KEY=...
+# App Check 디버그 토큰 (로컬 개발 시에만)
+VITE_APPCHECK_DEBUG_TOKEN=...
 
-# Sentry
+# 토스페이먼츠 결제 (src/components/payment/PaymentPage.tsx)
+VITE_TOSS_CLIENT_KEY=...
+
+# Sentry (src/lib/sentry.ts)
 VITE_SENTRY_DSN=...
 
-# FCM
-VITE_FIREBASE_VAPID_KEY=...
+# Firebase 에뮬레이터 연결 (로컬/E2E 전용 — 'true'일 때만)
+VITE_USE_EMULATORS=false
 ```
 
-`functions/.env` 파일:
+`functions/.env` 파일 — **비밀이 아닌 설정만** 여기에 둔다:
 
 ```env
-EMAILJS_SERVICE_ID=...
-EMAILJS_TEMPLATE_ID=...
-EMAILJS_PUBLIC_KEY=...
-EMAILJS_PRIVATE_KEY=...
-HOLIDAY_API_KEY=...
+# Gmail SMTP 발신 계정 (nodemailer — 기관 승인/신청 알림 메일)
+GMAIL_USER=...
+# 신규 기관 신청 알림 수신 주소
+NEW_ORG_ALERT_EMAIL=...
+# 카카오 알림톡 Cafe24 프록시
 ALIMTALK_PROXY_URL=...
-ALIMTALK_PROXY_TOKEN=...
-# Sentry for Node (옵션)
-SENTRY_DSN=...
+# 공휴일 API (공공데이터 포털)
+HOLIDAY_API_KEY=...
+# Discord 웹훅 알림 (옵션)
+DISCORD_WEBHOOK_URL=...
+# Sentry for Functions (옵션)
+SENTRY_DSN_FUNCTIONS=...
+```
+
+**비밀값은 Secret Manager** (`firebase functions:secrets:set <키>`)로 관리하며, `functions/.env`에
+같은 키가 남아 있으면 배포가 실패한다 (`functions/src/utils/secretParams.ts` 주석 참고):
+
+```
+GEMINI_API_KEY        # OCR·AI (ocrDocument, askAI 등)
+TOSS_SECRET_KEY       # 토스페이먼츠 결제 승인 (confirmPayment)
+GMAIL_APP_PASSWORD    # Gmail SMTP 앱 비밀번호
+ALIMTALK_PROXY_TOKEN  # 알림톡 프록시 인증 토큰
 ```
 
 ---
@@ -190,6 +207,8 @@ Disability_Weekly_Activity_Record_Management/
 
 ## Cloud Functions 핵심 목록
 
+전체 함수 목록은 `functions/src/index.ts` 참고. 아래는 핵심 목록:
+
 | 함수명 | 용도 |
 |--------|------|
 | `sendAdminNotice` | 관리자 공지 FCM 전송 |
@@ -197,8 +216,8 @@ Disability_Weekly_Activity_Record_Management/
 | `sendManualApprovalAlimtalk` | 수동 승인 시 알림톡 발송 |
 | `disableUser` / `restoreUser` | 사용자 비활성화 및 복원 로직 |
 | `joinOrganization` | 초대 코드로 기관 가입 (권한 처리) |
-| `backupFirestore` | (스케줄) 매일 03:00 Firestore 백업 |
-| `autoPurgeOrgs` | (스케줄) 매일 04:00 soft delete 30일 경과 기관 영구 삭제 |
+| `backupFirestore` | (스케줄) 매주 일요일 03:00 KST Firestore 전체 백업 |
+| `autoPurgeOrgs` | (스케줄) 매주 일요일 04:00 KST soft delete 30일 경과 기관 영구 삭제 |
 
 ---
 

@@ -4,6 +4,9 @@ description: Cloud Storage의 임시 폴더에 쌓이는 데이터에 수명 주
 
 # Cloud Storage 자동 삭제(Lifecycle) 설정 워크플로우
 
+> ⚠️ **일회성 설정 완료** — 이 설정은 이미 프로덕션 버킷에 적용된 일회성 작업이다.
+> 규칙을 바꾸거나(`storage-lifecycle.json` 수정) 새 버킷에 재적용할 때만 참고할 것.
+
 Firebase Cloud Storage는 시간이 지남에 따라 임시 파일들(`temp/`, `exports/` 등)이 누적되어 하드디스크 보관 요금이 증가할 수 있습니다. 
 이를 방지하기 위해 생성해놓은 `storage-lifecycle.json` 규칙을 수명 주기에 등록해야 합니다.
 
@@ -15,7 +18,7 @@ gcloud auth login
 gcloud config set project [YOUR_PROJECT_ID]
 ```
 
-2. 루트 경로에 저장된 `storage-lifecycle.json` 파일을 대상 스토리지 버킷에 적용합니다. `disability-activity-support.appspot.com` 등 본인의 스토리지 버킷 주소를 넣으세요.
+2. 루트 경로에 저장된 `storage-lifecycle.json` 파일을 대상 스토리지 버킷에 적용합니다. 이 프로젝트의 버킷은 `disability-record-app.appspot.com` 입니다.
 ```bash
 gsutil lifecycle set storage-lifecycle.json gs://[YOUR_BUCKET_NAME]
 ```

@@ -90,7 +90,11 @@ export async function sendXxxAlimtalk(
 | ⑤ | `fetchWithRetry` 사용 | 일시적 네트워크 오류 대비 |
 | ⑥ | throw 대신 `AlimtalkResult` 반환 | 알림 실패가 본 트랜잭션(승인 등)을 깨지 않도록 |
 
-> 환경변수는 `functions/.env`의 `ALIMTALK_PROXY_URL`, `ALIMTALK_PROXY_TOKEN`. 본문 변수는 `process.env`로 읽으며 코드에 하드코딩하지 않는다 (D12).
+> **환경변수/시크릿 (2026-06 Secret Manager 전환 이후)**
+> - `ALIMTALK_PROXY_URL`: 비밀 아님 → `functions/.env` 유지.
+> - `ALIMTALK_PROXY_TOKEN`: **Secret Manager `defineSecret`** — `functions/src/utils/secretParams.ts`에 단일 정의. 헬퍼는 `process.env`로 읽지만, 시크릿은 함수 옵션에 선언한 함수에만 마운트되므로 **헬퍼를 (간접) 호출하는 모든 배포 함수가 `secrets: [ALIMTALK_PROXY_TOKEN]`을 선언해야 한다** (예: `functions/src/api/sendBulkReminder.ts`, `functions/src/scheduler/sendInactiveOrgAlimtalkScheduled.ts`, `functions/src/utils/sendManualApprovalAlimtalk.ts`). 누락 시 런타임에 "프록시 환경변수 미설정"으로 조용히 실패한다.
+> - 최초 1회 `firebase functions:secrets:set ALIMTALK_PROXY_TOKEN` 등록 후 배포(미등록 시 functions 배포 실패). `functions/.env`에 같은 키가 남아 있으면 바인딩 충돌로 배포가 400 실패. 로컬/에뮬레이터 값은 `functions/.secret.local`.
+> - 값을 코드에 하드코딩하지 않는다 (D12). 상세: [cloud-functions 룰 §5](../../rules/cloud-functions.md).
 
 ---
 
@@ -109,5 +113,6 @@ export async function sendXxxAlimtalk(
 - [ ] 전화번호 하이픈 제거
 - [ ] `X-API-Token` 헤더 포함, `fetchWithRetry`로 재시도
 - [ ] 예외 대신 `AlimtalkResult` 반환 (주 트랜잭션 보호)
+- [ ] 헬퍼를 (간접) 호출하는 모든 배포 함수 옵션에 `secrets: [ALIMTALK_PROXY_TOKEN]` 선언 (`functions/src/utils/secretParams.ts`에서 import)
 - [ ] `index.ts`는 export만, 로직은 모듈에 (D13)
 - [ ] 자동 교정 루프 실행 (functions tsc/lint/build)

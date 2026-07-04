@@ -1,48 +1,64 @@
 ---
 name: "add-pwa-feature"
-description: "PWA 기능, 서비스워커 및 오프라인 상태 관련 로직을 추가하는 패턴 가이드"
+description: "서비스워커/프리캐시/오프라인 UX/설치·업데이트 프롬프트 등 PWA 관련 기능을 추가·수정할 때 사용하는 패턴 가이드. 과거 SW 장애(R2)·오프라인 큐 제거(R9) 지뢰를 반드시 대조한다"
 ---
 
-# add-pwa-feature 가이드
+# PWA 기능 추가 스킬
 
-오프라인 우선주의(Offline-First) 및 PWA(Progressive Web App) 앱 업데이트를 처리하기 위한 스킬입니다. 장애인활동지원앱은 현장 근무 특성상 탭 오프라인 지원이 핵심 과제 중 하나입니다.
+이 앱은 현장(복지관 외부·지하 등) 사용이 많아 오프라인/저속 네트워크 대응이 핵심이다. 단, **PWA 영역은 과거 실제 장애 2건(R2 프리캐시 중복, R9 자체 오프라인 큐)의 진원지**이므로, 코드를 만지기 전에 이 문서와 [do-not-reintroduce](../../rules/do-not-reintroduce.md)를 먼저 대조한다.
 
-## 1. 네트워크 감지 패턴
-단순히 `navigator.onLine`만을 사용하는 것을 지양합니다. 상태 관리를 통해 전역으로 UI를 핸들링합니다.
+> ⛔ **자체 오프라인 쓰기 큐(IndexedDB/dexie.js 초안 포함) 금지 — R9.** 과거의 자체 큐(`offlineSync.ts` 등)는 실사용 경로가 없어 2026-06-06 제거됐다. "오프라인에서도 저장되게 해줘" 요청의 정답은 큐 신설이 아니라 §3의 기존 3종 세트(네이티브 퍼시스턴스 + OfflineBanner + `useRetry`)다.
 
-현재 앱의 실제 구현은 `src/components/common/NetworkStatusManager.tsx`(전역 토스트)와
-`src/components/common/OfflineBanner.tsx`입니다. 화면별로 상태가 필요하면 아래 패턴의 훅을 새로 만드세요.
+---
 
-```typescript
-// 권장 훅 패턴 예시 (필요 시 src/hooks/에 신규 작성)
-import { useState, useEffect } from 'react';
+## 1. 이 저장소의 SW/PWA 구성이 실제로 흐르는 방식
 
-export function useNetworkStatus() {
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
+서비스워커는 **2개**이고 생성 경로가 서로 다르다:
 
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+| SW | 소스 | 생성 방식 |
+|---|---|---|
+| 앱 SW (`dist/sw.js`) | `src/sw.ts` (Workbox) | `vite-plugin-pwa`의 `injectManifest` 전략 — 빌드 시 `src/sw.ts`를 컴파일하고 `self.__WB_MANIFEST`에 프리캐시 목록 주입 |
+| FCM SW (`public/firebase-messaging-sw.js`) | `public/firebase-messaging-sw.template.js` | `prebuild`(= `tsx scripts/generate-sw-config.ts`)가 `.env`의 `VITE_FIREBASE_*` 값을 템플릿에 치환해 생성 |
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+- **FCM SW를 고칠 때는 템플릿을 수정한다.** `public/firebase-messaging-sw.js`는 빌드 산출물이라 직접 고쳐도 다음 빌드에서 덮어써진다.
+- 앱 SW 설정(`vite.config.js`의 `VitePWA` 블록): `registerType: 'autoUpdate'`, `manifest: false`(→ `public/manifest.json`을 직접 사용), `strategies: 'injectManifest'`.
+- 프리캐시 대상은 `injectManifest.globPatterns`(js/css/html/svg/png/woff2/webp). 특정 화면에서만 쓰는 무거운 청크(`excel-*`, `recharts-*`, `xlsx-*`, `image-*`)는 `globIgnores`로 프리캐시에서 빼고 `src/sw.ts`의 런타임 캐싱에 맡긴다 (초기 SW 설치 용량 최적화).
+- `src/sw.ts`가 담당하는 것: 프리캐시(`precacheAndRoute`) + SPA 네비게이션 폴백(`/__/auth/` denylist) + 런타임 캐싱(Google Fonts `CacheFirst`, Firebase Storage `StaleWhileRevalidate`) + navigation preload 비활성화.
 
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
+## 2. ⛔ R2 지뢰 — 프리캐시 중복 리비전 (2026-06-12 장애)
 
-  return isOnline;
-}
+`vite-plugin-pwa`의 **`includeAssets` 옵션은 재도입 금지**다 (`vite.config.js` 41행 주석 참고). `globPatterns`가 이미 svg·png를 프리캐시하는데 `includeAssets`까지 켜면, 이미지 최적화 플러그인(`ViteImageOptimizer`)이 dist 파일을 재작성할 때 **같은 URL이 서로 다른 리비전으로 이중 등록**되어 SW가 `add-to-cache-list-conflicting-entries`로 죽는다. 2026-06-12에 실제로 전 사용자 SW 평가 실패 장애를 일으켰다.
+
+**빌드 후처리 플러그인(이미지 변환·파일 재작성류)을 새로 추가했다면** 반드시 빌드 후 `dist/sw.js`의 프리캐시 목록에서 중복 URL을 검사한다:
+
+```bash
+npm run build
+# 중복 URL 검사 — 출력이 없어야 정상 (minify 여부에 따라 url:" / "url":" 둘 다 검사)
+grep -oE '"?url"?:"[^"]*"' dist/sw.js | sort | uniq -d
 ```
 
-## 2. PWA 서비스워커 업데이트 방식
-서비스워커(`registerSW.js` 또는 `pwa-plugin` 설정 파일)의 캐시된 리소스를 날리고 최신 버전을 적용해야 할 때 다음과 같은 패턴을 권장합니다.
+## 3. 오프라인 UX — 이미 있는 3종 세트를 조합한다 (새로 만들지 않는다)
 
-1. **자동 업데이트 모드 사용**: `vite-plugin-pwa`를 사용 중이라면 `autoUpdate` 활성화를 기본으로 합니다.
-2. **리로드 프롬프트(Prompt) 제공**: 중요한 로직 수정 시, 캐시만 남아있으면 구문을 실행할 수 없습니다. 사용자 화면 아래에 '최신 버전이 있습니다. 새로고침 하세요' 스낵바(Toast) 로직을 추가하세요.
+쓰기 큐·동기화 로직을 새로 설계하지 말 것. 이 저장소의 오프라인 처리는 다음 세 층으로 끝난다:
 
-## 3. 에이전트 행동 지침
-- "오프라인에서도 글 작성 되게 해줘"라는 요청을 받으면, `IndexedDB` 나 `dexie.js` 등 브라우저 기반 저장소를 사용하는 로직 초안을 제안하세요.
-- 단순히 UI만 바꾸지 말고, 오프라인 시 Firebase Sync 지연(Timeout)을 우회/재시도(`useRetry`)하는 설계를 병행해야 합니다.
+1. **Firestore 네이티브 오프라인 퍼시스턴스** — `src/lib/firebase.ts`에서 `persistentLocalCache`(25MB 제한 + `persistentMultipleTabManager`)로 초기화. IndexedDB 사용 불가 기기는 `memoryLocalCache`로 자동 폴백. 오프라인 중의 쓰기는 SDK가 큐잉했다가 재연결 시 자동 반영한다.
+   (같은 파일의 `experimentalAutoDetectLongPolling: true`는 자동 감지다 — **강제 롱 폴링은 R3 금지**.)
+2. **전역 상태 표시** — `src/components/common/OfflineBanner.tsx`(상단 고정 배너 + 재연결 안내), `src/components/common/NetworkStatusManager.tsx`(온/오프라인 전환 토스트). 화면별 상태가 따로 필요하면 `navigator.onLine` + `online`/`offline` 이벤트 훅을 `src/hooks/`에 작성한다.
+3. **재시도** — 네트워크 실패 가능성이 있는 비동기 호출은 `useRetry().runWithRetry(key, asyncFn, opts)`로 감싼다 (`src/hooks/useRetry.ts` — 재시도 토스트/백오프/타임아웃 내장).
+
+동시편집 충돌 가드(`expectedUpdatedAt`)를 포함한 상세 원칙은 [offline-first 룰](../../rules/offline-first.md) 참고.
+
+## 4. 설치·업데이트 프롬프트
+
+- **설치**: `beforeinstallprompt`는 `src/main.tsx`가 전역 캡처하고, `src/components/common/InstallPrompt.tsx`가 커스텀 설치 UI를 띄운다. 매니페스트는 `public/manifest.json`을 직접 관리한다 (플러그인 생성 아님).
+- **업데이트**: `src/components/common/UpdatePrompt.tsx`가 `virtual:pwa-register`의 `registerSW`를 사용 — `onNeedRefresh`에서 `updateSW(true)`로 자동 적용(iOS Safari 실패 시 `location.reload()` 폴백), 10분 간격 + 탭 복귀 시 `registration.update()`로 새 버전 체크. 업데이트 UX를 바꿀 때 이 컴포넌트를 수정하면 되고, 등록 로직을 다른 곳에 중복 작성하지 않는다.
+
+## 5. 체크리스트
+
+- [ ] [do-not-reintroduce](../../rules/do-not-reintroduce.md) 대조 — 특히 R2(`includeAssets`), R3(강제 롱 폴링), R9(자체 오프라인 큐)
+- [ ] 오프라인 쓰기는 네이티브 퍼시스턴스에 위임 — IndexedDB/dexie 큐 초안을 만들지 않았는가
+- [ ] FCM SW 변경은 `public/firebase-messaging-sw.template.js`에 (생성본 직접 수정 금지)
+- [ ] 무거운 신규 청크는 `globIgnores` + `src/sw.ts` 런타임 캐싱 검토 (프리캐시 비대 방지)
+- [ ] 빌드 후처리 플러그인을 추가했다면 `dist/sw.js` 중복 프리캐시 검사 (§2)
+- [ ] 네트워크 실패 경로에 `useRetry().runWithRetry` 적용, UI는 OfflineBanner/토스트로 표시
+- [ ] `e2e/offline-pwa.spec.ts` 등 관련 E2E가 깨지지 않는지 확인

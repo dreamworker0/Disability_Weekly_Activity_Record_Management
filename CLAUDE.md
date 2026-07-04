@@ -32,7 +32,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 
 Single test: `npx vitest run path/to/file.test.ts` (frontend) or `cd functions && npx jest path/to/file.test.ts` (backend).
 
-Pre-commit hook (`.husky/pre-commit`) runs three gates: `npm run type-check` → `npm run check:agent-docs` → lint-staged (ESLint --fix + `vitest related --run` on staged JS/TS). Full build is NOT in the hook — it runs in CI / before push. Deploys go through GitHub Actions: **pushing to master IS a production deploy** (`deploy.yml`; `.md`-only commits excluded) — watch it with `gh run list` / `gh run watch`, don't ask the user to relay errors.
+Pre-commit hook (`.husky/pre-commit`) runs three gates: `npm run type-check` → `npm run check:agent-docs` → lint-staged (ESLint --fix + `vitest related --run` on staged JS/TS). Full build is NOT in the hook — `.husky/pre-push` runs type-check + build + `npm run audit`, and `.husky/commit-msg` runs commitlint. Deploys go through GitHub Actions: **pushing to master IS a production deploy** (`deploy.yml`; `.md`-only commits excluded) — watch it with `gh run list` / `gh run watch`, don't ask the user to relay errors.
 
 ## Architecture
 
@@ -45,10 +45,10 @@ RBAC is the central design constraint (`.agent/rules/role-based-access.md`):
 UI lives in `src/components/{superAdmin,admin,employee,common,auth}/`. Role gating is enforced **twice**: conditionally in React via `useAuth`, AND again in `firestore.rules` + every Cloud Function. Never rely on hidden UI for security.
 
 ### Multi-tenant data isolation
-Every org-scoped Firestore doc carries an org-isolation field — but the **field name differs by collection**: `orgId` for most collections (`activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, …) and `organizationId` for a few (`organizations`, `users`, `classMatchings`). Check `.agent/rules/coding-conventions.md` §3.3 for the mapping before writing a query. All CRUD helpers in `src/lib/firestore/*.ts` take the org ID as their first parameter (named `orgId`). `firestore.rules` enforces this via `belongsToMyOrg()` / `newBelongsToMyOrg()` / `isOrgMember(orgId)` / `isOrgAdmin(orgId)` helpers (see `.agent/rules/firestore-rules.md`). When adding a collection: write the rule with these helpers, **never** put subcollection rules at the top level — nest them inside the parent `match` block and use the parent wildcard as the orgId.
+Every org-scoped Firestore doc carries an org-isolation field — but the **field name differs by collection**: `orgId` for most collections (`activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, …) and `organizationId` for a few (`organizations`, `users`, `classMatchings`). Check `.agent/rules/coding-conventions.md` §3.3 for the mapping before writing a query. All CRUD helpers in `src/lib/firestore/*.ts` take the org ID as their first parameter (named `orgId`). `firestore.rules` enforces this via Custom Claims(`request.auth.token.orgId/role`) 기반 helpers — `isOrgMember(orgId)` / `isOrgAdmin(orgId)` / `isSuperAdmin()` / `canWriteMenu(orgId, menuKey)`; `orgFieldUnchanged()` keeps the org-isolation field immutable on update (see `.agent/rules/firestore-rules.md`). There is **no** superAdmin wildcard rule — include `isSuperAdmin()` explicitly where intended. When adding a collection: write the rule with these helpers, **never** put subcollection rules at the top level — nest them inside the parent `match` block and use the parent wildcard as the orgId.
 
 ### Data flow
-- React components consume **custom hooks** in `src/hooks/` (domain folders for complex features: `monthlyActivityReport/`, `programManager/`, `serviceDashboard/`, `voucherVerification/`, `auth/`, `firestore/`).
+- React components consume **custom hooks** in `src/hooks/` (domain folders for complex features: `activityRecord/`, `auth/`, `firestore/`, `monthlyActivityReport/`, `programManager/`, `serviceDashboard/`).
 - Hooks call **domain CRUD functions** in `src/lib/firestore/{domain}.ts` (re-exported from `src/lib/firestore/index.ts`). Components should not call Firestore directly except for a one-shot `getDoc`.
 - Real-time subscriptions use `onSnapshot`; the `useEffect` must return its `unsubscribe`.
 - Denormalize across docs (e.g. names alongside IDs) to avoid client-side joins; keep denormalized fields in sync on update.
@@ -67,11 +67,11 @@ Every org-scoped Firestore doc carries an org-isolation field — but the **fiel
 - **Toasts**: In React components, use `useToast()` hook. In `src/lib/` utilities (outside React tree), import `react-hot-toast` directly: `import { toast } from 'react-hot-toast'; toast.success('msg');`.
 - **Confirms**: `useConfirm()` hook → `await confirm({ message, title, confirmColor })`. `window.alert/confirm/prompt` are ESLint-banned.
 - TailwindCSS **v4** (`@tailwindcss/vite`; CSS-first config — `@import "tailwindcss"` + `@theme` in `src/index.css`, no tailwind.config file). v4 emits `oklch()` palette colors. Print/PDF output is **native browser print** (`window.print()`) via `PrintViewShell.tsx` (A4 `@page` + print-only CSS), not DOM capture — the old html2canvas/html2pdf.js PDF-download path was removed 2026-06 (do not reintroduce; see `.agent/skills/add-print-view/SKILL.md`). Dark mode is system+user toggle (`useTheme`, `useForceLightMode` for landing/auth).
-- PWA: service worker config generated at build time by `scripts/generate-sw-config.ts`; `public/firebase-messaging-sw.js` handles FCM.
+- PWA: two service workers — the app SW is built by `vite-plugin-pwa` (injectManifest, `src/sw.ts`); the FCM SW (`public/firebase-messaging-sw.js`) is generated at prebuild by `scripts/generate-sw-config.ts` (never edit the generated file).
 - **Accessibility**: All interactive elements need `aria-label`/`role` attributes. This is a disability service app — accessibility is non-negotiable.
 
 ### Cloud Functions (`functions/src/`)
-TypeScript ESM, `firebase-functions` v6 (2nd gen). Layout: `api/` (callable/HTTP), `triggers/` (Firestore triggers), `scheduler/` (scheduled), `utils/` (shared helpers, e.g. `sendNotification.ts`, `notifyNewApplication.ts`), `caching/`, `scripts/` (one-shot ops). `index.ts` only re-exports — keep business logic in dedicated modules.
+TypeScript ESM, `firebase-functions` v7 (2nd gen). Layout: `api/` (callable/HTTP), `triggers/` (Firestore triggers), `scheduler/` (scheduled), `utils/` (shared helpers, e.g. `sendNotification.ts`, `notifyNewApplication.ts`), `caching/`, `scripts/` (one-shot ops). `index.ts` only re-exports — keep business logic in dedicated modules.
 
 Standard config: `region: "asia-northeast3"`, `cors: true` for HTTP, `timeZone: "Asia/Seoul"` + `retryCount: 0` for schedules. Bump `memory`/`timeoutSeconds` only for OCR/AI (512MiB/120s) or backup (1GiB/540s). For triggers that may rewrite their own doc, gate with a `syncSource` flag or before/after field comparison to avoid loops. For race-prone writes (e.g. duplicate reservations, mileage counters), use `db.runTransaction` and re-read inside the transaction.
 
@@ -92,10 +92,9 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 | Rate limiting (Cloud Function) | `.agent/skills/add-rate-limiting/SKILL.md` |
 | Modify Firestore schema | `.agent/skills/modify-firestore-schema/SKILL.md` |
 | Add Firestore subcollection | `.agent/skills/handle-firestore-subcollection/SKILL.md` |
-| Add Zod validation | `.agent/skills/add-zod-validation/SKILL.md` |
-| Robust Zod error handling | `.agent/skills/advanced-zod-error-handling/SKILL.md` |
+| Zod validation & safe parsing | `.agent/skills/advanced-zod-error-handling/SKILL.md` |
 | Auth stability (zombie sessions) | `.agent/skills/handle-firebase-auth-stability/SKILL.md` |
-| Excel/PDF export | `.agent/skills/add-export-feature/SKILL.md` |
+| Excel export | `.agent/skills/add-export-feature/SKILL.md` |
 | Print view (A4/PDF) | `.agent/skills/add-print-view/SKILL.md` |
 | Dark mode audit | `.agent/skills/dark-mode-audit/SKILL.md` |
 | Settings UI pattern | `.agent/skills/settings-ui/SKILL.md` |
@@ -106,7 +105,9 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 | Security audit (CSO mode) | `.agent/skills/security-audit/SKILL.md` |
 | Kakao alimtalk template | `.agent/skills/add-alimtalk-template/SKILL.md` |
 | Sentry & App Check filtering | `.agent/skills/handle-sentry-and-appcheck/SKILL.md` |
-| Analytics/tracking integration | `.agent/skills/add-analytics-tracking/SKILL.md` |
+| Notifications (in-app + FCM push) | `.agent/skills/add-notification/SKILL.md` |
+| Storage file upload | `.agent/skills/add-storage-upload/SKILL.md` |
+| Landing/FAQ/release notes content | `.agent/skills/update-service-content/SKILL.md` |
 | PWA feature addition | `.agent/skills/add-pwa-feature/SKILL.md` |
 | Code cleanup checklist | `.agent/skills/cleanup/SKILL.md` |
 | Deployment troubleshooting | `.agent/skills/troubleshoot-deployment/SKILL.md` |

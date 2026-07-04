@@ -13,12 +13,22 @@
 
 ### 2. 백엔드(Firestore / Functions) 상 권한 검증 필수
 - **프론트에서 버튼을 가렸다고 안전한 것이 아닙니다.** 누군가 API나 브라우저 콘솔에서 우회 요청할 수 있으므로, **Firebase Security Rules**와 **Cloud Functions** 내부 로직에서는 요청자의 Role과 `organizationId`를 반드시 재확인해야 합니다.
-- Cloud Function 코드 예시:
+- Cloud Function 코드 예시 (2nd gen `onCall` — `request.auth` 사용, v1의 `context.auth` 아님):
   ```typescript
-  if (context.auth?.token.role !== 'admin' && context.auth?.token.role !== 'superAdmin') {
-      throw new HttpsError("permission-denied", "관리자만 접근할 수 있습니다.");
-  }
+  import { onCall, HttpsError } from "firebase-functions/v2/https";
+
+  export const someAdminAction = onCall({ region: "asia-northeast3" }, async (request) => {
+      if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
+      if (request.auth.token.role !== "admin" && request.auth.token.role !== "superAdmin") {
+          throw new HttpsError("permission-denied", "관리자만 접근할 수 있습니다.");
+      }
+      // ...
+  });
   ```
+  (`role`/`orgId` Custom Claims는 `functions/src/triggers/setCustomClaims.ts`가 users 문서와 동기화한다.)
 
 ### 3. 방어적 코딩 (Defensive Coding)
-- '권한이 없는 유저'가 해당 권한이 필요한 페이지 진입(직접 URL 타격 등) 시 에러 화면에서 무한 루프에 빠지거나 멈추지 않고, **"접근 권한이 없습니다"**라는 스낵바와 함께 메인 페이지(`/`)로 자연스럽게 리다이렉트(`useNavigate('/')`) 하도록 라우터 가드(Router Guard, 예: `ProtectedRoute.tsx`)를 세심하게 처리합니다.
+- '권한이 없는 유저'가 해당 권한이 필요한 페이지 진입(직접 URL 타격 등) 시 에러 화면에서 무한 루프에 빠지거나 멈추지 않아야 합니다. 라우터 가드는 `src/components/auth/AuthGuard.tsx`가 담당합니다 — `App.tsx`에서 각 라우트를 `<AuthGuard allowedRoles={[...]}>`로 감싸며, 허용되지 않은 역할은 자신의 역할 대시보드(`/super-admin`·`/admin`·`/employee`)로 `<Navigate replace>` 처리됩니다. 비활성 계정·기관 삭제 등 차단 상태는 `BlockedScreen`으로 안내합니다.
+- **라우트 진입 가드의 리다이렉트 ≠ 에러 catch의 리다이렉트** — 두 상황을 구분해야 합니다 ([AI_RULES.md](../../AI_RULES.md) Rule 2):
+  - **라우트 진입 가드** (AuthGuard 렌더 시점): 권한 없는 URL 진입을 자기 대시보드로 돌려보내는 것은 정상적인 **내비게이션 제어**이며 허용됩니다.
+  - **API/Firestore 에러 catch 블록** (`permission-denied`/401/403): 자동 리다이렉트·`signOut()` **금지**. 먼저 `getIdToken(true)`로 토큰 갱신을 시도하고, 실패하면 Toast로 안내한 뒤 사용자의 명시적 액션을 기다립니다. 상세: [handle-firebase-auth-stability 스킬](../skills/handle-firebase-auth-stability/SKILL.md)

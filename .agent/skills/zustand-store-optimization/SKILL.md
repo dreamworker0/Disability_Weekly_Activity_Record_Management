@@ -5,7 +5,9 @@ description: "Zustand v5 스토어 작성·렌더링 성능 최적화(useShallow
 
 # 🚀 Zustand v5 상태 관리 및 성능 최적화 패턴 (zustand-store-optimization)
 
-이 가이드는 Zustand v5 (`^5.0.12`)를 **React 19**와 **Firebase Firestore 실시간 데이터 흐름**에 연동할 때 렌더링 성능을 극대화하고 오프라인 및 PWA 환경에서 완벽하게 작동하게 하는 구체적인 코딩 패턴을 담고 있습니다.
+이 가이드는 Zustand v5 (`^5.0.12`)를 **React 19** + PWA 환경에서 사용할 때의 코딩 패턴을 담고 있습니다.
+
+**대전제 — Zustand는 전역 UI 상태 전용이다.** 이 프로젝트의 실제 스토어는 `src/store/`에 있고 전부 UI 상태다: `useThemeStore`, `useToastStore`, `useConfirmStore`, `useFontSizeStore`. 도메인 데이터(활동기록·이용자·계획 등)는 커스텀 훅 + `src/lib/firestore/`가 담당한다 (§2 참고).
 
 ---
 
@@ -15,16 +17,16 @@ Zustand에서 여러 필드를 동시에 다룰 때, 얕은 비교(`shallow comp
 
 ### 1.1 개별 selector VS useShallow 비교
 
-#### 비효율적인 방식 (리렌더링 폭탄)
+#### 비효율적인 방식 (리렌더링 폭탄 — ESLint/리뷰에서 금지)
 ```tsx
-// ❌ store 내의 loading이 바뀌어도 이 컴포넌트가 다시 렌더링됩니다.
+// ❌ 스토어 내의 다른 값이 바뀌어도 이 컴포넌트가 다시 렌더링됩니다.
 const { sidebarOpen, theme } = useUIStore();
 ```
 
 #### 고성능 개선 방식 (useShallow)
 ```tsx
 import { useShallow } from 'zustand/react/shallow';
-import { useUIStore } from '../../hooks/useUIStore';
+import { useUIStore } from '../store/useUIStore'; // 예시 — 실제 스토어는 src/store/ 참고
 
 export default function SidebarContainer() {
   // ✅ useShallow는 sidebarOpen과 theme의 실제 값이 이전과 다를 때만 리렌더링을 유발합니다.
@@ -43,121 +45,69 @@ export default function SidebarContainer() {
 }
 ```
 
+단일 필드만 쓴다면 개별 selector가 더 단순하다: `const theme = useUIStore((s) => s.theme);`
+
 ---
 
-## 2. Firebase 구독 상태 레이싱 조건 방지 패턴
+## 2. ⛔ 안티패턴 — 도메인 데이터·Firestore 구독을 스토어에 넣지 마라
 
-PWA 앱이 오프라인에서 온라인으로 전환되거나, 사용자의 기관 정보(organizationId)가 전환될 때 실시간 Firestore Snapshot 구독이 중복 생성되거나 이전 구독이 겹치는 레이싱 현상을 원천 방지하는 스토어 구조입니다.
-
-### 2.1 안전한 비동기 구독 관리 스토어 예제
+과거 이 스킬은 `activityRecords` + `onSnapshot` 구독을 Zustand 스토어에 담는 예제를 실었다. **그렇게 하지 마라.** 프로젝트 원칙(CLAUDE.md "State management")상 Zustand는 테마·토스트·모달 같은 **전역 UI 상태만** 담고, 도메인 데이터는 **커스텀 훅 + `src/lib/firestore/` CRUD 함수**로 흐른다.
 
 ```typescript
-import { create } from 'zustand';
-import { onSnapshot, collection, query, where, Unsubscribe } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
-
-interface ActivityRecordState {
-  records: Record<string, unknown>[];
-  loading: boolean;
-  error: string | null;
-  activeUnsubscribe: Unsubscribe | null;
-  
-  // Actions
-  subscribeToRecords: (orgId: string) => void;
-  unsubscribeFromRecords: () => void;
-  clearStore: () => void;
-}
-
-export const useActivityRecordStore = create<ActivityRecordState>((set, get) => ({
+// ❌ 금지 — 도메인 데이터 + onSnapshot 구독을 스토어에 보관
+export const useActivityRecordStore = create<...>((set, get) => ({
   records: [],
-  loading: false,
-  error: null,
   activeUnsubscribe: null,
-
-  subscribeToRecords: (orgId) => {
-    // 1. [MUST] 기존에 실행 중인 구독이 있다면 즉시 안전하게 정리
-    const currentUnsub = get().activeUnsubscribe;
-    if (currentUnsub) {
-      currentUnsub();
-      set({ activeUnsubscribe: null });
-    }
-
-    set({ loading: true, error: null });
-
-    const q = query(
-      collection(db, 'activityRecords'),
-      where('orgId', '==', orgId) // ⚠️ activityRecords 의 org 필드명은 'orgId' ('organizationId' 아님)
-    );
-
-    try {
-      // 2. 신규 구독 등록
-      const unsubscribe = onSnapshot(
-        q,
-        (snapshot) => {
-          const loadedRecords = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          } as Record<string, unknown>));
-          
-          set({
-            records: loadedRecords,
-            loading: false,
-            error: null,
-          });
-        },
-        (err) => {
-          console.error('Firestore 구독 에러:', err);
-          set({
-            error: '실시간 데이터를 동기화하지 못했습니다.',
-            loading: false,
-          });
-        }
-      );
-
-      // 3. 현재의 구독 취소 함수를 스토어에 보존
-      set({ activeUnsubscribe: unsubscribe });
-    } catch (e) {
-      set({ error: (e as Error).message, loading: false });
-    }
-  },
-
-  unsubscribeFromRecords: () => {
-    const currentUnsub = get().activeUnsubscribe;
-    if (currentUnsub) {
-      currentUnsub();
-      set({ activeUnsubscribe: null, records: [], loading: false });
-    }
-  },
-
-  clearStore: () => {
-    get().unsubscribeFromRecords();
-    set({ records: [], error: null, loading: false });
-  }
+  subscribeToRecords: (orgId) => { /* onSnapshot을 set으로 바인딩 */ },
+  // ...
 }));
 ```
 
-#### 컴포넌트 / 훅 연동 패턴
-```typescript
-import { useEffect } from 'react';
-import { useActivityRecordStore } from './useActivityRecordStore';
+이 구조가 금지인 이유:
 
-export function useActivityRecords(orgId: string) {
-  const subscribe = useActivityRecordStore((state) => state.subscribeToRecords);
-  const unsubscribe = useActivityRecordStore((state) => state.unsubscribeFromRecords);
-  const records = useActivityRecordStore((state) => state.records);
-  const loading = useActivityRecordStore((state) => state.loading);
+- 구독 수명(subscribe/unsubscribe 순서·중복·orgId 전환 레이싱)을 스토어가 수동 관리해야 해서 누수·레이싱의 온상이 된다. React의 `useEffect` cleanup이 이미 이 문제를 구조적으로 해결한다.
+- 화면을 떠나도 데이터·리스너가 전역에 남아 메모리와 Firestore read를 낭비한다.
+- 도메인 페칭이 `src/lib/firestore/`의 캐시·무효화 계층(localCache 등)을 우회하게 된다.
+
+### ✅ 올바른 대안 — 커스텀 훅 + onSnapshot + cleanup
+
+```typescript
+import { useState, useEffect } from 'react';
+import { onSnapshot, collection, query, where } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+
+export function useActivityRecords(orgId: string | undefined) {
+  const [records, setRecords] = useState<Record<string, unknown>[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (orgId) {
-      subscribe(orgId);
-    }
-    // 컴포넌트 언마운트 또는 orgId 변경 시 반드시 클린업 수행
+    if (!orgId) return;
+    setLoading(true);
+
+    // ⚠️ activityRecords 의 org 필드명은 'orgId' ('organizationId' 아님)
+    const q = query(collection(db, 'activityRecords'), where('orgId', '==', orgId));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        setRecords(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+        setLoading(false);
+      },
+      (err) => {
+        console.error('Firestore 구독 에러:', err);
+        setLoading(false);
+      }
+    );
+
+    // orgId 변경·언마운트 시 React가 자동으로 이전 구독을 정리 → 레이싱 원천 차단
     return () => unsubscribe();
-  }, [orgId, subscribe, unsubscribe]);
+  }, [orgId]);
 
   return { records, loading };
 }
 ```
+
+일회성 조회라면 `onSnapshot` 대신 `src/lib/firestore/`의 도메인 CRUD 함수를 호출한다 (컴포넌트/훅에서 직접 쿼리 조립 금지 — [add-hook](../add-hook/SKILL.md) 참고).
 
 ---
 
@@ -215,7 +165,7 @@ export const useFavoritesStore = create<FavoritesState>()(
       name: 'disability-favorites-cache',
       storage: createJSONStorage(() => localStorage),
       version: 2, // 데이터 구조 변경 시 버전을 변경
-      
+
       // 스토리지에서 파싱한 이전 버전 데이터를 검증 및 마이그레이션
       migrate: (persistedState: unknown, version: number) => {
         if (version < 2) {
@@ -252,6 +202,7 @@ export const useFavoritesStore = create<FavoritesState>()(
 
 ## 4. 에이전트 체크리스트
 
-1. **Selector 감사**: Zustand 스토어를 사용하는 모든 코드를 생성하거나 수정할 때, 개별 필드 바인딩 혹은 `useShallow`가 적용되어 있는지 검사하세요.
-2. **구독 클린업 의무**: Firebase snapshot 등 비동기 리스너를 스토어에 바인딩하는 로직이 있다면, 이전 리스너의 `unsubscribe`가 선행된 후에 신규 리스너가 등록되는지 확인하세요.
-3. **PWA 로컬 캐싱 안전 장치**: 스토리지 캐싱(`persist`) 적용 시 `version` 및 마이그레이션 전략이 마련되어 있는지 체크하세요.
+1. **역할 감사**: 새 스토어에 담으려는 것이 도메인 데이터(Firestore 문서)라면 스토어를 만들지 말고 커스텀 훅으로 설계하세요 (§2). 스토어는 UI 상태만.
+2. **Selector 감사**: Zustand 스토어를 사용하는 모든 코드를 생성하거나 수정할 때, 개별 필드 바인딩 혹은 `useShallow`가 적용되어 있는지 검사하세요.
+3. **구독 클린업 의무**: `onSnapshot` 등 리스너는 훅의 `useEffect`에서 등록하고 반드시 cleanup으로 해제하세요. 스토어에 unsubscribe 함수를 보관하는 설계가 보이면 §2의 훅 패턴으로 바꾸세요.
+4. **PWA 로컬 캐싱 안전 장치**: 스토리지 캐싱(`persist`) 적용 시 `version` 및 마이그레이션 전략이 마련되어 있는지 체크하세요.

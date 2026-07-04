@@ -51,5 +51,5 @@ gh run watch <run-id>
 
 ## 배포 후
 
-- 문서 갱신: 업데이트 소식/FAQ(`src/lib/faqData.ts`), `구현계획서.md` 히스토리.
+- 문서 갱신: 업데이트 소식(`src/lib/releaseNotes.ts`)·FAQ(`src/lib/faqData.ts`), `장애인활동지원앱_구현계획서.md` 히스토리.
 - 문제 발생 시 → `/rollback` 워크플로우, `ROLLBACK.md`.

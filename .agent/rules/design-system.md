@@ -167,16 +167,6 @@ badge-neutral  — 중립 (회색)
   - 중: `w-10 h-10 rounded-lg` (활동 기록 카드)
   - 소: `w-8 h-8 rounded-lg` (헤더 로고)
 
-### 수급자 색상 시스템
-```js
-const BENEFICIARY_COLORS = [
-    'bg-red-200', 'bg-blue-200', 'bg-yellow-200', 'bg-green-200', 'bg-purple-200',
-    'bg-orange-300', 'bg-cyan-200', 'bg-pink-300', 'bg-indigo-300', 'bg-lime-300',
-];
-// 수급자 ID를 해시하여 고유 색상을 배정한다
-```
-- 이 색상 배열과 해시 함수(`getBeneficiaryColor`)는 수급자를 표시하는 모든 곳에서 동일하게 사용한다.
-
 ---
 
 ## 6. 애니메이션 & 상호작용
@@ -190,15 +180,7 @@ const BENEFICIARY_COLORS = [
 | `animate-scale-in` | 모달, 팝업 |
 | `animate-pulse-soft` | 부드러운 강조 |
 
-### 6.2 CSS 커스텀 애니메이션 (index.css)
-- **활동 기록/임시저장 상태** 전용:
-  - `recording-card` — 기록 중 카드 배경 (amber 그라데이션)
-  - `recording-progress-bar` — 진행 애니메이션 바
-  - `recording-badge` — 임시저장/작성 중 뱃지
-  - `recording-dot` — 점멸 도트
-  - `@keyframes pulse` — 뱃지 펄스
-
-### 6.3 인터랙션
+### 6.2 인터랙션
 - **버튼 클릭**: `active:scale-[0.98]` (btn 베이스에 포함)
 - **카드 호버**: `hover:shadow-glass-lg transition-all`
 - **목록 아이템 호버**: `hover:bg-surface-50` 또는 `hover:bg-surface-100`
@@ -245,63 +227,6 @@ const BENEFICIARY_COLORS = [
 
 ---
 
-## 9. 차트 스타일 (Recharts)
+## 9. 차트 (Recharts)
 
-> `recharts` 라이브러리를 사용할 때의 디자인 규칙이다. `AnalyticsDashboard`, `TrendCharts` 등에서 공통 적용한다.
-
-### 9.1 차트 색상
-
-커스텀 색상 토큰과 일관되게 사용한다:
-
-```js
-const CHART_COLORS = {
-    primary: '#2563eb',    // primary-600 — 주 데이터, 활동 기록 건수 등
-    accent: '#16a34a',     // accent-600 — 긍정 지표, 출석 등
-    amber: '#d97706',      // amber-600 — 경고, 이상 시간 등
-    red: '#dc2626',        // red-600 — 위험, 결석 등
-    purple: '#9333ea',     // purple-600 — 보조 데이터
-    surface: '#94a3b8',    // surface-400 — 비활성, 그리드 라인
-};
-```
-
-### 9.2 차트 공통 설정
-
-```jsx
-<ResponsiveContainer width="100%" height={280}>
-    <BarChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-        <XAxis
-            dataKey="name"
-            tick={{ fontSize: 12, fill: 'var(--chart-text)' }}
-        />
-        <YAxis tick={{ fontSize: 12, fill: 'var(--chart-text)' }} />
-        <Tooltip
-            contentStyle={{
-                backgroundColor: 'var(--chart-tooltip-bg)',
-                border: '1px solid var(--chart-tooltip-border)',
-                borderRadius: '12px',
-                fontSize: '13px',
-            }}
-        />
-    </BarChart>
-</ResponsiveContainer>
-```
-
-### 9.3 다크 모드 대응
-
-차트는 CSS 변수를 활용하여 다크 모드를 처리한다. `index.css`에 정의된 CSS 변수를 사용한다:
-
-| CSS 변수 | 라이트 | 다크 | 용도 |
-|----------|--------|------|------|
-| `--chart-grid` | `#e2e8f0` | `#334155` | 그리드 라인 |
-| `--chart-text` | `#64748b` | `#94a3b8` | 축 레이블 |
-| `--chart-tooltip-bg` | `white` | `#1e293b` | 툴팁 배경 |
-| `--chart-tooltip-border` | `#e2e8f0` | `#334155` | 툴팁 보더 |
-
-### 9.4 차트 높이 규칙
-
-| 컨텍스트 | 높이 |
-|---------|------|
-| 대시보드 메인 차트 | `280px` |
-| 카드 내 소형 차트 | `200px` |
-| 히트맵 / 분포 차트 | `320px` |
+`recharts`는 현재 **슈퍼관리자 대시보드에서만** 사용한다 — `src/components/superAdmin/dashboard/`의 `ChartDAU.tsx`, `ChartOrgTrend.tsx`, `ChartFirstEmployee.tsx`, `DashboardNotificationStats.tsx`. 색상은 각 파일에 hex로 하드코딩되어 있으며 별도 공통 차트 토큰/CSS 변수는 없다. 새 차트를 추가할 때는 이 파일들의 기존 스타일(축·그리드·툴팁 설정)을 따라간다.

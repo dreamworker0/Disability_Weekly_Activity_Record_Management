@@ -20,7 +20,7 @@ description: 과거 장애·비용 사고로 제거된 것들의 재도입 금�
 | R5 | **`functions/`의 firebase-admin v14 업그레이드** | firebase-functions peer가 `^11\|\|^12\|\|^13`까지만 지원 | functions는 ^13 유지. **root(devDependencies)는 14 가능** (peer 충돌 없음, 이미 14.1) |
 | R6 | **원본 `xlsx` 패키지** | SheetJS가 npm 발행 중단 — 보안 패치 없음 | 패치된 미러 `@e965/xlsx` 사용 (API 동일). 신규 import도 미러로 |
 | R7 | **functions에 `googleapis` 추가** | 미사용으로 제거됨 (전이 취약점·번들 비대) | 필요한 개별 `@google-cloud/*` 클라이언트만 추가 |
-| R8 | **`computeDashboardStats` 스케줄 빈도 상향** (시간당 등) | 시간당 대시보드 풀스캔이 Firestore 읽기 폭증 주범 → 6시간 간격·평일로 완화 | 현행 스케줄 유지. 실시간성이 필요하면 델타 캐시 방식으로 설계 |
+| R8 | **`computeDashboardStats` 스케줄 빈도 상향** (시간당 등) | 시간당 대시보드 풀스캔이 Firestore 읽기 폭증 주범 → `every 6 hours`로 완화 (`computeDashboardStatsScheduler.ts`) | 현행 스케줄 유지. 실시간성이 필요하면 델타 캐시 방식으로 설계 |
 | R9 | **자체 구현 오프라인 쓰기 큐** | 2026-06-06 죽은 큐(`offlineSync.ts` 등) 제거 — 실사용 경로 없음 | Firestore 네이티브 오프라인 퍼시스턴스 + `useRetry().runWithRetry` + `OfflineBanner` 유지 |
 
 ---

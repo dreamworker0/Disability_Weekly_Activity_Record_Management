@@ -9,7 +9,7 @@ description: 화면 데이터를 A4 인쇄·PDF 출력용 React 뷰로 내보내
 
 > ⚠️ **DOM 캡처 방식(html2canvas/html2pdf.js) 재도입 금지.** 과거 PDF 다운로드는 html2canvas 비트맵 캡처(수십 MB로 비대·oklch 색/rowSpan 잘림 문제)여서 2026-06 제거되고 네이티브 인쇄로 일원화됐다. 다시 "PDF 다운로드" 요청이 오면 인쇄 대화상자의 "PDF로 저장"으로 안내한다.
 
-> ⚠️ 이 패턴은 [add-export-feature](../add-export-feature/SKILL.md)의 `window.open()` + `document.write()` 팝업 인쇄와 **다른 기법**이다. 표/서식이 복잡한 **A4 양식 출력물**은 이 스킬(React 컴포넌트 + `PrintViewShell` + `window.print()`)을, 단순 텍스트/표 인쇄는 add-export-feature를 사용한다.
+> ℹ️ 경계: **인쇄·PDF 출력은 전부 이 스킬** 담당이다. [add-export-feature](../add-export-feature/SKILL.md)는 **Excel(.xlsx) 내보내기 전용**이며, 그쪽 문서도 PDF 요청은 이 스킬로 위임한다.
 
 ---
 

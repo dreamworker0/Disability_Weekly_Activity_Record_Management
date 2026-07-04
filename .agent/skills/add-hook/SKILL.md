@@ -27,15 +27,6 @@ git ls-files 'src/hooks/**/use*'     # 도메인 하위 훅
 
 유형별 분류는 아래 "훅 유형" 표 참고.
 
-### 훅 유틸리티 (`hooks/utils/`)
-
-순수 함수는 훅이 아닌 `hooks/utils/`에 배치:
-
-| 파일 | 역할 |
-|------|------|
-| `analyticsCalc.ts` | 활동 통계 계산 유틸리티 |
-| `activityValidation.ts` | 활동 일지 유효성 검증 |
-
 ## 훅 생성 규칙
 
 ### 네이밍

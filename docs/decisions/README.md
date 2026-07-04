@@ -18,3 +18,5 @@
 | [0001](0001-deploy-env-and-secret-hardening.md) | 배포 파이프라인 가드 — .env 검증 + Secret Manager 키 분리 | Accepted |
 | [0002](0002-activityplans-unify-per-beneficiary.md) | activityPlans 이용자 단위 모델 통일 | 진행 중 |
 | [0003](0003-voucherpayments-parallel-paths.md) | voucherPayments 평행 조회 경로·타입 미통합 | 부채 |
+| [0004](0004-city-group-type-settlement.md) | 시비 그룹형태(단가) 설정 + 통계 시비 정산표 | Accepted |
+| [0005](0005-monthly-delta-cache-phased.md) | 월 데이터 델타 캐시 단계적 도입 (Phase 0-1 적용) | 진행 중 |

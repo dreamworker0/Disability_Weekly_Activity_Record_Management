@@ -130,9 +130,30 @@ useEffect(() => {
 
 ---
 
-## 5. 에이전트 체크리스트
+## 5. 린트가 잡아주는 것 vs 직접 확인해야 하는 것
 
-새 컴포넌트를 만들거나 UI를 수정할 때:
+`eslint.config.js`에 **`jsx-a11y` flat recommended 프리셋이 활성**되어 있다 (`jsxA11y.flatConfigs.recommended` — js/jsx·ts/tsx 블록 모두). 단, 일부 규칙은 프로젝트 사정으로 조정되어 있으므로 "린트 통과 = 접근성 OK"가 아니다.
+
+**린트가 자동으로 잡는 것** (recommended 프리셋 — `alt-text`, `anchor-is-valid`, `aria-props`, `role-has-required-aria-props` 등):
+- 잘못된 `aria-*` 속성명·값, 이미지 `alt` 누락, 무효한 anchor 등
+
+**경고(warn)로 완화된 것** — 빌드는 막지 않으므로 그냥 넘기지 말 것:
+- `jsx-a11y/click-events-have-key-events` — 클릭 가능한 요소의 키보드 핸들러 누락
+- `jsx-a11y/no-static-element-interactions` — `<div onClick>` 같은 비시맨틱 인터랙션
+
+**꺼져 있어(off) 반드시 직접 확인해야 하는 것**:
+- `jsx-a11y/label-has-associated-control` — **폼 요소와 label 연결은 수동 확인** (§1.3)
+- `jsx-a11y/interactive-supports-focus`, `jsx-a11y/aria-role`, `jsx-a11y/no-autofocus`, `jsx-a11y/no-noninteractive-element-interactions`
+
+**린트로는 아예 검출 불가 — 항상 수동 확인**:
+- 아이콘 전용 버튼의 `aria-label` (버튼에 자식이 있으면 린트는 통과함 — §1.1)
+- 포커스 트랩·포커스 이동 (§3), 색상 대비비 (§4.1), 색상 단독 정보 전달 (§4.2), 헤딩 계층 (§2.2)
+
+---
+
+## 6. 에이전트 체크리스트
+
+새 컴포넌트를 만들거나 UI를 수정할 때 (인터랙티브 요소의 접근성 속성은 [.agent/agents.md **D17**](../agents.md) 위반 사항):
 
 - [ ] 아이콘 버튼에 `aria-label` 있는가?
 - [ ] 폼 요소에 `label` 또는 `aria-label` 있는가?

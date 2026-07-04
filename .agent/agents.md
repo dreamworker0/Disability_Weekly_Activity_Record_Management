@@ -13,8 +13,9 @@
 
 ### 1.1 자동 감지 가능 (ESLint / TypeScript)
 
-> **D1~D6**: `window.confirm/alert/prompt` 사용 금지, `any` 타입 금지, 미사용 변수/import 금지, 클래스 컴포넌트 금지.
-> ESLint/TypeScript가 자동 감지하며, §2 자동 교정 루프에서 수정됨. 상세 목록은 [coding-conventions](rules/coding-conventions.md) 참고.
+> **D1~D3**: `window.alert` / `window.confirm` / `window.prompt` 사용 금지 (ESLint `no-restricted-globals` — 대안: `useToast()` / `useConfirm()`)
+> **D4**: `any` 타입 금지 · **D5**: 미사용 변수/import 금지 · **D6**: 클래스 컴포넌트 금지
+> ESLint/TypeScript가 자동 감지하며, §2 자동 교정 루프에서 수정됨. 컨벤션 전반은 [coding-conventions](rules/coding-conventions.md) 참고.
 
 ### 1.2 에이전트 판단 필요 (자동 감지 불가)
 
@@ -30,9 +31,8 @@
 | D14 | 무한 루프 방지 없이 트리거가 같은 문서 수정 | `syncSource` 등 플래그로 제어 | [cloud-functions §3.3](rules/cloud-functions.md) |
 | D15 | 불필요한 새 라이브러리 추가 | 기존 라이브러리로 해결 가능한지 먼저 확인 | [coding-conventions §8](rules/coding-conventions.md) |
 | D16 | 터치 타겟 48px 미만 | 최소 48px 확보 | [pwa-mobile-first §2](rules/pwa-mobile-first.md) |
-| D17 | `aria-label` / `role` 등 접근성 속성 누락 (인터랙티브 요소) | 모든 인터랙티브 요소에 접근성 속성 확보 | [pwa-mobile-first §2](rules/pwa-mobile-first.md) |
-
-| D18 | 브라우저 서브 에이전트 자의적 실행 | 사용자 명시적 요청 시에만 | [browser-subagent](rules/browser-subagent.md) |
+| D17 | `aria-label` / `role` 등 접근성 속성 누락 (인터랙티브 요소) | 모든 인터랙티브 요소에 접근성 속성 확보 | [accessibility](rules/accessibility.md) |
+| D18 | 브라우저 서브 에이전트 자의적 실행 | 사용자 명시적 요청 시에만 | 전역 원칙 |
 | D19 | 사용자에게 질문/확인을 요청한 뒤 승인 없이 임의 단계 진행 | 반드시 사용자의 명확한 답변/승인을 기다린 후 다음 태스크 수행 | 전역 원칙 |
 | D20 | 과거 사고로 제거된 항목 재도입 (html2pdf, `includeAssets`, OCR `minInstances` 등) | 재도입 금지 목록 대조 후 대안 사용 | [do-not-reintroduce](rules/do-not-reintroduce.md) |
 
@@ -44,7 +44,7 @@ Don'ts 항목 간 충돌, 또는 금지 항목과 기능 요구가 충돌할 때
 🔴 보안 (D10, D11, D12)  →  데이터 유출/권한 탈취 위험
 🟠 무결성 (D9, D13, D14, D20) →  데이터 오염/시스템 장애/비용 사고 위험
 🟡 품질 (D4~D8, D15~D16) →  유지보수/UX 품질 저하
-🔵 편의 (D1~D3, D5, D18) →  개발 편의/코드 청결
+🔵 편의 (D1~D3, D18) →  개발 편의/코드 청결
 ```
 
 - **상위 등급은 절대 양보하지 않는다** (보안 > 무결성 > 품질 > 편의)
@@ -115,6 +115,7 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 ## §3. 프리커밋 훅 (Pre-commit Hook)
 
 Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 동기화 검사) → lint-staged(ESLint --fix + `vitest related`)**를 자동 실행한다.
+푸시 시에는 `pre-push` 훅이 **type-check + build + `npm run audit`**, 커밋 메시지는 `commit-msg` 훅(commitlint)이 검증한다.
 상세 설정은 [pre-commit](rules/pre-commit.md) 참고, 설치/재설치는 `/pre-commit` 워크플로우 참고.
 
 ---
@@ -152,8 +153,8 @@ Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 
 
 ### 배포 시
 
-- [ ] 이번 배포에 포함된 업데이트 소식, FAQ 변경사항 반영 (`src/lib/faqData.ts` 등)
-- [ ] `구현계획서.md` 체크리스트 및 히스토리 최신 상태로 갱신
+- [ ] 이번 배포에 포함된 업데이트 소식(`src/lib/releaseNotes.ts`)·FAQ(`src/lib/faqData.ts`) 변경사항 반영
+- [ ] `장애인활동지원앱_구현계획서.md` 체크리스트·히스토리 최신 상태로 갱신
 - [ ] Git 스테이징 → 커밋 → 푸시 (원격 백업)
 - [ ] Node.js 22 확인: `fnm use 22 && node --version`
 - [ ] 자동 교정 루프 전체 통과 → §2

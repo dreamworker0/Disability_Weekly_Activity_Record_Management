@@ -13,7 +13,7 @@ description: Zustand v5 기반 상태 관리 코딩 가이드. 프론트엔드 �
 React 19 및 PWA 환경에서 예측 가능하고 신속하게 반응하는 상태 관리를 위해 아래의 표준 구조를 준수한다.
 
 ### 1.1 `create` API 사용 규칙
-- Zustand v5에서는 `create`를 직접 import하여 사용하며, selector를 생략할 경우 불필요한 리렌더링이 발생하므로 반드시 개별 필드 단주 선택(selection) 또는 `useShallow`를 조합한다.
+- Zustand v5에서는 `create`를 직접 import하여 사용하며, selector를 생략할 경우 불필요한 리렌더링이 발생하므로 반드시 개별 필드 단위 선택(selection) 또는 `useShallow`를 조합한다.
 
 ```typescript
 // ✅ 권장: 개별 필드 선택 또는 useShallow 사용
@@ -65,93 +65,83 @@ const { sidebarOpen, theme } = useUIStore(
 
 ---
 
-## 3. PWA & 오프라인 지원을 위한 Persist 활용 규칙
+## 3. 로컬 저장(localStorage / persist) 규칙
 
-활동 기록 데이터나 설정 데이터 캐시는 PWA 오프라인 사용 시 유지되어야 하므로 `persist` 미들웨어를 신중하게 적용해야 한다.
+전역 UI 상태 중 새로고침 후에도 유지할 값(테마, 글자 크기 등)만 로컬에 저장한다.
 
-### 3.1 스토리지 분리 및 버전 관리
-- 로컬 브라우저 영구 캐시가 필요한 스토어는 `localStorage` 또는 `indexedDB`에 캐시되도록 `persist`를 설정한다.
-- 데이터 포맷이 마이그레이션될 때 클라이언트 크래시를 방지하기 위해 반드시 **`version`**과 **`migrate`** 함수를 포함한다.
+> ⛔ **오프라인 쓰기 큐(`offlineRecords` 배열 같은 형태)를 persist 스토어로 만들지 않는다** — [do-not-reintroduce **R9**](do-not-reintroduce.md). 도메인 데이터 오프라인 지원은 Firestore 네이티브 퍼시스턴스가 담당한다.
+
+### 3.1 현재 코드베이스의 실제 패턴 — 수동 localStorage
+
+현재 `src/store/`의 실제 스토어(`useThemeStore`, `useFontSizeStore`)는 `persist` 미들웨어 없이 **초기값 함수 + setter에서 수동 `localStorage` 저장** 방식을 쓴다. 단순 스칼라 값에는 이 패턴을 따라간다:
 
 ```typescript
+// ✅ 실제 코드: src/store/useThemeStore.ts (요약)
+const STORAGE_KEY = 'theme-preference';
+
+const getInitialTheme = (): Theme => {
+    if (typeof window === 'undefined') return 'light';
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === 'dark' || stored === 'light') return stored as Theme;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
+export const useThemeStore = create<ThemeState>((set) => ({
+    theme: getInitialTheme(),
+    setTheme: (theme) => {
+        localStorage.setItem(STORAGE_KEY, theme);
+        set({ theme });
+    },
+}));
+```
+
+### 3.2 `persist` 미들웨어를 쓴다면 — version + migrate 필수
+
+객체 형태의 UI 상태를 저장해야 해서 `persist`를 도입할 경우(현재 사용처 없음), 스키마 변경 시 클라이언트 크래시를 막기 위해 반드시 **`version`**과 **`migrate`**를 포함한다:
+
+```typescript
+import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
-interface OfflineCacheStore {
-  offlineRecords: Record<string, unknown>[];
-  addRecordOffline: (record: Record<string, unknown>) => void;
-  _hasHydrated: boolean;
+interface UIPrefsStore {
+  compactMode: boolean;
+  setCompactMode: (v: boolean) => void;
 }
 
-export const useOfflineCacheStore = create<OfflineCacheStore>()(
+export const useUIPrefsStore = create<UIPrefsStore>()(
   persist(
     (set) => ({
-      offlineRecords: [],
-      addRecordOffline: (record) =>
-        set((state) => ({ offlineRecords: [...state.offlineRecords, record] })),
-      _hasHydrated: false,
+      compactMode: false,
+      setCompactMode: (v) => set({ compactMode: v }),
     }),
     {
-      name: 'disability-offline-cache', // 고유 Key
+      name: 'ui-prefs',                              // 고유 Key
       storage: createJSONStorage(() => localStorage),
-      version: 1, // 스키마 변경 시 올림
-      onRehydrateStorage: () => (state) => {
-        // Hydration 완료 플래그 세팅
-        if (state) state._hasHydrated = true;
+      version: 1,                                    // 스키마 변경 시 올림
+      migrate: (persisted, version) => {
+        // 구버전 데이터 → 현재 스키마로 변환 (필드 추가/이름 변경 대응)
+        return persisted as UIPrefsStore;
       },
     }
-  );
+  )
 );
 ```
 
-### 3.2 SSR / Hydration 충돌 방지
-- PWA는 서버사이드 혹은 로컬 정적 캐시가 최초 빌드될 수 있으므로, hydration이 완전히 완료되기 전까지는 UI가 오프라인 캐시 상태에 의존해 잘못 렌더링되거나 불일치하지 않도록 `_hasHydrated` 검사 등을 병행하여 로딩 상태를 제공한다.
-
 ---
 
-## 4. 비동기 액션 & Firebase 실시간 구독 정리 패턴
+## 4. Firebase 실시간 구독 — 스토어가 아니라 훅에서
 
-Zustand 스토어 내부에서 Firebase Firestore `onSnapshot` 등을 연동하는 비동기 처리를 수행할 경우, 메모리 누수를 막기 위해 반드시 **구독 해제(unsubscribe)** 장치를 마련해야 한다.
+> ⚠️ **도메인 데이터의 `onSnapshot` 구독은 Zustand 스토어에 넣지 않는다.** 이 프로젝트의 원칙은 "Zustand = 전역 UI 상태만, 도메인 데이터는 훅 + Firestore" ([AGENTS_SHARED §2](../../AGENTS_SHARED.md))다. 실시간 구독은 `hooks/firestore/`의 훅(`useActivityRecords` 등)에서 `useEffect` + cleanup으로 관리한다:
 
-### 4.1 구독 관리 모범 사례
 ```typescript
-import { onSnapshot, collection, query, where } from 'firebase/firestore';
-import { db } from '../lib/firebase';
-
-interface RealtimeStore {
-  records: Record<string, unknown>[];
-  unsubscribeFn: (() => void) | null;
-  subscribeRecords: (orgId: string) => void;
-  unsubscribeRecords: () => void;
-}
-
-export const useRealtimeStore = create<RealtimeStore>((set, get) => ({
-  records: [],
-  unsubscribeFn: null,
-
-  subscribeRecords: (orgId) => {
-    // 이미 존재하는 구독이 있다면 먼저 정리
-    get().unsubscribeRecords();
-
-    // ⚠️ activityRecords 컬렉션의 org 필드명은 'orgId' 다 ('organizationId' 아님)
-    const q = query(collection(db, 'activityRecords'), where('orgId', '==', orgId));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Record<string, unknown>));
-      set({ records: data });
-    });
-
-    set({ unsubscribeFn: unsubscribe });
-  },
-
-  unsubscribeRecords: () => {
-    const unsub = get().unsubscribeFn;
-    if (unsub) {
-      unsub();
-      set({ unsubscribeFn: null });
-    }
-  }
-}));
+// ✅ 원칙: 훅에서 구독하고 cleanup에서 해제
+useEffect(() => {
+    const unsubscribe = subscribeActivityRecordsByMonth(orgId, yearMonth, setRecords);
+    return () => unsubscribe();
+}, [orgId, yearMonth]);
 ```
+
+**예외적으로** 스토어 안에서 구독해야 하는 특별한 사정이 있다면(React 트리 밖에서 수명 관리가 필요한 경우 등), 반드시 `unsubscribeFn`을 상태로 보관하고 재구독 전·정리 시점에 해제하는 장치를 갖춘다. 이때도 도메인 데이터 캐싱 목적이라면 스토어가 아니라 `lib/localCache.ts`·`lib/monthCache.ts` 같은 기존 캐시 레이어를 먼저 검토한다.
 
 ---
 

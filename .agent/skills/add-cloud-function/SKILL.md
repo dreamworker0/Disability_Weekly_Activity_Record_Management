@@ -7,39 +7,31 @@ description: functions/src/ 디렉터리에 새 Cloud Function을 추가하고 i
 
 ## functions/src/ 디렉터리 구조
 
-장애인활동지원앱의 백엔드 로직 처리를 위한 Cloud Functions 구조입니다.
+역할별 디렉터리로 나뉜다. 새 함수는 반드시 역할에 맞는 디렉터리에 만든다 (`index.ts`에 로직 금지 — D13).
 
 ```
-functions/
-├── src/
-│   ├── index.ts                     ← 엔트리 (모든 함수를 re-export)
-│   ├── helpers.ts                   ← 공통 유틸 (구조화 로깅, 에러 래퍼)
-│   │
-│   ├── createActivityPlanSafe.ts    ← onCall (서버사이드 활동계획 중복 검증 및 생성)
-│   ├── autoVerifyClient.ts          ← Firestore 트리거 (당사자 자동 승인 로직)
-│   ├── sendAdminNotice.ts           ← onCall (기관 공지 발송)
-│   ├── sendNotification.ts          ← 헬퍼 (FCM 푸시 알림)
-│   ├── notifyNewOrganization.ts     ← Firestore 트리거 (신규 기관 신청 시 슈퍼관리자 푸시)
-│   │
-│   ├── backupFirestore.ts           ← 스케줄 (Firestore 백업)
-│   ├── autoPurgeRecords.ts          ← 스케줄 (오래된 활동기록 데이터 정리)
-│   │
-│   ├── disableUser.ts               ← onCall (사용자 비활성화)
-│   ├── setCustomClaims.ts           ← Firestore 트리거 (Custom Claims 자동 동기화)
-│   ├── joinOrganization.ts          ← onCall (초대 코드로 기관 가입)
-│   ├── sendApprovalEmail.ts        ← 헬퍼 (기관 승인 이메일 발송)
-│   │
-│   └── __tests__/                   ← Cloud Functions 테스트
-├── package.json                     ← Node 22, firebase-functions v6, TypeScript
-└── tsconfig.json
+functions/src/
+├── index.ts       ← 엔트리: initializeApp() + setGlobalOptions() + re-export만
+├── api/           ← onCall/onRequest (예: ocrDocument.ts, askAI.ts, joinOrganization.ts, holidayProxy.ts)
+├── triggers/      ← Firestore/Auth 트리거 (예: setCustomClaims.ts, notifyRoleChange.ts, onUserDelete.ts)
+├── scheduler/     ← 스케줄 함수 (예: backupFirestore.ts, syncHolidays.ts, autoPurgeOrgs.ts)
+├── caching/       ← 대시보드 통계 캐시 (computeDashboardStats.ts, refreshDashboardStats.ts)
+├── utils/         ← 공유 헬퍼 + 일부 배포 함수 (helpers.ts, rateLimit.ts, constants.ts, secretParams.ts,
+│                     sendAlimtalk.ts, sendNotification.ts, sendAdminNotice.ts, sendApprovalEmail.ts 등)
+└── __tests__/     ← Jest 테스트 (*.test.ts, 에뮬레이터 통합 테스트는 *.emulator.test.ts)
 ```
+
+> 위 파일명은 발췌다. 작업 전 `ls functions/src/<디렉터리>`로 실제 목록을 확인한다.
+> 일회성 운영 스크립트는 `functions/scripts/`(src 밖)에 둔다.
 
 ## 함수 유형별 템플릿
 
-### 1. onCall 함수
+> 전역 기본값은 `functions/src/index.ts`의 `setGlobalOptions`(region asia-northeast3, 256MiB, 120s, maxInstances 50, concurrency 15)로 걸려 있다. 무거운 함수(OCR/AI 512MiB·120s, 백업 1GiB·540s)만 개별 override한다.
+
+### 1. onCall 함수 (`api/`)
 
 ```ts
-// newFunction.ts
+// api/myFunction.ts
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 
@@ -48,7 +40,7 @@ const db = getFirestore();
 export const myFunction = onCall(
     {
         region: "asia-northeast3",
-        // 필요 시: memory: "512MiB", timeoutSeconds: 60
+        // 필요 시: memory: "512MiB", timeoutSeconds: 60, secrets: [...]
     },
     async (request) => {
         // 인증 확인
@@ -69,12 +61,14 @@ export const myFunction = onCall(
 );
 ```
 
-### 2. HTTP 함수 (onRequest)
+> 사용자가 직접 호출하는 onCall/onRequest에는 Rate Limiting 적용을 검토한다 — [add-rate-limiting 스킬](../add-rate-limiting/SKILL.md).
+
+### 2. HTTP 함수 (onRequest, `api/`)
 
 ```ts
-// newFunction.ts
+// api/myFunction.ts
 import { onRequest } from "firebase-functions/v2/https";
-import { wrapHttps } from "./helpers";
+import { wrapHttps } from "../utils/helpers";
 
 export const myFunction = onRequest(
     {
@@ -88,10 +82,10 @@ export const myFunction = onRequest(
 );
 ```
 
-### 3. 스케줄 함수 (onSchedule)
+### 3. 스케줄 함수 (onSchedule, `scheduler/`)
 
 ```ts
-// 방법 A: 모듈에서 직접 onSchedule 래핑
+// scheduler/myScheduledFn.ts
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as logger from "firebase-functions/logger";
 
@@ -112,20 +106,16 @@ export const myScheduledFn = onSchedule(
         }
     }
 );
-
-// 방법 B: 로직 함수만 export, index.ts에서 onSchedule 래핑
-export async function myScheduledLogic(): Promise<void> {
-    // 비즈니스 로직
-}
+```
 
 > ⚠️ **스케줄러 작성 시 주의사항**
 > - **멱등성(Idempotency)**: 타임아웃이나 재시도 시 동일한 작업이 중복 실행되어도 문제가 없도록(예: 발송 완료 상태 기록 확인 등) 설계하세요.
-> - **공휴일/휴일 예외**: 비즈니스 데스크 업무와 연관된 알림은, 필요시 공휴일을 체크하는 로직을 추가하여 발송을 스킵하거나 익일로 미룹니다.
-```
+> - **공휴일/휴일 예외**: 업무와 연관된 알림은, 필요시 공휴일을 체크하는 로직을 추가하여 발송을 스킵하거나 익일로 미룹니다.
 
-### 4. Firestore 트리거
+### 4. Firestore 트리거 (`triggers/`)
 
 ```ts
+// triggers/onItemCreated.ts
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 
 export const onItemCreated = onDocumentCreated(
@@ -146,24 +136,32 @@ export const onItemCreated = onDocumentCreated(
 );
 ```
 
+> 트리거가 자기 문서를 다시 쓰는 경우 `syncSource` 플래그 또는 before/after 필드 비교로 무한 루프를 막는다 ([cloud-functions 룰 §3.3](../../rules/cloud-functions.md)).
+
 ## index.ts 등록 절차
 
-새 파일을 만들었으면 `index.ts`에서 re-export합니다:
+새 파일을 만들었으면 `functions/src/index.ts`의 해당 섹션 주석 아래에 re-export한다:
 
 ```ts
-// 섹션 주석으로 그룹핑
-// 새 기능 이름
-export { myFunction } from "./newFunction";
+// =======================
+// 1. API (Callable / HTTP)
+// =======================
+export { myFunction } from "./api/myFunction";
+
+// =======================
+// 3. Scheduler
+// =======================
+export { myScheduledFn } from "./scheduler/myScheduledFn";
 ```
 
-> ⚠️ `index.ts`에서 export하지 않으면 배포되지 않는다.
+> ⚠️ `index.ts`에서 export하지 않으면 배포되지 않는다. 로직은 절대 index.ts에 쓰지 않는다.
 
-## helpers.ts 활용
+## utils/helpers.ts 활용
 
-공통 유틸리티를 적극 활용한다:
+공통 유틸리티를 적극 활용한다. import 경로는 위치에 따라 `../utils/helpers`(api/·triggers/·scheduler/·caching/에서) 또는 `./helpers`(utils/ 내부에서):
 
 ```ts
-import { log, wrapHttps, wrapHandler } from "./helpers";
+import { log, wrapHttps, wrapHandler } from "../utils/helpers";
 
 // 구조화 로깅 (Cloud Logging severity 기반 필터링)
 log("INFO", "myFunction", "처리 시작", { userId: "abc" });
@@ -176,19 +174,49 @@ wrapHttps("myFunction", async (req, res) => { ... });
 wrapHandler("myFunction", async (...args) => { ... });
 ```
 
-## 환경변수
+## 환경변수와 시크릿
 
-API 키 등은 `functions/.env` 파일에 추가합니다:
+### 비밀이 아닌 설정 → `functions/.env`
+
+`GMAIL_USER`, `ALIMTALK_PROXY_URL`, `NEW_ORG_ALERT_EMAIL` 같은 비밀 아닌 설정만 둔다:
 
 ```bash
 # functions/.env
-MY_API_KEY=abcdef123456
+MY_CONFIG_VALUE=abcdef
 ```
 
-코드에서 사용:
 ```ts
-const apiKey = process.env.MY_API_KEY;
+const value = process.env.MY_CONFIG_VALUE;
 ```
+
+### 비밀(API 키·토큰) → Secret Manager `defineSecret`
+
+API 키/토큰류는 `.env`가 아니라 **Secret Manager**로 관리한다 ([cloud-functions 룰 §5](../../rules/cloud-functions.md)):
+
+1. **정의**: 여러 함수가 공유하는 시크릿은 `functions/src/utils/secretParams.ts`에 단일 정의(현재 `GMAIL_APP_PASSWORD`, `ALIMTALK_PROXY_TOKEN`). 단일 모듈 전용은 그 모듈에서 정의(`GEMINI_API_KEY` → askAI·ocrDocument 등, `TOSS_SECRET_KEY` → confirmPayment).
+
+    ```ts
+    import { defineSecret } from "firebase-functions/params";
+    const MY_SECRET = defineSecret("MY_SECRET");
+    ```
+
+2. **함수 옵션에 선언**: `secrets: [MY_SECRET]`을 선언한 함수에만 동명의 환경변수로 마운트된다. **시크릿을 `process.env`로 읽는 헬퍼를 (간접) 호출하는 모든 배포 함수가 선언해야 한다** — 누락하면 런타임에 "환경변수 미설정"으로 조용히 실패한다.
+
+    ```ts
+    export const myFunction = onCall(
+        { region: "asia-northeast3", secrets: [MY_SECRET] },
+        async (request) => { const key = process.env.MY_SECRET; /* ... */ }
+    );
+    ```
+
+3. **배포 전 등록** (미등록 시 `deploy --only functions` 실패):
+
+    ```bash
+    firebase functions:secrets:set MY_SECRET
+    ```
+
+4. **함정**: 같은 키가 `functions/.env`에 남아 있으면 Secret Manager 바인딩과 충돌해 배포가 400으로 실패한다(2026-06-10 TOSS/GEMINI 전환 때 확인). CI(`.github/workflows/deploy.yml`)는 시크릿 키를 functions용 `.env`에서 항상 걸러내므로, **새 시크릿 추가 시 deploy.yml의 필터 목록에도 추가**한다.
+5. **로컬/에뮬레이터**: 값은 `functions/.secret.local`에 둔다 (gitignore됨).
 
 ## 주의사항
 
@@ -198,11 +226,17 @@ const apiKey = process.env.MY_API_KEY;
 4. **Firebase Admin**: `index.ts`에서 한 번만 `initializeApp()`. 개별 모듈에서는 `getFirestore()`, `getAuth()` 등만 호출
 5. **에러 타입**: `catch (err: unknown)` → `(err as Error).message` 패턴
 6. **CORS**: HTTP 함수는 `cors: true` 옵션 사용
+7. **동시성/정합성**: 중복 생성·카운터 등 레이스 가능 쓰기는 `db.runTransaction` 안에서 재조회 후 검증 ([cloud-functions 룰 §3.4](../../rules/cloud-functions.md))
 
 ## 배포 및 검증
 
+**표준 경로는 master 푸시 → GitHub Actions 자동 배포**다 (`/deploy` 워크플로우 — [deploy.md](../../workflows/deploy.md)). 푸시 후 `gh run list` / `gh run watch`로 직접 감시한다.
+
+수동 부분 배포가 필요한 예외 상황:
+
 ```bash
-# Functions만 배포 (/deploy-functions 워크플로우 사용)
+# Functions만 배포 (특정 함수: --only functions:함수명)
+cd functions && npm run build
 firebase deploy --only functions
 
 # 로그 확인 (/logs 워크플로우 사용)

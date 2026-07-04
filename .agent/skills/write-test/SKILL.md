@@ -1,27 +1,33 @@
 ---
 name: write-test
-description: React 단위 테스트(Vitest) 및 E2E 테스트(Playwright) 작성 컨벤션과 Mocking 가이드
+description: 프론트엔드 단위 테스트(Vitest)·Cloud Functions 테스트(Jest)·E2E 테스트(Playwright) 작성 컨벤션과 Mocking 가이드
 ---
 
 # 테스트 작성 가이드
 
 ## 테스트 구조
 
+> ⚠️ **프론트엔드는 Vitest(`vi.*`), Cloud Functions는 Jest(`jest.*`)** — 테스트 러너가 다르다. functions 쪽에 `vi.mock`을 쓰면 실행조차 되지 않는다.
+
 ```
 src/__tests__/            ← 프론트엔드 단위 테스트 (Vitest + jsdom)
 ├── setup.ts              ← @testing-library/jest-dom import
-├── hooks/                ← 커스텀 훅 테스트 (22개)
-├── lib/                  ← 유틸/라이브러리 테스트 (16개)
+├── hooks/                ← 커스텀 훅 테스트
+├── lib/                  ← 유틸/라이브러리 테스트
+├── schemas/              ← Zod 스키마/폴백 테스트
 └── components/           ← 컴포넌트 렌더링 테스트
 
-functions/src/__tests__/  ← Cloud Functions 테스트 (별도 vitest 설정)
+functions/src/__tests__/  ← Cloud Functions 테스트 (Jest + ts-jest — functions/package.json의 "jest" 설정)
 ├── emulator.setup.ts     ← Firebase Emulator 초기화
 ├── *.test.ts             ← 순수 단위 테스트
 └── *.emulator.test.ts    ← Emulator 연동 테스트
 
 e2e/                      ← E2E 테스트 (Playwright)
-└── *.spec.ts             ← 12개 시나리오
+├── *.spec.ts             ← mock 인증/비로그인 시나리오
+└── emulator/*.spec.ts    ← Firebase 에뮬레이터 실인증 시나리오
 ```
+
+현재 파일 개수·목록은 문서를 믿지 말고 직접 조회한다: `ls src/__tests__/hooks src/__tests__/lib e2e e2e/emulator functions/src/__tests__`
 
 ## 1. 단위 테스트 (Vitest)
 
@@ -192,30 +198,52 @@ useEffect(() => {
 - "~한다" 형식으로 동작을 서술
 - 에러 케이스: `'XXX 에러 시 토스트를 표시한다'`
 
-## 2. Cloud Functions 테스트
+## 2. Cloud Functions 테스트 (Jest — Vitest 아님)
+
+functions는 **Jest + ts-jest**로 돌아간다 (`functions/package.json`의 `test` 스크립트와 `jest` 설정 블록). `vi.mock`/`vi.fn`이 아니라 **`jest.mock`/`jest.fn`** 을 쓴다. Jest는 전역 주입이라 `describe`/`it`/`jest`를 import하지 않는다.
 
 ### 순수 단위 테스트 (`*.test.ts`)
 
-Firebase Admin을 mock하여 네트워크 없이 실행:
+Firebase Admin을 mock하여 네트워크 없이 실행. 실제 예시는 `functions/src/__tests__/rateLimit.test.ts`:
 
 ```ts
-vi.mock('firebase-admin/firestore', () => ({
-    getFirestore: () => mockDb,
+// mock 함수는 밖에서 만들어 두고 (테스트에서 mockGet.mockResolvedValue(...)로 제어)
+const mockGet = jest.fn();
+
+jest.mock('firebase-admin/firestore', () => ({
+    getFirestore: () => ({
+        collection: () => ({
+            where: () => ({ limit: () => ({ get: mockGet }) }),
+        }),
+    }),
+    FieldValue: {
+        increment: (n: number) => ({ _increment: n }),
+        serverTimestamp: () => ({ _serverTimestamp: true }),
+    },
 }));
+
+describe('rateLimit', () => {
+    beforeEach(() => { jest.clearAllMocks(); });
+    afterEach(() => { jest.restoreAllMocks(); });
+    // ...
+});
 ```
+
+`global.fetch`를 갈아끼우는 외부 API 테스트 패턴은 `functions/src/__tests__/fetchWithRetry.test.ts` 참고 (원본 fetch를 `afterEach`에서 복원).
 
 ### Emulator 연동 테스트 (`*.emulator.test.ts`)
 
-실제 Emulator에 데이터를 넣고 검증:
-
-```ts
-import { setup, teardown } from './emulator.setup';
-
-beforeAll(async () => { await setup(); });
-afterAll(async () => { await teardown(); });
-```
+실제 Emulator에 데이터를 넣고 검증 (`functions/src/__tests__/emulator.setup.ts` 사용). 일반 `npm test`에서는 제외되고 `npm run test:emulator`(--runInBand)로 따로 돈다.
 
 > Emulator 테스트는 CI에서 실행 시간이 길므로, 핵심 비즈니스 로직에만 사용.
+
+### 실행
+
+```bash
+cd functions && npm test                 # 순수 단위 테스트 (emulator 제외)
+cd functions && npm run test:emulator    # Emulator 연동 테스트
+cd functions && npx jest rateLimit.test.ts   # 단일 파일 (경로 패턴 매칭)
+```
 
 ## 3. E2E 테스트 (Playwright)
 
@@ -243,7 +271,7 @@ test('랜딩 페이지가 정상 로드된다', async ({ page }) => {
 
 ## 4. 언제 테스트를 작성하는가
 
-> [agents.md §5.3 판단 가이드](../agents.md) 참고
+> [agents.md §5.3 판단 가이드](../../agents.md) 참고
 
 | 상황 | 테스트 여부 |
 |------|-----------|
@@ -256,8 +284,11 @@ test('랜딩 페이지가 정상 로드된다', async ({ page }) => {
 ## 5. 실행 명령어
 
 ```bash
-npm run test         # 프론트엔드 단위 테스트
-npm run test:e2e     # E2E 테스트
+npm run test                     # 프론트엔드 단위 테스트 (Vitest)
+npx vitest run path/to/x.test.ts # 프론트엔드 단일 파일
+npm run test:e2e                 # E2E (mock 인증)
+npm run test:e2e:emulator        # E2E (Firebase 에뮬레이터 실인증)
+cd functions && npm test         # Cloud Functions (Jest)
 ```
 
 > 전체 테스트 스위트 실행은 `/test` 워크플로우를 사용한다.

@@ -13,9 +13,12 @@
  *              AGENTS_SHARED.md 표는 CLAUDE.md 표의 큐레이션된 부분집합이라 역방향은 검사 안 함)
  *  [ERROR] 2. 모든 SKILL.md(.agent/skills + .claude/skills)에
  *            name·description 프론트매터 존재 + name == 디렉터리명
- *  [WARN]  3. 스킬·룰·CLAUDE.md 마크다운이 참조하는 코드 파일 경로가
- *            실재하는지(죽은 링크 탐지). 예시/플레이스홀더는 제외.
+ *  [WARN]  3. 스킬·룰·워크플로·agents.md·CLAUDE.md·루트 운영 문서가 참조하는
+ *            코드 파일 경로가 실재하는지(죽은 링크 탐지). 예시/플레이스홀더는 제외.
  *            (예시 경로 오탐 가능성 때문에 경고로만 — exit 0)
+ *  [ERROR] 4. md→md 상대링크 실재성 — 문서가 링크하는 .md 파일이 실제로 존재하는지.
+ *            (과거 사례: 존재한 적 없는 구현계획서.md 를 3개 문서가 참조,
+ *             OPERATIONS.md 가 삭제된 docs/API_FALLBACK.md 링크 유지)
  *
  * 사용법:   npx tsx scripts/check-agent-docs.ts
  * package.json:  "check:agent-docs": "tsx scripts/check-agent-docs.ts"
@@ -39,8 +42,12 @@ const SKILLS_DIR = path.join(root, '.agent', 'skills');
 const CLAUDE_SKILLS_DIR = path.join(root, '.claude', 'skills');
 const CLAUDE_MD = path.join(root, 'CLAUDE.md');
 const RULES_DIR = path.join(root, '.agent', 'rules');
+const WORKFLOWS_DIR = path.join(root, '.agent', 'workflows');
+const AGENTS_MD = path.join(root, '.agent', 'agents.md');
 const AGENTS_SHARED_MD = path.join(root, 'AGENTS_SHARED.md');
 const README_MD = path.join(root, 'README.md');
+const ROOT_OPS_MDS = ['OPERATIONS.md', 'ROLLBACK.md', 'AI_RULES.md'].map(f => path.join(root, f));
+const DECISIONS_DIR = path.join(root, 'docs', 'decisions');
 
 /** 디렉터리 하위의 직속 스킬 폴더명 목록 (_archive 등 _ 접두 폴더 제외) */
 function listSkillDirs(dir: string): string[] {
@@ -176,21 +183,54 @@ function scanRefs(file: string, label: string): void {
     }
 }
 
-function walkMd(dir: string, label: string): void {
+// ── 4. md→md 상대링크 실재성 검사 (오류) ──────────────────────────────────
+// 마크다운 링크 [text](target.md) 의 target 이 실재하는지. 외부 URL·앵커 전용 링크는 제외.
+// 링크는 링크를 담은 파일의 디렉터리 기준 상대 경로로 해석한다.
+const MD_LINK_RE = /\[[^\]]*\]\(([^()\s]+?\.md)(?:#[^()\s]*)?\)/g;
+
+function scanMdLinks(file: string, label: string): void {
+    const text = fs.readFileSync(file, 'utf8');
+    const seen = new Set<string>();
+    for (const m of text.matchAll(MD_LINK_RE)) {
+        const target = m[1];
+        if (seen.has(target)) continue;
+        seen.add(target);
+        if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue; // http:, mailto: 등 외부 스킴
+        const resolved = target.startsWith('/')
+            ? path.join(root, target)
+            : path.resolve(path.dirname(file), target);
+        if (!fs.existsSync(resolved)) {
+            errors.push(`깨진 md 링크: ${target}  (${label})`);
+        }
+    }
+}
+
+function checkDoc(file: string): void {
+    if (!fs.existsSync(file)) return;
+    const label = path.relative(root, file);
+    scanRefs(file, label);
+    scanMdLinks(file, label);
+}
+
+function walkMd(dir: string): void {
     if (!fs.existsSync(dir)) return;
     for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
         if (d.name.startsWith('_')) continue; // _archive 등 의도적으로 묵힌 문서는 검사 제외
         const p = path.join(dir, d.name);
-        if (d.isDirectory()) walkMd(p, label);
-        else if (d.name.endsWith('.md')) scanRefs(p, path.relative(root, p));
+        if (d.isDirectory()) walkMd(p);
+        else if (d.name.endsWith('.md')) checkDoc(p);
     }
 }
 
-walkMd(SKILLS_DIR, 'skills');
-walkMd(RULES_DIR, 'rules');
-scanRefs(CLAUDE_MD, 'CLAUDE.md');
-scanRefs(AGENTS_SHARED_MD, 'AGENTS_SHARED.md');
-scanRefs(README_MD, 'README.md');
+walkMd(SKILLS_DIR);
+walkMd(RULES_DIR);
+walkMd(WORKFLOWS_DIR);
+walkMd(DECISIONS_DIR);
+checkDoc(AGENTS_MD);
+checkDoc(CLAUDE_MD);
+checkDoc(AGENTS_SHARED_MD);
+checkDoc(README_MD);
+for (const f of ROOT_OPS_MDS) checkDoc(f);
 
 // ── 리포트 ────────────────────────────────────────────────────────────────
 console.log(`🔍 에이전트 문서 동기화 검사 — 활성 스킬 ${activeSkills.length}개, 표 참조 ${referenced.size}개\n`);

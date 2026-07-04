@@ -13,18 +13,17 @@ description: 설정 페이지의 디자인 패턴을 정의하여 새 설정 항
 
 설정 페이지는 **섹션 그룹 → 카드 → 항목** 3단 계층으로 구성된다.
 
-```
-Settings
-├── 섹션 그룹 헤더 ("기관 관리")
-│   ├── 카드: 기관 정보 (폼 카드)
-│   ├── 카드: 결재 라인 (폼 카드)
-│   ├── 카드: 공휴일 관리 (HolidayManager)
-│   └── 카드: 기관 식별 정보 (읽기전용 카드)
-├── 섹션 그룹 헤더 ("내 계정")
-│   └── 카드: 로그인 정보 + 푸시 알림 (리스트 카드)
-└── 섹션 그룹 헤더 ("앱 정보")
-    └── 카드: 사용 설명서 + 의견남기기 (리스트 카드)
-```
+`Settings.tsx`(`src/components/admin/Settings.tsx`)는 **조립 루트**다: 기관 정보 폼만 인라인으로 두고,
+나머지 섹션은 별도 컴포넌트를 순서대로 렌더링한다.
+
+- 섹션 컴포넌트는 두 곳에 나뉘어 있다:
+  - `src/components/admin/Settings/` — Settings 전용 섹션 (예: `AccountSection.tsx`,
+    `AppInfoSection.tsx`, `OrgInfoReadonly.tsx`, `OrgWithdrawalSection.tsx`)
+  - `src/components/admin/` 직속 — 독립 기능급 설정 매니저 (예: `HolidayManager.tsx`,
+    `ScheduleSettingsManager.tsx`, `PaymentThresholdManager.tsx`,
+    `EmployeeMenuPermissionsManager.tsx`)
+- 무거운 매니저(`ScheduleSettingsManager`, `PaymentThresholdManager`)는 `lazy()` + `Suspense`로 로드한다.
+- 섹션 그룹 헤더("내 계정", "앱 정보" 등)는 해당 섹션 컴포넌트 **내부**에 포함되어 있다.
 
 ---
 
@@ -85,7 +84,7 @@ Settings
         </div>
         {/* 추가 필드 */}
         <div className="flex justify-end">
-            <button type="submit" disabled={saving} className="btn-primary">
+            <button type="submit" disabled={saving} className="btn btn-primary">
                 {saving ? (<><div className="w-4 h-4 spinner" />저장 중...</>) : '변경사항 저장'}
             </button>
         </div>
@@ -186,21 +185,20 @@ Settings
 
 ---
 
-## 6. 섹션 순서 규칙
+## 6. 섹션 순서 확인 (직접 조회)
 
-현재 설정 페이지의 확정된 섹션 순서:
+섹션(카드)은 자주 추가·재배치되므로 순서를 여기 고정 나열하지 않는다.
+**현재 순서와 구성은 반드시 직접 확인**한다:
 
-1. **기관 관리** (섹션 그룹)
-   1. 기관 정보 (폼 카드)
-   2. 결재 라인 (폼 카드)
-   3. 공휴일 관리 (HolidayManager)
-   4. 기관 식별 정보 (읽기전용 카드)
-2. **내 계정** (섹션 그룹)
-   1. 로그인 정보 + 푸시 알림 (리스트 카드)
-3. **앱 정보** (섹션 그룹)
-   1. 사용 설명서 + 의견남기기 (리스트 카드)
+1. `src/components/admin/Settings.tsx`를 읽는다 — 렌더링 순서가 곧 화면 순서다.
+2. `ls src/components/admin/Settings/` 로 기존 섹션 컴포넌트 목록을 확인한다.
 
-새 항목을 추가할 때는 **가장 관련 높은 섹션 그룹 내**에 배치한다.
+새 항목을 추가할 때의 원칙:
+
+- **가장 관련 높은 섹션 그룹 내**에 배치한다 (기관 운영 관련 → 기관 관리 그룹 쪽,
+  개인 계정 관련 → 내 계정 그룹 쪽).
+- 역할 제한이 필요한 섹션은 `Settings.tsx`에서 렌더링 시점에 가드한다
+  (예: `{userData?.role === 'admin' && <OrgWithdrawalSection ... />}`).
 
 ---
 
@@ -229,10 +227,17 @@ Settings
 
 ## 8. 로직 분리 규칙
 
-- **상태/로직**: `useSettings` 훅에 추가 (`src/hooks/useSettings.ts`)
-- **UI만**: `Settings.tsx`에 작성
-- **복잡한 서브 UI**: 별도 컴포넌트로 분리 (예: `HolidayManager`)
-  - `admin/` 폴더에 배치, Settings에서 import하여 사용
+실제 코드의 확립된 패턴 (새 설정 기능도 이 패턴을 따른다):
+
+- **기관 기본 정보·공휴일 등 기존 영역의 상태/로직**: `useSettings` 훅에 추가
+  (`src/hooks/useSettings.ts`)
+- **독립적인 새 설정 기능**: 전용 훅 + 전용 섹션 컴포넌트 쌍으로 만든다.
+  - 예: `PaymentThresholdManager.tsx` ↔ `usePaymentThresholdSettings`,
+    `ScheduleSettingsManager.tsx` ↔ `useScheduleSettings`/`useCityGroupTypeSettings`
+  - `Settings.tsx`에는 조립(렌더링 순서)만 추가한다. 무거우면 `lazy()` + `Suspense`.
+- **UI 배치만**: `Settings.tsx`에 작성
+- **Settings 전용 소형 섹션**: `src/components/admin/Settings/` 폴더에 컴포넌트로 분리
+  (예: `AccountSection.tsx`, `OrgInfoReadonly.tsx`)
 
 ---
 

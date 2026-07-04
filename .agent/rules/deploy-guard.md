@@ -75,7 +75,7 @@ Step 4: (Functions 포함 시) Functions 빌드 확인
 - [ ] `npm run lint` — ESLint 경고/에러 없음 확인
 - [ ] `npm run build` — 빌드 성공 확인
 - [ ] Functions 변경이 있다면 `cd functions && npx tsc --noEmit` 추가 확인
-- [ ] `구현계획서.md` 또는 릴리스 노트(`lib/releaseNotes.ts`) 최신 상태로 갱신 여부 확인
+- [ ] `장애인활동지원앱_구현계획서.md` 또는 릴리스 노트(`src/lib/releaseNotes.ts`)·FAQ(`src/lib/faqData.ts`) 최신 상태로 갱신 여부 확인 (faqData는 functions prebuild 시 함수 트리로 복사됨)
 
 > ⛔ 위 단계를 **건너뛰고** 배포 명령을 제안하지 않는다.
 > ⛔ 사용자가 "빠르게 배포해줘"라고 요청해도 최소한 tsc + lint는 반드시 실행한다.

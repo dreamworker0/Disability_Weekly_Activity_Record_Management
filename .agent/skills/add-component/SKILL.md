@@ -18,23 +18,26 @@ src/components/
 ├── superAdmin/  ← 슈퍼관리자 전용 (SuperAdminLayout 하위 라우트)
 ```
 
-> 상세 위치 결정 기준: [agents.md §5.2](../agents.md)
+> 상세 위치 결정 기준: [agents.md §5.2](../../agents.md)
 
 ### 2. 기존 공통 컴포넌트 재사용 확인
 
-새 컴포넌트를 만들기 전에 `common/`에 이미 있는지 확인:
+새 컴포넌트를 만들기 전에 `common/`에 이미 있는지 **직접 조회**한다.
+공통 컴포넌트는 계속 추가되므로 여기 표로 나열하지 않는다(목록이 코드보다 늙는다):
 
-| 컴포넌트 | 역할 |
-|---------|------|
-| `ConfirmModal` | 확인/취소 모달, 텍스트 입력 모달 |
-| `CalendarGrid` | 달력/스케줄 그리드 UI (활동계획 등에서 사용) |
-| `NotificationBell` | 알림 벨 아이콘 + 드롭다운 |
-| `ErrorBoundary` | React 에러 경계 |
-| `OfflineBanner` | 오프라인 상태 안내 배너 |
-| `Skeleton` | 로딩 스켈레톤 |
-| `FeedbackForm` | 사용자 피드백 폼 |
-| `SEOHead` | SEO 메타 태그 |
-| `PublicNav` | 공개 페이지 네비게이션 |
+```bash
+ls src/components/common/
+```
+
+그중 반드시 알아야 할 기반 컴포넌트:
+
+- **`ModalShell`** (`src/components/common/ModalShell.tsx`) — 모달의 backdrop + 중앙 정렬 + 카드
+  컨테이너를 공통화한 구조 래퍼. 새 모달은 backdrop 마크업을 직접 작성하지 말고 이걸 사용한다.
+  헤더·바디·푸터는 children으로 구성하고, ESC/backdrop 닫기·스크롤 잠금은 **기본 off — opt-in**
+  (`closeOnEsc`, `closeOnBackdrop`). 중첩 모달은 `zIndexClass`로 z-index를 지정한다.
+- **`ConfirmModal`** — 직접 렌더링하지 말고 `useConfirm()` 훅을 경유한다.
+- **`SearchableSelect`** — 검색 가능한 셀렉트. 긴 목록(이용자·프로그램 등) 선택 UI에 재사용.
+- **`ErrorBoundary`** — React 에러 경계. 페이지급 컴포넌트는 이것으로 감싼다.
 
 ### 3. 파일 생성
 
@@ -56,9 +59,9 @@ export default function NewComponent() {
 }
 ```
 
-> 스타일링 상세 규칙: [design-system.md](../rules/design-system.md)
-> 다크 모드 색상 페어링 표: [design-system.md §1](../rules/design-system.md)
-> 브라우저 팝업 금지 / useConfirm 사용: [agents.md §1 D1~D3](../agents.md)
+> 스타일링 상세 규칙: [design-system.md](../../rules/design-system.md)
+> 다크 모드 색상 페어링 표: [design-system.md §1](../../rules/design-system.md)
+> 브라우저 팝업 금지 / useConfirm 사용: [agents.md §1 D1~D3](../../agents.md)
 
 ### 4. 탭 UI 패턴 (2개 이상 탭 전환 시)
 
@@ -87,7 +90,9 @@ import { createActivityRecord } from '../../lib/firestore/activityRecords';
 
 ### 6. 라우트 등록
 
-해당 Layout 파일에서 `lazyWithRetry`로 동적 import:
+해당 Layout 파일에서 `lazyWithRetry`(`src/lib/lazyWithRetry.ts`)로 동적 import.
+페이지급 컴포넌트는 일반 `lazy()` 대신 이걸 쓴다 — 배포 직후 구버전 해시 청크 로드 실패 시
+1회 강제 새로고침으로 복구한다 (두 번째 실패는 ErrorBoundary로 전파):
 
 ```tsx
 const NewComponent = lazyWithRetry(() => import('./NewComponent'));
@@ -100,4 +105,4 @@ const NewComponent = lazyWithRetry(() => import('./NewComponent'));
 
 ### 7. 검증
 
-자동 교정 루프를 실행한다 → [agents.md §2](../agents.md)
+자동 교정 루프를 실행한다 → [agents.md §2](../../agents.md)

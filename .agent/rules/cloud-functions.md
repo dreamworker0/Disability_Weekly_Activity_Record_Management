@@ -14,8 +14,10 @@ description: Cloud Functions 코딩 컨벤션. functions/ 디렉터리의 코드
 
 - **런타임**: Node.js 22 (`engines.node: "22"`)
 - **모듈 시스템**: TypeScript ESM (`import` / `export`)
-- **Firebase**: `firebase-admin`, `firebase-functions` v6 (2nd gen)
-- **주요 라이브러리**: `googleapis`, `@google/genai`, `@emailjs/nodejs`, `@sentry/node`
+- **Firebase**: `firebase-admin` v13, `firebase-functions` v7 (2nd gen)
+- **주요 라이브러리**: `@google/genai`, `@sentry/node`, `nodemailer`, `uuid`
+
+> ⛔ `googleapis`는 재도입 금지 목록(R7)에 있다 — [do-not-reintroduce.md](do-not-reintroduce.md) 참고. 필요하면 개별 `@google-cloud/*` 클라이언트만 추가한다. 정확한 버전은 `functions/package.json`이 기준이다.
 
 ---
 
@@ -107,9 +109,11 @@ try {
 ## 5. 환경변수
 
 ```bash
-# functions/.env (배포 시 자동 적용)
+# functions/.env (배포 시 자동 적용) — 비밀이 아닌 설정값만
 HOLIDAY_API_KEY=...
-ALIMTALK_PROXY_TOKEN=...
+ALIMTALK_PROXY_URL=...
+GMAIL_USER=...
+NEW_ORG_ALERT_EMAIL=...
 ```
 
 ```ts
@@ -117,9 +121,10 @@ ALIMTALK_PROXY_TOKEN=...
 const apiKey = process.env.HOLIDAY_API_KEY;
 ```
 
-> ⚠️ Secret Manager(defineSecret)로 이전된 키(GEMINI_API_KEY, TOSS_SECRET_KEY)는 `.env`에 두면
+> ⚠️ Secret Manager(defineSecret)로 이전된 키(`GEMINI_API_KEY`, `TOSS_SECRET_KEY`, `GMAIL_APP_PASSWORD`, `ALIMTALK_PROXY_TOKEN` — 공용 정의는 `functions/src/utils/secretParams.ts`)는 `.env`에 두면
 > 배포 시 "Secret environment variable overlaps non secret environment variable" 에러가 난다.
-> 에뮬레이터용 값은 `functions/.secret.local`에 둔다.
+> 시크릿은 `firebase functions:secrets:set <키>`로 등록하고, 사용하는 함수의 옵션 `secrets: [...]`에 선언해야 마운트된다.
+> 에뮬레이터용 값은 `functions/.secret.local`에 둔다. 상세: [secure-coding-guidelines.md](secure-coding-guidelines.md) §2.
 
 > ⚠️ `.env` 파일은 `.gitignore`에 등록되어 있다. 새 환경변수 추가 시 팀원에게 공유 필요.
 
@@ -127,12 +132,14 @@ const apiKey = process.env.HOLIDAY_API_KEY;
 
 ## 6. 푸시 알림 (sendNotification)
 
+헬퍼 위치는 `functions/src/utils/sendNotification.ts` — `api/`·`triggers/`·`scheduler/`에서는 `../utils/sendNotification`으로 import한다 (`utils/` 내부에서는 `./sendNotification`).
+
 ```ts
-import { sendPushToOrg } from "./sendNotification";
+import { sendPushToOrg } from "../utils/sendNotification";
 
 // 특정 사용자 제외하고 기관 전체에 푸시
 await sendPushToOrg(
-    organizationId,
+    orgId,
     { title: '알림 제목', body: '알림 내용' },
     excludeUid  // 선택: 이 UID는 알림에서 제외
 );
@@ -145,7 +152,7 @@ await sendPushToOrg(
 카카오 알림톡은 Cafe24 PHP 프록시를 경유하여 알리고 API로 전송한다.
 
 ```ts
-import { sendApprovalAlimtalk, sendReminderAlimtalk } from "./sendAlimtalk";
+import { sendApprovalAlimtalk, sendReminderAlimtalk } from "../utils/sendAlimtalk";
 
 // 기관 승인 시 알림톡 (phone, name, centerName, inviteCode)
 await sendApprovalAlimtalk(phone, name, centerName, inviteCode);
@@ -159,10 +166,11 @@ await sendReminderAlimtalk(phone, name, centerName, inviteCode);
 ### 환경변수
 
 ```bash
-# functions/.env
+# functions/.env (비밀 아님)
 ALIMTALK_PROXY_URL=https://example.cafe24.com/send_alimtalk_disability_activity_record_proxy.php
-ALIMTALK_PROXY_TOKEN=your-api-token
 ```
+
+`ALIMTALK_PROXY_TOKEN`은 Secret Manager 시크릿이다 (§5 참고) — 알림톡을 (간접) 발송하는 함수는 옵션에 `secrets: [ALIMTALK_PROXY_TOKEN]`(`functions/src/utils/secretParams.ts`에서 import)을 선언해야 한다.
 
 ### 주의사항
 

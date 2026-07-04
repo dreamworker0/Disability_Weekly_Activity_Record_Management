@@ -15,10 +15,10 @@ description: Firebase Auth 토큰 만료 및 갱신, 세션 유지와 관련된 
 
 ## 2. 토큰 강제 갱신 로직 (Token Refresh)
 
-Cloud Functions 등 백엔드 API를 호출하기 직전에 토큰 만료 여부를 검사하고 필요 시 능동적으로 갱신해야 한다.
-- `src/lib/tokenRefresh.ts`의 유틸리티(예: `ensureValidToken`)를 활용하여 현재 로그인된 유저의 토큰을 점검한다.
-- 강제 갱신이 빈번하게 일어나지 않도록 일정 시간(예: 5분 이내) 만료 예정인 경우에만 `user.getIdToken(true)`를 호출한다.
-- `hooks/auth/useVisibilityTokenRefresh.ts`가 탭 활성화 시 토큰을 자동 갱신한다.
+토큰 갱신은 직접 `user.getIdToken(true)`를 흩뿌리지 말고 `src/lib/tokenRefresh.ts`의 유틸리티를 사용한다:
+- `refreshToken(user)` — 강제 갱신. 네트워크 오류(`auth/network-request-failed`) 시 지수 백오프(1s→2s→4s, 최대 3회) 재시도하고, 진행 중인 갱신 Promise를 재사용해 중복 호출을 방지한다. 네트워크 외 에러는 즉시 전파.
+- `refreshTokenSilently(user)` — 실패를 `console.warn`으로 삼키는 fire-and-forget 버전. 초기 로드나 Claims 변경 감지 후 "최선 노력" 갱신에 사용.
+- `src/hooks/auth/useVisibilityTokenRefresh.ts`가 탭 활성화 시 토큰을 자동 갱신한다.
 
 ## 3. 인증된 HTTP 요청 (authFetch)
 
@@ -29,7 +29,7 @@ Cloud Functions 등 백엔드 API를 호출하기 직전에 토큰 만료 여부
 ## 4. 백엔드(Cloud Functions)의 타임아웃 방어
 
 모바일 네트워크 지연으로 인해 토큰 검증이나 API 연동이 길어질 수 있다.
-- 중요 트랜잭션 함수는 기본 타임아웃을 `60초` 이상으로 설정한다.
+- 2nd gen 함수의 기본 타임아웃은 `60초`다. 기본값으로 부족한 경우(OCR/AI 120초, 백업 540초 등)에만 `timeoutSeconds`를 명시한다 — [cloud-functions.md](cloud-functions.md) §3.2 참고.
 - Firebase `deadline-exceeded` 에러를 피하기 위해 무거운 로직 앞단에서 충분한 여유 시간을 할당한다.
 
 ## 5. UI/UX 피드백 (AI_RULES.md Rule 2 연동)

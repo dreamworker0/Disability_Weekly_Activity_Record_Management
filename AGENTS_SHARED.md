@@ -9,7 +9,7 @@
 
 ---
 
-## 1. 절대 금지 (Don'ts) — 핵심 7개
+## 1. 절대 금지 (Don'ts) — 핵심 8개
 
 아래 규칙은 에이전트 종류에 관계없이 **반드시 준수**한다.
 
@@ -35,7 +35,7 @@
 | State | Zustand | v5 | 전역 UI 상태만, 도메인 데이터는 훅 |
 | Routing | React Router | v7 | — |
 | Backend | Firebase | v9+ Modular SDK | Auth, Firestore, Functions, Storage |
-| Functions | Cloud Functions | v6 (2nd gen, ESM) | Node 22, 리전 `asia-northeast3` |
+| Functions | Cloud Functions | v7 (2nd gen, ESM) | Node 22, 리전 `asia-northeast3` |
 | Build | Vite | — | HMR, ESM, 분할 엔트리 (`build`가 `npx cap copy` 포함) |
 | Native | Capacitor | v8 | Android/iOS 래퍼 (`capacitor.config.ts`) |
 | Test | Vitest + Playwright | — | jsdom, E2E emulator 지원 |
@@ -87,7 +87,7 @@ React 컴포넌트
 |---------|------|------|
 | **코어** | 컴포넌트 추가 | `add-component` |
 | | 커스텀 훅 추가 | `add-hook` |
-| | Zod 검증 추가 | `add-zod-validation` |
+| | Zod 검증·안전 파싱 | `advanced-zod-error-handling` |
 | | 테스트 작성 | `write-test` |
 | **Firebase** | Cloud Function 추가 | `add-cloud-function` |
 | | Firestore 스키마 변경 | `modify-firestore-schema` |
@@ -97,10 +97,13 @@ React 컴포넌트
 | | 설정 UI 패턴 | `settings-ui` |
 | | 인쇄 뷰 추가 | `add-print-view` |
 | **데이터** | 데이터 마이그레이션 | `data-migration-script` |
-| | Excel/PDF 내보내기 | `add-export-feature` |
+| | Excel 내보내기 | `add-export-feature` |
+| | Storage 파일 업로드 | `add-storage-upload` |
 | **인프라** | Sentry/AppCheck 필터 | `handle-sentry-and-appcheck` |
 | | Auth 안정성 | `handle-firebase-auth-stability` |
 | | 카카오 알림톡 | `add-alimtalk-template` |
+| | 알림 (인앱 + FCM 푸시) | `add-notification` |
+| **콘텐츠** | 랜딩·FAQ·업데이트 소식 갱신 | `update-service-content` |
 
 ---
 

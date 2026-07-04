@@ -15,68 +15,35 @@ src/
 ├── components/
 │   ├── auth/           ← 인증 관련 (LoginPage, InviteCodePage 등)
 │   ├── superAdmin/     ← 슈퍼관리자 전용 화면
-│   ├── admin/          ← 기관관리자 전용 화면
-│   │   ├── ActivityRecord/   ← 주간 활동 기록 (편집·조회)
-│   │   ├── MonthlyActivity/  ← 월별 활동 보고서 (인쇄 포함)
-│   │   ├── Beneficiary/      ← 수급자 관리
-│   │   └── Settings/         ← 활동계획·시비 설정
+│   ├── admin/          ← 기관관리자 전용 화면 (복잡한 기능은 하위 폴더: ActivityRecord/, MonthlyActivity/, Beneficiary/, Settings/ 등)
 │   ├── employee/       ← 직원(활동지원사) 전용 화면
 │   └── common/         ← 역할 공용 컴포넌트
-├── hooks/              ← React 커스텀 훅 (도메인 폴더 + 개별 파일)
-│   ├── auth/           ← useUserSync, useVisibilityTokenRefresh
-│   ├── monthlyActivityReport/ ← useMonthlyCalculations, useMonthlyDataFetch, monthlyReportCalculations
-│   ├── programManager/ ← useProgramCalculations, useProgramFacade
-│   ├── serviceDashboard/ ← useDashboardCacheState, useDashboardAlerts 등
-│   ├── voucherVerification/ ← useVoucherCalculations, useVoucherDataFetch, useVoucherUIState
+├── hooks/              ← React 커스텀 훅 (개별 파일 + 도메인 폴더)
+│   ├── activityRecord/ auth/ monthlyActivityReport/ programManager/ serviceDashboard/ ← 복잡한 기능의 서브훅 폴더
 │   └── firestore/      ← useActivityRecords, useBeneficiaries (실시간 구독 전용)
 ├── lib/                ← 유틸리티 & 서비스
 │   ├── firebase.ts     ← Firebase 초기화 (app, auth, db, storage)
-│   ├── firebaseAuth.ts ← Firebase Auth 헬퍼 (토큰 재발급 등)
-│   ├── firestore/      ← Firestore CRUD 함수 (도메인별 분리, 아래 목록 참고)
-│   ├── auth.ts         ← 인증 유틸리티
-│   ├── authFetch.ts    ← 인증된 fetch 래퍼 (토큰 자동 첨부)
-│   ├── constants.ts    ← 공유 상수
-│   ├── dateUtils.ts    ← 날짜 포맷·계산 헬퍼
-│   ├── ocr.ts          ← OCR Cloud Function 호출
-│   ├── excel/          ← Excel 내보내기 (도메인별 분리)
-│   │   └── activityPlan.ts ← 활동계획 Excel 내보내기
-│   ├── holidayApi.ts   ← 공휴일 API
-│   ├── holiday.ts      ← 공휴일 헬퍼
-│   ├── inAppBrowser.ts ← 인앱 브라우저 감지·안내
-│   ├── sentry.ts       ← Sentry 초기화
-│   ├── lazyWithRetry.ts← Lazy loading 재시도 유틸
-│   ├── tokenRefresh.ts ← 토큰 갱신 유틸
-│   ├── faqData.ts      ← FAQ 데이터
-│   ├── manualSections.ts← 사용 설명서 섹션 데이터
-│   └── releaseNotes.ts ← 릴리스 노트 데이터
-├── contexts/           ← React Context (ConfirmContext, ThemeContext, FontSizeContext)
+│   ├── firestore/      ← Firestore CRUD 함수 (도메인별 분리, index.ts에서 통합 re-export)
+│   ├── excel/          ← Excel 가져오기/내보내기 (도메인별 분리)
+│   └── constants.ts, dateUtils.ts, sentry.ts 등 개별 유틸 파일
+├── store/              ← Zustand 전역 UI 상태 (useThemeStore, useToastStore, useConfirmStore, useFontSizeStore)
+├── schemas/, types/    ← Zod 스키마·타입 정의
 ├── index.css           ← TailwindCSS + 커스텀 스타일
 ├── App.tsx             ← 역할별 라우팅
-└── main.tsx            ← React 엔트리
+└── main.tsx            ← React 엔트리 (분할 엔트리: lightEntry.tsx, appEntry.tsx)
 ```
 
-### lib/firestore/ 도메인 파일 목록
+### 파일·훅 목록은 문서가 아니라 디스크에서 확인한다
 
-| 파일 | 담당 도메인 |
-|------|------------|
-| `activityPlans.ts` | 활동계획 CRUD |
-| `activityRecords.ts` | 주간 활동 기록 CRUD |
-| `beneficiaries.ts` | 수급자 관리 CRUD |
-| `beneficiaryMonthlyActivities.ts` | 수급자 월별 활동 집계 |
-| `cityHoursSettings.ts` | 시비(시비보조) 설정 (서브컬렉션) |
-| `classMatchings.ts` | 반 배정 매핑 |
-| `dailyPlanTemplates.ts` | 일일 계획 템플릿 |
-| `feedbacks.ts` | 피드백 |
-| `groups.ts` | 그룹/반 관리 |
-| `holidays.ts` | 공휴일 캐시 |
-| `notifications.ts` | FCM 토큰·알림 |
-| `organizations.ts` | 기관 정보 CRUD |
-| `programs.ts` | 프로그램 관리 |
-| `scheduleSettings.ts` | 활동계획 설정 |
-| `superAdmin.ts` | 슈퍼관리자 전용 쿼리 |
-| `users.ts` | 사용자 정보 CRUD |
-| `voucherPayments.ts` | 바우처 결제 내역 |
-| `cache.ts` | 공통 캐시 유틸 |
+> 📌 **목록은 코드보다 빨리 늙는다.** 도메인 파일/훅의 전체 목록을 이 문서에 박제하지 않는다. 실제 목록은 직접 조회할 것:
+> - Firestore 도메인 파일 → `ls src/lib/firestore/`
+> - 커스텀 훅 → `ls src/hooks/`
+> - Zustand 스토어 → `ls src/store/`
+
+**구조 규칙**만 지키면 된다:
+- `lib/firestore/`는 도메인별 파일(`activityRecords.ts`, `beneficiaries.ts` 등)로 분리하고, `lib/firestore/index.ts`에서 통합 re-export한다. 컴포넌트는 `'../../lib/firestore'`에서 import한다.
+- 훅이 복잡해지면 도메인 폴더(`hooks/도메인명/`)를 만들어 서브훅으로 분리한다. 현재 도메인 폴더: `activityRecord/`, `auth/`, `firestore/`, `monthlyActivityReport/`, `programManager/`, `serviceDashboard/`.
+- 새 기능 추가 시 **기존 훅과 역할이 겹치지 않는지** 먼저 확인한다.
 
 ### 파일 위치 결정 기준
 - **역할 전용 화면** → `components/{role}/`에 생성
@@ -84,91 +51,6 @@ src/
 - **데이터 접근 함수** → `lib/firestore/해당도메인.ts`에 추가
 - **새 커스텀 훅** → `hooks/`에 생성
 - **외부 API 연동** → `lib/`에 별도 파일
-
-### 주요 커스텀 훅 목록
-
-#### 공통/인증
-| 훅 | 역할 |
-|---|---|
-| `useAuth` | 인증 상태 + 사용자 정보 (전역 Context) |
-| `useToast` | 토스트 알림 표시 (전역 Context) |
-| `useConfirm` | 확인 다이얼로그 훅 |
-| `useTheme` | 다크모드 테마 관리 |
-| `useFontSize` | 글자 크기 설정 |
-| `useForceLightMode` | 랜딩/인증 페이지 강제 라이트 모드 |
-| `useOrientationLock` | 화면 회전 잠금 (PDF 출력 시) |
-| `useBackButton` | 모바일 뒤로가기 처리 |
-| `useRetry` | 에러 발생 시 자동 재시도 |
-
-#### 인증 서브모듈 (`hooks/auth/`)
-| 훅 | 역할 |
-|---|---|
-| `useUserSync` | Firebase Auth ↔ Firestore 사용자 동기화 |
-| `useVisibilityTokenRefresh` | 탭 활성화 시 토큰 갱신 |
-
-#### 활동 기록
-| 훅 | 역할 |
-|---|---|
-| `useActivityPlanManager` | 활동계획 CRUD 및 상태 관리 |
-| `useActivityRecordManager` | 주간 활동 기록 CRUD |
-| `useActivityRecordModal` | 활동 기록 편집 모달 상태 |
-| `useMyRecords` | 직원 본인의 활동 기록 조회 |
-
-#### 월별 보고서 (`hooks/monthlyActivityReport/`)
-| 훅 | 역할 |
-|---|---|
-| `useMonthlyActivityReport` | 월별 보고서 진입점 (facade) |
-| `useMonthlyCalculations` | 시비/자부담 시간 계산 로직 |
-| `useMonthlyDataFetch` | 보고서용 Firestore 데이터 페치 |
-
-#### 수급자·그룹
-| 훅 | 역할 |
-|---|---|
-| `useBeneficiaryManager` | 수급자 CRUD 및 상태 관리 |
-| `useClassMatchingManager` | 반 배정 관리 |
-
-#### 프로그램 (`hooks/programManager/`)
-| 훅 | 역할 |
-|---|---|
-| `useProgramManager` | 프로그램 CRUD (최상위 훅) |
-| `useProgramFacade` | 프로그램 facade (분리된 서브훅 조합) |
-| `useProgramCalculations` | 프로그램 시간·비용 계산 |
-
-#### 설정
-| 훅 | 역할 |
-|---|---|
-| `useSettings` | 기관 설정(이름, 정원 등) 관리 |
-| `useScheduleSettings` | 활동계획 스케줄 설정 관리 |
-| `useCityHoursSettings` | 시비(시비보조) 시간 설정 관리 |
-
-#### 대시보드 (`hooks/serviceDashboard/`)
-| 훅 | 역할 |
-|---|---|
-| `useServiceDashboard` | 서비스 대시보드 진입점 |
-| `useTodayDashboard` | 오늘의 활동 현황 |
-| `useDashboardCacheState` | 대시보드 데이터 캐시 관리 |
-| `useDashboardAlerts` | 대시보드 알림 배지 |
-| `useAdminBadges` | 관리자 사이드바 배지 실시간 구독 |
-| `useAnalyticsDashboard` | 통계 분석 대시보드 데이터 |
-
-#### 바우처 검증 (`hooks/voucherVerification/`)
-| 훅 | 역할 |
-|---|---|
-| `useVoucherUpload` | 바우처 이미지 업로드 및 OCR |
-| `useVoucherCalculations` | 바우처 금액 계산 |
-| `useVoucherDataFetch` | 바우처 데이터 페치 |
-| `useVoucherUIState` | 바우처 UI 상태 관리 |
-
-#### 기타
-| 훅 | 역할 |
-|---|---|
-| `useEmployeeManager` | 직원(활동지원사) CRUD |
-| `useFeedbackManagement` | 피드백 관리 |
-| `useNotification` | FCM 푸시 알림 토큰 관리 |
-| `useOrgApplication` | 기관 신청 폼 로직 |
-
-> ✅ 새 기능 추가 시 **기존 훅과 역할이 겹치지 않는지** 먼저 확인한다.
-> 훅이 복잡해지면 도메인 폴더(`hooks/도메인명/`)를 만들어 서브훅으로 분리한다.
 
 ---
 
@@ -228,24 +110,23 @@ useEffect(() => {
 
 ### 3.1 CRUD 함수는 `lib/firestore/` 도메인별 파일에 집중
 ```ts
-// ✅ 도메인 파일에서 export (e.g. firestore/vehicles.ts)
-export const getVehicles = async (orgId: string) => { ... };
-export const createReservation = async (data: Record<string, unknown>) => { ... };
+// ✅ 도메인 파일에서 export (e.g. firestore/activityRecords.ts)
+export async function getActivityRecordsByMonth(orgId: string, yearMonth: string) { ... }
+export async function addActivityRecord(...) { ... }
 
 // ✅ index.ts에서 re-export
-export { getVehicles } from './vehicles';
-export { createReservation } from './reservations';
+export { getActivityRecordsByMonth, addActivityRecord } from './activityRecords';
 
 // ✅ 컴포넌트에서 import
-import { getVehicles, createReservation } from '../../lib/firestore';
+import { getActivityRecordsByMonth, addActivityRecord } from '../../lib/firestore';
 
 // ❌ 컴포넌트에서 직접 Firestore 호출 (지양)
 // (단, 간단한 getDoc 1회 호출은 컴포넌트에서 허용)
 ```
 
 ### 3.2 데이터 비정규화
-- `driveLogs`에는 `driverName`, `vehicleDisplayName` 저장 (JOIN 방지)
-- `reservations`에는 `reservedByName`, `vehicleName` 저장
+- `activityRecords`에는 `beneficiaryName` 저장 (수급자 문서와의 클라이언트 JOIN 방지 — `src/schemas/activityRecord.ts`)
+- `voucherPayments`에는 `beneficiaryName`, `staffName` 저장 (`src/types/voucherPayment.ts`)
 - 비정규화된 필드는 원본 변경 시 함께 업데이트
 
 ### 3.3 조직 격리
@@ -291,9 +172,9 @@ try {
 | 이벤트 핸들러 | `handle` + 동사 | `handleSaveRecord`, `handleSubmit` |
 | 상태 변수 | camelCase | `loading`, `activityRecords` |
 | 상태 setter | `set` + 변수명 | `setLoading`, `setActivityRecords` |
-| 상수 | UPPER_SNAKE_CASE | `BENEFICIARY_COLORS`, `ROLE_LABELS` |
+| 상수 | UPPER_SNAKE_CASE | `TIME_SLOTS`, `PROGRAM_MAIN_CATEGORIES` |
 | Firestore 함수 | 동사 + 명사 | `getBeneficiaries`, `createActivityRecord` |
-| CSS 클래스 (커스텀) | kebab-case | `glass-card`, `btn-primary`, `recording-badge` |
+| CSS 클래스 (커스텀) | kebab-case | `glass-card`, `btn-primary`, `safe-bottom` |
 | 한글 주석 | 용도 설명 | `// 활동 기록 저장 (수급자 기준)` |
 
 ---
@@ -340,7 +221,7 @@ if (loading) {
 
 ### 5.4 확인 다이얼로그 (useConfirm 훅)
 ```tsx
-import { useConfirm } from '../../contexts/ConfirmContext';
+import { useConfirm } from '../../hooks/useConfirm';
 
 const { confirm } = useConfirm();
 
@@ -363,26 +244,24 @@ if (!ok) return;
 
 ### 5.5 알림/토스트
 
-프로젝트 전체에서 `react-hot-toast`를 **직접 import** 하여 사용한다.
+레이어에 따라 사용법이 다르다 (CLAUDE.md·AGENTS_SHARED §5와 동일한 규칙):
 
-```ts
+- **React 컴포넌트/훅**: `useToast()` 훅을 사용한다.
+- **`lib/` 유틸리티** (React 트리 밖, 훅 호출 불가): `react-hot-toast`를 직접 import한다.
+
+```tsx
+// ✅ 컴포넌트/훅에서
+import { useToast } from '../../hooks/useToast';
+const { showToast } = useToast();
+showToast('저장되었습니다', 'success');   // 'info' | 'success' | 'warning' | 'error'
+
+// ✅ lib/ 유틸리티에서 (예: lib/sentry.ts)
 import { toast } from 'react-hot-toast';
-
-try {
-    await someOp();
-    toast.success('저장되었습니다');
-} catch (err) {
-    toast.error('저장에 실패했습니다.');
-}
-
-// 타입별 사용
-toast.success('성공 메시지');
-toast.error('에러 메시지');
-toast('일반 정보 메시지');   // 기본(info)
+toast.error('저장에 실패했습니다.');
 ```
 
-> ⚠️ `hooks/useToast` / `store/useToastStore`는 Toast UI **렌더링 전용**으로, 훅을 호출할 수 없는 유틸/라이브러리 레이어(`lib/`)에서는 `react-hot-toast`를 직접 사용한다.
-> ⛔ 브라우저 기본 `alert()` 대신 반드시 `toast`를 사용한다.
+> ⚠️ 컴포넌트에서 `react-hot-toast`를 직접 import하는 것은 **회귀**로 취급한다 (과거 리팩터 스윕에서 stray toast 수십 곳을 정리한 이력이 있음). 기존 코드에 직접 import 잔재가 남아 있어도 따라 하지 말 것.
+> ⛔ 브라우저 기본 `alert()` 대신 반드시 토스트를 사용한다.
 
 ---
 
@@ -421,7 +300,7 @@ const handleCloseModal = () => {
 프로젝트 전체에서 반복되는 상수들은 `lib/constants.ts`에 통합되어 있다. 새 컴포넌트에서는 반드시 여기서 import한다.
 
 ```ts
-import { ROLE_LABELS, STATUS_COLORS } from '../../lib/constants';
+import { TIME_SLOTS, PROGRAM_MAIN_CATEGORIES } from '../../lib/constants';
 ```
 
 > ✅ 새 상수를 추가할 때도 컴포넌트 내부에 인라인으로 정의하지 말고 `lib/constants.ts`에 추가 후 import한다.
@@ -447,4 +326,4 @@ import { ROLE_LABELS, STATUS_COLORS } from '../../lib/constants';
 3. **console.error**: 에러 로깅 시 한글 설명 포함 (`console.error('로드 실패:', err)`)
 4. **JSX 중복 최소화**: 반복되는 UI 패턴은 함수 또는 서브 컴포넌트로 추출
 5. **하드코딩 금지**: 역할명(`'admin'`, `'employee'`), 이메일(`'ehsheh@gmail.com'`) 등은 상수로 관리
-6. **외부 API (Rate Limit & 캐싱)**: TMap 등 외부 API를 호출할 때는 `429 Too Many Requests` 에러를 방지하고 비용을 절감하기 위해 불필요한 호출을 최소화해야 한다. `localStorage`, 인메모리 캐싱 또는 큐(Queue) 패턴을 적용하여 안정성을 확보한다.
+6. **외부 API (Rate Limit & 캐싱)**: 공휴일 API(`lib/holidayApi.ts`) 등 외부 API를 호출할 때는 `429 Too Many Requests` 에러를 방지하고 비용을 절감하기 위해 불필요한 호출을 최소화해야 한다. `localStorage`, 인메모리 캐싱 또는 큐(Queue) 패턴을 적용하여 안정성을 확보한다.

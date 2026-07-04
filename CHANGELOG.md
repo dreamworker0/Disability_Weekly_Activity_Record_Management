@@ -1,11 +1,11 @@
 # 📋 변경 이력 (CHANGELOG)
 
 > **⚠️ 안내 (2026-06):** 이 문서는 2026년 6월부터 더 이상 갱신하지 않습니다.
-> 변경 이력은 `git log`와 앱 내 [업데이트 소식](https://vehicle-drive-log.web.app/release-notes) 페이지에서 확인하세요.
+> 변경 이력은 `git log`와 앱 내 [업데이트 소식](https://disability-record-app.web.app/release-notes) 페이지에서 확인하세요.
 > 아래 내용은 과거 기록 보존용으로 남겨둡니다.
 
 이 문서는 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식을 따르는 **개발 참고용** 이력입니다.
-서비스 이용자용 변경 소식은 [업데이트 소식](https://vehicle-drive-log.web.app/release-notes)에서 확인할 수 있습니다.
+서비스 이용자용 변경 소식은 [업데이트 소식](https://disability-record-app.web.app/release-notes)에서 확인할 수 있습니다.
 
 ---
 
