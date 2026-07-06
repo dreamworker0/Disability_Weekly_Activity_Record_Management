@@ -107,7 +107,14 @@ jobs:
   # 에뮬레이터 기반 테스트 (Firestore 보안 규칙 + Functions 통합)
   # ci 잡과 병렬 실행. Firebase 에뮬레이터는 Java가 필요하며,
   # 인증 없이 오프라인으로 부팅하기 위해 demo- 프로젝트를 사용한다.
+  #
+  # Dependabot 의존성 bump PR에서는 이 잡을 건너뛴다(Actions 분 절감).
+  # 가장 무거운 잡(Java + firebase-tools 전역 설치 + 3개 에뮬레이터 스위트)이라
+  # 매 bump마다 도는 비용이 크고, dep bump는 ci 잡의 lint/type/build/unit/functions-unit
+  # 으로 충분히 검증된다. 라이브러리 코드 변경이 아니어서 rules/functions 통합 회귀 위험이 낮다.
+  # (이 리포는 무료 플랜이라 브랜치 보호 필수 체크가 없어 잡 skip이 머지를 막지 않는다.)
   emulator-tests:
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
