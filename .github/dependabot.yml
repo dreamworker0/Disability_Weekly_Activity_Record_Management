@@ -38,6 +38,12 @@ updates:
           - major
           - minor
           - patch
+    ignore:
+      # firebase-functions@7의 peer 범위가 admin ^11||^12||^13 뿐이라 admin 14는
+      # ERESOLVE로 npm ci가 깨진다(문서화된 제약, security-deps-constraints).
+      # firebase-functions가 admin 14를 지원하기 전까지 major 업데이트 보류.
+      - dependency-name: "firebase-admin"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions는 커밋 SHA로 고정(공급망 보안)되어 있으므로,
   # Dependabot이 SHA와 동봉 버전 주석(# vN)을 함께 최신으로 갱신한다.
