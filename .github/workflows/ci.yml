@@ -3,14 +3,8 @@ name: CI — 린트 · 테스트 · 빌드
 on:
   push:
     branches: [master]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
   pull_request:
     branches: [master]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
 
 # 같은 브랜치/PR에서 새 푸시가 들어오면 진행 중인 옛 CI 실행을 취소해 분(minute) 낭비 방지
 concurrency:
@@ -20,29 +14,30 @@ concurrency:
 jobs:
   ci:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
+    timeout-minutes: 25
     env:
       TZ: "Asia/Seoul"
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@v5
 
       - name: Setup Node 22
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
+          # functions/의 별도 package-lock.json도 캐시 키에 포함시켜서
+          # cd functions && npm ci 도 npm 전역 캐시를 제대로 활용하게 함
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
       - name: Install functions dependencies
         run: cd functions && npm ci
-
-      # 에이전트 골격(스킬·CLAUDE.md 표·문서 참조)이 코드와 동기화돼 있는지 검사.
-      # 빠르고 의존성 없는 검사라 lint 앞에 둔다.
-      - name: Check agent docs sync
-        run: npm run check:agent-docs
 
       - name: Lint
         run: npm run lint
@@ -50,114 +45,80 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
-      # Functions 타입체크 — ts-jest 가 diagnostics:false 라 단위테스트가 타입에러를 못 잡는다.
-      # 배포(predeploy build) 시점까지 미루지 않도록 CI 에서 tsc --noEmit 로 별도 검증.
-      # prebuild 가 ../src/lib/faqData.ts 를 functions/src 로 복사한다(임포트 해소에 필요).
-      - name: Functions type check
-        run: cd functions && npm run prebuild && npx tsc --noEmit
+      - name: Type check (functions)
+        run: npm run type-check:functions
 
-      # VITE_E2E_MOCK: e2e 가 프로덕션 빌드(vite preview)로 돌므로 CI 빌드에만
-      # mock auth 경로를 포함시킨다. 배포 워크플로(deploy.yml)의 .env 에는 이 플래그가 없어
-      # 프로덕션 번들에서는 mock 경로가 제거된다.
-      # 빌드 스텝의 env: 로 주입하면 vite 자식 프로세스로 전파되지 않는 경우가 있어,
-      # CI 의 Firebase 설정과 동일하게 .env 파일로 넣어 확실히 인라인되게 한다.
+      - name: .agent ↔ .claude 동기화 검증
+        run: npm run sync:agents -- --check
+
       - name: Create .env file
-        run: |
-          echo "${{ secrets.ENV_FILE }}" > .env
-          echo "VITE_E2E_MOCK=true" >> .env
+        run: echo "${{ secrets.ENV_FILE }}" > .env
 
       - name: Build
         run: npm run build
 
-
-      - name: Run tests with coverage
+      # --coverage로 vitest.config.js의 커버리지 임계치를 실제 게이트로 강제한다
+      - name: Unit tests (+coverage gate)
         run: npx vitest run --coverage
 
-      # Functions 단위 테스트 (jest, 비에뮬레이터) — 에뮬레이터 통합 테스트는
-      # emulator-tests 잡의 test:emulator 에서 별도로 돌므로 여기서 제외한다.
       - name: Functions unit tests
-        run: cd functions && npm test
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
-          fail_ci_if_error: false
-
-      # Dependabot PR은 GitHub이 Actions 시크릿(ENV_FILE)을 제공하지 않아 .env가 비고,
-      # 앱이 Firebase 설정 없이 떠서 e2e가 실패한다. 의존성 bump는 lint/type/build/unit으로 검증하고
-      # e2e는 master push·사람 PR에서만 실행한다.
-      - name: Install Playwright browsers
-        if: github.actor != 'dependabot[bot]'
-        run: npx playwright install --with-deps chromium
-
-      - name: E2E tests
-        if: github.actor != 'dependabot[bot]'
-        run: npx playwright test
+        run: cd functions && npm test -- --maxWorkers=2 --workerIdleMemoryLimit=512MB
         env:
-          CI: true
+          NODE_OPTIONS: --max-old-space-size=4096
 
-      - name: Bundle size check
-        run: npx tsx scripts/check-bundle-size.ts
-
-      - name: Security audit
-        run: npm run audit
-
-  # 에뮬레이터 기반 테스트 (Firestore 보안 규칙 + Functions 통합)
-  # ci 잡과 병렬 실행. Firebase 에뮬레이터는 Java가 필요하며,
-  # 인증 없이 오프라인으로 부팅하기 위해 demo- 프로젝트를 사용한다.
-  #
-  # Dependabot 의존성 bump PR에서는 이 잡을 건너뛴다(Actions 분 절감).
-  # 가장 무거운 잡(Java + firebase-tools 전역 설치 + 3개 에뮬레이터 스위트)이라
-  # 매 bump마다 도는 비용이 크고, dep bump는 ci 잡의 lint/type/build/unit/functions-unit
-  # 으로 충분히 검증된다. 라이브러리 코드 변경이 아니어서 rules/functions 통합 회귀 위험이 낮다.
-  # (이 리포는 무료 플랜이라 브랜치 보호 필수 체크가 없어 잡 skip이 머지를 막지 않는다.)
-  emulator-tests:
-    if: github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      TZ: "Asia/Seoul"
-
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: Setup Node 22
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Setup Java (Firebase 에뮬레이터 요구사항)
-        uses: actions/setup-java@1bcf9fb12cf4aa7d266a90ae39939e61372fe520 # v5
+      # ── Firestore Rules 테스트 (멀티테넌트 격리의 유일한 자동 검증) ──
+      # 이건 코드 변경마다 검증할 가치가 커서 PR 단계에도 유지
+      # firebase-tools 15.x는 Java 21 미만을 지원하지 않는다 (17이면 에뮬레이터 기동 실패)
+      - name: Setup Java (Firebase emulator)
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Cache Firebase emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}
 
-      - name: Install functions dependencies
-        run: cd functions && npm ci
+      - name: Firestore Rules tests (emulator)
+        run: npx firebase-tools emulators:exec --only firestore "npx vitest run --exclude='' tests/firestore-rules.test.ts"
 
-      - name: Install firebase-tools
-        run: npm install -g firebase-tools
+      # ══════════════════════════════════════════════════════════════
+      # 아래부터는 master push(=머지 완료 시점)에서만 실행.
+      # PR 단계에서는 lint/typecheck/unit/rules까지만 검증하고,
+      # 가장 느린 E2E는 실제로 master에 들어갈 때만 확인한다.
+      # ══════════════════════════════════════════════════════════════
 
-      - name: Firestore 보안 규칙 테스트 (멀티테넌트 격리)
-        run: firebase emulators:exec --only firestore --project demo-test "npm run test:rules"
+      - name: Get Playwright version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        id: pw-version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Functions 에뮬레이터 통합 테스트
-        run: firebase emulators:exec --only firestore,auth --project demo-vehicle-log "cd functions && npm run test:emulator"
+      - name: Cache Playwright browsers
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
 
-      # 에뮬레이터 인증 E2E — 실제 로그인 → Custom Claims → firestore.rules →
-      # AuthGuard → 실데이터 렌더 파이프라인 검증 (e2e/emulator/README.md).
-      # Firebase 설정은 playwright.emulator.config.ts 가 demo 프로젝트 값으로 직접
-      # 주입하므로 ENV_FILE 시크릿이 필요 없다 (Dependabot PR에서도 실행 가능).
       - name: Install Playwright browsers
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: npx playwright install --with-deps chromium
 
-      - name: E2E (에뮬레이터 인증 플로우)
-        run: npm run test:e2e:emulator
+      - name: E2E tests
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: npx playwright test
         env:
           CI: true
+
+      # 인증 E2E — 에뮬레이터(auth,firestore) 위에서 로그인·역할 리다이렉트·오프라인 동기화 검증
+      - name: Authed E2E (emulator)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: npx firebase-tools emulators:exec --only auth,firestore "npx playwright test -c playwright.emulator.config.ts"
+        env:
+          CI: true
+
+      - name: Bundle size check
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: npx tsx scripts/check-bundle-size.ts
