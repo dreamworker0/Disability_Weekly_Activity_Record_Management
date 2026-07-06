@@ -122,9 +122,13 @@ jobs:
           CI: true
 
       # 인증 E2E — 에뮬레이터(auth,firestore) 위에서 로그인·역할 리다이렉트·오프라인 동기화 검증
+      # --project demo-e2e-disability 필수: playwright.emulator.config.ts가 앱을 이 demo
+      # 프로젝트로 띄우므로(E2E_PROJECT_ID), 에뮬레이터도 같은 프로젝트여야 한다. 누락 시
+      # .firebaserc 기본(disability-record-app)과 어긋나 "Multiple projectIds" 로 실패.
+      # npm run test:e2e:emulator 스크립트와 동일한 인자.
       - name: Authed E2E (emulator)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: npx firebase-tools emulators:exec --only auth,firestore "npx playwright test -c playwright.emulator.config.ts"
+        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
         env:
           CI: true
 
