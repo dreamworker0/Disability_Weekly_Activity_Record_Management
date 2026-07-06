@@ -52,11 +52,13 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
+      # ts-jest가 diagnostics:false라 단위테스트가 타입에러를 못 잡으므로 CI에서 별도 검증.
+      # prebuild가 ../src/lib/faqData.ts를 functions/src로 복사한다(임포트 해소에 필요).
       - name: Type check (functions)
-        run: npm run type-check:functions
+        run: cd functions && npm run prebuild && npx tsc --noEmit
 
-      - name: .agent ↔ .claude 동기화 검증
-        run: npm run sync:agents -- --check
+      - name: Check agent docs sync
+        run: npm run check:agent-docs
 
       - name: Create .env file
         run: echo "${{ secrets.ENV_FILE }}" > .env
