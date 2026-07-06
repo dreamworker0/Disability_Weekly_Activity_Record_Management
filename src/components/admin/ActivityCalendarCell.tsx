@@ -157,7 +157,7 @@ function ActivityCalendarCell({
 
       <div className="flex flex-wrap gap-1">
         {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview, hasAbsent, hasStaffRecord, hasNoPlan }) => {
-          let bgColor = '';
+          let bgColor: string;
           if (hasNoPlan) {
             bgColor = 'bg-surface-50/50 text-surface-400 border-dashed border-surface-300 dark:bg-surface-800/20 dark:text-surface-500 dark:border-surface-600/50 hover:bg-surface-100 dark:hover:bg-surface-700/30';
           } else if (hasPendingReview) {

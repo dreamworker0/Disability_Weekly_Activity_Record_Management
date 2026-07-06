@@ -325,7 +325,7 @@ export default function useEmployeeManager() {
                 await callable({ uid: emp.id });
             } catch (err) {
                 logger.error("Auth 복구 실패:", err);
-                throw new Error("사용자 인증 복구에 실패했습니다.");
+                throw new Error("사용자 인증 복구에 실패했습니다.", { cause: err });
             }
 
             // DB 상태 초기화

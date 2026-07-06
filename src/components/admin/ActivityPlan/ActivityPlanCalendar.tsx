@@ -179,7 +179,6 @@ export default function ActivityPlanCalendar({
                         const groupPlans = dayPlans.filter(p => p.group === grp);
                         
                         let isUnentered = groupPlans.length === 0;
-                        let hasMissing = true;
                         let isOk = false;
                         let isIncomplete = false;
 
@@ -199,7 +198,7 @@ export default function ActivityPlanCalendar({
                             REQUIRED_SLOTS.forEach((s: string) => counts[s] = 0);
                             groupPlans.forEach(p => { if (p.timeSlot && counts[p.timeSlot] !== undefined) counts[p.timeSlot]++; });
                             
-                            hasMissing = REQUIRED_SLOTS.length === 0 ? true : REQUIRED_SLOTS.some((s: string) => counts[s] === 0);
+                            const hasMissing = REQUIRED_SLOTS.length === 0 ? true : REQUIRED_SLOTS.some((s: string) => counts[s] === 0);
                             isOk = REQUIRED_SLOTS.length > 0 && !hasMissing;
                           } else {
                             isOk = true;

@@ -9,7 +9,7 @@ import { withSentry } from '../lib/sentryLazy';
  */
 export function withCatchLog<T>(fallbackValue: T): (ctx: { error: unknown; input: unknown }) => T {
     return (ctx) => {
-        let typeStr = "unknown";
+        let typeStr: string;
         try {
             typeStr = Object.prototype.toString.call(ctx?.input);
             if (ctx?.input && typeof ctx.input === 'object' && 'id' in ctx.input) {
@@ -96,7 +96,7 @@ export function fromFirestore<T extends z.ZodTypeAny>(
     schema: T
 ): z.infer<T> {
     let data;
-    let id = '';
+    let id: string;
     if (snapshot && typeof snapshot.data === 'function') {
         data = snapshot.data();
         id = snapshot.id;
