@@ -66,6 +66,9 @@ jobs:
           # 버전 숫자 대신 -latest 별칭 사용 — 세대 교체·프리뷰 종료(예: 3.1-flash-lite-preview 7/9)에도 무유지보수.
           config.model: "gemini/gemini-flash-latest"
           config.fallback_models: '["gemini/gemini-flash-lite-latest"]'
+          # -latest 별칭은 PR-Agent 내장 MAX_TOKENS 목록에 없어 컨텍스트 크기를 직접 지정해야 함
+          # (미지정 시 "not defined in MAX_TOKENS" 로 예측 실패). Gemini Flash 컨텍스트 = 1,048,576.
+          config.custom_model_max_tokens: "1048576"
           config.publish_output_progress: "false"
           # 열림 시 자동 리뷰 + 설명. 개선제안(auto_improve)은 무료 쿼터·노이즈 절약 위해 끔(필요시 /improve).
           github_action_config.auto_review: "true"
