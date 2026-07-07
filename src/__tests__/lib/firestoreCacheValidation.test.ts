@@ -61,6 +61,7 @@ import {
   addActivityRecord,
   subscribeActivityRecordsByMonth
 } from '../../lib/firestore/activityRecords';
+import { __setMonthDeltaSyncEnabledForTests } from '../../lib/firestore/monthlySync';
 
 describe('Firestore Read Cache & Invalidation Validation (R1)', () => {
   beforeEach(() => {
@@ -169,40 +170,47 @@ describe('Firestore Read Cache & Invalidation Validation (R1)', () => {
       expect(mockGetDocs).toHaveBeenCalledTimes(2);
     });
 
-    it('subscribeActivityRecordsByMonth에서 실시간 데이터 통지(onSnapshot) 시 localCache가 무효화된다', async () => {
-      let snapshotCallback: ((snap: any) => void) | null = null;
-      mockOnSnapshot.mockImplementation((q, cb) => {
-        snapshotCallback = cb;
-        return vi.fn(); // unsubscribe mock
-      });
-
-      // 실시간 구독 활성화
-      const onUpdate = vi.fn();
-      subscribeActivityRecordsByMonth('org1', '2026-06', onUpdate);
-
-      // 캐시 채우기
-      mockGetDocs.mockResolvedValue({ docs: [] });
-      await getActivityRecordsByMonth('org1', '2026-06');
-
-      // 두 번째 호출 (캐시 hit)
-      await getActivityRecordsByMonth('org1', '2026-06');
-      expect(mockGetDocs).toHaveBeenCalledTimes(1);
-
-      // 실시간 데이터 변경 발생 시뮬레이션
-      if (snapshotCallback) {
-        (snapshotCallback as any)({
-          docs: [
-            { id: 'rec-1', data: () => ({ orgId: 'org1', date: '2026-06-12', beneficiaryName: '이용자1' }) }
-          ]
+    it('subscribeActivityRecordsByMonth는 델타 킬 스위치가 꺼지면 레거시 풀 리스너를 쓰고, 통지 시 localCache를 무효화한다', async () => {
+      // 하이브리드(델타) 리스너는 별도 테스트(activityRecordsHybridSubscribe.test.ts)에서 검증한다.
+      // 여기서는 킬 스위치를 꺼서 레거시 폴백 경로의 캐시 무효화 시맨틱을 고정한다.
+      __setMonthDeltaSyncEnabledForTests(false);
+      try {
+        let snapshotCallback: ((snap: any) => void) | null = null;
+        mockOnSnapshot.mockImplementation((q, cb) => {
+          snapshotCallback = cb;
+          return vi.fn(); // unsubscribe mock
         });
+
+        // 실시간 구독 활성화
+        const onUpdate = vi.fn();
+        subscribeActivityRecordsByMonth('org1', '2026-06', onUpdate);
+
+        // 캐시 채우기
+        mockGetDocs.mockResolvedValue({ docs: [] });
+        await getActivityRecordsByMonth('org1', '2026-06');
+
+        // 두 번째 호출 (캐시 hit)
+        await getActivityRecordsByMonth('org1', '2026-06');
+        expect(mockGetDocs).toHaveBeenCalledTimes(1);
+
+        // 실시간 데이터 변경 발생 시뮬레이션
+        if (snapshotCallback) {
+          (snapshotCallback as any)({
+            docs: [
+              { id: 'rec-1', data: () => ({ orgId: 'org1', date: '2026-06-12', beneficiaryName: '이용자1' }) }
+            ]
+          });
+        }
+
+        // onUpdate 콜백이 호출되었는지 확인
+        expect(onUpdate).toHaveBeenCalledTimes(1);
+
+        // 변경 후 getActivityRecordsByMonth 호출 시 캐시가 지워져서 Firestore 호출이 다시 발생해야 함
+        await getActivityRecordsByMonth('org1', '2026-06');
+        expect(mockGetDocs).toHaveBeenCalledTimes(2);
+      } finally {
+        __setMonthDeltaSyncEnabledForTests(true);
       }
-
-      // onUpdate 콜백이 호출되었는지 확인
-      expect(onUpdate).toHaveBeenCalledTimes(1);
-
-      // 변경 후 getActivityRecordsByMonth 호출 시 캐시가 지워져서 Firestore 호출이 다시 발생해야 함
-      await getActivityRecordsByMonth('org1', '2026-06');
-      expect(mockGetDocs).toHaveBeenCalledTimes(2);
     });
   });
 });

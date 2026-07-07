@@ -67,6 +67,7 @@ import {
     ActivityRecordConflictError,
     uploadActivityRecordsBatch
 } from '../../lib/firestore/activityRecords';
+import { localCache } from '../../lib/localCache';
 import type { ActivityRecordFormData } from '../../types/activityRecord';
 
 describe('activityRecords lib', () => {
@@ -255,6 +256,18 @@ describe('activityRecords lib', () => {
             expect(mockBatchDelete).toHaveBeenCalledTimes(2);
             expect(mockBatchDelete).toHaveBeenCalledWith('old-ref-1');
             expect(mockBatchDelete).toHaveBeenCalledWith('old-ref-2');
+        });
+
+        it('업로드 후 localCache 를 무효화한다 (60초 stale 방지 + 하이브리드 리스너 재동기화 트리거)', async () => {
+            mockGetDocs.mockResolvedValue({ docs: [] });
+            const invalidated = vi.fn();
+            const unsubscribe = localCache.subscribe('activityRecords_', invalidated);
+            try {
+                await uploadActivityRecordsBatch('org1', 'user1', [rec('2026-01-02', 'b1')]);
+                expect(invalidated).toHaveBeenCalledTimes(1);
+            } finally {
+                unsubscribe();
+            }
         });
     });
 

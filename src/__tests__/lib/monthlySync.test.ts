@@ -32,7 +32,7 @@ vi.mock('../../lib/logger', () => ({
   },
 }));
 
-import { syncMonth, __setMonthDeltaSyncEnabledForTests } from '../../lib/firestore/monthlySync';
+import { syncMonth, syncMonthWithMeta, peekMonthCache, __setMonthDeltaSyncEnabledForTests } from '../../lib/firestore/monthlySync';
 import {
   getMonth,
   setMonth,
@@ -345,5 +345,49 @@ describe('syncMonth', () => {
         delete (navigator as { onLine?: boolean }).onLine;
       }
     });
+  });
+});
+
+describe('syncMonthWithMeta', () => {
+  it('문서와 함께 워터마크(서버 updatedAt 최댓값)를 반환한다', async () => {
+    await seedCache([cachedDoc('p1', '2026-06-01')], { watermark: 1_000_000 });
+    stubGetDocs({ delta: [serverDoc('p2', '2026-06-02', 9_000_000)] });
+    stubServerCount(2);
+
+    const { docs, watermark } = await syncMonthWithMeta<TestDoc>({ col: COL, orgId: ORG, yearMonth: YM, schema: TestSchema, fromDoc });
+
+    expect(docs.map((d) => d.id)).toEqual(['p1', 'p2']);
+    expect(watermark).toBe(9_000_000);
+  });
+});
+
+describe('peekMonthCache (첫페인트 전용 캐시 훔쳐보기)', () => {
+  function runPeek() {
+    return peekMonthCache<TestDoc>({ col: COL, orgId: ORG, yearMonth: YM, schema: TestSchema });
+  }
+
+  it('캐시 히트 시 서버 조회 없이 (date, id) 정렬된 문서를 돌려준다', async () => {
+    await seedCache([cachedDoc('p2', '2026-06-05'), cachedDoc('p1', '2026-06-01')]);
+
+    const result = await runPeek();
+
+    expect(result?.map((d) => d.id)).toEqual(['p1', 'p2']);
+    expect(mockGetDocs).not.toHaveBeenCalled();
+    expect(mockGetCountFromServer).not.toHaveBeenCalled();
+  });
+
+  it('캐시 미스면 null (호출 측이 getDocsFromCache 폴백을 탄다)', async () => {
+    expect(await runPeek()).toBeNull();
+  });
+
+  it('캐시 문서가 Zod 재검증에 실패하면 null', async () => {
+    await seedCache([{ id: 'p1', date: 123, name: 'x' } as unknown as TestDoc]);
+    expect(await runPeek()).toBeNull();
+  });
+
+  it('킬 스위치가 꺼져 있으면 캐시가 있어도 null', async () => {
+    __setMonthDeltaSyncEnabledForTests(false);
+    await seedCache([cachedDoc('p1', '2026-06-01')]);
+    expect(await runPeek()).toBeNull();
   });
 });

@@ -73,6 +73,8 @@ const snap = await getDocs(q);
 - 킬 스위치: `MONTH_DELTA_SYNC_ENABLED`.
 - 현재 적용 컬렉션: `activityPlans`, `activityRecords` (각 `getActivityPlansByMonth`/`getActivityRecordsByMonth`가 내부에서 호출).
 - **복합 인덱스 필요**: `orgId ASC, date ASC, updatedAt ASC` (firestore.indexes.json).
+- 파생 API: `peekMonthCache(...)` — 서버 조회 없이 IDB 캐시만 읽는 콜드 로딩 첫페인트용(`opts.fromCache` 경로가 사용, 미스 시 SDK `getDocsFromCache` 폴백). `syncMonthWithMeta(...)` — 워터마크를 함께 반환, 하이브리드 리스너 전용.
+- **하이브리드 실시간 리스너**: `subscribeActivityRecordsByMonth`는 월 전체 onSnapshot 대신 「syncMonth 첫 그리기 + `updatedAt > 워터마크` 좁은 onSnapshot(추가·수정 실시간) + 삭제는 localCache 무효화 구독(같은 기기)·주기 재대조(타기기, 5분/탭 복귀)」로 동작한다. 실패 시 레거시 풀 리스너로 자동 폴백. 새 월 스코프 리스너가 필요하면 이 패턴을 따른다.
 
 저장소는 `src/lib/monthCache.ts` (Firestore SDK 캐시가 아닌 자체 IndexedDB — SDK persistentLocalCache는 삭제 문서를 퇴거시키지 않아 "유령 문서"가 남기 때문):
 

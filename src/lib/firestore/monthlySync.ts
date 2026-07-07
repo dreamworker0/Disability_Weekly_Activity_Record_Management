@@ -44,6 +44,11 @@ export function __setMonthDeltaSyncEnabledForTests(enabled: boolean): void {
   deltaSyncEnabled = enabled;
 }
 
+/** 킬 스위치 상태 조회 — 델타 기반 부가 경로(첫페인트 peek, 하이브리드 리스너)의 활성 판단용 */
+export function isMonthDeltaSyncEnabled(): boolean {
+  return deltaSyncEnabled;
+}
+
 /** 클라이언트-서버 시계 오차·커밋 지연 흡수용 워터마크 중첩 (5분) */
 const WATERMARK_OVERLAP_MS = 5 * 60 * 1000;
 
@@ -85,11 +90,17 @@ function sortByDateThenId<T extends { id: string; date: string }>(docs: T[]): T[
   return [...docs].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+/** syncMonthWithMeta 반환 형태 — watermark 는 지금까지 본 서버 updatedAt 최댓값(epoch ms) */
+export interface SyncMonthResult<T> {
+  docs: T[];
+  watermark: number;
+}
+
 /** 전체 페치 + (가능하면) 캐시 교체 — 모든 폴백 경로의 종착지 */
 async function fullFetch<T extends { id: string; date: string }>(
   opts: SyncMonthOptions<T>,
   { updateCache }: { updateCache: boolean },
-): Promise<T[]> {
+): Promise<SyncMonthResult<T>> {
   const { startDate, endDate } = monthRange(opts.yearMonth);
   const q = query(
     collection(db, opts.col),
@@ -114,7 +125,7 @@ async function fullFetch<T extends { id: string; date: string }>(
       schemaVersion: SCHEMA_VERSION,
     });
   }
-  return docs;
+  return { docs, watermark };
 }
 
 /** 캐시 엔트리의 docs 를 스키마로 재검증. 하나라도 실패하면 null (= 캐시 미스) */
@@ -133,6 +144,15 @@ function revalidateCachedDocs<T>(docs: unknown[], schema: SafeParseSchema<T>): T
  * 반환 순서는 기존 `orderBy('date')` 쿼리와 동일 (date, 동률 시 id).
  */
 export async function syncMonth<T extends { id: string; date: string }>(opts: SyncMonthOptions<T>): Promise<T[]> {
+  return (await syncMonthWithMeta(opts)).docs;
+}
+
+/**
+ * syncMonth 와 동일하되 워터마크(서버 updatedAt 최댓값, epoch ms)를 함께 반환한다.
+ * 하이브리드 리스너(subscribeActivityRecordsByMonth)가 「워터마크 이후 변경분」만
+ * 구독하는 좁은 onSnapshot 을 붙이는 데 사용한다.
+ */
+export async function syncMonthWithMeta<T extends { id: string; date: string }>(opts: SyncMonthOptions<T>): Promise<SyncMonthResult<T>> {
   if (!deltaSyncEnabled) {
     return fullFetch(opts, { updateCache: false });
   }
@@ -143,7 +163,7 @@ export async function syncMonth<T extends { id: string; date: string }>(opts: Sy
 
   // 오프라인: 캐시가 있으면 동기화 없이 캐시 반환, 없으면 전체 페치 시도(SDK 캐시/실패는 기존 동작)
   if (typeof navigator !== 'undefined' && navigator.onLine === false && cachedDocs && entry) {
-    return sortByDateThenId(cachedDocs);
+    return { docs: sortByDateThenId(cachedDocs), watermark: entry.watermark };
   }
 
   if (!entry || !cachedDocs) {
@@ -199,7 +219,7 @@ export async function syncMonth<T extends { id: string; date: string }>(opts: Sy
       lastFullSyncAt: entry.lastFullSyncAt,
       schemaVersion: SCHEMA_VERSION,
     });
-    return docs;
+    return { docs, watermark };
   } catch (err) {
     // 5. failed-precondition(복합 인덱스 미생성 — 콘솔 에러에 생성 링크 포함) 등
     //    어떤 실패든 전체 페치로 폴백한다 (= 기존 동작, 비용만 회귀)
@@ -211,4 +231,24 @@ export async function syncMonth<T extends { id: string; date: string }>(opts: Sy
     }
     return fullFetch(opts, { updateCache: true });
   }
+}
+
+/**
+ * 서버 조회 없이 월 델타 캐시(IndexedDB)만 들여다본다 — 콜드 로딩 첫페인트 전용.
+ *
+ * Firestore SDK 캐시(getDocsFromCache)와 달리 이 캐시는 월 단위로 통째 교체되므로
+ * 「삭제된 문서가 영원히 남는 유령 문서」가 없고, 있으면 항상 그 월의 완결된 집합이다.
+ * 최신성은 보장하지 않으므로 호출 측은 반드시 서버 페칭(syncMonth)으로 후속 갱신해야 한다.
+ *
+ * @returns 캐시 히트 시 (date, id) 정렬된 문서 배열. 킬 스위치 꺼짐·캐시 미스·
+ *   스키마 재검증 실패 시 null (호출 측이 기존 getDocsFromCache 폴백을 타도록).
+ */
+export async function peekMonthCache<T extends { id: string; date: string }>(
+  opts: Omit<SyncMonthOptions<T>, 'fromDoc'>,
+): Promise<T[] | null> {
+  if (!deltaSyncEnabled) return null;
+  const entry = await monthCache.getMonth(opts.col, opts.orgId, opts.yearMonth);
+  if (!entry) return null;
+  const docs = revalidateCachedDocs(entry.docs, opts.schema);
+  return docs ? sortByDateThenId(docs) : null;
 }

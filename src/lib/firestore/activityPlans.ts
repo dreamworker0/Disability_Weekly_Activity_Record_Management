@@ -8,7 +8,7 @@ import { logger } from '../logger';
 import type { ActivityPlan, ActivityPlanFormData } from '../../types/activityPlan';
 import { ActivityPlanSchema } from '../../types/activityPlan';
 import { createDocParser } from './parseDoc';
-import { syncMonth } from './monthlySync';
+import { syncMonth, peekMonthCache } from './monthlySync';
 import { removeIds, removeIdEverywhere, dropMonths } from '../monthCache';
 import { replaceByKeyPairsBatch } from './batchReplace';
 
@@ -21,12 +21,14 @@ const fromDoc = createDocParser(ActivityPlanSchema, 'ActivityPlan');
  * 월별 활동계획 조회.
  * 서버 경로는 monthlySync.syncMonth 의 델타 동기화를 탄다 — 재진입 시
  * 「변경된 문서 + 집계 약간」만 읽는다 (실패 시 자동으로 전체 페치 폴백).
- * @param opts.fromCache true 면 서버를 거치지 않고 Firestore 로컬(IndexedDB) 캐시에서만 읽는다.
- *   (대용량 월 데이터의 첫 화면을 빠르게 그리는 용도 — 캐시에 없으면 빈 배열.
- *   델타 동기화와 별개인 콜드-페인트 경로이므로 그대로 둔다)
+ * @param opts.fromCache true 면 서버를 거치지 않고 로컬 캐시에서만 읽는다 (콜드 로딩 첫페인트용).
+ *   월 델타 캐시(IndexedDB)를 우선 사용한다 — 월 단위 통째 교체라 유령 문서가 없다.
+ *   미스 시 Firestore SDK 캐시(getDocsFromCache)로 폴백하고, 거기에도 없으면 빈 배열.
  */
 export async function getActivityPlansByMonth(orgId: string, yearMonth: string, opts?: { fromCache?: boolean }): Promise<ActivityPlan[]> {
   if (opts?.fromCache) {
+    const peeked = await peekMonthCache<ActivityPlan>({ col: COL, orgId, yearMonth, schema: ActivityPlanSchema });
+    if (peeked) return peeked;
     const startDate = `${yearMonth}-01`;
     const endDate = `${yearMonth}-31`;
     const q = query(
