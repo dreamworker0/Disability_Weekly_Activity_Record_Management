@@ -3,6 +3,7 @@
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getStorage } from "firebase-admin/storage";
+import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
 import { checkRateLimitByUid } from "../utils/rateLimit";
@@ -10,15 +11,14 @@ import { RATE_LIMITS, MAX_BASE64_SIZE } from "../utils/constants";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
+// 클라이언트(useOrgApplications 'AI 재분석')가 소비하는 계약 — 기관명 대조 검증.
 interface OcrResult {
-    orgName: string | null;
-    bizNumber: string | null;
-    repName: string | null;
+    documentType: string | null;
+    uniqueNumber: string | null;
+    extractedName: string | null;
+    nameMatch: boolean;
     address: string | null;
-    phone: string | null;
-    isNonProfit: boolean | null;
-    orgType: string | null;
-    confidence: number;
+    aiVerified: boolean;
     raw: string;
 }
 
@@ -48,20 +48,44 @@ async function downloadFileAsBase64(filePath: string): Promise<{ base64: string;
 }
 
 /**
- * 사업자등록번호 패턴으로 비영리/영리 여부 분류
- * 82: 비영리, 80/81/89: 사단/재단 등
+ * 기관명 정규화 — 공백 제거 + 소문자화. 대조(nameMatch) 시 표기 차이를 흡수한다.
  */
-function classifyByBizNumber(bizNumber: string): boolean | null {
-    if (!bizNumber) return null;
-    const cleaned = bizNumber.replace(/\D/g, "");
-    if (cleaned.length < 5) return null;
+function normalizeName(name: string): string {
+    return name.replace(/\s+/g, "").toLowerCase();
+}
 
-    // 3~4번째 자리 (업태 코드)
-    const typeCode = parseInt(cleaned.slice(3, 5), 10);
+/**
+ * storagePath 다운로드 인가 검증.
+ * Admin SDK 다운로드는 Storage 보안 규칙을 우회하므로, 함수에서 직접 재검증한다.
+ * `organizations/{orgId}/**` 경로만 허용하고, storage.rules 의 read 규칙과 동일하게
+ * superAdmin · 해당 기관 소속 · 그 기관 신청자 본인만 접근을 허용한다.
+ * (검증이 없으면 임의 인증 사용자가 타 기관 증빙서류를 OCR 로 읽어낼 수 있음 — IDOR)
+ */
+async function assertStoragePathAuthorized(
+    storagePath: string,
+    uid: string,
+    role: unknown,
+    orgId: unknown,
+): Promise<void> {
+    // 경로 탈출/절대경로 차단
+    if (storagePath.includes("..") || storagePath.startsWith("/")) {
+        throw new HttpsError("permission-denied", "허용되지 않은 파일 경로입니다.");
+    }
+    const match = storagePath.match(/^organizations\/([^/]+)\//);
+    if (!match) {
+        throw new HttpsError("permission-denied", "허용되지 않은 파일 경로입니다.");
+    }
+    const pathOrgId = match[1];
 
-    // 비영리 코드: 80~89
-    if (typeCode >= 80 && typeCode <= 89) return true;
-    return false;
+    // superAdmin: 플랫폼 승인 심사용 — 모든 기관 증빙 열람 허용
+    if (role === "superAdmin") return;
+    // 해당 기관 소속 멤버 (claims)
+    if (typeof orgId === "string" && orgId === pathOrgId) return;
+    // 그 기관 신청자 본인 (아직 claims 가 없는 신청 단계 — storage.rules fallback 과 동일)
+    const orgSnap = await getFirestore().collection("organizations").doc(pathOrgId).get();
+    if (orgSnap.exists && orgSnap.data()?.applicantUid === uid) return;
+
+    throw new HttpsError("permission-denied", "이 파일에 접근할 권한이 없습니다.");
 }
 
 export const ocrDocument = onCall(
@@ -82,7 +106,7 @@ export const ocrDocument = onCall(
         // Rate Limiting: 사용자당 분당 3회
         await checkRateLimitByUid("ocrDocument", request.auth.uid, RATE_LIMITS.ocrDocument.max, RATE_LIMITS.ocrDocument.windowSec);
 
-        const { storagePath, imageBase64, mimeType } = request.data;
+        const { storagePath, imageBase64, mimeType, orgName } = request.data;
 
         if (!storagePath && !imageBase64) {
             throw new HttpsError("invalid-argument", "storagePath 또는 imageBase64가 필요합니다.");
@@ -101,6 +125,13 @@ export const ocrDocument = onCall(
                 base64Data = imageBase64;
                 fileMimeType = mimeType || "image/jpeg";
             } else {
+                // Admin SDK 다운로드는 Storage 규칙을 우회하므로 경로 인가를 먼저 검증한다.
+                await assertStoragePathAuthorized(
+                    storagePath,
+                    request.auth.uid,
+                    request.auth.token.role,
+                    request.auth.token.orgId,
+                );
                 const downloaded = await downloadFileAsBase64(storagePath);
                 base64Data = downloaded.base64;
                 fileMimeType = downloaded.mimeType;
@@ -108,22 +139,23 @@ export const ocrDocument = onCall(
 
             const ai = new GoogleGenAI({ apiKey: geminiApiKey.value() });
 
-            const prompt = `이 서류 이미지에서 다음 정보를 추출해주세요:
-1. 기관명/법인명/단체명
-2. 사업자등록번호 (000-00-00000 형식)
-3. 대표자명
-4. 주소
-5. 전화번호
-6. 비영리/영리 여부 (있으면)
-7. 기관 유형 (사회복지법인, 비영리사단법인, 재단법인, 학교법인, 종교단체 등)
+            const prompt = `이 이미지는 비영리 기관의 증빙 서류(고유번호증, 사업자등록증, 법인등기부등본 등)입니다.
+다음 항목을 추출해주세요:
+1. documentType: 문서 유형 (예: 고유번호증, 사업자등록증, 법인등기부등본)
+2. uniqueNumber: 고유번호 또는 사업자등록번호 (예: 000-00-00000)
+3. extractedName: 서류에 기재된 기관/법인/단체명
+4. address: 주소
 
 반드시 아래 JSON 형식으로만 응답해주세요. 다른 텍스트 없이 JSON만:
-{"orgName": "기관명", "bizNumber": "000-00-00000", "repName": "대표자", "address": "주소", "phone": "전화번호", "isNonProfit": true, "orgType": "비영리사단법인", "confidence": 0.9}
+{"documentType": "고유번호증", "uniqueNumber": "000-00-00000", "extractedName": "기관명", "address": "주소"}
 
 확인할 수 없는 값은 null로 표시하세요.`;
 
             const response = await ai.models.generateContent({
                 model: "gemini-3.1-flash-lite",
+                // JSON 강제 — 모델이 항상 유효한 JSON 만 응답하도록 해 파싱 실패율을 낮춘다.
+                // (아래 정규식 매칭은 방어적 폴백으로 유지)
+                config: { responseMimeType: "application/json" },
                 contents: [
                     {
                         role: "user",
@@ -144,14 +176,12 @@ export const ocrDocument = onCall(
 
             // JSON 파싱
             const result: OcrResult = {
-                orgName: null,
-                bizNumber: null,
-                repName: null,
+                documentType: null,
+                uniqueNumber: null,
+                extractedName: null,
+                nameMatch: false,
                 address: null,
-                phone: null,
-                isNonProfit: null,
-                orgType: null,
-                confidence: 0,
+                aiVerified: false,
                 raw: text,
             };
 
@@ -159,25 +189,27 @@ export const ocrDocument = onCall(
                 const jsonMatch = text.match(/\{[\s\S]*?\}/);
                 if (jsonMatch) {
                     const parsed = JSON.parse(jsonMatch[0]);
-                    result.orgName = parsed.orgName || null;
-                    result.bizNumber = parsed.bizNumber || null;
-                    result.repName = parsed.repName || null;
+                    result.documentType = parsed.documentType || null;
+                    result.uniqueNumber = parsed.uniqueNumber || null;
+                    result.extractedName = parsed.extractedName || null;
                     result.address = parsed.address || null;
-                    result.phone = parsed.phone || null;
-                    result.isNonProfit = parsed.isNonProfit ?? null;
-                    result.orgType = parsed.orgType || null;
-                    result.confidence = parsed.confidence || 0;
                 }
             } catch (parseErr) {
                 console.error("OCR JSON 파싱 실패:", parseErr);
             }
 
-            // 사업자번호로 비영리 여부 보조 판별
-            if (result.isNonProfit === null && result.bizNumber) {
-                result.isNonProfit = classifyByBizNumber(result.bizNumber);
+            // 기관명 대조 — 신청 기관명(orgName)과 서류상 기관명(extractedName)을 정규화 후 비교.
+            // 표기 차이를 흡수하기 위해 완전일치 또는 한쪽이 다른 쪽을 포함하면 일치로 본다.
+            if (typeof orgName === "string" && orgName.trim() && result.extractedName) {
+                const applied = normalizeName(orgName);
+                const extracted = normalizeName(result.extractedName);
+                result.nameMatch = applied === extracted || applied.includes(extracted) || extracted.includes(applied);
             }
+            // aiVerified: 기관명이 일치하고 고유번호까지 추출된 경우 자동 검증 통과로 표시.
+            // (운영자 최종 승인 보조 신호 — 판정 규칙은 필요 시 조정 가능)
+            result.aiVerified = result.nameMatch && !!result.uniqueNumber;
 
-            console.log(`OCR 완료: ${result.orgName || "unknown"} (비영리: ${result.isNonProfit})`);
+            console.log(`OCR 완료: nameMatch=${result.nameMatch}, aiVerified=${result.aiVerified}`);
 
             return result;
         } catch (error: unknown) {

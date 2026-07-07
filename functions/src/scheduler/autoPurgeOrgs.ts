@@ -5,6 +5,7 @@
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { revokeManyUserAccess } from "../utils/authRevocation";
 
 export const autoPurgeOrgs = onSchedule(
     {
@@ -51,12 +52,17 @@ export const autoPurgeOrgs = onSchedule(
                         .where("organizationId", "==", orgId)
                         .get();
 
+                    const memberUids = usersSnap.docs.map((userDoc) => userDoc.id);
+
                     const batch = db.batch();
                     usersSnap.docs.forEach((userDoc) => {
                         batch.delete(userDoc.ref);
                     });
                     batch.delete(orgDoc.ref);
                     await batch.commit();
+
+                    // 영구삭제 확정 후 잔존 세션 토큰까지 폐기 (탈퇴 시 미회수됐을 경우 대비)
+                    await revokeManyUserAccess(memberUids);
 
                     totalPurged++;
                     console.log(`Purged org "${orgName}" (${orgId}) with ${usersSnap.size} users`);

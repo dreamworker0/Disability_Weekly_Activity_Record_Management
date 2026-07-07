@@ -1,5 +1,6 @@
 import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers } from "./emulator.setup";
 import fft from "firebase-functions-test";
+import { getAuth } from "firebase-admin/auth";
 import { disableUser } from "../api/disableUser";
 
 // Firebase Functions Test SDK 초기화
@@ -55,6 +56,30 @@ describe("Integration Test: disableUser API", () => {
         const data = targetDoc.data();
         expect(data?.status).toBe("disabled");
         expect(data?.disabledAt).toBeDefined();
+    });
+
+    it("should REVOKE access (clear custom claims + disable Auth account) — not just flip status", async () => {
+        const orgId = "org-1";
+        const adminUid = "admin-uid-123";
+        const targetUid = "employee-uid-456";
+        const auth = getAuth();
+
+        // Auth 계정 + claims(role/orgId) 존재하는 정상 직원
+        await auth.createUser({ uid: targetUid, email: "emp@example.com" });
+        await auth.setCustomUserClaims(targetUid, { role: "employee", orgId });
+
+        await db.collection("users").doc(adminUid).set({ role: "admin", organizationId: orgId, status: "active" });
+        await db.collection("users").doc(targetUid).set({ role: "employee", organizationId: orgId, status: "active" });
+
+        await wrappedDisableUser({
+            data: { uid: targetUid },
+            auth: { uid: adminUid, token: {} as any },
+        });
+
+        // 핵심 회귀 방지: status 플래그가 아니라 실제 접근 통제(claims/Auth)가 회수돼야 한다.
+        const targetAuth = await auth.getUser(targetUid);
+        expect(targetAuth.disabled).toBe(true);
+        expect(targetAuth.customClaims ?? {}).toEqual({}); // role/orgId 제거 → rules 차단
     });
 
     it("should throw an error if a non-admin tries to disable a user", async () => {

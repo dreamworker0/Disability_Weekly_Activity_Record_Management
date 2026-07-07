@@ -24,6 +24,7 @@ export { ocrDocument } from "./api/ocrDocument";
 export { holidayProxy } from "./api/holidayProxy";
 export { disableUser } from "./api/disableUser";
 export { restoreUser } from "./api/restoreUser";
+export { reactivateUser } from "./api/reactivateUser";
 export { joinOrganization } from "./api/joinOrganization";
 export { withdrawOrganization } from "./api/withdrawOrganization";
 export { askAI } from "./api/askAI";

@@ -82,6 +82,14 @@ export const restoreUser = onCall(
                 createdAt: FieldValue.serverTimestamp(),
             });
 
+            // 6. Custom Claims 명시적 재설정
+            //    disableUser 가 claims 를 {} 로 비웠고, 위 문서의 role/orgId 가 비활성화 시점과
+            //    동일하면 setCustomClaims 트리거가 변경 없음으로 스킵하므로, 여기서 직접 복원한다.
+            await auth.setCustomUserClaims(authUser.uid, {
+                role: role || "employee",
+                orgId: organizationId,
+            });
+
             // 이메일은 개인정보 — 로그에는 uid 만 남긴다
             console.log(`계정 복원 완료: uid=${authUser.uid}, 호출자=${request.auth.uid}`);
             return {

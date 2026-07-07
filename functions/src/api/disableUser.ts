@@ -1,10 +1,14 @@
 /**
  * disableUser — 직원 비활성화 (Soft Delete)
  * onCall 함수: 관리자가 직원을 비활성화할 때 호출
- * Auth 비활성화 없이 users 문서의 status만 'disabled'로 변경
+ *
+ * 접근 권한을 실제로 회수한다: Custom Claims 초기화 + refresh token 폐기 + Auth 계정 disable.
+ * firestore.rules 는 users.status 를 검사하지 않고 claims 만 신뢰하므로, status 만 바꾸면
+ * 비활성화된 사용자가 기존 토큰으로 계속 접근할 수 있다(무기한). restoreUser 가 대칭 복구한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { revokeUserAccess } from "../utils/authRevocation";
 
 export const disableUser = onCall(
     {
@@ -45,7 +49,12 @@ export const disableUser = onCall(
                 throw new HttpsError("permission-denied", "다른 기관의 직원을 비활성화할 수 없습니다.");
             }
 
-            // 3. users 문서의 status를 'disabled'로 변경 (soft delete)
+            // 3. 접근 권한 즉시 회수 (claims 초기화 + refresh token 폐기 + Auth 계정 disable)
+            //    status 기록보다 먼저 수행 — 이후 문서 update 가 실패하더라도 접근은 확실히
+            //    차단된 상태로 남도록(fail-safe) 한다.
+            await revokeUserAccess(uid, { disable: true });
+
+            // 4. users 문서의 status를 'disabled'로 변경 (soft delete — UI 표시/복구 기준)
             await db.collection("users").doc(uid).update({
                 status: "disabled",
                 disabledAt: FieldValue.serverTimestamp(),

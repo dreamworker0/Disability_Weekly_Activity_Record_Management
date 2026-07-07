@@ -12,6 +12,7 @@
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { revokeManyUserAccess } from "../utils/authRevocation";
 
 export const withdrawOrganization = onCall(
     {
@@ -69,6 +70,8 @@ export const withdrawOrganization = onCall(
                 .where("organizationId", "==", orgId)
                 .get();
 
+            const memberUids = usersSnap.docs.map((userDoc) => userDoc.id);
+
             const batch = db.batch();
             usersSnap.docs.forEach((userDoc) => {
                 batch.delete(userDoc.ref);
@@ -82,6 +85,11 @@ export const withdrawOrganization = onCall(
                 withdrawnBy: uid,
             });
             await batch.commit();
+
+            // 탈퇴 확정 후 구성원 접근 즉시 회수 — 문서 삭제만으로는 이미 발급된 ID 토큰(~1h)이
+            // 살아있어 탈퇴 기관 데이터에 계속 접근 가능하다. (commit 이후에 회수해, commit 실패 시
+            // 활성 기관 구성원을 잘못 잠그지 않도록 한다.)
+            await revokeManyUserAccess(memberUids);
 
             console.log(
                 `[withdrawOrganization] 탈퇴 완료: orgId=${orgId}, by=${uid}, reason=${reason}, users=${usersSnap.size}`

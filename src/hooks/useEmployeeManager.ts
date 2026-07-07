@@ -317,25 +317,18 @@ export default function useEmployeeManager() {
     const handleRestoreEmployee = useCallback(async (emp: User) => {
         if (!await confirm({ message: `${emp.name || emp.email} 직원을 다시 활성화하시겠습니까?` })) return;
         await runWithRetry(`restore-emp-${emp.id}`, async () => {
-            // Auth 차단 해제 연동
+            // Auth 차단 해제 + Claims 복원 + DB status:active 복구 (disableUser 의 역동작 — admin 호출 가능)
+            // status/생명주기 필드 초기화까지 서버(reactivateUser)에서 원자적으로 처리하므로
+            // 클라이언트에서 별도 updateUser 하지 않는다(불일치 방지).
             try {
                 const { getFunctions, httpsCallable } = await import('firebase/functions');
                 const functions = getFunctions(undefined, 'asia-northeast3');
-                const callable = httpsCallable(functions, 'restoreUser');
+                const callable = httpsCallable(functions, 'reactivateUser');
                 await callable({ uid: emp.id });
             } catch (err) {
                 logger.error("Auth 복구 실패:", err);
                 throw new Error("사용자 인증 복구에 실패했습니다.", { cause: err });
             }
-
-            // DB 상태 초기화
-            await updateUser(emp.id, {
-                status: 'active',
-                disabledAt: null,
-                resignedAt: null,
-                onLeaveAt: null,
-                leaveReason: ''
-            });
 
             // 감사 로그 기록
             await addEmployeeStatusLog(orgId!, {
