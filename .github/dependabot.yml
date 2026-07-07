@@ -64,7 +64,3 @@ updates:
           - major
           - minor
           - patch
-    # claude-code-action v1.0.161~166 은 시작 시 스키마 검증 크래시 회귀(#947)로
-    # v1.0.159 에 수동 고정 중. 수정판 확인 전까지 자동 상향 금지.
-    ignore:
-      - dependency-name: "anthropics/claude-code-action"
