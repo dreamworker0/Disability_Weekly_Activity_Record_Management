@@ -62,8 +62,10 @@ jobs:
           # Gemini 무료 API 키 — PR-Agent 설정 + litellm 직접 인식(폴백 인증 이슈 회피) 양쪽에 주입
           GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.GEMINI_REVIEW_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_REVIEW_API_KEY }}
-          config.model: "gemini/gemini-2.5-flash"
-          config.fallback_models: '["gemini/gemini-2.5-flash-lite"]'
+          # 최신 안정 Flash 를 주 리뷰어로(자동 최신화·무료 티어). 레이트리밋 시 Flash-Lite 폴백.
+          # 버전 숫자 대신 -latest 별칭 사용 — 세대 교체·프리뷰 종료(예: 3.1-flash-lite-preview 7/9)에도 무유지보수.
+          config.model: "gemini/gemini-flash-latest"
+          config.fallback_models: '["gemini/gemini-flash-lite-latest"]'
           config.publish_output_progress: "false"
           # 열림 시 자동 리뷰 + 설명. 개선제안(auto_improve)은 무료 쿼터·노이즈 절약 위해 끔(필요시 /improve).
           github_action_config.auto_review: "true"
