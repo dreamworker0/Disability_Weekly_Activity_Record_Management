@@ -20,11 +20,6 @@ updates:
           - major
           - minor
           - patch
-    ignore:
-      # TypeScript 6은 컴파일러 메이저(baseUrl deprecation 등) — 전용 마이그레이션으로
-      # 다룰 때까지 major 보류. minor/patch(5.x)는 계속 받는다.
-      - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /functions
@@ -48,9 +43,6 @@ updates:
       # ERESOLVE로 npm ci가 깨진다(문서화된 제약, security-deps-constraints).
       # firebase-functions가 admin 14를 지원하기 전까지 major 업데이트 보류.
       - dependency-name: "firebase-admin"
-        update-types: ["version-update:semver-major"]
-      # TypeScript 6은 컴파일러 메이저 — root와 함께 전용 마이그레이션으로 다룰 때까지 보류.
-      - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
 
   # GitHub Actions는 커밋 SHA로 고정(공급망 보안)되어 있으므로,
