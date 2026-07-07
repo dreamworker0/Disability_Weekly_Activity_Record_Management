@@ -49,6 +49,8 @@ jobs:
           # 구독 토큰(setup-token) 우선 — 없으면 API 키. 비어있는 입력은 무시된다.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # 임시 진단: 실제 실패 원인을 로그에 노출(비공개 저장소라 안전). 원인 확인 후 제거.
+          show_full_output: true
           trigger_phrase: "@claude"
           # prompt 없음 = 멘션 대화형 모드 (코멘트 내용이 지시가 된다)
           claude_args: |
