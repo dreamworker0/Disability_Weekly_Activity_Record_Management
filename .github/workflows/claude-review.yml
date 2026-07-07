@@ -49,7 +49,10 @@ jobs:
         with:
           fetch-depth: 0 # 베이스 브랜치와의 diff 분석에 필요
 
-      - uses: anthropics/claude-code-action@f87768c6d25f92ae6efa7175e223ef77d4cbf97f # v1.0.166
+      # ⚠️ v1.0.159 에 고정 — v1.0.161~166 은 시작 시 스키마 검증 크래시로 리뷰가
+      # 즉시 실패한다(API 호출 전 $0·is_error, 에러 문구는 액션이 가려 안 보임).
+      # anthropics/claude-code-action#947. 수정판이 나오기 전까지 상향 금지(dependabot 포함).
+      - uses: anthropics/claude-code-action@a92e7c70a4da9793dc164451d829089dc057a464 # v1.0.159
         if: steps.gate.outputs.run == 'true'
         with:
           # 구독 토큰(setup-token) 우선 — 없으면 API 키. 비어있는 입력은 무시된다.
@@ -74,7 +77,6 @@ jobs:
             라인별 문제는 인라인 코멘트로, 전체 요약은 gh pr comment 한 개로 남겨줘.
             문제가 없으면 "지적 사항 없음"이라고 짧게 요약만 남겨.
           claude_args: |
-            --debug
             --model claude-opus-4-8
             --max-turns 30
             --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*)"
