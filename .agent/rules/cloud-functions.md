@@ -178,6 +178,7 @@ ALIMTALK_PROXY_URL=https://example.cafe24.com/send_alimtalk_disability_activity_
 2. 전화번호는 하이픈 제거 후 전송 (헬퍼 내부에서 자동 처리)
 3. 알리고 템플릿과 메시지 본문이 정확히 일치해야 함 (줄바꿈 LF 기준)
 4. `tpl_code` 파라미터로 템플릿 지정
+5. **발송 요청은 자동 재시도 금지** — 발송 POST는 비멱등이라 프록시가 이미 전달한 뒤 응답만 늦어도 재시도하면 사용자에게 중복 발송된다. `fetchWithRetry`는 `retries: 0`으로, 스케줄러는 `retryCount: 0`으로 (실패는 로그로 남기고 수동 재발송)
 
 ---
 

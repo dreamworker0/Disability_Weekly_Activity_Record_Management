@@ -79,8 +79,10 @@ export async function sendApprovalAlimtalk(
             },
             body: JSON.stringify({ aligo_params: aligoParams }),
             timeoutMs: 8000, // 넉넉하게 8초 타임아웃
-            retries: 3,      // 최대 3번 재시도
-            baseDelayMs: 1000 // 1초 -> 2초 -> 4초
+            // 발송 POST는 비멱등 — 프록시가 이미 Aligo로 전달한 뒤 응답만 늦어도
+            // 재시도하면 사용자에게 같은 알림톡이 중복 발송된다. 재시도 금지
+            // (sendInactiveOrgAlimtalkScheduled 의 retryCount: 0 과 같은 원칙).
+            retries: 0,
         });
 
         const rawResult = await response.json() as Record<string, unknown>;
@@ -158,8 +160,8 @@ export async function sendReminderAlimtalk(
             },
             body: JSON.stringify({ aligo_params: aligoParams }),
             timeoutMs: 8000,
-            retries: 3,
-            baseDelayMs: 1000
+            // 발송 POST는 비멱등 — 재시도 시 알림톡 중복 발송 위험 (위 sendApprovalAlimtalk 참고)
+            retries: 0,
         });
 
         const rawResult = await response.json() as Record<string, unknown>;
