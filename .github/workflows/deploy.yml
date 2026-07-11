@@ -1,13 +1,13 @@
 name: Deploy — 프로덕션 배포
 
 on:
-  push:
+  # master push에 직접 반응하지 않고, 같은 커밋의 CI(린트·테스트·rules·E2E)가
+  # 성공으로 끝났을 때만 배포한다 — 검증되지 않은 코드가 프로덕션에 나가는 경로 차단.
+  # (필요 시 workflow_dispatch로 수동 배포 가능)
+  workflow_run:
+    workflows: ["CI — 린트 · 테스트 · 빌드"]
+    types: [completed]
     branches: [master]
-    # 워크플로/문서만 바뀐 커밋은 프로덕션 배포를 트리거하지 않는다.
-    # (필요 시 workflow_dispatch로 수동 배포 가능)
-    paths-ignore:
-      - '.github/**'
-      - '**.md'
   workflow_dispatch:
 
 # 프로덕션 배포는 동시 실행을 직렬화하되, 진행 중인 배포는 취소하지 않는다(중단 위험 방지).
@@ -21,7 +21,51 @@ permissions:
   pull-requests: write
 
 jobs:
+  # CI 성공 판정 + 배포할 변경이 있는지 검사.
+  # workflow_run 트리거에는 paths-ignore가 없어 워크플로/문서만 바뀐 푸시도 이벤트가
+  # 오므로, 여기서 diff로 걸러 기존 paths-ignore('.github/**', '**.md') 의미를 유지한다.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    outputs:
+      deploy: ${{ steps.guard.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        if: github.event_name == 'workflow_run'
+        with:
+          # CI가 검증한 바로 그 커밋 기준으로 판정한다
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Check deployable changes
+        id: guard
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "::notice::수동 실행 — 변경 판정 없이 배포합니다."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # master 푸시는 PR 머지 커밋 단위이므로 first-parent diff가 해당 푸시의 변경 전체다.
+          CHANGED=$(git diff --name-only HEAD^ HEAD 2>/dev/null || true)
+          echo "변경 파일:"
+          echo "$CHANGED"
+          if [ -z "$CHANGED" ]; then
+            echo "::warning::diff 산출 실패 또는 빈 diff — 안전하게 배포를 진행합니다."
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          elif echo "$CHANGED" | grep -qvE '^\.github/|\.md$'; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::워크플로/문서만 변경된 푸시 — 배포를 생략합니다."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
   deploy:
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -29,6 +73,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          # workflow_run의 기본 체크아웃은 기본 브랜치 HEAD라서, CI가 검증한 커밋을 명시한다.
+          # (workflow_dispatch면 head_sha가 비어 있어 기본 브랜치 HEAD가 그대로 쓰인다)
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Node 22
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
