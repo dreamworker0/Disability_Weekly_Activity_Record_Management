@@ -11,10 +11,10 @@
  *    다른 스펙(seal: 홍길동 기록지 미리보기)의 행 클릭 동작이 바뀐다. 따라서 이 스펙은
  *    전용 이용자(정산갑/정산을)를 직접 시드하고 afterAll 에서 정리해 다른 스펙과 격리한다.
  */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { signInAs } from './helpers';
+import { gotoWithRetry, signInAs } from './helpers';
 
 const now = new Date();
 // 인정결제 기준을 저장하지 않은 '과거 달' — 기본 80% 폴백 검증용 (당월 시드는 setup 스크립트가 담당)
@@ -24,22 +24,6 @@ const prevYearMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padSt
 // 이 스펙 전용 이용자/바우처 — 공유 시드(홍길동/김이음)와 분리해 다른 스펙 오염을 막는다.
 const BEN_PASS = { id: 'e2e-pt-ben-pass', name: '정산갑' };
 const BEN_FAIL = { id: 'e2e-pt-ben-fail', name: '정산을' };
-
-/** signInAs 직후 인앱 리다이렉트와 겹쳐 발생하는 net::ERR_ABORTED 를 재시도로 흡수한다. */
-async function gotoWithRetry(page: Page, path: string): Promise<void> {
-    for (let i = 1; ; i++) {
-        try {
-            await page.goto(path);
-            return;
-        } catch (e) {
-            if (i < 3 && String(e).includes('ERR_ABORTED')) {
-                await page.waitForTimeout(1000);
-                continue;
-            }
-            throw e;
-        }
-    }
-}
 
 // firebase-admin 을 playwright 로더에서 import 하면 gaxios→uuid(ESM override) 링킹이 깨지므로,
 // 시드/정리는 별도 tsx 프로세스로 실행한다.

@@ -13,10 +13,10 @@
  * 전용 시드(superadmin 계정·스모크갑 이용자·활동기록 2건)는 beforeAll/afterAll에서
  * 별도 tsx 프로세스로 만들고 정리한다 — 공유 시드(홍길동/김이음) 오염 없음.
  */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { signInAs } from './helpers';
+import { gotoWithRetry, signInAs } from './helpers';
 
 const SMOKE_SUPERADMIN = { email: 'superadmin@e2e.test', password: 'e2e-Super!234' };
 
@@ -25,22 +25,6 @@ const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2,
 
 interface E2EWindow {
     __E2E__?: { signIn: (email: string, password: string) => Promise<unknown> };
-}
-
-/** signInAs 직후 인앱 리다이렉트와 겹쳐 발생하는 net::ERR_ABORTED 를 재시도로 흡수한다. */
-async function gotoWithRetry(page: Page, path: string): Promise<void> {
-    for (let i = 1; ; i++) {
-        try {
-            await page.goto(path);
-            return;
-        } catch (e) {
-            if (i < 3 && String(e).includes('ERR_ABORTED')) {
-                await page.waitForTimeout(1000);
-                continue;
-            }
-            throw e;
-        }
-    }
 }
 
 // firebase-admin 을 playwright 로더에서 import 하면 gaxios→uuid(ESM override) 링킹이 깨지므로,

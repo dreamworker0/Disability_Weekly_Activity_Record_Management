@@ -54,6 +54,26 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
     await page.waitForURL(role === 'admin' ? /\/admin/ : /\/employee/, { timeout: 20000 });
 }
 
+/**
+ * signInAs 직후 인앱 리다이렉트와 겹쳐 발생하는 goto 실패를 재시도로 흡수한다.
+ * 경합 형태가 두 가지다: net::ERR_ABORTED, 그리고 로그인 후 역할 대시보드 리다이렉트가
+ * 끼어드는 "is interrupted by another navigation".
+ */
+export async function gotoWithRetry(page: Page, path: string): Promise<void> {
+    for (let i = 1; ; i++) {
+        try {
+            await page.goto(path);
+            return;
+        } catch (e) {
+            if (i < 3 && /ERR_ABORTED|interrupted by another navigation/.test(String(e))) {
+                await page.waitForTimeout(1000);
+                continue;
+            }
+            throw e;
+        }
+    }
+}
+
 /** 현재 페이지 컨텍스트에서 로그아웃 */
 export async function signOut(page: Page): Promise<void> {
     await page.evaluate(async () => {
