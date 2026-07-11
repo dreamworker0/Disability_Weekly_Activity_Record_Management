@@ -56,7 +56,7 @@ export default function AnalyticsDashboard() {
     const orgId = userData?.organizationId ?? '';
     const [yearMonth, setYearMonth] = useState(getYearMonth());
 
-    const { loading, monthStats, beneficiarySettlement, citySettlement, paymentTiers, paymentTiersDefaulted } =
+    const { loading, error, monthStats, beneficiarySettlement, citySettlement, paymentTiers, paymentTiersDefaulted, refetch } =
         useAnalyticsDashboard(orgId, yearMonth);
 
     // 당사자별 누적 결제의 월 합계 (요약 카드용)
@@ -96,6 +96,24 @@ export default function AnalyticsDashboard() {
             {loading ? (
                 <div className="flex justify-center py-32">
                     <div className="w-8 h-8 spinner" />
+                </div>
+            ) : error ? (
+                // 로드 실패 — '데이터 없음'으로 오표시하지 않고 재시도를 유도한다.
+                <div
+                    role="alert"
+                    className="glass-card p-8 flex flex-col items-center gap-4 text-center"
+                >
+                    <p className="text-sm text-red-600 dark:text-red-300">
+                        통계 데이터를 불러오지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        aria-label="통계 데이터 다시 불러오기"
+                        className="btn-secondary"
+                    >
+                        다시 시도
+                    </button>
                 </div>
             ) : (
                 <>

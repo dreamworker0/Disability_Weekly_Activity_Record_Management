@@ -51,6 +51,10 @@ async function fetchMonthStats(orgId: string, ym: string): Promise<{ aHours: num
 
 export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
   const [loading, setLoading] = useState(false);
+  // 로드 실패와 '데이터 없음'을 구분한다 — 일시적 오류를 빈 배열로 치환하면
+  // 화면에 "데이터 없음"으로 오표시된다(실제로는 실패). 오류 시 error 를 세팅해
+  // 컴포넌트가 재시도 UI 를 띄우게 한다.
+  const [error, setError] = useState<Error | null>(null);
   const [monthStats, setMonthStats] = useState<MonthStats>({
     activityHours: 0,
   });
@@ -62,6 +66,10 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
   const fetchAll = useCallback(async () => {
     if (!orgId) return;
     setLoading(true);
+    setError(null);
+
+    // 어느 섹션이든 실패하면 표시가 아니라 오류로 다뤄 재시도를 유도한다.
+    let sectionFailed = false;
 
     try {
       // ── 1. 현재 달 활동기록 + 요약 통계 (단일 달 조회) ────────────────────
@@ -71,8 +79,9 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
         currentRecords = records;
         setMonthStats({ activityHours: Math.round(aHours * 10) / 10 });
       } catch (e) {
-        logger.error('[useAnalyticsDashboard] 월 통계 로드 실패:', e);
+        logger.error('[useAnalyticsDashboard] 월 통계 로드 실패:', e, { orgId, yearMonth });
         setMonthStats({ activityHours: 0 });
+        sectionFailed = true;
       }
 
       // ── 2. 당사자별 누적 환산시간/총금액 + 인정결제 기준 달성 (선택한 달 기준) ──
@@ -114,16 +123,20 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
         });
         setCitySettlement(aggregateCitySettlement(beneficiaries, activityHoursById, groupTypeSettings, yearMonth));
       } catch (e) {
-        logger.error('[useAnalyticsDashboard] 바우처 결제 집계 실패:', e);
+        logger.error('[useAnalyticsDashboard] 바우처 결제 집계 실패:', e, { orgId, yearMonth });
         setBeneficiarySettlement([]);
         setCitySettlement([]);
         setPaymentTiers([]);
         setPaymentTiersDefaulted(false);
+        sectionFailed = true;
       }
-
-    } catch (error) {
-      logger.error('[useAnalyticsDashboard] 통계 로드 실패:', error);
+    } catch (e) {
+      logger.error('[useAnalyticsDashboard] 통계 로드 실패:', e, { orgId, yearMonth });
+      sectionFailed = true;
     } finally {
+      if (sectionFailed) {
+        setError(new Error('통계 데이터를 불러오지 못했습니다.'));
+      }
       setLoading(false);
     }
   }, [orgId, yearMonth]);
@@ -134,6 +147,7 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
 
   return {
     loading,
+    error,
     monthStats,
     beneficiarySettlement,
     citySettlement,
