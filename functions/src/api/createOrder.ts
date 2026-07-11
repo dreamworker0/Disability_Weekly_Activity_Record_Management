@@ -15,6 +15,8 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { log } from "../utils/helpers";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { RATE_LIMITS } from "../utils/constants";
 import {
     UNIT_PRICE_PER_BENEFICIARY,
     ORDER_EXPIRY_MS,
@@ -38,6 +40,10 @@ export const createOrder = onCall(
         }
 
         const uid = request.auth.uid;
+
+        // 남용·비용 증폭 방어 (App Check off 대체 통제). 한도 초과 시 resource-exhausted throw.
+        await checkRateLimitByUid("createOrder", uid, RATE_LIMITS.createOrder.max, RATE_LIMITS.createOrder.windowSec);
+
         const orgId = request.auth.token.orgId as string | undefined;
         if (!orgId) {
             throw new HttpsError("permission-denied", "소속 기관 정보가 없습니다.");
