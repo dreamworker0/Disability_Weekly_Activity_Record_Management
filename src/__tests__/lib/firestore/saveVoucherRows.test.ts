@@ -1,0 +1,65 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// saveVoucherRows 가 기존 모달 저장 동작(필드 형상·행별 yearMonth·청크 배치)을 보존하는지 검증.
+const mockSet = vi.fn();
+const mockCommit = vi.fn().mockResolvedValue(undefined);
+
+vi.mock('firebase/firestore', () => ({
+  collection: vi.fn(() => 'col-ref'),
+  doc: vi.fn(() => ({ id: 'doc-id' })),
+  getDocs: vi.fn(),
+  writeBatch: vi.fn(() => ({ set: mockSet, commit: mockCommit })),
+  query: vi.fn(),
+  where: vi.fn(),
+  serverTimestamp: vi.fn(() => 'ts'),
+  // 스키마 import 체인(common.ts)이 런타임에 참조하는 심볼
+  Timestamp: class {},
+}));
+vi.mock('../../../lib/firebase', () => ({ db: {} }));
+vi.mock('../../../utils/voucherParserUtils', () => ({
+  // 행별 yearMonth 계산은 여기서 담당 — 폴백을 그대로 돌려줘 호출 여부만 검증한다.
+  getRowYearMonth: vi.fn((_row: unknown, fallback: string) => fallback),
+}));
+vi.mock('../../../lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+
+import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
+
+describe('saveVoucherRows', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('각 행을 orgId·yearMonth·uploadedBy·createdAt 형상으로 저장한다', async () => {
+    const rows = [{ recipientName: '홍길동', usedHours: 10 } as never];
+    const count = await saveVoucherRows('org-1', rows, { uploadedBy: '김관리', fallbackYearMonth: '2026-06' });
+
+    expect(count).toBe(1);
+    expect(mockSet).toHaveBeenCalledTimes(1);
+    expect(mockSet).toHaveBeenCalledWith(
+      { id: 'doc-id' },
+      {
+        orgId: 'org-1',
+        yearMonth: '2026-06',
+        recipientName: '홍길동',
+        usedHours: 10,
+        uploadedBy: '김관리',
+        createdAt: 'ts',
+      },
+    );
+    expect(mockCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('250건 초과 시 청크 배치로 나눠 커밋한다', async () => {
+    const rows = Array.from({ length: 300 }, (_, i) => ({ recipientName: `u${i}` } as never));
+    const count = await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+
+    expect(count).toBe(300);
+    expect(mockSet).toHaveBeenCalledTimes(300);
+    // 250 + 50 → 2회 커밋
+    expect(mockCommit).toHaveBeenCalledTimes(2);
+  });
+
+  it('빈 배열이면 아무것도 커밋하지 않는다', async () => {
+    const count = await saveVoucherRows('org-1', [], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+    expect(count).toBe(0);
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+});

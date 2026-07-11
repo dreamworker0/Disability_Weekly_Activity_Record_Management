@@ -1,7 +1,6 @@
 import { useState, useRef } from 'react';
-import { db } from '../../../lib/firebase';
-import { collection, writeBatch, doc, serverTimestamp } from 'firebase/firestore';
-import { VoucherRow, getRowYearMonth } from '../../../utils/voucherParserUtils';
+import { VoucherRow } from '../../../utils/voucherParserUtils';
+import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
 import { formatYearMonth } from '../../../hooks/useVoucherUpload';
 
 import type { User } from '../../../types/user';
@@ -74,28 +73,11 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
         setUploading(true);
         setErrorMsg('');
         try {
-            const BATCH_SIZE = 250;
             const uploadedBy = userData?.name || '';
             const targetYearMonth = detectedYearMonth || monthOptions[0];
-            const totalChunks = Math.ceil(preview.length / BATCH_SIZE);
 
-            for (let i = 0; i < preview.length; i += BATCH_SIZE) {
-                const chunk = preview.slice(i, i + BATCH_SIZE);
-                const batch = writeBatch(db);
-                chunk.forEach(row => {
-                    const rowYearMonth = getRowYearMonth(row, targetYearMonth);
-                    const ref = doc(collection(db, 'voucherPayments'));
-                    batch.set(ref, {
-                        orgId,
-                        yearMonth: rowYearMonth,
-                        ...row,
-                        uploadedBy,
-                        createdAt: serverTimestamp(),
-                    });
-                });
-                logger.info(`[Batch] Committing upload chunk ${Math.floor(i / BATCH_SIZE) + 1}/${totalChunks}...`);
-                await batch.commit();
-            }
+            // 저장 경로는 도메인 CRUD(saveVoucherRows)로 일원화 — 필드 형상·행별 yearMonth 동일.
+            await saveVoucherRows(orgId, preview, { uploadedBy, fallbackYearMonth: targetYearMonth });
 
             setSuccessMsg(`${formatYearMonth(targetYearMonth)} 데이터 ${preview.length}건이 저장되었습니다!`);
             

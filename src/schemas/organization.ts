@@ -14,6 +14,9 @@ export const organizationSchema = z.object({
     id: z.string().catch(''),
     name: z.string().catch(''),
     address: z.string().optional().catch(undefined),
+    // 주소 지오코딩 좌표 — 슈퍼관리자 대시보드 지도/좌표 등록에서 사용.
+    lat: z.number().optional().catch(undefined),
+    lng: z.number().optional().catch(undefined),
     phone: z.string().optional().catch(undefined),
     representativeName: z.string().optional().catch(undefined),
     adminEmail: z.string().optional().catch(undefined),
