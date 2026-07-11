@@ -24,12 +24,12 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
     //  - Vite dev 서버 의존성 재최적화로 페이지가 강제 리로드되어 evaluate 컨텍스트 파괴
     //  - 막 기동된 Auth 에뮬레이터에 병렬 워커가 몰리며 발생하는 auth/network-request-failed
     for (let attempt = 1; ; attempt++) {
-        await page.waitForFunction(
-            () => Boolean((window as E2EWindow).__E2E__),
-            undefined,
-            { timeout: 15000 }
-        );
         try {
+            await page.waitForFunction(
+                () => Boolean((window as E2EWindow).__E2E__),
+                undefined,
+                { timeout: 15000 }
+            );
             await page.evaluate(
                 async ({ email, password }) => {
                     await (window as E2EWindow).__E2E__!.signIn(email, password);
@@ -43,7 +43,9 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
                 msg.includes('Execution context was destroyed') ||
                 msg.includes('auth/network-request-failed');
             if (attempt < 3 && transient) {
-                await page.waitForTimeout(1000);
+                // 백오프는 페이지 상태와 무관하므로 page.waitForTimeout 대신 표준 지연을 쓴다
+                // (goto 실패 직후에도 안전).
+                await new Promise((resolve) => setTimeout(resolve, 1000));
                 continue;
             }
             throw err;
@@ -66,7 +68,7 @@ export async function gotoWithRetry(page: Page, path: string): Promise<void> {
             return;
         } catch (e) {
             if (i < 3 && /ERR_ABORTED|interrupted by another navigation/.test(String(e))) {
-                await page.waitForTimeout(1000);
+                await new Promise((resolve) => setTimeout(resolve, 1000));
                 continue;
             }
             throw e;

@@ -28,15 +28,17 @@ test('기관 직인: 설정 업로드 → 기록지 미리보기 푸터 렌더',
   // 2) 활동 기록지 미리보기에서 직인 토글 + 푸터 직인 렌더 확인
   await gotoWithRetry(page, '/admin/monthly-activity-report');
   // 시드된 이용자(홍길동)의 '출력 화면' 버튼 클릭 → 미리보기 모달 오픈
-  // 데스크톱은 테이블(tr) 뷰, 모바일은 카드(role=button) 뷰 — 둘 다 대응.
+  // 데스크톱 테이블(tr) 뷰와 모바일 카드(role=button) 뷰가 DOM에 동시 존재하고
+  // CSS(sm:hidden / hidden sm:block)로 한쪽만 보이므로, :visible로 보이는 쪽만 고른다.
   // 행 중앙 클릭은 비동기로 렌더되는 검수 버튼('결제누락 N건')이 대신 눌려
   // 기록 상세 모달이 열리는 경합이 있으므로, 반드시 명시적 버튼을 클릭한다.
   const openPreview = page
     .getByRole('row', { name: /홍길동/ })
     .getByRole('button', { name: '출력 화면' })
-    .or(page.getByRole('button', { name: /홍길동 출력 화면 열기/ }));
-  await expect(openPreview.first()).toBeVisible({ timeout: 20000 });
-  await openPreview.first().click();
+    .or(page.getByRole('button', { name: /홍길동 출력 화면 열기/ }))
+    .and(page.locator(':visible'));
+  await expect(openPreview).toBeVisible({ timeout: 20000 });
+  await openPreview.click();
 
   // '직인 포함' 토글(기본 ON) + 푸터 직인 이미지
   await expect(page.getByLabel('출력물에 기관 직인 포함')).toBeVisible({ timeout: 20000 });
