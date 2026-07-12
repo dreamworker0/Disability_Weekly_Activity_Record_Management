@@ -8,19 +8,19 @@ import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
 import useRetry from './useRetry';
 import {
-    getOrganizationMembers, getOrganization, regenerateInviteCode, updateUser, updateOrganization,
+    getOrganizationMembers, getOrganization, regenerateInviteCode, updateUser,
     getPreRegistered, addPreRegistered, deletePreRegistered, addEmployeeStatusLog,
 } from '../lib/firestore';
 import type { PreRegistered } from '../lib/firestore/preRegistered';
 import { getClassMatchings, saveClassMatchings } from '../lib/firestore/classMatchings';
 import type { ClassMatching } from '../types/classMatching';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { serverTimestamp } from 'firebase/firestore';
 import type { User, UserRole } from '../types/user';
 import type { Organization } from '../types/organization';
 import { captureError } from '../lib/sentry';
 import { toast } from 'react-hot-toast';
 import { logger } from '../lib/logger';
+import { useDepartmentManager } from './employeeManager/useDepartmentManager';
 
 export type MemberStatus = 'active' | 'pending' | 'disabled' | 'on_leave' | 'resigned';
 export interface UnifiedMember {
@@ -437,76 +437,11 @@ export default function useEmployeeManager() {
         regularEmployees: regularEmployees.length,
     };
 
-    const handleAddDepartment = async (newDept: string) => {
-        if (!orgId || !organization) return;
-        const deptName = newDept.trim();
-        if (!deptName) return;
-
-        if (organization.departments?.includes(deptName)) {
-            showToast('이미 존재하는 부서입니다.', 'warning');
-            return;
-        }
-
-        const nextDepartments = [...(organization.departments || []), deptName];
-        await runWithRetry('add-dept', async () => {
-            await updateOrganization(orgId, { departments: nextDepartments });
-            setOrganization({ ...organization, departments: nextDepartments });
-            showToast('부서가 추가되었습니다.', 'success');
-        }, { errorMessage: '부서 추가에 실패했습니다.' });
-    };
-
-    const handleDeleteDepartment = async (deptName: string) => {
-        if (!orgId || !organization) return;
-        const name = deptName.trim();
-        if (!name) return;
-
-        const hasMember = [...employees, ...disabledEmployees].some(emp => emp.department === name);
-        if (hasMember) {
-            showToast(`'${name}' 부서에 소속된 직원이 있어 삭제할 수 없습니다.`, 'error');
-            return;
-        }
-
-        if (!await confirm({ message: `'${name}' 부서를 삭제하시겠습니까?`, confirmColor: 'danger' })) return;
-
-        const nextDepartments = (organization.departments || []).filter(d => d !== name);
-        await runWithRetry('del-dept', async () => {
-            await updateOrganization(orgId, { departments: nextDepartments });
-            setOrganization({ ...organization, departments: nextDepartments });
-            showToast('부서가 삭제되었습니다.', 'success');
-        }, { errorMessage: '부서 삭제에 실패했습니다.' });
-    };
-
-    const handleEditDepartment = async (oldName: string, newName: string) => {
-        if (!orgId || !organization) return;
-        const trimmedOld = oldName.trim();
-        const trimmedNew = newName.trim();
-        if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) return;
-
-        if (organization.departments?.includes(trimmedNew)) {
-            showToast('이미 존재하는 부서입니다.', 'warning');
-            return;
-        }
-
-        const nextDepartments = (organization.departments || []).map(d => d === trimmedOld ? trimmedNew : d);
-        await runWithRetry('edit-dept', async () => {
-            const batch = writeBatch(db);
-            
-            // 1. 소속된 직원들의 부서명도 함께 업데이트
-            const usersToUpdate = [...employees, ...disabledEmployees].filter(emp => emp.department === trimmedOld);
-            usersToUpdate.forEach(user => {
-                const userRef = doc(db, 'users', user.id);
-                batch.update(userRef, { department: trimmedNew });
-            });
-            
-            await batch.commit();
-
-            // 2. 기관 정보 업데이트
-            await updateOrganization(orgId, { departments: nextDepartments });
-            setOrganization({ ...organization, departments: nextDepartments });
-            showToast('부서명이 수정되었습니다.', 'success');
-            await fetchData();
-        }, { errorMessage: '부서명 수정에 실패했습니다.' });
-    };
+    // 부서(organization.departments) CRUD 는 서브훅으로 분리 — 직원 생명주기와 무관한 관심사.
+    const { handleAddDepartment, handleDeleteDepartment, handleEditDepartment } = useDepartmentManager({
+        orgId, organization, setOrganization, employees, disabledEmployees,
+        runWithRetry, showToast, confirm, fetchData,
+    });
 
     // 재배정 후보 = 재직 직원(퇴사자 본인 제외). 이름 해석용 전체 = 활성+비활성 멤버.
     const handoverCandidates = employees.filter(
