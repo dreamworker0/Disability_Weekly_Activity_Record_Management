@@ -284,9 +284,9 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
             <td className="border border-black">{fmt(sumFund('시비'))}</td>
             <td className="border border-black bg-gray-100">{pct(sumFund('시비'))}%</td>
           </tr>
-          {/* html2canvas(PDF)는 rowSpan=2 셀 내용을 '첫 번째 행 높이'까지만 그리고 그 아래를 자른다.
-              h-7(≈2줄)이면 국비 박스 3번째 줄('□ 월 176시간')이 잘리므로(#44 회귀), 이 첫 행을
-              충분한 높이(h-16)로 키운다. align-top 과 함께 써야 내용이 잘리는 아래가 아닌 위에 고정된다.
+          {/* 과거 html2canvas(PDF) 캡처는 rowSpan=2 셀 내용을 '첫 번째 행 높이'까지만 그리고 그 아래를 잘랐다.
+              h-7(≈2줄)이면 국비 박스 3번째 줄('□ 월 176시간')이 잘렸으므로(#44 회귀), 이 첫 행을
+              충분한 높이(h-16)로 키운다(네이티브 인쇄 전환 후에도 유지). align-top 과 함께 써야 내용이 위에 고정된다.
               화면 미리보기는 셀이 콘텐츠에 맞게 늘어나므로 동일하게 보인다. */}
           <tr className="h-16">
             <th className="border border-black bg-gray-100 align-top pt-1" rowSpan={2} style={{ minHeight: '52px' }}>수급시간</th>
@@ -384,7 +384,7 @@ function CityBody({ cityData, client, staffName, currentMonth, organizationName,
             const len = Math.max(1, r.planSlots.length, r.recordSlots.length);
             const daySum = r.recordSlots.reduce((s, x) => s + x.hours, 0);
             // rowSpan 대신 매 행에 셀을 두고 내부 가로선만 숨겨 '병합'처럼 보이게 한다(dc-* + PrintViewShell CSS).
-            // html2canvas 가 rowSpan 행높이를 틀리게 잡아 줄바꿈된 프로그램명을 PDF에서 잘라먹는 버그 회피.
+            // 과거 html2canvas 가 rowSpan 행높이를 틀리게 잡아 줄바꿈된 프로그램명을 PDF에서 잘라먹던 버그 회피(네이티브 인쇄 전환 후에도 유지).
             const mid = Math.floor((len - 1) / 2);
             const dc = (j: number) => (len === 1 ? '' : j === 0 ? 'dc-top' : j === len - 1 ? 'dc-bot' : 'dc-mid');
             return Array.from({ length: len }).map((_, j) => {

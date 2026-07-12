@@ -64,8 +64,9 @@ export const organizationSchema = z.object({
     employeeMenuPermissions: z.record(z.string(), z.enum(['read', 'write'])).optional().catch(undefined),
     /**
      * 기관 직인(도장) 이미지. 활동계획·기록지 출력 푸터의 '(인)' 자리에 합성한다.
-     * Storage URL이 아니라 data URI(PNG)로 저장한다 — 출력 PDF가 html2canvas 캡처를 쓰는데
-     * Storage 이미지는 버킷 CORS 미설정 시 캔버스를 오염시켜 직인이 누락되기 때문(투명 배경 보존 위해 PNG).
+     * Storage URL이 아니라 data URI(PNG)로 저장한다 — 과거 출력이 html2canvas 캡처였을 때
+     * Storage 이미지가 버킷 CORS 미설정 시 캔버스를 오염시켜 직인이 누락됐다. 네이티브 인쇄로
+     * 전환된 지금도 외부 이미지 로드 실패 없이 즉시 렌더되도록 data URI 를 유지한다(투명 배경 보존 위해 PNG).
      */
     // 빈 문자열("")은 직인 삭제 상태의 정상 값이므로 허용한다(handleSealDelete가 ""로 저장).
     // 빈 문자열을 막으면 삭제 후 로드 시 검증 실패→.catch(undefined) 예외 경로에 의존하게 된다.

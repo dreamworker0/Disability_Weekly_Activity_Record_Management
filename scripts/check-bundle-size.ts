@@ -21,6 +21,16 @@ const BUDGETS = {
     css: 60 * 1024,   // CSS 전체 gzip: 60KB
 };
 
+// 청크별 개별 예산 (gzip 바이트). 총량만 보면 특정 대형 청크가 슬금슬금 커져도
+// 다른 청크 감소분에 가려 안 잡힌다. 무거운 청크는 개별 상한으로 회귀를 조기 포착한다.
+// 키는 청크 파일명 접두사(`<prefix>-<hash>.js`). 접두사가 바뀌면 아래 경고로 드러난다.
+const CHUNK_BUDGETS: Record<string, number> = {
+    'excel': 270 * 1024,                 // 현재 ~250.7KB
+    'firebase-db': 175 * 1024,           // 현재 ~160.2KB
+    'xlsx': 165 * 1024,                  // 현재 ~155.6KB
+    'voucherParser.worker': 130 * 1024,  // 현재 ~119.9KB
+};
+
 interface FileInfo {
     name: string;
     size: number;     // raw
@@ -88,6 +98,25 @@ function main(): void {
         overBudget = true;
     } else {
         console.log(`   ✅ JS gzip 예산 이내 (${formatSize(jsTotal)} / ${formatSize(BUDGETS.js)})`);
+    }
+
+    // 청크별 개별 예산 검사
+    console.log(`\n   · 대형 청크 개별 예산`);
+    for (const [prefix, budget] of Object.entries(CHUNK_BUDGETS)) {
+        const chunk = files.js.find(f => f.name.startsWith(prefix + '-'));
+        if (!chunk) {
+            // 추적 대상 청크가 사라지면(이름 변경·제거) 경고만 하고 통과시키면 예산 검사가
+            // 조용히 무력화된다. 빌드를 실패시켜 CHUNK_BUDGETS 갱신을 강제한다.
+            console.log(`     ❌ 청크 '${prefix}' 를 찾지 못함 — 청크명 변경 시 CHUNK_BUDGETS 갱신 필요`);
+            overBudget = true;
+            continue;
+        }
+        if (chunk.gzipSize > budget) {
+            console.log(`     ❌ '${prefix}' 예산 초과! (${formatSize(chunk.gzipSize)} / ${formatSize(budget)})`);
+            overBudget = true;
+        } else {
+            console.log(`     ✅ '${prefix}' (${formatSize(chunk.gzipSize)} / ${formatSize(budget)})`);
+        }
     }
 
     // CSS 리포트

@@ -208,9 +208,9 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
             <td className="border border-black">{fmt(sumFund('시비'))}</td>
             <td className="border border-black bg-gray-100">{pct(sumFund('시비'))}%</td>
           </tr>
-          {/* html2canvas(PDF)는 rowSpan=2 셀 내용을 '첫 행 높이'까지만 그리고 아래를 자른다.
-              이 계획지 수급시간 박스는 국비(3줄)+구분선+시비(2줄)로 약 6줄이라 h-7로는 아래가 잘린다.
-              첫 행을 h-20 으로 키워 6줄이 모두 클립 영역에 들어가게 한다. align-top·pt 와 함께 사용.
+          {/* 과거 html2canvas(PDF) 캡처는 rowSpan=2 셀 내용을 '첫 행 높이'까지만 그리고 아래를 잘랐다.
+              이 계획지 수급시간 박스는 국비(3줄)+구분선+시비(2줄)로 약 6줄이라 h-7로는 아래가 잘렸다.
+              첫 행을 h-20 으로 키워 6줄이 모두 들어가게 한다(네이티브 인쇄 전환 후에도 유지). align-top·pt 와 함께 사용.
               화면 미리보기는 셀이 콘텐츠에 맞게 늘어나 동일하게 보인다. */}
           <tr className="h-20">
             <th className="border border-black bg-gray-100 align-top pt-1.5" rowSpan={2}>수급시간</th>
@@ -302,7 +302,7 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
             const len = Math.max(1, r.planSlots.length);
             const daySum = r.planSlots.reduce((s, x) => s + x.hours, 0);
             // rowSpan 대신 매 행에 셀을 두고 내부 가로선만 숨겨 '병합'처럼 보이게 한다(dc-* + PrintViewShell CSS).
-            // html2canvas 가 rowSpan 행높이를 틀리게 잡아 줄바꿈된 프로그램명을 PDF에서 잘라먹는 버그 회피.
+            // 과거 html2canvas 가 rowSpan 행높이를 틀리게 잡아 줄바꿈된 프로그램명을 PDF에서 잘라먹던 버그 회피(네이티브 인쇄 전환 후에도 유지).
             const mid = Math.floor((len - 1) / 2);
             const dc = (j: number) => (len === 1 ? '' : j === 0 ? 'dc-top' : j === len - 1 ? 'dc-bot' : 'dc-mid');
             return Array.from({ length: len }).map((_, j) => {

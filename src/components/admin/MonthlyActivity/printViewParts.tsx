@@ -212,8 +212,8 @@ export function PrintFooter({ textSizeClass, confirmationText, organizationLabel
 
       <div className="flex justify-end items-end mt-4 pr-10">
         <div className="text-right">
-          {/* 기관명 줄 — 직인은 '(인)' 오른쪽에 살짝 겹쳐 배치(날인 느낌). html2canvas 는
-              mix-blend-mode 미지원이라 글자 위 큰 겹침은 흰 박스로 글자를 가릴 수 있어 옆 배치로 둔다.
+          {/* 기관명 줄 — 직인은 '(인)' 오른쪽에 살짝 겹쳐 배치(날인 느낌). 과거 html2canvas 캡처는
+              mix-blend-mode 미지원이라 글자 위 큰 겹침이 흰 박스로 글자를 가려 옆 배치로 뒀다(네이티브 인쇄 전환 후에도 유지).
               .print-doc 의 흰배경 강제를 이기도록 .seal-stamp 배경은 transparent 로 오버라이드(PrintViewShell). */}
           <div className="mb-10 relative">
             <span>{organizationLabel} (인)</span>

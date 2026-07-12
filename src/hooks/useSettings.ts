@@ -156,7 +156,8 @@ export default function useSettings() {
     };
 
     // 기관 직인 업로드 — Storage URL이 아니라 압축 PNG data URI 로 org 문서에 즉시 저장한다.
-    // (출력 PDF가 html2canvas 캡처라서 Storage 이미지는 CORS 미설정 시 직인이 누락됨 — data URI 는 안전)
+    // (과거 html2canvas 캡처 출력에서 Storage 이미지는 CORS 미설정 시 직인이 누락됐다.
+    //  네이티브 인쇄로 전환된 뒤에도 data URI 는 외부 로드 없이 안전)
     const handleSealUpload = async (file: File) => {
         if (!orgId) return;
         if (!file.type.startsWith('image/')) {

@@ -6,7 +6,7 @@
         "build": "tsc",
         "build:watch": "tsc --watch",
         "test": "jest --verbose --testPathIgnorePatterns=emulator",
-        "test:emulator": "jest --verbose --runInBand --testPathPattern=\"emulator\\.test\"",
+        "test:emulator": "jest --verbose --runInBand --testPathPatterns=\"emulator\\.test\"",
         "serve": "npm run build && firebase emulators:start --only functions",
         "shell": "npm run build && firebase functions:shell",
         "start": "npm run shell",
@@ -42,10 +42,13 @@
         "roots": [
             "<rootDir>/src"
         ],
-        "globals": {
-            "ts-jest": {
-                "diagnostics": false
-            }
+        "transform": {
+            "^.+\\.tsx?$": [
+                "ts-jest",
+                {
+                    "diagnostics": false
+                }
+            ]
         }
     },
     "private": true,
