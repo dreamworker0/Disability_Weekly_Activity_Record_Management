@@ -64,10 +64,12 @@ export async function saveVoucherRows(
   for (let i = 0; i < rows.length; i += UPLOAD_BATCH_SIZE) {
     const batch = writeBatch(db);
     for (const row of rows.slice(i, i + UPLOAD_BATCH_SIZE)) {
+      // ...row 를 먼저 펼치고 서버 확정 필드로 덮어쓴다 — 행에 orgId/yearMonth 등이
+      // 섞여 들어와도 조직 격리 필드를 위조할 수 없게 한다(교차 조직 오염 방어).
       batch.set(doc(collection(db, COL)), {
+        ...row,
         orgId,
         yearMonth: getRowYearMonth(row, opts.fallbackYearMonth),
-        ...row,
         uploadedBy: opts.uploadedBy,
         createdAt: serverTimestamp(),
       });

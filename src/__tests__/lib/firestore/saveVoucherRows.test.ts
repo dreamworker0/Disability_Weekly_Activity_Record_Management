@@ -62,4 +62,11 @@ describe('saveVoucherRows', () => {
     expect(count).toBe(0);
     expect(mockCommit).not.toHaveBeenCalled();
   });
+
+  it('행에 orgId 가 주입돼도 서버 orgId 로 덮어써 교차 조직 오염을 막는다', async () => {
+    const rows = [{ beneficiaryName: '홍길동', orgId: 'evil-org' } as never];
+    await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+    const saved = mockSet.mock.calls[0][1];
+    expect(saved.orgId).toBe('org-1');
+  });
 });

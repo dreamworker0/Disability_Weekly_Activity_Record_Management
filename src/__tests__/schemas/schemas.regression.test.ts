@@ -97,6 +97,33 @@ describe('organizationSchema 존재 확인', () => {
   });
 });
 
+describe('organizationSchema lat/lng 좌표 파싱', () => {
+  const parse = (input: unknown) => organizationSchema.safeParse(input);
+  const base = { id: 'o1', name: '기관', applicantUid: 'u1' };
+
+  it('숫자 좌표는 그대로 통과', () => {
+    const r = parse({ ...base, lat: 37.5, lng: 127.0 });
+    expect(r.success && r.data.lat).toBe(37.5);
+    expect(r.success && r.data.lng).toBe(127.0);
+  });
+
+  it('문자열 좌표는 숫자로 변환', () => {
+    const r = parse({ ...base, lat: '37.5', lng: '127.0' });
+    expect(r.success && r.data.lat).toBe(37.5);
+  });
+
+  it('빈 문자열/null 은 0 이 아니라 undefined (Null Island 방지)', () => {
+    const empty = parse({ ...base, lat: '', lng: null });
+    expect(empty.success && empty.data.lat).toBeUndefined();
+    expect(empty.success && empty.data.lng).toBeUndefined();
+  });
+
+  it('좌표 누락 시 undefined', () => {
+    const r = parse(base);
+    expect(r.success && r.data.lat).toBeUndefined();
+  });
+});
+
 /** Firestore Timestamp 를 흉내내는 객체 (toDate 메서드 보유) */
 const fakeTimestamp = (iso: string) => ({ toDate: () => new Date(iso) });
 

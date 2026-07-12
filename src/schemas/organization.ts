@@ -15,8 +15,10 @@ export const organizationSchema = z.object({
     name: z.string().catch(''),
     address: z.string().optional().catch(undefined),
     // 주소 지오코딩 좌표 — 슈퍼관리자 대시보드 지도/좌표 등록에서 사용.
-    lat: z.number().optional().catch(undefined),
-    lng: z.number().optional().catch(undefined),
+    // 문자열 좌표(기존/수동 입력)는 coerce 로 받되, 빈 문자열·null 은 undefined 로 먼저 걸러
+    // z.coerce.number 가 0 으로 바꿔 Null Island(0,0)로 저장되는 부작용을 막는다.
+    lat: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().optional()).catch(undefined),
+    lng: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().optional()).catch(undefined),
     phone: z.string().optional().catch(undefined),
     representativeName: z.string().optional().catch(undefined),
     adminEmail: z.string().optional().catch(undefined),
