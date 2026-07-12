@@ -21,13 +21,13 @@ export default defineConfig({
       reporter: ['text', 'text-summary', 'json', 'lcov'],
       // 임계값은 "실측 커버리지 바로 아래"로 유지하는 래칫(ratchet) 방식이다.
       // 테스트를 추가해 실측이 오르면 임계값도 따라 올린다. 내리는 변경은 금지.
-      // (2026-06-12 실측: 전역 L15.0/S15.0/F10.7/B13.8, hooks L17.4/F14.8/B21.5, firestore L25.6/F19.7/B39.4)
+      // (2026-07-11 실측: 전역 L19.53/S19.61/F13.49/B16.58 — analytics·saveVoucherRows·결제 테스트 추가분 반영)
       thresholds: {
         // 전역(Global) 임계값
-        lines: 14,
-        statements: 14,
-        functions: 10,
-        branches: 13,
+        lines: 19,
+        statements: 19,
+        functions: 13,
+        branches: 16,
         // hooks
         'src/hooks/**': {
           lines: 16,
