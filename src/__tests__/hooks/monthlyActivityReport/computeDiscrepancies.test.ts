@@ -198,6 +198,27 @@ describe('computeDiscrepancies — 계획미비(missingPlan)', () => {
     expect(stats.b1.missingPlanDates).toEqual([MON]);
   });
 
+  it('미이용(hidden) 프로그램 슬롯이라도 비자동 슬롯 계획이 있으면 계획미비가 아니다 (송영만 이용한 날)', () => {
+    // 실사례(2026-01 정민지 반 장유진): 병원진료로 프로그램은 미이용(hidden)이고 송영만 완료 기록.
+    // 계획(토탈공예/이색카페)은 존재하므로 계획미비가 아니어야 한다.
+    // 과거엔 hidden 슬롯을 조기 return 해 hasNonAutoSlot 이 안 잡혀 거짓 계획미비가 떴다.
+    const stats = computeDiscrepancies(makeCtx({
+      plansByDate: new Map([[MON, [
+        groupPlan(MON, '오전송영', '송영서비스', '09:00', '09:30'),
+        groupPlan(MON, '오전', '토탈공예', '09:30', '12:00'),
+        groupPlan(MON, '오후1', '이색카페', '13:00', '17:30'),
+        groupPlan(MON, '오후송영', '송영서비스', '17:30', '18:00'),
+      ]]]),
+      recordsByDate: new Map([[MON, [
+        rec(MON, '오전송영', '송영', { startTime: '09:00', endTime: '09:30' }),
+        rec(MON, '오전', '토탈공예', { status: 'hidden' }),
+        rec(MON, '오후1', '이색카페', { status: 'hidden' }),
+        rec(MON, '오후송영', '송영', { startTime: '17:30', endTime: '18:00' }),
+      ]]]),
+    }));
+    expect(stats.b1.missingPlan).toBe(0);
+  });
+
   it('비자동 슬롯에 계획이 있고 기록 프로그램이 다르면 계획미비가 아니다', () => {
     const stats = computeDiscrepancies(makeCtx({
       plansByDate: new Map([[MON, [groupPlan(MON, '오전', '미술', '09:30', '12:00')]]]),

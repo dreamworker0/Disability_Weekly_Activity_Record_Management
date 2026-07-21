@@ -113,7 +113,9 @@
   },
   "overrides": {
     "uuid": ">=11.1.1",
-    "form-data": ">=2.5.6 <3"
+    "form-data": ">=2.5.6 <3",
+    "tar": ">=7.5.20",
+    "websocket-driver": ">=0.7.5"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [

@@ -278,7 +278,12 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
 
           if (record?.id) consumedIds.add(record.id);
           if (!record && !groupPlan && !planRecord) return;
-          if (record?.status === 'hidden') return;
+          // hidden = '시간별 미이용' 자동 기록. 계획도 없으면 활동·계획 모두 없는 슬롯이므로 건너뛴다.
+          // 단, 계획(group/개별)이 있으면 아래 '계획 있음' 판정을 반드시 거쳐야 한다 —
+          // 송영만 이용한 날처럼 프로그램 슬롯이 미이용(hidden)이어도 계획은 존재하므로,
+          // 여기서 조기 return 하면 hasNonAutoSlot 이 안 잡혀 거짓 계획미비(line 335)가 발생한다.
+          const isHidden = record?.status === 'hidden';
+          if (isHidden && !groupPlan && !planRecord) return;
 
           // 개별(1:1) 계획은 program 에, 구버전은 planTitle 에 프로그램명을 담는다 — 둘 다 인정.
           const planProgram = groupPlan?.program || groupPlan?.planTitle || planRecord?.program || planRecord?.planTitle || '';
@@ -292,6 +297,9 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
               hasMissingPlan = true;
             }
           }
+
+          // 시간 집계는 hidden(미이용) 슬롯을 제외한다 — 계획·활동시간 모두 미가산(기존 수치 동작 보존).
+          if (isHidden) return;
 
           const planStartTime = groupPlan?.startTime || planRecord?.startTime || slotInfo.startTime;
           const planEndTime = groupPlan?.endTime || planRecord?.endTime || slotInfo.endTime;

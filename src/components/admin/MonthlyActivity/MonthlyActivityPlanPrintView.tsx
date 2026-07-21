@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { format } from 'date-fns';
+import { format, endOfMonth } from 'date-fns';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
 import PrintViewShell from './PrintViewShell';
@@ -190,7 +190,8 @@ function CityPlanBody({ cityData, client, staffName, currentMonth, organizationN
             <th className="border border-black bg-gray-100">작성자</th>
             <td className="border border-black" colSpan={2}>{staffName}</td>
             <th className="border border-black bg-gray-100">작성일자</th>
-            <td className="border border-black" colSpan={2}>{format(new Date(), 'yyyy. MM. dd.')}</td>
+            {/* 작성일자는 출력 시점(오늘)이 아니라 해당월의 마지막 날로 표기한다. */}
+            <td className="border border-black" colSpan={2}>{format(endOfMonth(currentMonth), 'yyyy. MM. dd.')}</td>
             <td className="border border-black"></td>
             <th className="border border-black bg-gray-100">합계</th>
             <th className="border border-black bg-gray-100">국비</th>
