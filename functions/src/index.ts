@@ -43,6 +43,7 @@ export { setCustomClaims } from "./triggers/setCustomClaims";
 export { trackFirstEmployee } from "./triggers/trackFirstEmployee";
 export { onUserDelete } from "./triggers/onUserDelete";
 export { notifyRoleChange } from "./triggers/notifyRoleChange";
+export { autoApproveOrgApplication } from "./triggers/autoApproveOrgApplication";
 
 // =======================
 // 3. Scheduler

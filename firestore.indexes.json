@@ -603,6 +603,24 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "uniqueNumber",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "__name__",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "organizations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
           "fieldPath": "inviteCode",
           "order": "ASCENDING"
         },

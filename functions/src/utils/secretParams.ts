@@ -18,3 +18,7 @@ import { defineSecret } from "firebase-functions/params";
 
 export const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 export const ALIMTALK_PROXY_TOKEN = defineSecret("ALIMTALK_PROXY_TOKEN");
+// OCR/AI 용 Gemini 키. ocrDocument·askAI 는 각 모듈에서 로컬 defineSecret 하지만,
+// autoApproveOrgApplication 트리거처럼 여러 헬퍼를 함께 쓰는 함수는 여기서 공유 선언한다.
+// (동일 시크릿을 여러 번 defineSecret 해도 동일 Secret Manager 자원을 가리켜 안전)
+export const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");

@@ -2,57 +2,13 @@
  * ocrDocument — 비영리 증빙 서류 OCR (Gemini API)
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { getStorage } from "firebase-admin/storage";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
-import { GoogleGenAI } from "@google/genai";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { RATE_LIMITS, MAX_BASE64_SIZE } from "../utils/constants";
+import { analyzeOrgDocument, downloadFileAsBase64 } from "../utils/orgDocumentOcr";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
-
-// 클라이언트(useOrgApplications 'AI 재분석')가 소비하는 계약 — 기관명 대조 검증.
-interface OcrResult {
-    documentType: string | null;
-    uniqueNumber: string | null;
-    extractedName: string | null;
-    nameMatch: boolean;
-    address: string | null;
-    aiVerified: boolean;
-    raw: string;
-}
-
-/**
- * Storage 파일을 base64로 다운로드
- */
-async function downloadFileAsBase64(filePath: string): Promise<{ base64: string; mimeType: string }> {
-    const bucket = getStorage().bucket();
-    const file = bucket.file(filePath);
-
-    const [buffer] = await file.download();
-    const base64 = buffer.toString("base64");
-
-    // 확장자에서 MIME 타입 추출
-    const ext = filePath.split(".").pop()?.toLowerCase() || "jpeg";
-    const mimeMap: Record<string, string> = {
-        jpg: "image/jpeg",
-        jpeg: "image/jpeg",
-        png: "image/png",
-        gif: "image/gif",
-        webp: "image/webp",
-        pdf: "application/pdf",
-    };
-    const mimeType = mimeMap[ext] || "image/jpeg";
-
-    return { base64, mimeType };
-}
-
-/**
- * 기관명 정규화 — 공백 제거 + 소문자화. 대조(nameMatch) 시 표기 차이를 흡수한다.
- */
-function normalizeName(name: string): string {
-    return name.replace(/\s+/g, "").toLowerCase();
-}
 
 /**
  * storagePath 다운로드 인가 검증.
@@ -137,79 +93,7 @@ export const ocrDocument = onCall(
                 fileMimeType = downloaded.mimeType;
             }
 
-            const ai = new GoogleGenAI({ apiKey: geminiApiKey.value() });
-
-            const prompt = `이 이미지는 비영리 기관의 증빙 서류(고유번호증, 사업자등록증, 법인등기부등본 등)입니다.
-다음 항목을 추출해주세요:
-1. documentType: 문서 유형 (예: 고유번호증, 사업자등록증, 법인등기부등본)
-2. uniqueNumber: 고유번호 또는 사업자등록번호 (예: 000-00-00000)
-3. extractedName: 서류에 기재된 기관/법인/단체명
-4. address: 주소
-
-반드시 아래 JSON 형식으로만 응답해주세요. 다른 텍스트 없이 JSON만:
-{"documentType": "고유번호증", "uniqueNumber": "000-00-00000", "extractedName": "기관명", "address": "주소"}
-
-확인할 수 없는 값은 null로 표시하세요.`;
-
-            const response = await ai.models.generateContent({
-                model: "gemini-3.1-flash-lite",
-                // JSON 강제 — 모델이 항상 유효한 JSON 만 응답하도록 해 파싱 실패율을 낮춘다.
-                // (아래 정규식 매칭은 방어적 폴백으로 유지)
-                config: { responseMimeType: "application/json" },
-                contents: [
-                    {
-                        role: "user",
-                        parts: [
-                            {
-                                inlineData: {
-                                    mimeType: fileMimeType,
-                                    data: base64Data,
-                                },
-                            },
-                            { text: prompt },
-                        ],
-                    },
-                ],
-            });
-
-            const text = response.text?.trim() || "";
-
-            // JSON 파싱
-            const result: OcrResult = {
-                documentType: null,
-                uniqueNumber: null,
-                extractedName: null,
-                nameMatch: false,
-                address: null,
-                aiVerified: false,
-                raw: text,
-            };
-
-            try {
-                const jsonMatch = text.match(/\{[\s\S]*?\}/);
-                if (jsonMatch) {
-                    const parsed = JSON.parse(jsonMatch[0]);
-                    result.documentType = parsed.documentType || null;
-                    result.uniqueNumber = parsed.uniqueNumber || null;
-                    result.extractedName = parsed.extractedName || null;
-                    result.address = parsed.address || null;
-                }
-            } catch (parseErr) {
-                console.error("OCR JSON 파싱 실패:", parseErr);
-            }
-
-            // 기관명 대조 — 신청 기관명(orgName)과 서류상 기관명(extractedName)을 정규화 후 비교.
-            // 표기 차이를 흡수하기 위해 완전일치 또는 한쪽이 다른 쪽을 포함하면 일치로 본다.
-            if (typeof orgName === "string" && orgName.trim() && result.extractedName) {
-                const applied = normalizeName(orgName);
-                const extracted = normalizeName(result.extractedName);
-                result.nameMatch = applied === extracted || applied.includes(extracted) || extracted.includes(applied);
-            }
-            // aiVerified: 기관명이 일치하고 고유번호까지 추출된 경우 자동 검증 통과로 표시.
-            // (운영자 최종 승인 보조 신호 — 판정 규칙은 필요 시 조정 가능)
-            result.aiVerified = result.nameMatch && !!result.uniqueNumber;
-
-            console.log(`OCR 완료: nameMatch=${result.nameMatch}, aiVerified=${result.aiVerified}`);
+            const result = await analyzeOrgDocument(base64Data, fileMimeType, orgName, geminiApiKey.value());
 
             return result;
         } catch (error: unknown) {
