@@ -33,12 +33,13 @@ const { default: imageCompression } = await import('browser-image-compression');
 const compressed = await imageCompression(file, {
     maxSizeMB: 1,            // 첨부: 1MB / 직인: 0.2MB
     maxWidthOrHeight: 1200,  // 첨부: 1200px / 직인: 500px
-    useWebWorker: true,
+    useWebWorker: false,     // ⚠️ true 금지 — 아래 참고
     fileType: 'image/jpeg',  // 직인은 'image/png' — 투명 배경 보존
 });
 ```
 
 - **항상 동적 import** — 정적 import는 랜딩/경량 엔트리 번들을 키운다.
+- **`useWebWorker: true` 금지.** 이 라이브러리는 blob 웹워커를 만든 뒤 워커 안에서 자기 자신을 `https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/...`에서 `importScripts`로 다시 불러온다(`libURL` 기본값이 하드코딩). 우리 CSP(`firebase.json`)는 `script-src 'self'`라서 차단되고, 라이브러리 내부 폴백으로 메인 스레드 압축이 실행된다 — 즉 기능은 되지만 이미지 첨부마다 Sentry에 CSP 위반이 쌓인다(2026-07-28 확인). CSP에 jsdelivr를 추가하는 방식은 쓰지 않는다.
 - 압축 실패 시 원본으로 폴백할지(첨부), 업로드를 중단할지(직인 — 용량 안전선) 용도에 맞게 결정.
 - 압축 **전에** 타입·크기 1차 검증: 허용 MIME 화이트리스트 + 5MB 상한 (예: `useOrgApplication.ts`의 `ALLOWED_TYPES`/`MAX_FILE_SIZE`).
 

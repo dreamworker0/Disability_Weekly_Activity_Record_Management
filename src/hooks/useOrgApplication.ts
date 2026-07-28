@@ -20,7 +20,9 @@ async function compressImage(file: File): Promise<File> {
         return await imageCompression(file, {
             maxSizeMB: 1,
             maxWidthOrHeight: 1200,
-            useWebWorker: true,
+            // 웹워커 금지 — blob 워커가 CDN(jsdelivr)에서 자기 자신을 importScripts 하다
+            // CSP script-src에 차단되고 결국 메인 스레드로 폴백된다 (Sentry CSP 노이즈만 남음)
+            useWebWorker: false,
             fileType: 'image/jpeg'
         });
     } catch (e) {
