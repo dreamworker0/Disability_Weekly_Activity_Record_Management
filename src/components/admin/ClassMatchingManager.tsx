@@ -1,14 +1,24 @@
-import { Users, Loader2, Save, Calendar as CalendarIcon, Settings, Plus, X, UserPlus, ClipboardList, AlertTriangle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Users, Loader2, Save, Settings, Plus, UserPlus, ClipboardList, AlertTriangle, CalendarClock, History } from 'lucide-react';
 import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
 import StaffMultiSelect from './ClassMatching/StaffMultiSelect';
 import UnassignedChip from './ClassMatching/UnassignedChip';
 import AddMemberDropdown from './ClassMatching/AddMemberDropdown';
+import BeneficiaryChip from './ClassMatching/BeneficiaryChip';
+import GroupTemplateBulkApply from './ClassMatching/GroupTemplateBulkApply';
 import BeneficiaryEditModal from './ClassMatching/BeneficiaryEditModal';
 import GroupActivityPlanPanel from './ClassMatching/GroupActivityPlanPanel';
 import ErrorBoundary from '../common/ErrorBoundary';
 import { useClassMatchingManager } from '../../hooks/useClassMatchingManager';
+import { useToast } from '../../hooks/useToast';
+import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
 
 function ClassMatchingManager() {
+  const { showToast } = useToast();
+  // 특이사항·시비는 '이용자 관리' 권한 소유자만 저장할 수 있다(firestore.rules와 동일 기준).
+  // 반별 매칭 권한만 위임받은 직원에게 수정 버튼을 보여주면 저장에서 막다른 실패가 난다.
+  const { getPermission } = useEmployeeMenuPermissions();
+  const canEditBeneficiaryInfo = getPermission('beneficiaries') === 'write';
   const {
     userData,
     loading,
@@ -29,7 +39,6 @@ function ClassMatchingManager() {
     editingBeneficiary,
     setEditingBeneficiary,
     templates,
-    monthlyActivities,
     selectedGroupForPlan,
     setSelectedGroupForPlan,
     planDate,
@@ -43,11 +52,40 @@ function ClassMatchingManager() {
     getGroupStaffNameOverride,
     setGroupStaffNameOverride,
     getBeneficiaryName,
+    getTemplateId,
+    isTemplateDraft,
+    setBeneficiaryTemplate,
+    applyTemplateToGroup,
+    templateMissingCount,
+    carryOverTemplatesFromPrevMonth,
+    carryingOver,
     setYearMonth,
     unassigned,
     filteredUnassigned,
     isDirty,
   } = useClassMatchingManager();
+
+  const handleCarryOver = async () => {
+    try {
+      const { filled, skippedDeleted, prevCount } = await carryOverTemplatesFromPrevMonth();
+      if (filled === 0) {
+        showToast(
+          prevCount === 0
+            ? '전월에 지정된 하루 계획틀이 없습니다.'
+            : '전월 계획틀로 채울 수 있는 이용자가 없습니다.',
+          'info'
+        );
+        return;
+      }
+      const skipped = skippedDeleted > 0 ? ` (${skippedDeleted}명은 전월 계획틀이 삭제되어 제외)` : '';
+      showToast(
+        `${filled}명에게 전월 계획틀을 불러왔습니다${skipped} — 저장 버튼을 누르면 반영됩니다.`,
+        'success'
+      );
+    } catch {
+      showToast('전월 계획틀을 불러오지 못했습니다.', 'error');
+    }
+  };
 
   return (
     <div className="space-y-5 animate-fade-in pb-64">
@@ -72,6 +110,7 @@ function ClassMatchingManager() {
           <button
             onClick={handleSaveAll}
             disabled={saving}
+            aria-label="반별 매칭 저장"
             className={`btn flex-1 sm:flex-none shadow-sm ${
               isDirty ? 'btn-primary' : 'btn-outline'
             }`}
@@ -98,6 +137,39 @@ function ClassMatchingManager() {
         )}
       </div>
 
+      {/* 계획틀 상태 안내 — 계획틀이 아예 없으면 만드는 곳으로, 있으면 남은 미지정 인원을 알린다 */}
+      {!loading && templates.length === 0 && (
+        <div className="card p-3 flex flex-wrap items-center gap-2 border-l-4 border-l-amber-400">
+          <CalendarClock className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+          <p className="text-sm text-surface-700 dark:text-surface-200">
+            등록된 <strong>하루 계획틀</strong>이 없습니다. 계획틀을 먼저 만들면 이용자에게 연결할 수 있습니다.
+          </p>
+          <Link to="/admin/daily-plan-templates" className="btn btn-outline btn-sm text-xs ml-auto">
+            하루 계획틀 만들기
+          </Link>
+        </div>
+      )}
+      {!loading && templates.length > 0 && templateMissingCount > 0 && (
+        <div className="card p-3 flex flex-wrap items-center gap-2 border-l-4 border-l-amber-400" role="status">
+          <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+          <p className="text-sm text-surface-700 dark:text-surface-200">
+            하루 계획틀 미지정 <strong className="text-amber-600 dark:text-amber-400">{templateMissingCount}명</strong>
+            <span className="text-surface-400 dark:text-surface-500"> — 반 카드에서 이름 옆 계획틀을 지정해 주세요.</span>
+          </p>
+          {/* 계획틀은 월별 문서라 매달 다시 지정해야 한다 — 전월 값을 초안으로 끌어와 반복 입력을 없앤다 */}
+          <button
+            onClick={handleCarryOver}
+            disabled={carryingOver}
+            className="btn btn-outline btn-sm text-xs ml-auto shrink-0"
+          >
+            {carryingOver
+              ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+              : <History className="w-3.5 h-3.5 mr-1.5" />}
+            전월 계획틀 불러오기
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex justify-center p-16">
           <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
@@ -119,6 +191,8 @@ function ClassMatchingManager() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {groups.map(group => {
                   const groupMembers = matchings.filter(m => m.group === group);
+                  const templateAssignedCount = groupMembers.filter(m => getTemplateId(m.beneficiaryId)).length;
+                  const templateComplete = groupMembers.length > 0 && templateAssignedCount === groupMembers.length;
                   return (
                     <div key={group} className="card flex flex-col" style={{overflow: 'visible'}}>
                       {/* 카드 헤더 */}
@@ -131,17 +205,49 @@ function ClassMatchingManager() {
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGroupForPlan(group); setEditingBeneficiary(null); } }}
                         title={`${group} 일정 입력`}
                       >
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-primary-500 flex items-center justify-center text-white text-xs font-bold">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          <div className="w-7 h-7 shrink-0 rounded-lg bg-primary-500 flex items-center justify-center text-white text-xs font-bold">
                             {group.charAt(0)}
                           </div>
-                          <h3 className="font-bold text-surface-900 dark:text-surface-50">{group}</h3>
-                          <span className="text-xs bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 px-2 py-0.5 rounded-full">
+                          <h3 className="font-bold text-surface-900 dark:text-surface-50 truncate">{group}</h3>
+                          <span className="text-xs bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                             {groupMembers.length}명
                           </span>
+                          {/* 계획틀 진행도 — 이름을 하나씩 눌러 확인하지 않아도 되게 카드에서 바로 보여준다 */}
+                          {groupMembers.length > 0 && (
+                            <span
+                              className={`text-[11px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap shrink-0 ${
+                                templateComplete
+                                  ? 'bg-surface-100 dark:bg-surface-700 text-surface-500 dark:text-surface-400'
+                                  : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400'
+                              }`}
+                              title="하루 계획틀 지정 현황"
+                            >
+                              계획틀 {templateAssignedCount}/{groupMembers.length}
+                              {!templateComplete && ' ⚠'}
+                            </span>
+                          )}
                         </div>
-                        <ClipboardList className="w-4 h-4 text-primary-400 opacity-60 group-hover:opacity-100" />
+                        <ClipboardList className="w-4 h-4 shrink-0 text-primary-400 opacity-60 group-hover:opacity-100" />
                       </div>
+
+                      {/* 반 전체 계획틀 일괄 적용 */}
+                      {groupMembers.length > 0 && templates.length > 0 && (
+                        <GroupTemplateBulkApply
+                          templates={templates}
+                          onApply={(templateId, fillEmptyOnly) => {
+                            const changed = applyTemplateToGroup(group, templateId, fillEmptyOnly);
+                            const label = templates.find(t => t.id === templateId)?.label ?? '';
+                            showToast(
+                              changed === 0
+                                ? '변경할 대상이 없습니다.'
+                                : `${group} ${changed}명에게 "${label}" 적용 (저장 버튼을 누르면 반영됩니다)`,
+                              changed === 0 ? 'info' : 'success'
+                            );
+                            return changed;
+                          }}
+                        />
+                      )}
 
                       {/* 이용자 칩 목록 */}
                       <div className="p-3 flex-1">
@@ -151,29 +257,25 @@ function ClassMatchingManager() {
                             <p className="text-xs">아래 미배정 목록에서 추가하세요</p>
                           </div>
                         ) : (
-                          <div className="flex flex-wrap gap-1.5">
+                          /* 한 줄에 한 명 — "계획틀 없는 사람"을 위아래로 훑어 찾기 쉽게 세로 목록으로 둔다 */
+                          <div className="flex flex-col gap-1.5">
                             {groupMembers.map(m => {
                               const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
                               const emoji = ben ? getBeneficiaryEmoji(ben.id, ben.gender) : '👤';
                               return (
-                                <span key={m.id} className="inline-flex items-center gap-1 pl-1.5 pr-1.5 py-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-full text-sm text-surface-800 dark:text-surface-200 shadow-sm group">
-                                  <button
-                                    onClick={() => ben && setEditingBeneficiary(ben)}
-                                    className="flex items-center gap-1 hover:text-primary-600 dark:hover:text-primary-400 transition-colors pl-1"
-                                    title="당사자 활동 수정"
-                                  >
-                                    <span className="text-base leading-none">{emoji}</span>
-                                    {getBeneficiaryName(m.beneficiaryId)}
-                                  </button>
-                                <button
-                                  onClick={() => removeFromGroup(m.beneficiaryId)}
-                                  className="w-4 h-4 rounded-full flex items-center justify-center text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
-                                  title="배정 해제"
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
-                              </span>
-                            )})}
+                                <BeneficiaryChip
+                                  key={m.id}
+                                  name={getBeneficiaryName(m.beneficiaryId)}
+                                  emoji={emoji}
+                                  templates={templates}
+                                  templateId={getTemplateId(m.beneficiaryId)}
+                                  isDraft={isTemplateDraft(m.beneficiaryId)}
+                                  onTemplateChange={(templateId) => setBeneficiaryTemplate(m.beneficiaryId, templateId)}
+                                  onEdit={() => ben && setEditingBeneficiary(ben)}
+                                  onRemove={() => removeFromGroup(m.beneficiaryId)}
+                                />
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -247,6 +349,8 @@ function ClassMatchingManager() {
                 key={editingBeneficiary.id + yearMonth}
                 beneficiary={editingBeneficiary}
                 templates={templates}
+                templateId={getTemplateId(editingBeneficiary.id)}
+                canEdit={canEditBeneficiaryInfo}
                 yearMonth={yearMonth}
                 orgId={userData?.organizationId || ''}
                 onClose={() => setEditingBeneficiary(null)}
@@ -264,7 +368,7 @@ function ClassMatchingManager() {
                 groupMembers={matchings.filter(m => m.group === selectedGroupForPlan)}
                 beneficiaries={beneficiaries}
                 templates={templates}
-                monthlyActivities={monthlyActivities}
+                getTemplateId={getTemplateId}
                 orgId={userData?.organizationId || ''}
                 uid={userData?.uid || ''}
                 onClose={() => setSelectedGroupForPlan(null)}

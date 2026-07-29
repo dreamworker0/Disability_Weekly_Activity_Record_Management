@@ -38,6 +38,19 @@ description: Firestore & Storage 보안 규칙 수정 가이드. firestore.rules
 
 `organizations/{orgId}.employeeMenuPermissions: { [menuKey]: 'read' | 'write' }` 맵으로 기관 admin이 employee에게 메뉴별 쓰기 권한을 위임한다. `canWriteMenu(orgId, menuKey)`가 admin/superAdmin fast-path를 먼저 타므로, get() 비용은 employee 요청에서만 발생한다. 기존 menuKey(`beneficiaries`, `activityRecords`, `activityPlans`, `programs`, `vouchers`, `classMatching`, `monthlyActivityReport`, `dailyPlanTemplates` 등)를 재사용하고, 새 메뉴를 만들 때만 키를 추가한다.
 
+**한 문서를 두 메뉴가 공유할 때 — 필드 범위 위임**: 두 번째 메뉴에는 그 메뉴가 실제로 편집하는 필드만 열어 준다. `affectedKeys().hasOnly([...])`(update)와 `keys().hasOnly([...])`(create)를 조합한다. 식별 필드를 같은 값으로 다시 써도 `affectedKeys()`에는 들어오지 않으므로, merge 저장하는 앱 코드와 그대로 맞는다.
+
+```javascript
+// 예: beneficiaryMonthlyActivities — '이용자 관리'는 전체, '반별 매칭'은 계획틀 배정만
+allow update: if (canWriteMenu(resource.data.orgId, 'beneficiaries')
+                  || (canWriteMenu(resource.data.orgId, 'classMatching')
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['dailyPlanTemplateId', 'updatedAt'])))
+              && orgFieldUnchanged('orgId');
+```
+
+정산·금액에 영향을 주는 필드(예: `cityHoursEnabled`)를 부수 메뉴에 열지 않으려면 이 방식을 쓴다. 반대로 컬렉션 전체를 두 메뉴에 여는 단순한 형태는 `groups` 규칙이 선례다. 어느 쪽이든 **UI에서도 같은 기준으로 컨트롤을 감춰야** 저장에서 막다른 실패(permission-denied)가 나지 않는다.
+
 ### 1.3 ⛔ superAdmin 와일드카드는 없다
 
 `firestore.rules`에는 `match /{document=**} { allow read, write: if isSuperAdmin(); }` 같은 **전역 와일드카드가 존재하지 않는다** (과거 문서의 잘못된 서술). 따라서:
