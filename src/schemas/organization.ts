@@ -44,10 +44,9 @@ export const organizationSchema = z.object({
         nonProfit: z.boolean().optional().catch(undefined),
         /** 자동 승인 조건 — 같은 고유번호의 pending/approved 기관이 이미 있는지. */
         duplicateUniqueNumber: z.boolean().optional().catch(undefined),
-        // rejected·reason 은 2026-06 에 제거된 자동거절 기능의 잔재다. 현재 코드는 채우지 않지만,
-        // 그 시절 거절된 기관 문서에 값이 남아 있을 수 있어 표시용으로만 남겨둔다.
-        rejected: z.boolean().optional().catch(undefined),
-        reason: z.string().optional().catch(undefined),
+        // rejected·reason(자동거절 기능 잔재)은 2026-07-29 제거했다 — 기능은 2026-06 에 삭제됐고,
+        // 프로덕션 organizations 6건 중 해당 필드를 가진 문서가 0건임을 확인했다.
+        // 자동 거절은 하지 않는 설계이므로 되살리지 말 것(미충족 시 pending 유지 → 수동 검토).
     }).optional().catch(undefined),
     /**
      * AI 분석이 **실행됐지만 실패**한 경우의 흔적. 이게 없으면 신청 관리 화면에서

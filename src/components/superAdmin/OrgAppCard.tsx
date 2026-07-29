@@ -67,11 +67,6 @@ export default memo(function OrgAppCard({
                                 </span>
                             )
                         )}
-                        {tab === 'rejected' && app.aiVerifyDetail?.rejected && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-700">
-                                🤖 AI 자동 거부
-                            </span>
-                        )}
                     </div>
 
                     {/* 기관 상세 정보 */}
@@ -266,11 +261,6 @@ export default memo(function OrgAppCard({
                                         >
                                             📍 지도
                                         </a>
-                                    </div>
-                                )}
-                                {app.aiVerifyDetail.rejected && app.aiVerifyDetail.reason && (
-                                    <div className="sm:col-span-2 mt-1 px-2.5 py-1.5 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 text-xs text-red-700 dark:text-red-300">
-                                        ⚠️ <span className="font-semibold">거절 사유:</span> {app.aiVerifyDetail.reason}
                                     </div>
                                 )}
                             </div>
