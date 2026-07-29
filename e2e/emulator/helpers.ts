@@ -18,6 +18,20 @@ interface E2EWindow {
  */
 export async function signInAs(page: Page, role: Role): Promise<void> {
     const { email, password } = E2E_USERS[role];
+    await signInWithCredentials(page, email, password);
+
+    // AuthGuard(requireGuest)가 역할별 대시보드로 보낼 때까지 대기
+    await page.waitForURL(role === 'admin' ? /\/admin/ : /\/employee/, { timeout: 20000 });
+}
+
+/**
+ * 임의 계정으로 에뮬레이터 로그인 (superAdmin 등 시드 계정 외 자격증명용).
+ * 리다이렉트 대기는 호출자가 한다 — 역할별 도착지가 다르기 때문.
+ *
+ * 로그인 경로를 여기 하나로 모아 둔다: 스펙마다 이 로직을 복사하면 재시도 조건이 빠져
+ * 병렬 실행에서 간헐 실패한다(실제로 refactor-smoke 가 그렇게 깨졌다).
+ */
+export async function signInWithCredentials(page: Page, email: string, password: string): Promise<void> {
     await page.goto('/login');
 
     // 재시도하는 두 가지 일시적 실패:
@@ -32,7 +46,12 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
             );
             await page.evaluate(
                 async ({ email, password }) => {
-                    await (window as E2EWindow).__E2E__!.signIn(email, password);
+                    // waitForFunction 을 통과한 뒤에도 리로드가 끼어들면 이 컨텍스트에는 __E2E__ 가 없다.
+                    // 그대로 `!` 로 접근하면 TypeError 가 나서 아래 일시적 실패 판정을 빠져나가므로,
+                    // 재시도 대상임이 분명한 메시지로 바꿔 던진다.
+                    const e2e = (window as E2EWindow).__E2E__;
+                    if (!e2e) throw new Error('E2E_BRIDGE_NOT_READY');
+                    await e2e.signIn(email, password);
                 },
                 { email, password }
             );
@@ -41,7 +60,9 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
             const msg = err instanceof Error ? err.message : String(err);
             const transient =
                 msg.includes('Execution context was destroyed') ||
-                msg.includes('auth/network-request-failed');
+                msg.includes('auth/network-request-failed') ||
+                // Vite 의존성 재최적화로 페이지가 강제 리로드된 직후
+                msg.includes('E2E_BRIDGE_NOT_READY');
             if (attempt < 3 && transient) {
                 // 백오프는 페이지 상태와 무관하므로 page.waitForTimeout 대신 표준 지연을 쓴다
                 // (goto 실패 직후에도 안전).
@@ -51,9 +72,6 @@ export async function signInAs(page: Page, role: Role): Promise<void> {
             throw err;
         }
     }
-
-    // AuthGuard(requireGuest)가 역할별 대시보드로 보낼 때까지 대기
-    await page.waitForURL(role === 'admin' ? /\/admin/ : /\/employee/, { timeout: 20000 });
 }
 
 /**
