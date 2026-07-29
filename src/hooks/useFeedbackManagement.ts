@@ -3,7 +3,6 @@ import { getAllFeedbacks, updateFeedback, deleteFeedback, getOrganization } from
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { Feedback } from '../types';
 import { useToast } from './useToast';
-import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 
 function getTime(fb: Feedback) {
@@ -53,7 +52,7 @@ export default function useFeedbackManagement() {
             }
         }).catch(err => {
             logger.error(err);
-            toast.error('오류가 발생했습니다.');
+            showToast('오류가 발생했습니다.', 'error');
             if (isMounted) setLoading(false);
         });
 

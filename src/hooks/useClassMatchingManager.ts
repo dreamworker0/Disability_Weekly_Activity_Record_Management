@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from './useAuth';
 import { useToast } from './useToast';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
@@ -55,14 +55,24 @@ export function useClassMatchingManager() {
   // 하루 계획틀 배정 초안 — { beneficiaryId: templateId }. '' 는 '미지정으로 되돌림'.
   // 반 배정과 동일하게 상단 '저장' 버튼 하나로 함께 커밋한다(저장 개념을 둘로 나누지 않기 위함).
   const [templateDrafts, setTemplateDrafts] = useState<Record<string, string>>({});
+  // 비동기 작업(전월 승계)이 await 후에도 **최신** 초안을 볼 수 있게 하는 거울.
+  // 클로저에 잡힌 templateDrafts 는 그 사이 사용자가 고른 값을 반영하지 못한다.
+  const templateDraftsRef = useRef(templateDrafts);
+  templateDraftsRef.current = templateDrafts;
 
   // 반별 일정 입력 패널
   const [selectedGroupForPlan, setSelectedGroupForPlan] = useState<string | null>(null);
   const todayStr = toLocalDateStr();
   const [planDate, setPlanDate] = useState<string>(todayStr);
 
-  const fetchData = async () => {
-    if (!userData?.organizationId) return;
+  /**
+   * 월 데이터 전체 재조회.
+   * @param options.silentError 실패 토스트를 띄우지 않는다 — 저장 직후 재조회처럼
+   *   호출자가 더 정확한 문구로 알릴 때 사용(토스트 두 개가 겹치는 것을 막는다).
+   * @returns 성공 여부
+   */
+  const fetchData = async (options?: { silentError?: boolean }): Promise<boolean> => {
+    if (!userData?.organizationId) return false;
     setLoading(true);
     try {
       const prevYearMonth = getPrevYearMonth(yearMonth);
@@ -118,9 +128,11 @@ export function useClassMatchingManager() {
       setSavedMatchings(JSON.parse(JSON.stringify(matchingData)));
       setDeletedMatchingIds([]);
       setTemplateDrafts({}); // 월 전환·재조회 시 계획틀 초안도 함께 초기화
+      return true;
     } catch (error) {
       logger.error('Error in ClassMatching fetchData', error);
-      showToast('데이터를 불러오는데 실패했습니다.', 'error');
+      if (!options?.silentError) showToast('데이터를 불러오는데 실패했습니다.', 'error');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -189,8 +201,16 @@ export function useClassMatchingManager() {
         ([beneficiaryId, dailyPlanTemplateId]) => ({ beneficiaryId, dailyPlanTemplateId })
       );
       await saveDailyPlanTemplateAssignments(userData.organizationId, yearMonth, templateEntries);
-      showToast('모든 변경사항이 저장되었습니다.', 'success');
-      await fetchData(); // fetchData 내부에서 savedMatchings도 갱신됨
+
+      // 쓰기는 이미 끝났다. 재조회는 화면 동기화 단계이므로 결과를 구분해 알린다 —
+      // 재조회가 실패하면 초안이 비워지지 않아 '미저장' 표시가 남으므로, 성공 토스트만 띄우면
+      // 화면과 말이 어긋난다. 반대로 저장 성공 사실을 아예 알리지 않는 것도 정확하지 않다.
+      const reloaded = await fetchData({ silentError: true });
+      if (reloaded) {
+        showToast('모든 변경사항이 저장되었습니다.', 'success');
+      } else {
+        showToast('저장은 완료됐지만 화면을 새로 불러오지 못했습니다. 새로고침해 주세요.', 'warning');
+      }
     } catch (err) {
       logger.error('Error in handleSaveAll transaction', err);
       showToast('저장에 실패했습니다.', 'error');
@@ -333,12 +353,18 @@ export function useClassMatchingManager() {
       );
       const validTemplateIds = new Set(templates.map(t => t.id));
 
+      // 조회를 기다리는 동안 사용자가 칩에서 계획틀을 골랐을 수 있다. 이 함수의 `getTemplateId`는
+      // 버튼을 누른 시점 렌더의 클로저라 그 변경을 보지 못하므로, **초안 판정에는 ref의 최신값**을
+      // 쓴다(초안이 바뀔 때마다 갱신됨).
+      const currentTemplateId = (beneficiaryId: string) =>
+        templateDraftsRef.current[beneficiaryId] ?? savedTemplateIdMap.get(beneficiaryId) ?? '';
+
       let filled = 0;
       let skippedDeleted = 0;
       const nextDrafts: Record<string, string> = {};
       matchings.forEach(m => {
         if (!m.group) return;                                    // 반 미배정자는 아직 대상이 아니다
-        if (getTemplateId(m.beneficiaryId)) return;               // 이미 지정·초안이면 건드리지 않는다
+        if (currentTemplateId(m.beneficiaryId)) return;           // 이미 지정·초안이면 건드리지 않는다
         const prevTemplateId = prevTemplateByBen.get(m.beneficiaryId);
         if (!prevTemplateId) return;
         if (!validTemplateIds.has(prevTemplateId)) { skippedDeleted += 1; return; }
@@ -349,7 +375,12 @@ export function useClassMatchingManager() {
       if (filled > 0) {
         setTemplateDrafts(prevState => {
           const next = { ...prevState };
-          Object.entries(nextDrafts).forEach(([id, tid]) => putDraft(next, id, tid));
+          Object.entries(nextDrafts).forEach(([id, tid]) => {
+            // 최종 방어선: 이 업데이터가 실행되는 시점의 상태에도 값이 있으면 덮어쓰지 않는다.
+            // (ref를 읽은 뒤 이 콜백이 실행되기까지 칩 변경이 큐에 들어갈 여지를 없앤다)
+            if (next[id] ?? savedTemplateIdMap.get(id) ?? '') return;
+            putDraft(next, id, tid);
+          });
           return next;
         });
       }
