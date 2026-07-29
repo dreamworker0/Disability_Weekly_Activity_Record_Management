@@ -61,13 +61,16 @@ function fromDoc(id: string, orgId: string, data: Record<string, unknown>): Dail
   };
 }
 
-/** 기관의 모든 하루 계획틀 조회 (생성순 정렬) */
+/** 기관의 모든 하루 계획틀 조회 (계획틀명 가나다순 정렬, 동명은 생성순) */
 export async function getDailyPlanTemplates(orgId: string): Promise<DailyPlanTemplate[]> {
   const cacheKey = `dailyPlanTemplates_${orgId}`;
   return localCache.getOrFetch(cacheKey, async () => {
     const q = query(subCol(orgId), orderBy('createdAt', 'asc'));
     const snap = await getDocs(q);
-    return snap.docs.map(d => fromDoc(d.id, orgId, d.data()));
+    // Firestore는 생성순으로 읽고, 화면·드롭다운에서 찾기 쉽도록 이름 가나다순으로 재정렬한다.
+    return snap.docs
+      .map(d => fromDoc(d.id, orgId, d.data()))
+      .sort((a, b) => a.label.localeCompare(b.label, 'ko'));
   }, 60000);
 }
 
