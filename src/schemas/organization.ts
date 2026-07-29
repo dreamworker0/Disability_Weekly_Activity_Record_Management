@@ -40,6 +40,12 @@ export const organizationSchema = z.object({
         extractedName: z.string().optional().catch(undefined),
         nameMatch: z.boolean().optional().catch(undefined),
         address: z.string().optional().catch(undefined),
+        /** 자동 승인 조건 — 비영리 서류로 판별됐는지. 화면의 미충족 사유 표시에 쓰인다. */
+        nonProfit: z.boolean().optional().catch(undefined),
+        /** 자동 승인 조건 — 같은 고유번호의 pending/approved 기관이 이미 있는지. */
+        duplicateUniqueNumber: z.boolean().optional().catch(undefined),
+        // rejected·reason 은 2026-06 에 제거된 자동거절 기능의 잔재다. 현재 코드는 채우지 않지만,
+        // 그 시절 거절된 기관 문서에 값이 남아 있을 수 있어 표시용으로만 남겨둔다.
         rejected: z.boolean().optional().catch(undefined),
         reason: z.string().optional().catch(undefined),
     }).optional().catch(undefined),

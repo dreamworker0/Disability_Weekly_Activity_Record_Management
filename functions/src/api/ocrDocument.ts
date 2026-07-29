@@ -44,6 +44,21 @@ async function assertStoragePathAuthorized(
     throw new HttpsError("permission-denied", "이 파일에 접근할 권한이 없습니다.");
 }
 
+/**
+ * 같은 고유번호로 이미 등록된 pending/approved 기관이 있는지 확인한다.
+ * 자동 승인 트리거(autoApproveOrgApplication)와 같은 조건을 보므로, 수동 'AI 재분석' 후에도
+ * 화면의 미충족 사유가 트리거 판정과 어긋나지 않는다.
+ * (여기서는 표시용 조회일 뿐 — 승인 확정 시의 경합 직렬화는 트리거의 트랜잭션이 담당한다)
+ */
+async function hasDuplicateUniqueNumber(uniqueNumber: string, selfOrgId: string | null): Promise<boolean> {
+    const snap = await getFirestore()
+        .collection("organizations")
+        .where("uniqueNumber", "==", uniqueNumber)
+        .where("status", "in", ["pending", "approved"])
+        .get();
+    return snap.docs.some((d) => d.id !== selfOrgId);
+}
+
 export const ocrDocument = onCall(
     {
         region: "asia-northeast3",
@@ -76,6 +91,8 @@ export const ocrDocument = onCall(
         try {
             let base64Data: string;
             let fileMimeType: string;
+            // 중복 고유번호 검사에서 '자기 자신'을 제외하기 위한 orgId. imageBase64 직접 전달 경로에서는 알 수 없다.
+            let selfOrgId: string | null = null;
 
             if (imageBase64) {
                 base64Data = imageBase64;
@@ -91,11 +108,17 @@ export const ocrDocument = onCall(
                 const downloaded = await downloadFileAsBase64(storagePath);
                 base64Data = downloaded.base64;
                 fileMimeType = downloaded.mimeType;
+                selfOrgId = (storagePath as string).match(/^organizations\/([^/]+)\//)?.[1] ?? null;
             }
 
             const result = await analyzeOrgDocument(base64Data, fileMimeType, orgName, geminiApiKey.value());
 
-            return result;
+            // 자동 승인 4개 조건 중 마지막(중복 없음)은 OCR 만으로 알 수 없어 여기서 조회한다.
+            const duplicateUniqueNumber = result.uniqueNumber
+                ? await hasDuplicateUniqueNumber(result.uniqueNumber, selfOrgId)
+                : false;
+
+            return { ...result, duplicateUniqueNumber };
         } catch (error: unknown) {
             console.error("OCR 오류:", (error as Error).message);
             throw new HttpsError("internal", "서류 인식에 실패했습니다.");

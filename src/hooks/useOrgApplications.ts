@@ -194,6 +194,9 @@ export default function useOrgApplications(onCountChange?: () => void) {
                     extractedName: ocrResult.extractedName,
                     nameMatch: ocrResult.nameMatch,
                     address: ocrResult.address,
+                    // 자동 승인 조건 4가지를 모두 저장해야 화면이 미충족 사유를 그대로 읽어 보여줄 수 있다.
+                    nonProfit: ocrResult.nonProfit ?? false,
+                    duplicateUniqueNumber: ocrResult.duplicateUniqueNumber ?? false,
                 },
                 uniqueNumber: ocrResult.uniqueNumber || '',
                 address: ocrResult.address || '',
@@ -210,6 +213,8 @@ export default function useOrgApplications(onCountChange?: () => void) {
                     extractedName: ocrResult.extractedName as string,
                     nameMatch: ocrResult.nameMatch as boolean,
                     address: ocrResult.address as string,
+                    nonProfit: (ocrResult.nonProfit as boolean) ?? false,
+                    duplicateUniqueNumber: (ocrResult.duplicateUniqueNumber as boolean) ?? false,
                 },
                 uniqueNumber: (ocrResult.uniqueNumber as string) || '',
                 address: (ocrResult.address as string) || '',
