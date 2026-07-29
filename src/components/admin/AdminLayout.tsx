@@ -9,9 +9,9 @@ import AdminNotice from './AdminNotice';
 import { useTheme } from '../../hooks/useTheme';
 import useBackButton from '../../hooks/useBackButton';
 import ErrorBoundary from '../common/ErrorBoundary';
-import { ADMIN_MENU_REGISTRY, ADMIN_MENU_GROUPS, type AdminMenuDef } from '../../config/adminMenuRegistry';
+import { ADMIN_MENU_REGISTRY, ADMIN_MENU_GROUPS, findMenuByPath, type AdminMenuDef } from '../../config/adminMenuRegistry';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Eye } from 'lucide-react';
 
 const AdminDashboard = lazyWithRetry(() => import('./AdminDashboard'));
 const EmployeeManager = lazyWithRetry(() => import('./EmployeeManager'));
@@ -129,6 +129,16 @@ export default function AdminLayout() {
     return groups;
   }, [isEmployeeViewer, allowedMenus, getPermission]);
 
+  // 지금 보고 있는 화면이 '읽기 전용'으로 위임된 메뉴인지.
+  // 사이드바의 작은 '읽기' 배지만으로는, 입력을 다 하고 저장을 눌러서야 막힌 걸 알게 된다.
+  // 화면 상단에서 미리 알려 헛일을 없앤다. (컨트롤 자체를 막는 것은 별건 — 진입점 게이팅)
+  const readOnlyMenuLabel = useMemo(() => {
+    if (!isEmployeeViewer) return null;
+    const current = findMenuByPath(location.pathname);
+    if (!current || getPermission(current.key) !== 'read') return null;
+    return current.label;
+  }, [isEmployeeViewer, location.pathname, getPermission]);
+
 
   return (
     <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
@@ -212,6 +222,19 @@ export default function AdminLayout() {
           </div>
         </header>
         <div className="flex-1 p-4 lg:p-6 overflow-y-auto print:p-0 print:overflow-visible">
+          {readOnlyMenuLabel && (
+            <div
+              role="status"
+              className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 print:hidden"
+            >
+              <Eye className="w-4 h-4 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <p className="text-sm text-amber-800 dark:text-amber-300">
+                <strong>읽기 전용</strong> — <span className="font-medium">{readOnlyMenuLabel}</span> 메뉴는 조회 권한만 받았습니다.
+                입력·수정한 내용은 <strong>저장되지 않습니다.</strong>
+                <span className="text-amber-700/80 dark:text-amber-400/80"> 변경이 필요하면 기관 관리자에게 쓰기 권한을 요청해 주세요.</span>
+              </p>
+            </div>
+          )}
           <ErrorBoundary
             fallback={(error, resetError) => (
               <div className="flex flex-col items-center justify-center py-20 text-center">

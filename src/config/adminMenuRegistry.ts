@@ -118,6 +118,19 @@ export const ADMIN_MENU_REGISTRY: AdminMenuDef[] = [
   },
 ];
 
+/**
+ * 현재 경로에 해당하는 메뉴를 찾는다 (없으면 undefined).
+ *
+ * 더 긴 `to` 를 먼저 비교하는 것이 핵심이다 — `/admin/activity-plans` 와
+ * `/admin/activity-records` 처럼 접두사가 겹치는 경로가 있어, 등록 순서대로 찾으면
+ * 엉뚱한 메뉴로 판정될 수 있다.
+ */
+export function findMenuByPath(pathname: string): AdminMenuDef | undefined {
+  return [...ADMIN_MENU_REGISTRY]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((m) => pathname.startsWith(m.to));
+}
+
 export const ADMIN_MENU_BY_KEY: Record<AdminMenuKey, AdminMenuDef> =
   ADMIN_MENU_REGISTRY.reduce((acc, m) => {
     acc[m.key] = m;
