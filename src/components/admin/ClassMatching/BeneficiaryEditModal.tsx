@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CalendarDays, X, Loader2, AlertCircle, Edit2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { useToast } from '../../../hooks/useToast';
 import {
   getBeneficiaryMonthlyActivity,
   upsertBeneficiaryMonthlyActivity,
@@ -28,6 +28,8 @@ function getCityHoursForMonth(
 export default function BeneficiaryEditModal({
   beneficiary,
   templates,
+  templateId,
+  canEdit,
   yearMonth,
   orgId,
   onClose,
@@ -35,11 +37,23 @@ export default function BeneficiaryEditModal({
 }: {
   beneficiary: Beneficiary;
   templates: DailyPlanTemplate[];
+  /**
+   * 현재 적용 중인 하루 계획틀 (미저장 초안 포함). 이 패널에서는 **읽기 전용**이다 —
+   * 지정은 반 카드의 칩에서만 하고, 저장도 화면 상단 '저장' 버튼으로 일원화한다.
+   * 편집 지점을 둘로 두면 어느 저장 버튼이 무엇을 저장하는지 알 수 없게 된다.
+   */
+  templateId: string;
+  /**
+   * 특이사항·시비를 수정할 수 있는지 ('이용자 관리' 쓰기 권한).
+   * firestore.rules 도 같은 기준이라, false 인데 수정 버튼을 노출하면 저장에서 막다른 실패가 난다.
+   */
+  canEdit: boolean;
   yearMonth: string;
   orgId: string;
   onClose: () => void;
   onBeneficiaryUpdated?: (updated: Beneficiary) => void;
 }) {
+  const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -101,14 +115,15 @@ export default function BeneficiaryEditModal({
       })
       .catch((err) => {
         logger.error(err);
-        toast.error('기존 데이터를 불러오는데 실패했습니다.');
+        showToast('기존 데이터를 불러오는데 실패했습니다.', 'error');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
 
     return () => { cancelled = true; };
-  }, [beneficiary.id, beneficiary.note, yearMonth, orgId]);
+    // showToast는 zustand 스토어 액션으로 참조가 고정돼 있어 재조회를 유발하지 않는다
+  }, [beneficiary.id, beneficiary.note, yearMonth, orgId, showToast]);
 
   /** 시비 체크박스 토글: 활성화 시 개인 시비시간이 미설정이면 기관 기본값으로 자동 채움 */
   const handleCityHoursEnabledChange = (checked: boolean) => {
@@ -123,7 +138,12 @@ export default function BeneficiaryEditModal({
     setSaving(true);
     try {
       // 1. 월별 활동 정보 저장
-      await upsertBeneficiaryMonthlyActivity(orgId, beneficiary.id, yearMonth, formData);
+      //    dailyPlanTemplateId는 반 카드 칩 + 상단 저장 버튼이 소유하므로 여기서 쓰지 않는다.
+      //    (undefined로 넘기면 merge 저장이 기존 값을 그대로 보존한다)
+      await upsertBeneficiaryMonthlyActivity(orgId, beneficiary.id, yearMonth, {
+        ...formData,
+        dailyPlanTemplateId: undefined,
+      });
 
       // 2. 시비 적용 시 당사자 개인 시비시간 업데이트 + 타임라인 추가
       if (formData.cityHoursEnabled && cityHoursInput !== null) {
@@ -150,12 +170,12 @@ export default function BeneficiaryEditModal({
         }
       }
 
-      toast.success(`${beneficiary.name}의 ${yearMonth} 활동 정보가 저장되었습니다.`);
+      showToast(`${beneficiary.name}의 ${yearMonth} 활동 정보가 저장되었습니다.`, 'success');
       setOriginalData(formData);
       setIsEditing(false);
     } catch (err) {
       logger.error(err);
-      toast.error('저장에 실패했습니다.');
+      showToast('저장에 실패했습니다.', 'error');
     } finally {
       setSaving(false);
     }
@@ -171,6 +191,12 @@ export default function BeneficiaryEditModal({
 
   /** 표시용 시비 시간: 개인 값 우선, 없으면 기관 기본값 */
   const displayCityHours = beneficiary.cityHours ?? cityHoursForMonth;
+
+  /** 하루 계획틀 표시값 — 부모가 넘긴 값(미저장 초안 포함)을 그대로 보여준다 */
+  const templateUnset = !templateId;
+  const templateLabel = templateUnset
+    ? '미지정'
+    : templates.find(t => t.id === templateId)?.label ?? '알 수 없음';
 
   return (
     <div className="card overflow-hidden flex flex-col lg:sticky lg:top-4 max-h-[calc(100vh-2rem)] animate-fade-in shadow-glass-lg border-t-4 border-t-primary-500">
@@ -189,7 +215,7 @@ export default function BeneficiaryEditModal({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {!isEditing && (
+          {!isEditing && canEdit && (
             <button
               onClick={() => setIsEditing(true)}
               className="text-surface-400 hover:text-primary-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
@@ -224,23 +250,19 @@ export default function BeneficiaryEditModal({
           ) : isEditing ? (
             /* 폼 */
             <form id="beneficiary-activity-form" onSubmit={handleSave} className="space-y-4 bg-surface-50 dark:bg-surface-800/50 p-4 rounded-xl border border-surface-200 dark:border-surface-700">
-              {/* 하루 계획틀 */}
+              {/* 하루 계획틀 — 여기서는 확인만. 지정은 반 카드의 칩에서 한다 */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
                   하루 계획틀
                 </label>
-                <select
-                  className="input w-full py-1.5 text-sm"
-                  value={formData.dailyPlanTemplateId ?? ''}
-                  onChange={e =>
-                    setFormData({ ...formData, dailyPlanTemplateId: e.target.value || undefined })
-                  }
-                >
-                  <option value="">— 미지정 —</option>
-                  {templates.map(t => (
-                    <option key={t.id} value={t.id}>{t.label}</option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700">
+                  <span className={`text-sm font-medium ${templateUnset ? 'text-surface-400' : 'text-surface-800 dark:text-surface-100'}`}>
+                    {templateLabel}
+                  </span>
+                </div>
+                <p className="text-[11px] text-surface-400 dark:text-surface-500">
+                  계획틀은 반 카드에서 이름 옆 선택으로 지정합니다.
+                </p>
               </div>
 
               {/* 특이사항 */}
@@ -320,11 +342,7 @@ export default function BeneficiaryEditModal({
               <div className="grid grid-cols-1 gap-4">
                 <div>
                   <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">하루 계획틀</p>
-                  <p className="text-surface-900 dark:text-surface-100 font-medium">
-                    {formData.dailyPlanTemplateId
-                      ? (templates.find(t => t.id === formData.dailyPlanTemplateId)?.label ?? '알 수 없음')
-                      : <span className="text-surface-400">미지정</span>}
-                  </p>
+                  <p className={`font-medium ${templateUnset ? 'text-surface-400' : 'text-surface-900 dark:text-surface-100'}`}>{templateLabel}</p>
                 </div>
                 <div>
                   <p className="font-semibold text-surface-500 dark:text-surface-400 mb-1">특이사항</p>
