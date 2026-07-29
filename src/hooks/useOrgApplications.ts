@@ -197,6 +197,8 @@ export default function useOrgApplications(onCountChange?: () => void) {
                 },
                 uniqueNumber: ocrResult.uniqueNumber || '',
                 address: ocrResult.address || '',
+                // 자동 분석이 남긴 실패 흔적은 이번 성공으로 무효 — 경고 배지가 남지 않게 지운다.
+                aiVerifyError: null,
             } as Record<string, unknown>);
 
             const updatedApp = {
@@ -211,6 +213,7 @@ export default function useOrgApplications(onCountChange?: () => void) {
                 },
                 uniqueNumber: (ocrResult.uniqueNumber as string) || '',
                 address: (ocrResult.address as string) || '',
+                aiVerifyError: null,
             };
             setApplications(prev => prev.map(a => a.id === app.id ? updatedApp : a));
             setRejectedApps(prev => prev.map(a => a.id === app.id ? updatedApp : a));

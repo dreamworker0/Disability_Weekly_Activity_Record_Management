@@ -80,6 +80,17 @@ function isNonProfitDocument(
     return score >= 50;
 }
 
+/**
+ * 화면에 남길 실패 메시지 정리 — 길이 제한 + API 키 형태 마스킹.
+ * `organizations/{orgId}` 문서는 해당 기관 구성원도 읽을 수 있으므로,
+ * 예외 메시지에 자격증명이 섞여 들어갈 여지를 차단한다.
+ */
+function toSafeErrorMessage(err: Error): string {
+    return (err.message || "알 수 없는 오류")
+        .replace(/AIza[0-9A-Za-z_-]{10,}/g, "[REDACTED]")
+        .slice(0, 200);
+}
+
 export const autoApproveOrgApplication = onDocumentCreated(
     {
         document: "organizations/{orgId}",
@@ -135,6 +146,8 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 },
                 uniqueNumber: ocr.uniqueNumber || "",
                 address: ocr.address || "",
+                // 직전 실행이 남긴 실패 기록은 이번 성공으로 무효 — 화면에 유령 경고가 남지 않게 지운다.
+                aiVerifyError: FieldValue.delete(),
             };
 
             const nonProfit = isNonProfitDocument(ocr.documentType, ocr.uniqueNumber, ocr.extractedName, orgName);
@@ -193,6 +206,26 @@ export const autoApproveOrgApplication = onDocumentCreated(
             // OCR/발송 실패는 신청을 막지 않는다 — pending 유지, superAdmin 수동 검토로 진행.
             captureError(err as Error, { context: "autoApproveOrgApplication", orgId });
             console.error(`[AutoApprove] 처리 실패 → pending 유지: ${orgId}: ${(err as Error).message}`);
+
+            // 실패를 문서에 남긴다. 이게 없으면 신청 관리 화면에서 "AI 분석 필요"(=아직 안 돌림)와
+            // "분석을 돌렸는데 실패함"이 구분되지 않아, GEMINI_API_KEY BOM 사고(2026-07)처럼
+            // 기능이 죽은 채로 몇 주간 방치된다.
+            try {
+                await db.runTransaction(async (tx) => {
+                    const ref = db.doc(`organizations/${orgId}`);
+                    const cur = await tx.get(ref);
+                    // 그 사이 수동 승인·거절이 끝났으면 굳이 실패 흔적을 남기지 않는다.
+                    if (!cur.exists || cur.data()?.status !== "pending") return;
+                    tx.update(ref, {
+                        aiVerifyError: {
+                            message: toSafeErrorMessage(err as Error),
+                            at: FieldValue.serverTimestamp(),
+                        },
+                    });
+                });
+            } catch (writeErr) {
+                console.error(`[AutoApprove] 실패 기록 저장 실패: ${orgId}: ${(writeErr as Error).message}`);
+            }
         }
     },
 );

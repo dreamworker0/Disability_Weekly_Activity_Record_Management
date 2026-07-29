@@ -9,6 +9,7 @@ import * as nodemailer from "nodemailer";
 import { checkRateLimitByUid } from "./rateLimit";
 import { RATE_LIMITS } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
+import { cleanSecret } from "./cleanSecret";
 
 const SERVICE_URL = "https://disability-record-app.web.app";
 
@@ -17,7 +18,8 @@ function createTransporter() {
         service: "gmail",
         auth: {
             user: process.env.GMAIL_USER,
-            pass: process.env.GMAIL_APP_PASSWORD,
+            // cleanSecret: 앱 비밀번호에 BOM·개행이 섞이면 SMTP 인증이 실패한다.
+            pass: cleanSecret(process.env.GMAIL_APP_PASSWORD),
         },
     });
 }

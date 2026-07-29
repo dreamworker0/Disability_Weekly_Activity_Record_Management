@@ -108,7 +108,7 @@ service cloud.firestore {
       // 테넌트 admin 이 위변조(자가 승인, 삭제 해제, 검증 위조)하지 못하도록 차단한다.
       allow update: if (isOrgAdmin(orgId)
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-                              'status', 'applicantUid', 'aiVerified', 'aiVerifyDetail',
+                              'status', 'applicantUid', 'aiVerified', 'aiVerifyDetail', 'aiVerifyError',
                               'approvedAt', 'rejectedAt', 'deletedAt', 'createdAt',
                               'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
                               'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy'
