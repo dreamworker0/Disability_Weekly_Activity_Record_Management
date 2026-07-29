@@ -11,6 +11,7 @@ import { GoogleGenAI } from "@google/genai";
 import { cleanSecret } from "../utils/cleanSecret";
 import { buildFaqPromptText } from "../utils/faqData";
 import { sendDiscordAlert } from "../utils/discord";
+import { maskEmail } from "../utils/maskPii";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
@@ -81,16 +82,19 @@ export const generateFeedbackDraft = onDocumentCreated(
         }
 
         // --- 디스코드 알림 ---
+        // 국외(미국) 웹훅으로 나가므로 작성자 이메일은 마스킹한다.
+        // 실제 답변은 앱 내 건의 관리 화면에서 하므로 원문 주소가 필요하지 않다.
         const userNameInfo = data.userName || data.authorName || "";
         const emailInfo = data.userEmail || data.authorEmail || "";
-        
+        const maskedEmailInfo = emailInfo ? maskEmail(emailInfo) : "";
+
         let authorName = "이름 없음";
-        if (userNameInfo && emailInfo) {
-            authorName = `${userNameInfo} (${emailInfo})`;
+        if (userNameInfo && maskedEmailInfo) {
+            authorName = `${userNameInfo} (${maskedEmailInfo})`;
         } else if (userNameInfo) {
             authorName = userNameInfo;
-        } else if (emailInfo) {
-            authorName = emailInfo;
+        } else if (maskedEmailInfo) {
+            authorName = maskedEmailInfo;
         }
 
         const category = data.category || "일반";

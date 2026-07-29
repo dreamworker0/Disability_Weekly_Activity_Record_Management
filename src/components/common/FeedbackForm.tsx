@@ -44,7 +44,8 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
             return await imageCompression(file, {
                 maxSizeMB: 1,
                 maxWidthOrHeight: 1200,
-                useWebWorker: true,
+                // 웹워커 금지 — CDN importScripts가 CSP에 차단됨 (add-storage-upload 스킬 §2)
+                useWebWorker: false,
                 fileType: 'image/jpeg'
             });
         } catch (e) {

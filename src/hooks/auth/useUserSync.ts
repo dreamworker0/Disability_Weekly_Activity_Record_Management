@@ -83,11 +83,11 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                         setUserData(data);
                         
                         // Sentry 사용자 컨텍스트 설정 (에러 추적 시 역할/기관 파악)
-                        setSentryUser({ 
-                            uid: firebaseUser.uid, 
-                            email: firebaseUser.email || '', 
-                            role: data.role, 
-                            organizationId: data.organizationId || '' 
+                        // 이메일은 의도적으로 보내지 않는다 — setSentryUser 주석 참고
+                        setSentryUser({
+                            uid: firebaseUser.uid,
+                            role: data.role,
+                            organizationId: data.organizationId || ''
                         });
 
                         // Custom Claims 토큰 갱신: 초기 로드 또는 role/orgId 변경 시 강제 갱신

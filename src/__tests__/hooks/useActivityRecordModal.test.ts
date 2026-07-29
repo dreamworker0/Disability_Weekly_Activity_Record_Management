@@ -190,6 +190,42 @@ describe('useActivityRecordModal — 활동기록 작성 플로우', () => {
     expect(data.programCategory).toBe('공원산책');
   });
 
+  it('handleAddOrUpdate(startTime): 불완전한 시간 값은 저장하지 않는다', async () => {
+    const existing = {
+      id: 'r1',
+      orgId: ORG,
+      beneficiaryId: 'c1',
+      date: DATE,
+      timeSlot: '오전',
+      status: 'completed',
+      startTime: '11:50',
+      updatedAt: '2026-06-01T09:00:00.000Z',
+    } as unknown as ActivityRecord;
+
+    const { result } = renderHook(() =>
+      useActivityRecordModal(makeProps({ records: [existing] })),
+    );
+
+    // <input type="time"> 이 타이핑 중간에 넘기는 값들 — 저장되면 기존 시간이 지워진다
+    for (const bad of ['', '1', '1:5', '25:00', '11:70']) {
+      await act(async () => {
+        await result.current.handleAddOrUpdate(existing, undefined, '오전', 'startTime', bad);
+      });
+    }
+    expect(mockUpdateActivityRecord).not.toHaveBeenCalled();
+    expect(mockAddActivityRecord).not.toHaveBeenCalled();
+
+    // 완전한 값은 정상 저장
+    await act(async () => {
+      await result.current.handleAddOrUpdate(existing, undefined, '오전', 'startTime', '13:20');
+    });
+    expect(mockUpdateActivityRecord).toHaveBeenCalledTimes(1);
+    const [, patch] = mockUpdateActivityRecord.mock.calls[0];
+    expect(patch.startTime).toBe('13:20');
+    // 시간 수정만으로 status 를 바꾸지 않는다
+    expect(patch.status).toBe('completed');
+  });
+
   it('handleAddOrUpdate: 동시편집 충돌 시 기관 범위(orgId)로 최신본을 재조회한다', async () => {
     const existing = {
       id: 'r1',

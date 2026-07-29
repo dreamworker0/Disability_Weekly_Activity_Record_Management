@@ -1,6 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import SEOHead from '../common/SEOHead';
 
+// 수탁자·국외이전 표 셀 스타일 — 조문마다 인라인으로 반복하면 표가 읽히지 않아 상수로 분리
+const TH = 'border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 px-3 py-2 text-left font-medium text-surface-700 dark:text-surface-300 whitespace-nowrap';
+const TD = 'border border-surface-200 dark:border-surface-700 px-3 py-2 align-top text-surface-600 dark:text-surface-400';
+
 export default function PrivacyPage() {
     const navigate = useNavigate();
 
@@ -26,7 +30,8 @@ export default function PrivacyPage() {
                 <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-soft p-6 md:p-8 space-y-8">
                     <div className="text-center border-b border-surface-100 dark:border-surface-700 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">개인정보 처리방침</h1>
-                        <p className="text-sm text-surface-400">시행일: 2026년 2월 1일</p>
+                        <p className="text-sm text-surface-400">시행일: 2026년 8월 4일</p>
+                        <p className="text-xs text-surface-400 mt-1">공고일: 2026년 7월 28일 · 이전 처리방침 시행일: 2026년 2월 1일</p>
                     </div>
 
                     {/* 제1조 */}
@@ -78,6 +83,11 @@ export default function PrivacyPage() {
                     <section className="space-y-3">
                         <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제3조 (AI 처리 및 데이터 보존)</h2>
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-3">
+                            <p>
+                                서비스는 아래 세 가지 기능에서 Google LLC의 생성형 AI(Gemini API)를 이용하며,
+                                해당 처리는 제7조의 처리위탁 및 제8조의 국외 이전에 해당합니다.
+                            </p>
+
                             <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 dark:bg-amber-900/20 dark:border-amber-800">
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">📄 증빙서류 처리</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
@@ -85,6 +95,24 @@ export default function PrivacyPage() {
                                     <li>Google Gemini API를 통해 AI가 문서 유형을 판별하고 기관 정보를 안전하게 추출합니다.</li>
                                     <li>업로드된 사본은 Firebase Storage에 암호화되어 저장되며, <strong>심사 완료 후 30일 경과 시 자동 삭제</strong>됩니다.</li>
                                 </ul>
+                            </div>
+
+                            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 dark:bg-amber-900/20 dark:border-amber-800">
+                                <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">💬 건의하기 및 AI 도우미</p>
+                                <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
+                                    <li>건의하기로 접수된 <strong>문의 내용과 첨부 이미지</strong>는 답변 초안을 생성하기 위해 Gemini API로 전송됩니다.</li>
+                                    <li>AI 도우미(자주 하는 질문)에 입력한 <strong>질문 내용</strong>도 답변 생성을 위해 Gemini API로 전송됩니다.</li>
+                                    <li>건의 내용과 작성자 정보(이름·소속 기관명)는 운영자 확인을 위해 내부 알림 채널로도 전달되며, 이메일 주소는 마스킹 처리됩니다.</li>
+                                </ul>
+                            </div>
+
+                            <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 dark:bg-red-900/20 dark:border-red-800">
+                                <p className="font-medium text-red-800 dark:text-red-300 mb-1">⚠️ 문의 시 개인정보 입력 주의</p>
+                                <p className="text-red-700 dark:text-red-400 text-xs">
+                                    건의하기·AI 도우미에 입력하거나 첨부하는 내용은 위와 같이 외부 AI 서비스로 전송됩니다.
+                                    이용자(당사자)의 이름, 장애 유형, 복용 약물 등이 표시된 <strong>화면 캡처를 첨부하지 마시고</strong>,
+                                    문의 본문에도 개인을 식별할 수 있는 정보를 적지 말아 주세요.
+                                </p>
                             </div>
                         </div>
                     </section>
@@ -123,12 +151,151 @@ export default function PrivacyPage() {
                         <p className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
                             서비스는 원칙적으로 이용자의 개인정보를 외부에 제공하지 않습니다.
                             다만, 관련 법령에 의거하여 권한 있는 수사기관 등의 적법한 요구가 있을 경우 예외로 합니다.
+                            서비스 운영에 필요한 범위에서 외부 사업자에게 처리를 맡기는 경우는 제3자 제공이 아닌
+                            <strong>처리위탁</strong>에 해당하며, 그 내역은 제7조에, 국외로 이전되는 경우는 제8조에 따릅니다.
                         </p>
                     </section>
 
                     {/* 제7조 */}
                     <section className="space-y-3">
-                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제7조 (개인정보의 파기)</h2>
+                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제7조 (개인정보 처리업무의 위탁)</h2>
+                        <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-3">
+                            <p>서비스는 원활한 서비스 제공을 위해 다음과 같이 개인정보 처리업무를 위탁하고 있습니다.</p>
+
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs border-collapse min-w-[560px]">
+                                    <caption className="sr-only">개인정보 처리업무 수탁자 목록</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={TH}>수탁자</th>
+                                            <th scope="col" className={TH}>위탁 업무 내용</th>
+                                            <th scope="col" className={TH}>위탁하는 개인정보 항목</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Google LLC (Firebase)</th>
+                                            <td className={TD}>계정 인증, 데이터베이스·파일 저장, 서버 기능 실행, 푸시 알림 발송 등 서비스 인프라 운영</td>
+                                            <td className={TD}>서비스에 저장되는 개인정보 전체</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Google LLC (Gemini API)</th>
+                                            <td className={TD}>증빙서류 판별 및 기관 정보 추출, 건의하기 답변 초안 생성, AI 도우미 응답 생성</td>
+                                            <td className={TD}>증빙서류 이미지, 건의 내용 및 첨부 이미지, AI 도우미 질문 내용</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Google LLC (Gmail)</th>
+                                            <td className={TD}>기관 신청 접수 및 승인 안내 이메일 발송</td>
+                                            <td className={TD}>신청자 이름, 이메일 주소, 전화번호, 기관명</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Discord Inc.</th>
+                                            <td className={TD}>기관 신청·승인·탈퇴 및 건의 접수에 대한 운영자 내부 알림</td>
+                                            <td className={TD}>신청자 이름, 마스킹 처리된 이메일 주소·전화번호, 건의 작성자 이름·소속 기관명 및 건의 내용</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Functional Software, Inc. (Sentry)</th>
+                                            <td className={TD}>서비스 오류 수집 및 장애 원인 진단</td>
+                                            <td className={TD}>계정 식별자(UID), 소속 기관 식별자, 역할, 오류 발생 시점의 접속 환경 정보 (이메일 주소는 전송하지 않습니다)</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>카페24 주식회사</th>
+                                            <td className={TD}>알림톡 발송 중계 서버 운영</td>
+                                            <td className={TD}>수신자 이름, 전화번호</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>(주)알리는사람들 (알리고)</th>
+                                            <td className={TD}>카카오 알림톡 발송</td>
+                                            <td className={TD}>수신자 이름, 전화번호</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <p className="text-xs">
+                                서비스는 위탁계약 체결 시 개인정보의 안전한 관리에 관한 사항을 문서에 정하고,
+                                수탁자가 개인정보를 안전하게 처리하는지 감독합니다.
+                                위탁 업무의 내용이나 수탁자가 변경될 경우 본 처리방침을 통해 공개합니다.
+                            </p>
+                        </div>
+                    </section>
+
+                    {/* 제8조 */}
+                    <section className="space-y-3">
+                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제8조 (개인정보의 국외 이전)</h2>
+                        <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-3">
+                            <p>
+                                제7조의 수탁자 중 일부는 국외에 소재하며, 서비스 제공을 위해 아래와 같이 개인정보가 국외로 이전됩니다.
+                            </p>
+
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs border-collapse min-w-[640px]">
+                                    <caption className="sr-only">개인정보 국외 이전 내역</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={TH}>이전받는 자 / 연락처</th>
+                                            <th scope="col" className={TH}>이전 국가</th>
+                                            <th scope="col" className={TH}>이전 항목</th>
+                                            <th scope="col" className={TH}>이전 목적</th>
+                                            <th scope="col" className={TH}>보유·이용 기간</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>
+                                                Google LLC
+                                                <br />
+                                                <span className="font-normal break-all">policies.google.com/privacy</span>
+                                            </th>
+                                            <td className={TD}>미국 등 Google이 운영하는 데이터센터 소재 국가</td>
+                                            <td className={TD}>서비스에 저장되는 개인정보 전체, 증빙서류·건의 내용 및 첨부 이미지, 안내 메일 수신자 정보</td>
+                                            <td className={TD}>인프라 운영, AI 처리, 이메일 발송</td>
+                                            <td className={TD}>위탁 목적 달성 시 또는 위탁 계약 종료 시까지</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>
+                                                Discord Inc.
+                                                <br />
+                                                <span className="font-normal break-all">discord.com/privacy</span>
+                                            </th>
+                                            <td className={TD}>미국</td>
+                                            <td className={TD}>신청자 이름, 마스킹 처리된 이메일 주소·전화번호, 건의 작성자 이름·소속 기관명 및 건의 내용</td>
+                                            <td className={TD}>운영자 내부 알림</td>
+                                            <td className={TD}>위탁 목적 달성 시 또는 위탁 계약 종료 시까지</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>
+                                                Functional Software, Inc. (Sentry)
+                                                <br />
+                                                <span className="font-normal break-all">sentry.io/privacy</span>
+                                            </th>
+                                            <td className={TD}>미국</td>
+                                            <td className={TD}>계정 식별자(UID), 소속 기관 식별자, 역할, 오류 발생 시점의 접속 환경 정보</td>
+                                            <td className={TD}>오류 수집 및 장애 진단</td>
+                                            <td className={TD}>위탁 목적 달성 시 또는 위탁 계약 종료 시까지</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <p className="text-xs">
+                                <strong>이전 시기 및 방법</strong> — 해당 기능을 이용하는 시점에 정보통신망을 통하여 수시로 전송됩니다.
+                            </p>
+
+                            <div className="bg-surface-50 dark:bg-surface-800 rounded-xl px-4 py-3">
+                                <p className="font-medium text-surface-700 dark:text-surface-300 mb-1">국외 이전을 거부하려면</p>
+                                <p className="text-xs">
+                                    이용자는 개인정보의 국외 이전을 거부할 수 있으며, 서비스 내 건의하기 기능을 통해 요청할 수 있습니다.
+                                    다만 위 이전은 계정 인증·데이터 저장 등 서비스 제공에 필수적인 처리위탁이므로,
+                                    거부하는 경우 서비스의 전부 또는 일부를 이용할 수 없습니다.
+                                </p>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* 제9조 */}
+                    <section className="space-y-3">
+                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제9조 (개인정보의 파기)</h2>
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
                             <ul className="list-disc list-inside space-y-1 ml-2">
                                 <li>기관 삭제 또는 이용자 탈퇴 시 해당 계정과 연결된 프로필 정보는 완전히 삭제됩니다.</li>
@@ -137,9 +304,9 @@ export default function PrivacyPage() {
                         </div>
                     </section>
 
-                    {/* 제8조 */}
+                    {/* 제10조 */}
                     <section className="space-y-3">
-                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제8조 (이용자의 권리)</h2>
+                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제10조 (이용자의 권리)</h2>
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
                             <ul className="list-disc list-inside space-y-1 ml-2">
                                 <li>이용자는 자신의 개인정보 열람, 정정, 삭제를 요청할 수 있습니다.</li>
@@ -149,9 +316,9 @@ export default function PrivacyPage() {
                         </div>
                     </section>
 
-                    {/* 제9조 */}
+                    {/* 제11조 */}
                     <section className="space-y-3">
-                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제9조 (개인정보 보호 조치)</h2>
+                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제11조 (개인정보 보호 조치)</h2>
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
                             <ul className="list-disc list-inside space-y-1 ml-2">
                                 <li>모든 데이터 전송은 HTTPS(SSL/TLS)로 암호화됩니다.</li>
@@ -161,8 +328,11 @@ export default function PrivacyPage() {
                         </div>
                     </section>
 
-                    <div className="border-t border-surface-100 dark:border-surface-700 pt-4 text-center">
-                        <p className="text-xs text-surface-400">본 개인정보 처리방침은 2026년 2월 1일부터 시행됩니다.</p>
+                    <div className="border-t border-surface-100 dark:border-surface-700 pt-4 text-center space-y-1">
+                        <p className="text-xs text-surface-400">본 개인정보 처리방침은 2026년 8월 4일부터 시행됩니다.</p>
+                        <p className="text-xs text-surface-400">
+                            개정 내용: 제3조 AI 처리 범위 명확화, 제7조(처리업무 위탁) 및 제8조(국외 이전) 신설
+                        </p>
                     </div>
                 </div>
             </div>
