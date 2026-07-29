@@ -16,7 +16,7 @@ import { planCommonProgramInsert } from '../lib/commonProgramInsert';
 import { resolveNewProgramDefaults } from '../lib/activityPlanProgramCategory';
 import type { ActivityRecordFormData } from '../types/activityRecord';
 import type { Program } from '../types/program';
-import toast from 'react-hot-toast';
+import { toast } from '../lib/notify';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ClassMatching } from '../types/classMatching';
 import type { User as AppUser } from '../types/user';

@@ -1,4 +1,4 @@
-import { toast } from 'react-hot-toast';
+import { toast } from './notify';
 import { withSentry, type SentryApi } from './sentryLazy';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;

@@ -14,7 +14,7 @@ import { TIME_SLOTS } from '../../types/activityPlan';
 import type { ActivityPlan, ActivityPlanFormData, TimeSlot } from '../../types/activityPlan';
 import type { Beneficiary } from '../../types/beneficiary';
 import { useConfirmStore } from '../../store/useConfirmStore';
-import toast from 'react-hot-toast';
+import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
 
 export default function ActivityPlanTab() {

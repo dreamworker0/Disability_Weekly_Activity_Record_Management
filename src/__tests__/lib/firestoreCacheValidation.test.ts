@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { localCache } from '../../lib/localCache';
 
-// Firestore 및 react-hot-toast, logger 등 Mocking
+// Firestore·logger 등 Mocking
 const mockGetDocs = vi.fn();
 const mockGetDoc = vi.fn();
 const mockAddDoc = vi.fn();

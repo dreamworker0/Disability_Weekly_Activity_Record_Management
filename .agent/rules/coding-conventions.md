@@ -244,10 +244,10 @@ if (!ok) return;
 
 ### 5.5 알림/토스트
 
-레이어에 따라 사용법이 다르다 (CLAUDE.md·AGENTS_SHARED §5와 동일한 규칙):
+토스트를 실제로 렌더하는 것은 **`useToastStore` + `ToastProviderWrapper` 한 쌍뿐**이다. 레이어에 따라 진입점만 다르다 (CLAUDE.md·AGENTS_SHARED §5와 동일한 규칙):
 
 - **React 컴포넌트/훅**: `useToast()` 훅을 사용한다.
-- **`lib/` 유틸리티** (React 트리 밖, 훅 호출 불가): `react-hot-toast`를 직접 import한다.
+- **`lib/` 유틸리티** (React 트리 밖, 훅 호출 불가): `lib/notify.ts`의 `toast`를 사용한다.
 
 ```tsx
 // ✅ 컴포넌트/훅에서
@@ -256,11 +256,17 @@ const { showToast } = useToast();
 showToast('저장되었습니다', 'success');   // 'info' | 'success' | 'warning' | 'error'
 
 // ✅ lib/ 유틸리티에서 (예: lib/sentry.ts)
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/notify';
 toast.error('저장에 실패했습니다.');
+
+// 자동 저장처럼 반복 발생하는 알림은 key 를 주어 쌓이지 않게 교체한다
+showToast('저장되었습니다.', 'success', { key: 'auto-save' });
 ```
 
-> ⚠️ 컴포넌트에서 `react-hot-toast`를 직접 import하는 것은 **회귀**로 취급한다 (과거 리팩터 스윕에서 stray toast 수십 곳을 정리한 이력이 있음). 기존 코드에 직접 import 잔재가 남아 있어도 따라 하지 말 것.
+> ⛔ **`react-hot-toast`는 재도입 금지**다. 이 앱은 `<Toaster />`를 마운트하지 않으므로 그 라이브러리의
+> `toast.*` 호출은 **아무것도 렌더하지 않는 무음 no-op**이 된다. 2026-07-29에 32곳이 이 상태였고
+> (반별 매칭 저장 알림이 전혀 안 뜨는 것으로 발견) 전부 `lib/notify`로 옮긴 뒤 의존성을 제거했다.
+> 자세한 배경은 [do-not-reintroduce.md](do-not-reintroduce.md) 참조.
 > ⛔ 브라우저 기본 `alert()` 대신 반드시 토스트를 사용한다.
 
 ---

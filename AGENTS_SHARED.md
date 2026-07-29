@@ -20,7 +20,7 @@
 | S3 | 프론트엔드 UI 가림만으로 권한 제어 | 백엔드(Rules/Functions)에서 반드시 재검증 | [role-based-access](.agent/rules/role-based-access.md) |
 | S4 | Firestore 데이터 `as` 단언만으로 바인딩 | Zod `safeParse()` 또는 `.catch()` 폴백 필수 | [AI_RULES.md](AI_RULES.md) Rule 1 |
 | S5 | 403/permission-denied에서 강제 로그아웃 | 토큰 갱신 시도 → 사용자에게 UI 피드백 | [AI_RULES.md](AI_RULES.md) Rule 2 |
-| S6 | `window.alert/confirm/prompt` 사용 | `useConfirm()` / `useToast()` / `react-hot-toast` | ESLint `no-restricted-globals` |
+| S6 | `window.alert/confirm/prompt` 사용 | `useConfirm()` / `useToast()` / `lib/notify` | ESLint `no-restricted-globals` |
 | S7 | 시크릿(API키 등) 코드 하드코딩 | `.env` 또는 환경변수로 관리 | [secure-coding-guidelines](.agent/rules/secure-coding-guidelines.md) |
 | S8 | 과거 사고로 제거된 항목 재도입 (html2pdf, `includeAssets`, OCR `minInstances`, 원본 `xlsx` 등) | 재도입 금지 목록 대조 후 대안 사용 | [do-not-reintroduce](.agent/rules/do-not-reintroduce.md) |
 
@@ -73,7 +73,7 @@ React 컴포넌트
 - **다크 모드**: 인라인 색상 시 반드시 `dark:` 변형 페어링
 - **접근성**: 모든 인터랙티브 요소에 `aria-label` / `role` 속성 확보 (장애인 서비스 앱)
 - **터치 타겟**: 최소 48px
-- **토스트**: 컴포넌트 내 `useToast()`, 유틸리티 내 `react-hot-toast` 직접 사용
+- **토스트**: 컴포넌트·훅 내 `useToast()`, React 트리 밖 유틸은 `lib/notify`의 `toast` (⛔ `react-hot-toast` 재도입 금지 — `<Toaster/>` 미마운트로 무음)
 - **확인 다이얼로그**: `useConfirm()` 훅
 
 ---

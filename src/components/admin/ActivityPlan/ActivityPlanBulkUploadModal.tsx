@@ -9,7 +9,7 @@ import { buildFanoutPlans } from '../../../lib/activityPlanDirectInputFanout';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
-import toast from 'react-hot-toast';
+import { toast } from '../../../lib/notify';
 import { logger } from '../../../lib/logger';
 import { DEFAULT_TIME_SLOTS } from '../../../lib/constants';
 import BulkUploadShell, {

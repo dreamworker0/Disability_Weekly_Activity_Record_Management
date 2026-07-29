@@ -33,8 +33,9 @@ vi.mock('../../lib/firestore/programs', () => ({
 
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
-vi.mock('react-hot-toast', () => ({
-  default: {
+// 앱에 <Toaster/>가 없어 react-hot-toast 는 무음이다 — 공용 토스트 진입점(lib/notify)을 목한다
+vi.mock('../../lib/notify', () => ({
+  toast: {
     success: (...args: any[]) => mockToastSuccess(...args),
     error: (...args: any[]) => mockToastError(...args),
   },
