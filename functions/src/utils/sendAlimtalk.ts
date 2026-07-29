@@ -6,6 +6,8 @@
  */
 
 import { fetchWithRetry } from "./fetchWithRetry";
+// 전화번호는 개인정보 — Cloud Logging 에 평문으로 남기지 않는다 (프로젝트 Viewer 도 로그 열람 가능)
+import { maskPhone } from "./maskPii";
 
 interface AlimtalkResult {
     success: boolean;
@@ -14,12 +16,6 @@ interface AlimtalkResult {
 }
 
 const SERVICE_URL = "https://disability-record-app.web.app";
-
-// 전화번호는 개인정보 — Cloud Logging 에 평문으로 남기지 않는다 (프로젝트 Viewer 도 로그 열람 가능)
-function maskPhone(phone: string): string {
-    const clean = phone.replace(/-/g, "");
-    return clean.length >= 7 ? `${clean.slice(0, 3)}****${clean.slice(-2)}` : "***";
-}
 
 /**
  * 승인 알림톡 발송 (Cafe24 프록시 경유)
