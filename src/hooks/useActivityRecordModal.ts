@@ -9,6 +9,7 @@ import type { Beneficiary } from '../types/beneficiary';
 import type { User as AppUser } from '../types/user';
 import type { Program } from '../types/program';
 import { resolveNewProgramDefaults } from '../lib/activityPlanProgramCategory';
+import { isCompleteTime } from '../lib/activityRecordTime';
 
 import { logger } from '../lib/logger';
 
@@ -239,6 +240,12 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
    * 그 외 필드(시간·특이사항 등)나 이미 등록된 프로그램은 즉시 저장한다.
    */
   const handleAddOrUpdate = async (record: ActivityRecord | undefined, sourcePlan: ActivityPlan | undefined, timeSlot: string, field: string, value: string) => {
+    // 시간 필드는 완전한 'HH:MM' 만 저장한다.
+    // <input type="time"> 은 타이핑 중간(시만 입력) 상태에서 ''를 넘기는데,
+    // 그대로 저장하면 기존 시간이 빈 값으로 덮어써진다.
+    if ((field === 'startTime' || field === 'endTime') && !isCompleteTime(value)) {
+      return;
+    }
     if (field === 'programCategory') {
       const name = (value || '').trim();
       if (name && !knownProgramNames.has(name)) {
