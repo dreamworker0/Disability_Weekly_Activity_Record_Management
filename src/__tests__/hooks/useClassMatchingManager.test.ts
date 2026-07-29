@@ -419,6 +419,32 @@ describe('useClassMatchingManager', () => {
             expect(result.current.isDirty).toBe(false);
         });
 
+        it('조회 대기 중 사용자가 직접 고른 계획틀을 전월 값으로 덮어쓰지 않는다', async () => {
+            const result = await renderWithTemplates();
+
+            // 전월 조회가 끝나기 전에 사용자가 칩에서 b2를 t1로 지정하는 상황을 만든다
+            let releasePrevFetch: (v: unknown[]) => void = () => {};
+            mockGetBeneficiaryMonthlyActivitiesByMonth.mockReturnValueOnce(
+                new Promise(resolve => { releasePrevFetch = resolve; })
+            );
+
+            let pending: Promise<{ filled: number }> | undefined;
+            act(() => { pending = result.current.carryOverTemplatesFromPrevMonth(); });
+
+            // 조회가 진행되는 동안 수동 선택
+            act(() => { result.current.setBeneficiaryTemplate('b2', 't1'); });
+
+            // 이제 전월 데이터가 도착한다 (b2는 전월에 t2였다)
+            await act(async () => {
+                releasePrevFetch([{ beneficiaryId: 'b2', dailyPlanTemplateId: 't2' }]);
+                await pending;
+            });
+
+            // 사용자의 선택(t1)이 살아 있어야 한다
+            expect(result.current.getTemplateId('b2')).toBe('t1');
+            expect((await pending!).filled).toBe(0);
+        });
+
         it('반에 배정되지 않은 이용자는 전월 승계 대상이 아니다', async () => {
             mockGetClassMatchings.mockResolvedValueOnce([
                 { id: 'c2', beneficiaryId: 'b2', group: '', staffId: '', staffIds: [], organizationId: 'org1', yearMonth: '2023-05' },
@@ -437,6 +463,28 @@ describe('useClassMatchingManager', () => {
 
             expect(outcome?.filled).toBe(0);
             expect(result.current.getTemplateId('b2')).toBe('');
+        });
+
+        it('저장은 됐지만 재조회가 실패하면 그 사실을 구분해 알린다 (성공 토스트 아님)', async () => {
+            mockSaveClassMatchingsAndGroups.mockResolvedValue(undefined);
+            mockSaveDailyPlanTemplateAssignments.mockResolvedValue(undefined);
+            const result = await renderWithTemplates();
+
+            act(() => { result.current.setBeneficiaryTemplate('b2', 't2'); });
+
+            // 저장 후 재조회에서 실패시킨다
+            mockGetBeneficiaries.mockRejectedValueOnce(new Error('network'));
+            await act(async () => { await result.current.handleSaveAll(); });
+
+            expect(mockShowToast).toHaveBeenCalledWith(
+                expect.stringContaining('저장은 완료됐지만'),
+                'warning'
+            );
+            // 성공 토스트와 fetchData의 자체 실패 토스트가 함께 뜨지 않아야 한다
+            expect(mockShowToast).not.toHaveBeenCalledWith('모든 변경사항이 저장되었습니다.', 'success');
+            expect(mockShowToast).not.toHaveBeenCalledWith('데이터를 불러오는데 실패했습니다.', 'error');
+            // 재조회가 실패했으니 초안은 남아 미저장 표시가 유지된다
+            expect(result.current.isDirty).toBe(true);
         });
 
         it('저장 후에는 초안이 비워져 isDirty가 false로 돌아온다', async () => {

@@ -244,10 +244,15 @@ if (!ok) return;
 
 ### 5.5 알림/토스트
 
-토스트를 실제로 렌더하는 것은 **`useToastStore` + `ToastProviderWrapper` 한 쌍뿐**이다. 레이어에 따라 진입점만 다르다 (CLAUDE.md·AGENTS_SHARED §5와 동일한 규칙):
+토스트를 실제로 렌더하는 것은 **`useToastStore` + `ToastProviderWrapper` 한 쌍뿐**이다. 진입점이 두 개 있고 **둘 다 같은 스토어로 들어간다** (CLAUDE.md·AGENTS_SHARED §5와 동일한 규칙):
 
-- **React 컴포넌트/훅**: `useToast()` 훅을 사용한다.
-- **`lib/` 유틸리티** (React 트리 밖, 훅 호출 불가): `lib/notify.ts`의 `toast`를 사용한다.
+- **React 컴포넌트/훅**: `useToast()` 를 쓴다 (신규 코드 권장).
+- **React 트리 밖·모듈 스코프**(훅 호출 불가): `lib/notify.ts` 의 `toast`.
+
+> 기존 컴포넌트·훅 다수가 `lib/notify` 를 쓰고 있다(2026-07-29 일괄 이관 시 호출부를 건드리지 않기
+> 위해 import 경로만 교체했다). **동작은 동일하므로 스타일만을 이유로 바꾸지 말 것** — 회귀 위험만
+> 생긴다. 단 **한 파일이 `useToast()` 와 `lib/notify` 를 동시에 쓰는 것은 정리 대상**이다
+> (이미 `showToast` 를 들고 있으면 그것을 쓴다).
 
 ```tsx
 // ✅ 컴포넌트/훅에서
