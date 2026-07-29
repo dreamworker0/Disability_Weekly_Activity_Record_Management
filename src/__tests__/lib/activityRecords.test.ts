@@ -46,10 +46,6 @@ vi.mock('../../lib/firebase', () => ({
     db: {},
 }));
 
-const mockToastError = vi.fn();
-vi.mock('react-hot-toast', () => ({
-    toast: { error: (...args: any[]) => mockToastError(...args) }
-}));
 
 const mockLoggerError = vi.fn();
 vi.mock('../../lib/logger', () => ({

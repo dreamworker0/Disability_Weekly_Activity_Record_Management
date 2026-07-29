@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { db } from '../lib/firebase';
 import { collection, writeBatch, doc, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
 import { VoucherRow } from '../utils/voucherParserUtils';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/notify';
 import { useAuth } from './useAuth';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useToast } from './useToast';
 import { captureError } from '../lib/sentry';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 
 interface RetryRunOptions {

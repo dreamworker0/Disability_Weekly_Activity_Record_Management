@@ -2,7 +2,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { getPrograms } from '../lib/firestore/programs';
 import { addActivityRecord, updateActivityRecord, getActivityRecordById, ActivityRecordConflictError } from '../lib/firestore/activityRecords';
-import toast from 'react-hot-toast';
+import { toast } from '../lib/notify';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ActivityRecord, ActivityRecordFormData } from '../types/activityRecord';
 import type { Beneficiary } from '../types/beneficiary';
@@ -180,13 +180,13 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
           setRecords(prev => prev.map(r => r.id === record.id
             ? { ...r, [field]: value, status: newStatus, updatedAt: typeof newUpdatedAt === 'string' && newUpdatedAt ? newUpdatedAt : r.updatedAt }
             : r));
-          toast.success('저장되었습니다.', { id: 'auto-save' });
+          toast.success('저장되었습니다.', { key: 'auto-save' });
         } catch (err) {
           if (err instanceof ActivityRecordConflictError) {
             // 무음 덮어쓰기 금지 — 최신본으로 갱신하고 사용자에게 알림
             const fresh = organizationId ? await getActivityRecordById(organizationId, record.id).catch(() => null) : null;
             if (fresh) setRecords(prev => prev.map(r => r.id === record.id ? fresh : r));
-            toast.error('다른 사용자가 이 기록을 먼저 수정했어요. 최신 내용으로 새로고침했습니다. 확인 후 다시 저장해 주세요.', { id: 'conflict', duration: 6000 });
+            toast.error('다른 사용자가 이 기록을 먼저 수정했어요. 최신 내용으로 새로고침했습니다. 확인 후 다시 저장해 주세요.', { key: 'conflict', duration: 6000 });
             return;
           }
           throw err; // 그 외 오류는 아래 공통 처리로
@@ -226,7 +226,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
           ...newRecordData
         } as ActivityRecord;
         setRecords(prev => [...prev, newRecord]);
-        toast.success('새 항목으로 저장되었습니다.', { id: 'auto-save' });
+        toast.success('새 항목으로 저장되었습니다.', { key: 'auto-save' });
       }
     } catch (err) {
       logger.error(err);
@@ -273,7 +273,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       if (record && record.id) {
         await updateActivityRecord(record.id, patch);
         setRecords(prev => prev.map(r => r.id === record?.id ? { ...r, ...patch } : r));
-        toast.success('대체인력이 설정되었습니다.', { id: 'auto-save-staff' });
+        toast.success('대체인력이 설정되었습니다.', { key: 'auto-save-staff' });
       } else {
         if (!organizationId || !userId) return;
         const newRecordData: ActivityRecordFormData = {
@@ -301,7 +301,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
           updatedAt: new Date().toISOString(),
           ...newRecordData 
         } as ActivityRecord]);
-        toast.success('대체인력이 설정되었습니다.', { id: 'auto-save-staff' });
+        toast.success('대체인력이 설정되었습니다.', { key: 'auto-save-staff' });
       }
     } catch (err) {
       logger.error(err);
@@ -404,7 +404,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       
       await Promise.all(promises);
       setRecords(updatedRecords);
-      toast.success('활동 기록이 완료되었습니다.', { id: 'save-all' });
+      toast.success('활동 기록이 완료되었습니다.', { key: 'save-all' });
       
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();

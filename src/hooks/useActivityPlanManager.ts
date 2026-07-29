@@ -8,7 +8,7 @@ import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../lib/firestore/mon
 import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
 import { useConfirmStore } from '../store/useConfirmStore';
-import toast from 'react-hot-toast';
+import { toast } from '../lib/notify';
 
 import type { ActivityPlan, ActivityPlanFormData, TimeSlot } from '../types/activityPlan';
 import type { Beneficiary } from '../types/beneficiary';

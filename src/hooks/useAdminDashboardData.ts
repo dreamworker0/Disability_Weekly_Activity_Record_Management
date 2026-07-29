@@ -13,7 +13,7 @@ import type { ActivityRecord } from '../types/activityRecord';
 import type { Organization } from '../types/organization';
 import type { Beneficiary } from '../types/beneficiary';
 import AdminOnboardingWizard from '../components/admin/AdminOnboardingWizard';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 
 interface UserData {
