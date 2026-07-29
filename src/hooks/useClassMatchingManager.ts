@@ -1,23 +1,28 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from './useAuth';
+import { useToast } from './useToast';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getOrganizationMembers, getOrganization } from '../lib/firestore';
 import { getClassMatchings, saveClassMatchingsAndGroups } from '../lib/firestore/classMatchings';
-import { getBeneficiaryMonthlyActivitiesByMonth } from '../lib/firestore/beneficiaryMonthlyActivities';
+import {
+  getBeneficiaryMonthlyActivitiesByMonth,
+  saveDailyPlanTemplateAssignments,
+} from '../lib/firestore/beneficiaryMonthlyActivities';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
-import { toLocalDateStr } from '../lib/dateUtils';
+import { toLocalDateStr, getPrevYearMonth } from '../lib/dateUtils';
 import type { Beneficiary } from '../types/beneficiary';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import type { User } from '../types/user';
 import type { Organization } from '../types/organization';
 import type { ClassMatching } from '../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
-import toast from 'react-hot-toast';
 import { logger } from '../lib/logger';
 
 export function useClassMatchingManager() {
   const { userData } = useAuth();
+  // react-hot-toast는 <Toaster/>가 앱에 없어 아무것도 렌더되지 않는다 → 프로젝트 공용 토스트 사용
+  const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -47,6 +52,10 @@ export function useClassMatchingManager() {
   const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
 
+  // 하루 계획틀 배정 초안 — { beneficiaryId: templateId }. '' 는 '미지정으로 되돌림'.
+  // 반 배정과 동일하게 상단 '저장' 버튼 하나로 함께 커밋한다(저장 개념을 둘로 나누지 않기 위함).
+  const [templateDrafts, setTemplateDrafts] = useState<Record<string, string>>({});
+
   // 반별 일정 입력 패널
   const [selectedGroupForPlan, setSelectedGroupForPlan] = useState<string | null>(null);
   const todayStr = toLocalDateStr();
@@ -56,11 +65,7 @@ export function useClassMatchingManager() {
     if (!userData?.organizationId) return;
     setLoading(true);
     try {
-      const [y, m] = yearMonth.split('-');
-      let prevY = parseInt(y);
-      let prevM = parseInt(m) - 1;
-      if (prevM === 0) { prevY -= 1; prevM = 12; }
-      const prevYearMonth = `${prevY}-${String(prevM).padStart(2, '0')}`;
+      const prevYearMonth = getPrevYearMonth(yearMonth);
 
       const [benData, staffData, orgData, matchingData, prevMatchingData, monthlyActs] = await Promise.all([
         getBeneficiaries(userData.organizationId),
@@ -107,11 +112,15 @@ export function useClassMatchingManager() {
 
       const finalMatchings = [...allMatchings, ...inactiveMatchings];
       setMatchings(finalMatchings);
-      setSavedMatchings(JSON.parse(JSON.stringify(finalMatchings))); // 깊은 복사 스냅샷
+      // 저장 스냅샷은 **실제로 Firestore에 있는 것**만 담는다.
+      // finalMatchings(전월 이월분 포함)를 스냅샷으로 쓰면, 이월된 반 배정이 화면에는 보이는데
+      // isDirty가 false로 계산돼 '미저장' 표시가 뜨지 않는다 → 저장 없이 나가면 그 달 배정이 사라진다.
+      setSavedMatchings(JSON.parse(JSON.stringify(matchingData)));
       setDeletedMatchingIds([]);
+      setTemplateDrafts({}); // 월 전환·재조회 시 계획틀 초안도 함께 초기화
     } catch (error) {
       logger.error('Error in ClassMatching fetchData', error);
-      toast.error('데이터를 불러오는데 실패했습니다.');
+      showToast('데이터를 불러오는데 실패했습니다.', 'error');
     } finally {
       setLoading(false);
     }
@@ -159,7 +168,7 @@ export function useClassMatchingManager() {
     setGroups(newGroups);
     setGroupHistory(newHistory);
     setIsGroupManagerOpen(false);
-    toast.success('반 목록이 변경되었습니다 (저장 버튼을 누르면 적용됩니다).');
+    showToast('반 목록이 변경되었습니다 (저장 버튼을 누르면 적용됩니다).', 'success');
   };
 
   const handleSaveAll = async () => {
@@ -174,11 +183,17 @@ export function useClassMatchingManager() {
         groups,
         groupHistory
       );
-      toast.success('모든 변경사항이 저장되었습니다.');
+      // 계획틀 배정은 별도 컬렉션(beneficiaryMonthlyActivities)이라 트랜잭션에 넣을 수 없다.
+      // 반 배정이 성공한 뒤에만 이어서 쓴다(둘 다 멱등이므로 실패 시 재시도 안전).
+      const templateEntries = Object.entries(templateDrafts).map(
+        ([beneficiaryId, dailyPlanTemplateId]) => ({ beneficiaryId, dailyPlanTemplateId })
+      );
+      await saveDailyPlanTemplateAssignments(userData.organizationId, yearMonth, templateEntries);
+      showToast('모든 변경사항이 저장되었습니다.', 'success');
       await fetchData(); // fetchData 내부에서 savedMatchings도 갱신됨
     } catch (err) {
       logger.error('Error in handleSaveAll transaction', err);
-      toast.error('저장에 실패했습니다.');
+      showToast('저장에 실패했습니다.', 'error');
     } finally {
       setSaving(false);
     }
@@ -222,6 +237,132 @@ export function useClassMatchingManager() {
   const beneficiaryNameMap = useMemo(() => new Map(beneficiaries.map(b => [b.id, b.name])), [beneficiaries]);
   const getBeneficiaryName = useCallback((id: string) => beneficiaryNameMap.get(id) || id, [beneficiaryNameMap]);
 
+  // === 하루 계획틀 배정 ===
+
+  /** Firestore에 저장돼 있는 계획틀 (초안 반영 전) */
+  const savedTemplateIdMap = useMemo(
+    () => new Map(monthlyActivities.map(a => [a.beneficiaryId, a.dailyPlanTemplateId ?? ''])),
+    [monthlyActivities]
+  );
+
+  /** 화면에 표시할 계획틀 — 초안이 있으면 초안, 없으면 저장값 */
+  const getTemplateId = useCallback(
+    (beneficiaryId: string): string =>
+      templateDrafts[beneficiaryId] ?? savedTemplateIdMap.get(beneficiaryId) ?? '',
+    [templateDrafts, savedTemplateIdMap]
+  );
+
+  /** 미저장 초안 여부 (칩에 미저장 표시를 띄우기 위함) */
+  const isTemplateDraft = useCallback(
+    (beneficiaryId: string): boolean => templateDrafts[beneficiaryId] !== undefined,
+    [templateDrafts]
+  );
+
+  /** 초안 맵을 갱신한다. 저장값과 같아지면 초안에서 빼서 isDirty가 정확히 유지되게 한다. */
+  const putDraft = (drafts: Record<string, string>, beneficiaryId: string, templateId: string) => {
+    if (templateId === (savedTemplateIdMap.get(beneficiaryId) ?? '')) delete drafts[beneficiaryId];
+    else drafts[beneficiaryId] = templateId;
+  };
+
+  const setBeneficiaryTemplate = useCallback((beneficiaryId: string, templateId: string) => {
+    setTemplateDrafts(prev => {
+      const next = { ...prev };
+      putDraft(next, beneficiaryId, templateId);
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedTemplateIdMap]);
+
+  /**
+   * 반 전체에 계획틀을 적용한다.
+   * @param fillEmptyOnly true면 아직 미지정인 멤버만 채운다(기존 지정은 보존).
+   * @returns 실제로 값이 바뀐 인원 수
+   */
+  const applyTemplateToGroup = useCallback(
+    (group: string, templateId: string, fillEmptyOnly: boolean): number => {
+      // 대상은 setState 콜백 밖에서 확정한다 — 콜백은 StrictMode에서 두 번 실행될 수 있어
+      // 그 안에서 카운트를 누적하면 값이 부풀려진다.
+      const targetIds = matchings
+        .filter(m => m.group === group)
+        .map(m => m.beneficiaryId)
+        .filter(id => {
+          const current = templateDrafts[id] ?? savedTemplateIdMap.get(id) ?? '';
+          if (fillEmptyOnly && current) return false;
+          return current !== templateId;
+        });
+      if (targetIds.length === 0) return 0;
+      setTemplateDrafts(prev => {
+        const next = { ...prev };
+        targetIds.forEach(id => putDraft(next, id, templateId));
+        return next;
+      });
+      return targetIds.length;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [matchings, savedTemplateIdMap, templateDrafts]
+  );
+
+  /** 반에 배정된 이용자 중 계획틀 미지정 인원 — 실제로 조치가 필요한 대상만 센다 */
+  const templateMissingCount = useMemo(
+    () => matchings.filter(m => m.group && !getTemplateId(m.beneficiaryId)).length,
+    [matchings, getTemplateId]
+  );
+
+  const [carryingOver, setCarryingOver] = useState(false);
+
+  /**
+   * 전월에 지정돼 있던 계획틀을 이번 달 **미지정자에게만** 채운다.
+   *
+   * 반 배정과 달리 자동 이월하지 않는다 — (1) 매 월 조회가 늘고, (2) 그 사이 삭제된 계획틀 id가
+   * 조용히 들어오며, (3) 화면에는 보이는데 저장은 안 된 상태가 생긴다. 명시적 버튼 + 초안으로 처리한다.
+   *
+   * @returns filled 채운 인원 / skippedDeleted 전월 계획틀이 삭제돼 제외된 인원 / prevCount 전월 지정 인원
+   */
+  const carryOverTemplatesFromPrevMonth = useCallback(async () => {
+    if (!userData?.organizationId) return { filled: 0, skippedDeleted: 0, prevCount: 0 };
+    setCarryingOver(true);
+    try {
+      const prev = await getBeneficiaryMonthlyActivitiesByMonth(
+        userData.organizationId,
+        getPrevYearMonth(yearMonth)
+      );
+      const prevTemplateByBen = new Map(
+        prev
+          .filter(a => a.dailyPlanTemplateId)
+          .map(a => [a.beneficiaryId, a.dailyPlanTemplateId as string])
+      );
+      const validTemplateIds = new Set(templates.map(t => t.id));
+
+      let filled = 0;
+      let skippedDeleted = 0;
+      const nextDrafts: Record<string, string> = {};
+      matchings.forEach(m => {
+        if (!m.group) return;                                    // 반 미배정자는 아직 대상이 아니다
+        if (getTemplateId(m.beneficiaryId)) return;               // 이미 지정·초안이면 건드리지 않는다
+        const prevTemplateId = prevTemplateByBen.get(m.beneficiaryId);
+        if (!prevTemplateId) return;
+        if (!validTemplateIds.has(prevTemplateId)) { skippedDeleted += 1; return; }
+        nextDrafts[m.beneficiaryId] = prevTemplateId;
+        filled += 1;
+      });
+
+      if (filled > 0) {
+        setTemplateDrafts(prevState => {
+          const next = { ...prevState };
+          Object.entries(nextDrafts).forEach(([id, tid]) => putDraft(next, id, tid));
+          return next;
+        });
+      }
+      return { filled, skippedDeleted, prevCount: prevTemplateByBen.size };
+    } catch (err) {
+      logger.error('[ClassMatching] 전월 계획틀 조회 실패', err);
+      throw err;
+    } finally {
+      setCarryingOver(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userData?.organizationId, yearMonth, matchings, templates, getTemplateId, savedTemplateIdMap]);
+
   const prevMonth = () => { if (selectedMonth === 1) { setSelectedYear(y => y - 1); setSelectedMonth(12); } else setSelectedMonth(m => m - 1); };
   const nextMonth = () => { if (selectedMonth === 12) { setSelectedYear(y => y + 1); setSelectedMonth(1); } else setSelectedMonth(m => m + 1); };
   /** input type="month" 에서 직접 'YYYY-MM' 값을 받아 세팅 */
@@ -240,7 +381,14 @@ export function useClassMatchingManager() {
   // 현재 상태와 저장된 스냅샷 비교 → 미저장 변경 감지
   const isDirty = useMemo(() => {
     if (deletedMatchingIds.length > 0) return true;
-    if (matchings.length !== savedMatchings.length) return true;
+    if (Object.keys(templateDrafts).length > 0) return true;
+    // 반·담당자 정보가 전혀 없는 항목은 "아직 아무것도 아닌" 상태다.
+    // 저장 스냅샷이 서버 데이터만 담으므로, 이 빈 항목까지 세면 갓 열린 새 달이 항상 미저장으로 보인다.
+    const meaningful = (m: ClassMatching) =>
+      !!m.group || !!m.staffId || (m.staffIds?.length ?? 0) > 0 || !!m.staffNameOverride;
+    const current = matchings.filter(meaningful);
+    const saved = savedMatchings.filter(meaningful);
+    if (current.length !== saved.length) return true;
     const toKey = (m: ClassMatching) => JSON.stringify({
       id: m.id.startsWith('temp-') ? '__new__' : m.id,
       beneficiaryId: m.beneficiaryId,
@@ -249,12 +397,12 @@ export function useClassMatchingManager() {
       staffIds: [...(m.staffIds ?? [])].sort(),
       staffNameOverride: m.staffNameOverride ?? '',
     });
-    const currentKeys = new Set(matchings.map(toKey));
-    const savedKeys = new Set(savedMatchings.map(toKey));
+    const currentKeys = new Set(current.map(toKey));
+    const savedKeys = new Set(saved.map(toKey));
     if (currentKeys.size !== savedKeys.size) return true;
     for (const k of currentKeys) if (!savedKeys.has(k)) return true;
     return false;
-  }, [deletedMatchingIds, matchings, savedMatchings]);
+  }, [deletedMatchingIds, templateDrafts, matchings, savedMatchings]);
 
   // 새로 배정 가능한 후보 = 재직(active) 직원만. status 미설정 레거시 데이터는 재직으로 간주.
   const assignableStaffs = useMemo(() => staffs.filter(s => (s.status ?? 'active') === 'active'), [staffs]);
@@ -295,6 +443,13 @@ export function useClassMatchingManager() {
     getGroupStaffNameOverride,
     setGroupStaffNameOverride,
     getBeneficiaryName,
+    getTemplateId,
+    isTemplateDraft,
+    setBeneficiaryTemplate,
+    applyTemplateToGroup,
+    templateMissingCount,
+    carryOverTemplatesFromPrevMonth,
+    carryingOver,
     prevMonth,
     nextMonth,
     setYearMonth,

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Loader2, Save } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { useToast } from '../../../hooks/useToast';
 import { getActivityPlansByDateAndGroup, replaceGroupActivityPlansBatch } from '../../../lib/firestore/activityPlans';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { ActivityPlan } from '../../../types/activityPlan';
@@ -10,7 +10,6 @@ import type { DailyPlanTemplate, DailyPlanTemplateSlot } from '../../../types/da
 import { getSlotsForDate } from '../../../types/dailyPlanTemplate';
 import { getPrograms } from '../../../lib/firestore/programs';
 import type { Program } from '../../../types/program';
-import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 
 export default function GroupActivityPlanPanel({
   group,
@@ -19,7 +18,7 @@ export default function GroupActivityPlanPanel({
   groupMembers,
   beneficiaries,
   templates,
-  monthlyActivities,
+  getTemplateId,
   orgId,
   uid,
   onClose,
@@ -30,11 +29,13 @@ export default function GroupActivityPlanPanel({
   groupMembers: ClassMatching[];
   beneficiaries: Beneficiary[];
   templates: DailyPlanTemplate[];
-  monthlyActivities: BeneficiaryMonthlyActivity[];
+  /** 반별 매칭 화면에서 방금 고른(아직 미저장) 계획틀도 반영되도록 부모가 해석해 준다 */
+  getTemplateId: (beneficiaryId: string) => string;
   orgId: string;
   uid: string;
   onClose: () => void;
 }) {
+  const { showToast } = useToast();
   const [programs, setPrograms] = useState<Record<string, Record<string, string>>>({});
   const [programObjects, setProgramObjects] = useState<Program[]>([]);
   const [loading, setLoading] = useState(false);
@@ -79,7 +80,7 @@ export default function GroupActivityPlanPanel({
         }
         setPrograms(map);
       })
-      .catch(() => toast.error('기존 일정을 불러오지 못했습니다.'))
+      .catch(() => showToast('기존 일정을 불러오지 못했습니다.', 'error'))
       .finally(() => setLoading(false));
     // group+date 가 바뀌면 부모에서 key로 재마운트되므로 groupMembers 는 deps 에서 제외한다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -99,8 +100,7 @@ export default function GroupActivityPlanPanel({
       groupMembers.forEach(m => {
         const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
         if (!ben) return;
-        const act = monthlyActivities.find(a => a.beneficiaryId === ben.id);
-        const tmpl = templates.find(t => t.id === act?.dailyPlanTemplateId);
+        const tmpl = templates.find(t => t.id === getTemplateId(ben.id));
         if (!tmpl) return;
         getSlotsForDate(tmpl, date).forEach((slot: DailyPlanTemplateSlot) => {
           const prog = programs[ben.id]?.[slot.name] || '';
@@ -117,20 +117,16 @@ export default function GroupActivityPlanPanel({
         });
       });
       await replaceGroupActivityPlansBatch(orgId, date, group, plans, uid);
-      toast.success('일정이 저장되었습니다.');
+      showToast('일정이 저장되었습니다.', 'success');
     } catch {
-      toast.error('저장에 실패했습니다.');
+      showToast('저장에 실패했습니다.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const membersWithTemplate = groupMembers.filter(m =>
-    !!monthlyActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId
-  );
-  const membersWithoutTemplate = groupMembers.filter(m =>
-    !monthlyActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId
-  );
+  const membersWithTemplate = groupMembers.filter(m => !!getTemplateId(m.beneficiaryId));
+  const membersWithoutTemplate = groupMembers.filter(m => !getTemplateId(m.beneficiaryId));
 
   return (
     <div className="card overflow-hidden flex flex-col lg:sticky lg:top-4 max-h-[calc(100vh-6rem)] animate-fade-in">
@@ -177,8 +173,7 @@ export default function GroupActivityPlanPanel({
             {membersWithTemplate.map(m => {
               const ben = beneficiaries.find(b => b.id === m.beneficiaryId);
               if (!ben) return null;
-              const act = monthlyActivities.find(a => a.beneficiaryId === ben.id);
-              const tmpl = templates.find(t => t.id === act?.dailyPlanTemplateId);
+              const tmpl = templates.find(t => t.id === getTemplateId(ben.id));
               if (!tmpl) return null;
               const emoji = getBeneficiaryEmoji(ben.id, ben.gender);
               return (
@@ -223,7 +218,8 @@ export default function GroupActivityPlanPanel({
                     );
                   })}
                 </div>
-                <p className="text-[10px] text-amber-500 mt-1.5">이용자 관리에서 계획틀 지정 후 입력 가능합니다.</p>
+                {/* 이 필드를 지정할 수 있는 곳은 반별 매칭의 반 카드뿐이다 (이용자 관리에는 없음) */}
+                <p className="text-[10px] text-amber-500 mt-1.5">왼쪽 반 카드에서 이름 옆 계획틀을 지정하면 입력할 수 있습니다.</p>
               </div>
             )}
           </>

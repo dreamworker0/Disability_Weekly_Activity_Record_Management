@@ -10,6 +10,7 @@ import {
     GROUP_NAME,
     E2E_USERS,
     BENEFICIARIES,
+    DAILY_PLAN_TEMPLATES,
 } from './constants';
 
 async function clearEmulatorData() {
@@ -122,7 +123,30 @@ export async function seedEmulators(): Promise<void> {
         });
     }
 
+    // 6. 하루 계획틀 (서브컬렉션) — getDailyPlanTemplates가 createdAt으로 orderBy하므로 필수
+    for (const tmpl of DAILY_PLAN_TEMPLATES) {
+        await db.doc(`organizations/${ORG_ID}/dailyPlanTemplates/${tmpl.id}`).set({
+            label: tmpl.label,
+            slots: tmpl.slots,
+            createdAt,
+            updatedAt: createdAt,
+        });
+    }
+
+    // 7. 전월 계획틀 배정 — '전월 계획틀 불러오기' 검증용.
+    //    당월에는 넣지 않는다(당월 미지정 상태에서 승계를 눌러야 하므로).
+    const [py, pm] = yearMonth.split('-').map(Number);
+    const prevYearMonth = pm === 1 ? `${py - 1}-12` : `${py}-${String(pm - 1).padStart(2, '0')}`;
+    await db.doc(`beneficiaryMonthlyActivities/${ORG_ID}_${BENEFICIARIES[0].id}_${prevYearMonth}`).set({
+        orgId: ORG_ID,
+        beneficiaryId: BENEFICIARIES[0].id,
+        yearMonth: prevYearMonth,
+        dailyPlanTemplateId: DAILY_PLAN_TEMPLATES[1].id, // 오전형
+        cityHoursEnabled: false,
+        updatedAt: createdAt,
+    });
+
     console.info(
-        `[seed] 완료 — org=${ORG_ID}, users=${Object.keys(E2E_USERS).length}, beneficiaries=${BENEFICIARIES.length}, yearMonth=${yearMonth}`
+        `[seed] 완료 — org=${ORG_ID}, users=${Object.keys(E2E_USERS).length}, beneficiaries=${BENEFICIARIES.length}, templates=${DAILY_PLAN_TEMPLATES.length}, yearMonth=${yearMonth}(prev=${prevYearMonth})`
     );
 }

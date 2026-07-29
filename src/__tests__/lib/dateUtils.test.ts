@@ -7,6 +7,7 @@ import {
   formatTimestampTime,
   formatTimestampFull,
   formatDateKr,
+  getPrevYearMonth,
 } from '../../lib/dateUtils';
 
 // Firestore Timestamp 흉내: toDate() 로 로컬 Date 를 반환한다.
@@ -91,5 +92,21 @@ describe('formatDateKr', () => {
     const result = formatDateKr('2026-01-05');
     expect(result).toContain('5');
     expect(result).not.toBe('Invalid Date');
+  });
+});
+
+describe('getPrevYearMonth', () => {
+  it('같은 해에서는 월만 1 줄인다', () => {
+    expect(getPrevYearMonth('2026-07')).toBe('2026-06');
+    expect(getPrevYearMonth('2026-12')).toBe('2026-11');
+  });
+
+  it('1월은 전년 12월로 넘어간다', () => {
+    expect(getPrevYearMonth('2026-01')).toBe('2025-12');
+  });
+
+  it('월은 항상 2자리로 0 패딩한다', () => {
+    expect(getPrevYearMonth('2026-10')).toBe('2026-09');
+    expect(getPrevYearMonth('2026-02')).toBe('2026-01');
   });
 });

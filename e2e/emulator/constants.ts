@@ -34,3 +34,23 @@ export const BENEFICIARIES = [
     { id: 'e2e-ben-1', name: '홍길동', gender: '남' },
     { id: 'e2e-ben-2', name: '김이음', gender: '여' },
 ] as const;
+
+/**
+ * 하루 계획틀 (organizations/{orgId}/dailyPlanTemplates).
+ * 이용자에게는 배정하지 않은 상태로 시드한다 — 반별 매칭에서 '계획틀 미지정' 흐름을 그대로 검증하기 위함.
+ */
+export const DAILY_PLAN_TEMPLATES = [
+    {
+        id: 'e2e-tmpl-basic',
+        label: '기본형',
+        slots: [
+            { id: 'slot-am', name: '오전', startTime: '09:30', endTime: '12:00' },
+            { id: 'slot-pm', name: '오후', startTime: '13:00', endTime: '16:00' },
+        ],
+    },
+    {
+        id: 'e2e-tmpl-morning',
+        label: '오전형',
+        slots: [{ id: 'slot-am', name: '오전', startTime: '09:30', endTime: '12:30' }],
+    },
+] as const;
