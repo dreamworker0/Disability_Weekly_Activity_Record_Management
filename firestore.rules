@@ -109,7 +109,7 @@ service cloud.firestore {
       allow update: if (isOrgAdmin(orgId)
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
                               'status', 'applicantUid', 'aiVerified', 'aiVerifyDetail', 'aiVerifyError',
-                              'approvedAt', 'rejectedAt', 'deletedAt', 'createdAt',
+                              'approvedAt', 'rejectedAt', 'rejectionReason', 'deletedAt', 'createdAt',
                               'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
                               'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy'
                            ]))

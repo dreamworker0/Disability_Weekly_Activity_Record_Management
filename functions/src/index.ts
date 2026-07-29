@@ -61,6 +61,7 @@ export { computeDashboardStats } from "./scheduler/computeDashboardStatsSchedule
 export { sendAdminNotice } from "./utils/sendAdminNotice";
 export { sendApprovalEmail } from "./utils/sendApprovalEmail";
 export { sendManualApprovalAlimtalk } from "./utils/sendManualApprovalAlimtalk";
+export { sendManualRejectionAlimtalk } from "./utils/sendManualRejectionAlimtalk";
 export { notifyNewApplication } from "./utils/notifyNewApplication";
 export { sendFeedbackReply } from "./utils/sendFeedbackReply";
 

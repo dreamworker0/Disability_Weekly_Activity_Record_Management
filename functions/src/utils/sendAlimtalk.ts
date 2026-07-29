@@ -109,6 +109,90 @@ export async function sendApprovalAlimtalk(
 }
 
 /**
+ * 기관 신청 반려 알림톡 발송 (템플릿 UJ_9012)
+ *
+ * ⚠️ 본문은 알리고에 등록·승인된 템플릿과 **글자 단위로 일치**해야 한다.
+ *    변수는 #{이름}·#{기관명}·#{신청일자}·#{반려사유} 4개이며, 강조표기형이므로
+ *    subject_1(보조문구)·emtitle_1(제목)도 등록값과 같아야 한다.
+ * ⚠️ #{반려사유} 가 빈 문자열이면 알리고가 변수 미치환으로 거부한다 — 호출자가 사유를 보장한다.
+ *
+ * @param appliedDate 신청일자 표기 (KST 기준 'YYYY.MM.DD' — 호출자가 포맷)
+ * @param reason 반려 사유 (운영자 입력)
+ */
+export async function sendRejectionAlimtalk(
+    phone: string,
+    name: string,
+    orgName: string,
+    appliedDate: string,
+    reason: string
+): Promise<AlimtalkResult> {
+    const proxyUrl = process.env.ALIMTALK_PROXY_URL;
+    // cleanSecret: 토큰에 BOM 이 섞이면 X-API-Token 헤더 생성 단계에서 던진다.
+    const proxyToken = cleanSecret(process.env.ALIMTALK_PROXY_TOKEN);
+
+    if (!proxyUrl || !proxyToken) {
+        console.error("[Alimtalk] ❌ 프록시 환경변수가 설정되지 않았습니다.");
+        return { success: false, message: "프록시 환경변수 미설정" };
+    }
+
+    const cleanPhone = phone.replace(/-/g, "");
+
+    // 등록 템플릿 본문 그대로 (변수만 치환). 줄바꿈은 Node 의 \n = LF.
+    const message = [
+        `안녕하세요, ${name}님.`,
+        "장애인 주간활동기록관리 프로그램에 신청하신 기관 등록이 아래와 같은 사유로 반려되었습니다.",
+        "내용을 확인하신 후 정보를 수정하여 다시 신청해 주시기 바랍니다.",
+        `■ 신청 기관: ${orgName}`,
+        `■ 신청 일자: ${appliedDate}`,
+        "■ 반려 사유:",
+        reason,
+    ].join("\n");
+
+    // UJ_9012 템플릿은 버튼 없음 — button_1 미포함
+    const aligoParams: Record<string, string> = {
+        tpl_code: "UJ_9012",
+        receiver_1: cleanPhone,
+        recvname_1: name,
+        subject_1: "장애인 주간활동 기록관리",
+        emtitle_1: "기관 신청 결과 안내",
+        message_1: message,
+    };
+
+    try {
+        const response = await fetchWithRetry(proxyUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-API-Token": proxyToken,
+            },
+            body: JSON.stringify({ aligo_params: aligoParams }),
+            timeoutMs: 8000,
+            // 발송 POST는 비멱등 — 재시도 시 알림톡 중복 발송 위험 (위 sendApprovalAlimtalk 참고)
+            retries: 0,
+        });
+
+        const rawResult = await response.json() as Record<string, unknown>;
+        const result: AlimtalkResult = {
+            success: Boolean(rawResult.success),
+            code: typeof rawResult.code === 'number' ? rawResult.code : undefined,
+            message: typeof rawResult.message === 'string' ? rawResult.message : undefined,
+        };
+        console.log(`[Alimtalk] 반려 프록시 응답: ${JSON.stringify(result)}`);
+
+        if (result.success) {
+            console.log(`[Alimtalk] ✅ 반려 알림톡 발송 성공: ${maskPhone(phone)}`);
+        } else {
+            console.error(`[Alimtalk] ❌ 반려 알림톡 발송 실패: code=${result.code}, message=${result.message}`);
+        }
+
+        return result;
+    } catch (err: unknown) {
+        console.error("[Alimtalk] ❌ 반려 프록시 호출 중 예외:", (err as Error).message);
+        return { success: false, message: (err as Error).message };
+    }
+}
+
+/**
  * 미활성 기관 리마인드 알림톡 발송 (템플릿 UG_2597)
  */
 export async function sendReminderAlimtalk(

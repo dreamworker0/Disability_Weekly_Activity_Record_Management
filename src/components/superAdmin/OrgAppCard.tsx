@@ -112,6 +112,15 @@ export default memo(function OrgAppCard({
                                 </span>
                             </div>
                         )}
+                        {/* 신청자에게 알림톡으로 발송된 반려 사유 — 추후 문의 대응 근거가 된다 */}
+                        {tab === 'rejected' && app.rejectionReason && (
+                            <div className="sm:col-span-2">
+                                <span className="text-surface-400">반려 사유:</span>
+                                <span className="ml-2 text-surface-700 dark:text-surface-300 whitespace-pre-wrap">
+                                    {app.rejectionReason}
+                                </span>
+                            </div>
+                        )}
                         {app.createdAt && (
                             <div className="sm:col-span-2">
                                 <span className="text-surface-400">신청일시:</span>
