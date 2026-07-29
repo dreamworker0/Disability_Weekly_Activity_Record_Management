@@ -206,11 +206,34 @@ service cloud.firestore {
     }
 
     // === 이용자 월별 활동 정보 ===
+    // 당사자 월별 활동 정보 (계획틀 배정 · 특이사항 · 시비 적용 · 축소사유)
+    //
+    // 두 메뉴가 이 문서를 공유한다:
+    //  - '이용자 관리'(beneficiaries) 권한: 전체 필드
+    //  - '반별 매칭'(classMatching) 권한: **하루 계획틀 배정만**
+    // 계획틀을 연결하는 UI는 반별 매칭 화면에만 있으므로 그 메뉴만 위임받은 직원도 지정할 수 있어야 한다.
+    // 다만 시비 적용(cityHoursEnabled)은 정산에 직결되므로 반 편성 담당자에게 열지 않는다.
     match /beneficiaryMonthlyActivities/{docId} {
+      // 계획틀 배정 저장이 건드리는 필드 집합 (saveDailyPlanTemplateAssignments 와 일치)
+      function templateOnlyCreate() {
+        return request.resource.data.keys()
+          .hasOnly(['orgId', 'beneficiaryId', 'yearMonth', 'dailyPlanTemplateId', 'updatedAt']);
+      }
+      function templateOnlyUpdate() {
+        // 식별 필드는 같은 값으로 다시 써도 affectedKeys 에 들어오지 않는다.
+        return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['dailyPlanTemplateId', 'updatedAt']);
+      }
+
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
-      allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
-      allow update: if canWriteMenu(resource.data.orgId, 'beneficiaries')
+      allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
+                    || (canWriteMenu(request.resource.data.orgId, 'classMatching')
+                        && templateOnlyCreate());
+      allow update: if (canWriteMenu(resource.data.orgId, 'beneficiaries')
+                        || (canWriteMenu(resource.data.orgId, 'classMatching')
+                            && templateOnlyUpdate()))
                     && orgFieldUnchanged('orgId');
+      // 문서 삭제는 이용자 관리 권한만 — 계획틀 해제는 필드 삭제(deleteField)로 처리한다.
       allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
     }
 

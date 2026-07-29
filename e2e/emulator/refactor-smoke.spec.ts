@@ -16,16 +16,12 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { gotoWithRetry, signInAs } from './helpers';
+import { gotoWithRetry, signInAs, signInWithCredentials } from './helpers';
 
 const SMOKE_SUPERADMIN = { email: 'superadmin@e2e.test', password: 'e2e-Super!234' };
 
 const now = new Date();
 const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-
-interface E2EWindow {
-    __E2E__?: { signIn: (email: string, password: string) => Promise<unknown> };
-}
 
 // firebase-admin 을 playwright 로더에서 import 하면 gaxios→uuid(ESM override) 링킹이 깨지므로,
 // 시드/정리는 별도 tsx 프로세스로 실행한다.
@@ -49,22 +45,8 @@ test('superAdmin 서비스 대시보드가 재조회 루프 없이 1회 로드�
         if (msg.text().includes('캐시 문서가 없습니다')) seedAttempts++;
     });
 
-    // signInAs 는 admin/employee 전용이라 superAdmin 은 같은 __E2E__ 경로로 직접 로그인한다
-    await page.goto('/login');
-    await page.waitForFunction(() => Boolean((window as E2EWindow).__E2E__), undefined, { timeout: 15000 });
-    for (let attempt = 1; ; attempt++) {
-        try {
-            await page.evaluate(async (creds) => {
-                await (window as E2EWindow).__E2E__!.signIn(creds.email, creds.password);
-            }, SMOKE_SUPERADMIN);
-            break;
-        } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            const transient = msg.includes('Execution context was destroyed') || msg.includes('auth/network-request-failed');
-            if (attempt < 3 && transient) { await page.waitForTimeout(1000); continue; }
-            throw err;
-        }
-    }
+    // signInAs 는 시드 계정(admin/employee) 전용이라 superAdmin 은 자격증명 로그인 헬퍼를 쓴다
+    await signInWithCredentials(page, SMOKE_SUPERADMIN.email, SMOKE_SUPERADMIN.password);
     await page.waitForURL(/\/super-admin/, { timeout: 20000 });
 
     await expect(page.getByRole('heading', { name: '서비스 운영 대시보드' })).toBeVisible({ timeout: 20000 });

@@ -9,6 +9,7 @@ const mockGetClassMatchings = vi.fn();
 const mockGetDailyPlanTemplates = vi.fn();
 const mockGetGroupsForYearMonth = vi.fn();
 const mockSaveClassMatchings = vi.fn();
+const mockSaveClassMatchingsAndGroups = vi.fn();
 const mockDeleteClassMatching = vi.fn();
 
 vi.mock('../../lib/firestore/beneficiaries', () => ({
@@ -24,6 +25,7 @@ vi.mock('../../lib/firestore', () => ({
 vi.mock('../../lib/firestore/classMatchings', () => ({
     getClassMatchings: (...args: any[]) => mockGetClassMatchings(...args),
     saveClassMatchings: (...args: any[]) => mockSaveClassMatchings(...args),
+    saveClassMatchingsAndGroups: (...args: any[]) => mockSaveClassMatchingsAndGroups(...args),
     deleteClassMatching: (...args: any[]) => mockDeleteClassMatching(...args),
 }));
 
@@ -32,8 +34,10 @@ vi.mock('../../lib/firestore/dailyPlanTemplates', () => ({
 }));
 
 const mockGetBeneficiaryMonthlyActivitiesByMonth = vi.fn();
+const mockSaveDailyPlanTemplateAssignments = vi.fn();
 vi.mock('../../lib/firestore/beneficiaryMonthlyActivities', () => ({
     getBeneficiaryMonthlyActivitiesByMonth: (...args: any[]) => mockGetBeneficiaryMonthlyActivitiesByMonth(...args),
+    saveDailyPlanTemplateAssignments: (...args: any[]) => mockSaveDailyPlanTemplateAssignments(...args),
 }));
 
 vi.mock('../../lib/groupHistory', () => ({
@@ -46,13 +50,10 @@ vi.mock('../../hooks/useAuth', () => ({
     }),
 }));
 
-const mockToastError = vi.fn();
-const mockToastSuccess = vi.fn();
-vi.mock('react-hot-toast', () => ({
-    default: {
-        error: (...args: any[]) => mockToastError(...args),
-        success: (...args: any[]) => mockToastSuccess(...args),
-    },
+// 앱에는 react-hot-toast의 <Toaster/>가 없어 훅은 프로젝트 공용 토스트(useToast)를 쓴다
+const mockShowToast = vi.fn();
+vi.mock('../../hooks/useToast', () => ({
+    useToast: () => ({ showToast: (...args: any[]) => mockShowToast(...args) }),
 }));
 
 vi.mock('../../lib/logger', () => ({
@@ -148,6 +149,33 @@ describe('useClassMatchingManager', () => {
             expect(result.current.isDirty).toBe(false);
         });
 
+        it('전월에서 이월된 반 배정은 아직 저장 전이므로 isDirty가 true다', async () => {
+            // 이번 달 문서 없음 + 전월에 A반 배정 있음 → 화면에는 A반으로 보이지만 Firestore에는 없다.
+            // '미저장' 표시가 떠야 저장하지 않고 나가서 그 달 배정이 사라지는 사고를 막을 수 있다.
+            mockGetClassMatchings
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([
+                    { id: 'prev1', beneficiaryId: 'b1', group: 'A반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-04' }
+                ]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.matchings.find(m => m.beneficiaryId === 'b1')?.group).toBe('A반');
+            expect(result.current.isDirty).toBe(true);
+        });
+
+        it('이월도 저장 데이터도 없는 새 달은 isDirty가 false다', async () => {
+            // 반·담당자가 비어 있는 항목만 있는 상태를 미저장으로 오인하면 매달 경고가 뜬다
+            mockGetClassMatchings.mockResolvedValue([]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.matchings.every(m => m.group === '')).toBe(true);
+            expect(result.current.isDirty).toBe(false);
+        });
+
         it('이용자의 반(group)을 변경하면 isDirty가 true가 된다', async () => {
             mockGetClassMatchings.mockResolvedValue([
                 { id: 'current1', beneficiaryId: 'b1', group: 'A반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-05' }
@@ -220,6 +248,209 @@ describe('useClassMatchingManager', () => {
             expect(matchings.find(m => m.beneficiaryId === 'b1')?.staffIds).toEqual(['s1', 's2']);
             expect(matchings.find(m => m.beneficiaryId === 'b2')?.staffIds).toEqual(['s1', 's2']);
             expect(matchings.find(m => m.beneficiaryId === 'b1')?.staffId).toBe('s1'); // 첫 번째 요소
+        });
+    });
+
+    describe('하루 계획틀 배정 (초안 → 상단 저장으로 일괄 커밋)', () => {
+        /** b1=A반(계획틀 t1 저장됨), b2=A반(미지정) 상태로 로드 */
+        const renderWithTemplates = async () => {
+            const current = [
+                { id: 'c1', beneficiaryId: 'b1', group: 'A반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-05' },
+                { id: 'c2', beneficiaryId: 'b2', group: 'A반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-05' },
+            ];
+            // 저장 후 handleSaveAll이 fetchData를 다시 호출하므로 3번째 이후 호출에도 값이 있어야 한다
+            mockGetClassMatchings.mockResolvedValueOnce(current).mockResolvedValueOnce([]).mockResolvedValue(current);
+            mockGetDailyPlanTemplates.mockResolvedValue([
+                { id: 't1', label: '기본형' },
+                { id: 't2', label: '오전형' },
+            ]);
+            mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValue([
+                { id: 'a1', beneficiaryId: 'b1', yearMonth: '2023-05', dailyPlanTemplateId: 't1' },
+            ]);
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            return result;
+        };
+
+        it('저장된 계획틀을 읽고, 초기에는 초안이 없어 isDirty가 false다', async () => {
+            const result = await renderWithTemplates();
+
+            expect(result.current.getTemplateId('b1')).toBe('t1');
+            expect(result.current.getTemplateId('b2')).toBe('');
+            expect(result.current.isTemplateDraft('b1')).toBe(false);
+            expect(result.current.isDirty).toBe(false);
+        });
+
+        it('계획틀을 바꾸면 초안으로 잡히고 isDirty가 true가 된다', async () => {
+            const result = await renderWithTemplates();
+
+            act(() => { result.current.setBeneficiaryTemplate('b2', 't2'); });
+
+            expect(result.current.getTemplateId('b2')).toBe('t2');
+            expect(result.current.isTemplateDraft('b2')).toBe(true);
+            expect(result.current.isDirty).toBe(true);
+        });
+
+        it('저장된 값과 같은 값으로 되돌리면 초안이 해제되어 isDirty가 false로 돌아온다', async () => {
+            const result = await renderWithTemplates();
+
+            act(() => { result.current.setBeneficiaryTemplate('b1', 't2'); });
+            expect(result.current.isDirty).toBe(true);
+
+            act(() => { result.current.setBeneficiaryTemplate('b1', 't1'); });
+            expect(result.current.isTemplateDraft('b1')).toBe(false);
+            expect(result.current.isDirty).toBe(false);
+        });
+
+        it('빈 문자열로 바꾸면 미지정 초안이 된다 (해제 가능)', async () => {
+            const result = await renderWithTemplates();
+
+            act(() => { result.current.setBeneficiaryTemplate('b1', ''); });
+
+            expect(result.current.getTemplateId('b1')).toBe('');
+            expect(result.current.isTemplateDraft('b1')).toBe(true);
+        });
+
+        it('반 일괄 적용(빈 곳만)은 이미 지정된 이용자를 덮어쓰지 않는다', async () => {
+            const result = await renderWithTemplates();
+
+            let changed = 0;
+            act(() => { changed = result.current.applyTemplateToGroup('A반', 't2', true); });
+
+            expect(changed).toBe(1);                              // b2만 대상
+            expect(result.current.getTemplateId('b1')).toBe('t1'); // 기존 지정 보존
+            expect(result.current.getTemplateId('b2')).toBe('t2');
+        });
+
+        it('반 일괄 적용(덮어쓰기)은 반 전원을 같은 계획틀로 바꾼다', async () => {
+            const result = await renderWithTemplates();
+
+            let changed = 0;
+            act(() => { changed = result.current.applyTemplateToGroup('A반', 't2', false); });
+
+            expect(changed).toBe(2);
+            expect(result.current.getTemplateId('b1')).toBe('t2');
+            expect(result.current.getTemplateId('b2')).toBe('t2');
+        });
+
+        it('이미 전원이 해당 계획틀이면 변경 인원 0을 반환한다', async () => {
+            const result = await renderWithTemplates();
+
+            act(() => { result.current.applyTemplateToGroup('A반', 't1', false); });
+            let changed = 0;
+            act(() => { changed = result.current.applyTemplateToGroup('A반', 't1', false); });
+
+            expect(changed).toBe(0);
+        });
+
+        it('미지정 인원 수는 반에 배정된 이용자만 센다', async () => {
+            mockGetClassMatchings.mockResolvedValueOnce([
+                { id: 'c1', beneficiaryId: 'b1', group: 'A반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-05' },
+                { id: 'c2', beneficiaryId: 'b2', group: '', staffId: '', staffIds: [], organizationId: 'org1', yearMonth: '2023-05' },
+            ]).mockResolvedValueOnce([]);
+            mockGetDailyPlanTemplates.mockResolvedValue([{ id: 't1', label: '기본형' }]);
+            mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValue([]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            // b1(A반, 미지정) 1명만 카운트 — b2는 미배정이라 아직 계획틀이 필요 없다
+            expect(result.current.templateMissingCount).toBe(1);
+
+            act(() => { result.current.setBeneficiaryTemplate('b1', 't1'); });
+            expect(result.current.templateMissingCount).toBe(0);
+        });
+
+        it('저장 시 변경된 계획틀만 일괄 저장 함수로 전달된다', async () => {
+            mockSaveClassMatchingsAndGroups.mockResolvedValue(undefined);
+            mockSaveDailyPlanTemplateAssignments.mockResolvedValue(undefined);
+            const result = await renderWithTemplates();
+
+            act(() => { result.current.setBeneficiaryTemplate('b2', 't2'); });
+            await act(async () => { await result.current.handleSaveAll(); });
+
+            expect(mockSaveClassMatchingsAndGroups).toHaveBeenCalledTimes(1);
+            expect(mockSaveDailyPlanTemplateAssignments).toHaveBeenCalledWith(
+                'org1',
+                expect.any(String),
+                [{ beneficiaryId: 'b2', dailyPlanTemplateId: 't2' }] // b1은 변경 없음 → 미포함
+            );
+        });
+
+        it('전월 계획틀을 반 배정된 미지정자에게만 채운다', async () => {
+            const result = await renderWithTemplates();
+            // 전월(prev)에는 b1·b2 모두 지정돼 있었지만, b1은 이번 달에 이미 t1이 있으므로 건드리지 않는다
+            mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValueOnce([
+                { beneficiaryId: 'b1', dailyPlanTemplateId: 't2' },
+                { beneficiaryId: 'b2', dailyPlanTemplateId: 't2' },
+            ]);
+
+            let outcome: { filled: number; skippedDeleted: number; prevCount: number } | undefined;
+            await act(async () => { outcome = await result.current.carryOverTemplatesFromPrevMonth(); });
+
+            expect(outcome).toEqual({ filled: 1, skippedDeleted: 0, prevCount: 2 });
+            expect(result.current.getTemplateId('b1')).toBe('t1'); // 기존 지정 보존
+            expect(result.current.getTemplateId('b2')).toBe('t2'); // 미지정자만 채움
+            expect(result.current.isDirty).toBe(true);             // 초안이므로 미저장 표시
+        });
+
+        it('전월 계획틀이 삭제된 경우 제외하고 그 수를 보고한다', async () => {
+            const result = await renderWithTemplates();
+            mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValueOnce([
+                { beneficiaryId: 'b2', dailyPlanTemplateId: 'deleted-tmpl' },
+            ]);
+
+            let outcome: { filled: number; skippedDeleted: number; prevCount: number } | undefined;
+            await act(async () => { outcome = await result.current.carryOverTemplatesFromPrevMonth(); });
+
+            expect(outcome).toEqual({ filled: 0, skippedDeleted: 1, prevCount: 1 });
+            expect(result.current.getTemplateId('b2')).toBe(''); // 깨진 id를 심지 않는다
+            expect(result.current.isDirty).toBe(false);
+        });
+
+        it('전월에 지정된 계획틀이 없으면 아무것도 채우지 않는다', async () => {
+            const result = await renderWithTemplates();
+            mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValueOnce([]);
+
+            let outcome: { filled: number; skippedDeleted: number; prevCount: number } | undefined;
+            await act(async () => { outcome = await result.current.carryOverTemplatesFromPrevMonth(); });
+
+            expect(outcome).toEqual({ filled: 0, skippedDeleted: 0, prevCount: 0 });
+            expect(result.current.isDirty).toBe(false);
+        });
+
+        it('반에 배정되지 않은 이용자는 전월 승계 대상이 아니다', async () => {
+            mockGetClassMatchings.mockResolvedValueOnce([
+                { id: 'c2', beneficiaryId: 'b2', group: '', staffId: '', staffIds: [], organizationId: 'org1', yearMonth: '2023-05' },
+            ]).mockResolvedValueOnce([]);
+            mockGetDailyPlanTemplates.mockResolvedValue([{ id: 't2', label: '오전형' }]);
+            mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValue([]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValueOnce([
+                { beneficiaryId: 'b2', dailyPlanTemplateId: 't2' },
+            ]);
+            let outcome: { filled: number } | undefined;
+            await act(async () => { outcome = await result.current.carryOverTemplatesFromPrevMonth(); });
+
+            expect(outcome?.filled).toBe(0);
+            expect(result.current.getTemplateId('b2')).toBe('');
+        });
+
+        it('저장 후에는 초안이 비워져 isDirty가 false로 돌아온다', async () => {
+            mockSaveClassMatchingsAndGroups.mockResolvedValue(undefined);
+            mockSaveDailyPlanTemplateAssignments.mockResolvedValue(undefined);
+            const result = await renderWithTemplates();
+
+            act(() => { result.current.setBeneficiaryTemplate('b2', 't2'); });
+            await act(async () => { await result.current.handleSaveAll(); });
+
+            // 재조회까지 정상 완료했음을 보장 (실패 토스트가 없어야 한다)
+            expect(mockShowToast).not.toHaveBeenCalledWith(expect.anything(), 'error');
+            expect(result.current.isTemplateDraft('b2')).toBe(false);
+            expect(result.current.isDirty).toBe(false);
         });
     });
 });

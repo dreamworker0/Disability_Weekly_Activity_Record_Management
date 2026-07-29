@@ -33,6 +33,17 @@ export function toLocalMonthStr(date?: Date) {
 }
 
 /**
+ * 'YYYY-MM' 의 이전 달을 반환한다. 연도 경계(01월 → 전년 12월)를 처리한다.
+ * @param yearMonth 'YYYY-MM'
+ */
+export function getPrevYearMonth(yearMonth: string): string {
+    const [y, m] = yearMonth.split('-').map(Number);
+    const prevMonth = m === 1 ? 12 : m - 1;
+    const prevYear = m === 1 ? y - 1 : y;
+    return `${prevYear}-${String(prevMonth).padStart(2, '0')}`;
+}
+
+/**
  * Firestore Timestamp → 'M월 D일 (요일)' 형식
  * ActivityHistory, MyRecords 등에서 사용
  */
