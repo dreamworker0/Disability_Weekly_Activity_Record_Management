@@ -18,7 +18,6 @@ import { serverTimestamp } from 'firebase/firestore';
 import type { User, UserRole } from '../types/user';
 import type { Organization } from '../types/organization';
 import { captureError } from '../lib/sentry';
-import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 import { useDepartmentManager } from './employeeManager/useDepartmentManager';
 
@@ -83,12 +82,13 @@ export default function useEmployeeManager() {
             setOrganization(org as Organization | null);
         } catch (err) {
             logger.error('데이터 로드 실패:', err);
-            toast.error('직원 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
+            showToast('직원 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.', 'error');
             captureError(err, { context: 'useEmployeeManager.fetchData', orgId });
         } finally {
             setLoading(false);
         }
-    }, [orgId]);
+        // showToast 는 zustand 스토어 액션으로 참조가 고정돼 있어 재조회를 유발하지 않는다
+    }, [orgId, showToast]);
 
     /* eslint-disable react-hooks/exhaustive-deps */
     useEffect(() => { fetchData(); }, [orgId]);
