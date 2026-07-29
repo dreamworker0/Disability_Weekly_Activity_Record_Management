@@ -1,5 +1,6 @@
 import { logger } from '../logger';
 import { toLocalDateStr } from '../dateUtils';
+import { BULK_UPLOAD_STATUSES } from './activityRecordBulkRows';
 
 // 요일 한글 약어 (일~토). getDay() 인덱스(0=일)와 일치한다.
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
@@ -96,7 +97,7 @@ export async function downloadActivityRecordTemplateExcel(
         staffNames = [],
         programs = [],
         timeSlots = ['오전송영', '오전', '점심', '오후1', '오후2', '오후송영'],
-        statuses = ['완료', '결석'],
+        statuses = BULK_UPLOAD_STATUSES,
         startDate,
         endDate,
         excludeWeekends = false,
@@ -209,11 +210,13 @@ export async function downloadActivityRecordTemplateExcel(
         const wsGuide = wb.addWorksheet('작성안내');
         wsGuide.addRow(['※ 과거 실제 활동기록을 일괄 등록하기 위한 양식입니다.']);
         wsGuide.addRow(['※ 행은 각 이용자의 활동계획·하루틀(계획틀)에 맞춰 생성되며, 계획에 있는 프로그램명은 미리 채워져 있습니다. (계획·하루틀이 없는 이용자는 기본 시간대로 생성)']);
-        wsGuide.addRow(['※ 프로그램·특이사항이 모두 빈 행은 업로드 시 무시됩니다. 해당 없는 행은 지우지 않고 그대로 두셔도 됩니다.']);
+        wsGuide.addRow(['※ 프로그램·특이사항이 모두 빈 행은 업로드 시 무시됩니다. 해당 없는 행은 지우지 않고 그대로 두셔도 됩니다. (무시된 슬롯에는 계획 내용이 그대로 표시됩니다)']);
         wsGuide.addRow(['※ 날짜는 2026-01-02 처럼 입력하면 요일은 자동으로 표시됩니다.']);
         wsGuide.addRow(['※ [프로그램] 그 시간대에 실제 진행한 활동/프로그램명을 적습니다. → 기록지의 "활동기록" 칸에 출력됩니다. (미리 채워진 내용은 실제와 다르면 수정하세요)']);
         wsGuide.addRow(['※ [시작/종료] 실제 활동 시간을 09:30 처럼 적습니다. 비우면 계획(활동계획)의 시간이 그대로 적용됩니다. (조퇴·부분이용 등 계획과 다른 날만 입력)']);
         wsGuide.addRow(['※ [상태] 결석한 날은 "결석"을 선택하세요. 결석이면 프로그램은 비워도 됩니다. (그 날은 하루 전체가 결석 처리)']);
+        wsGuide.addRow(['※ [상태] 계획에는 있으나 그 시간대를 진행하지 않았으면 "미참여"를 선택하세요. → 그 시간대가 기록지에서 제거되고 활동시간에서도 빠집니다. (늦은 등원·조퇴 등)']);
+        wsGuide.addRow(['※ 프로그램 칸만 비우면 그 시간대는 "건드리지 않음"으로 처리되어 계획 내용이 그대로 남습니다. 없애려면 반드시 상태를 "미참여"로 지정하세요.']);
         wsGuide.addRow(['※ [대체인력] 그날 담당이 바뀌어 대신 지원한 직원이 있을 때만 입력합니다. (평소 담당은 반편성에서 자동 표기)']);
         wsGuide.addRow(['※ [특이사항] 그날의 종합 특이사항·결석 사유를 적습니다. → 기록지의 "특이사항" 칸에 출력됩니다. (같은 날 여러 줄에 적으면 합쳐집니다)']);
         wsGuide.addRow(['※ [이용자] 반드시 등록된 이름과 정확히 같아야 합니다. (미등록 이름은 해당 행이 차단됨)']);
