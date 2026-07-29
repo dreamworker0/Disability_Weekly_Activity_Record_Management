@@ -128,6 +128,13 @@ const apiKey = process.env.HOLIDAY_API_KEY;
 
 > ⚠️ `.env` 파일은 `.gitignore`에 등록되어 있다. 새 환경변수 추가 시 팀원에게 공유 필요.
 
+> 🚨 **시크릿 등록은 파일 리다이렉트로 하지 말 것.** `firebase functions:secrets:set KEY < file.txt` 처럼 파일로 주입하면
+> PowerShell 기본 UTF-8이 붙인 BOM(U+FEFF)과 끝 개행이 값에 그대로 들어간다. 그 값을 HTTP 헤더에 넣으면
+> `Cannot convert argument to a ByteString ... 65279` 로 던지고, 호출부 try/catch에 먹혀 **무음 장애**가 된다.
+> (2026-06-06 등록된 `GEMINI_API_KEY`가 이 상태라 Gemini 기능 전체가 2026-07-29까지 죽어 있었다.)
+> 등록은 대화형 붙여넣기로 하고, 소비 지점에서는 `functions/src/utils/cleanSecret.ts`의 `cleanSecret()`으로 한 번 더 걷어낸다.
+> 새 시크릿을 헤더·인증에 쓰는 코드를 추가할 때도 `cleanSecret()`을 거칠 것.
+
 ---
 
 ## 6. 푸시 알림 (sendNotification)

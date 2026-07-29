@@ -53,6 +53,10 @@ export default memo(function OrgAppCard({
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-700">
                                     ❌ AI: 거절 추천
                                 </span>
+                            ) : app.aiVerifyError ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-700">
+                                    ⚠️ AI 분석 실패
+                                </span>
                             ) : (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 border border-surface-200 dark:border-surface-600">
                                     🔍 AI 분석 필요
@@ -139,6 +143,25 @@ export default memo(function OrgAppCard({
                             {selectedApp === app.id && (
                                 <DocumentViewer url={app.uniqueNumberImageUrl || ''} />
                             )}
+                        </div>
+                    )}
+
+                    {/* AI 분석 실패 사유 — 자동 분석이 돌았지만 실패한 경우에만 (아래 재실행 버튼은 그대로 노출) */}
+                    {app.aiVerifyError && !app.aiVerifyDetail && (
+                        <div
+                            role="status"
+                            className="mt-2 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 text-xs text-amber-800 dark:text-amber-300"
+                        >
+                            <span className="font-semibold">자동 AI 분석이 실패했습니다.</span>
+                            {app.aiVerifyError.at && (
+                                <span className="ml-1 text-amber-600 dark:text-amber-400">
+                                    ({formatTimestampFull(app.aiVerifyError.at)})
+                                </span>
+                            )}
+                            {app.aiVerifyError.message && (
+                                <p className="mt-1 font-mono break-all opacity-80">{app.aiVerifyError.message}</p>
+                            )}
+                            <p className="mt-1">아래 버튼으로 다시 분석하거나, 증빙서류를 직접 확인 후 승인·거절해 주세요.</p>
                         </div>
                     )}
 
