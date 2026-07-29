@@ -69,6 +69,16 @@ describe('findMenuByPath', () => {
     expect(findMenuByPath('/employee')).toBeUndefined();
   });
 
+  it('경로 구분자 경계에서만 매칭한다 (접두사만 같은 경로는 매칭 안 됨)', () => {
+    // 단순 startsWith 라면 아래가 모두 엉뚱한 메뉴로 잡힌다.
+    // 이 판정은 위임 직원의 라우트 접근 가드에도 쓰이므로 경계 검사가 중요하다.
+    expect(findMenuByPath('/admin/beneficiaries-v2')).toBeUndefined();
+    expect(findMenuByPath('/admin/programsNew')).toBeUndefined();
+    expect(findMenuByPath('/admin/settings-backup')).toBeUndefined();
+    // 반대로 하위 경로는 정상 매칭
+    expect(findMenuByPath('/admin/programs/new')?.key).toBe('programs');
+  });
+
   it('모든 등록 메뉴는 자기 경로로 자신을 찾는다 (접두사 충돌 회귀 방지)', () => {
     for (const m of ADMIN_MENU_REGISTRY) {
       expect(findMenuByPath(m.to)?.key).toBe(m.key);

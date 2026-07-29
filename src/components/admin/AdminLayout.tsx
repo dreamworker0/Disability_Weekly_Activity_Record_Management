@@ -92,7 +92,10 @@ export default function AdminLayout() {
       navigate('/employee', { replace: true });
       return;
     }
-    const inAllowedMenu = allowedMenus.some((m: AdminMenuDef) => location.pathname.startsWith(m.to));
+    // 경계 없는 startsWith 로 판정하면 `/admin/beneficiaries-v2` 같은 미래 경로가
+    // beneficiaries 위임만으로 통과한다. 메뉴 판정은 findMenuByPath 한 곳으로 모은다.
+    const current = findMenuByPath(location.pathname);
+    const inAllowedMenu = !!current && allowedMenus.some((m: AdminMenuDef) => m.key === current.key);
     if (!inAllowedMenu) {
       navigate(allowedMenus[0].to, { replace: true });
     }
@@ -222,9 +225,15 @@ export default function AdminLayout() {
           </div>
         </header>
         <div className="flex-1 p-4 lg:p-6 overflow-y-auto print:p-0 print:overflow-visible">
+          {/*
+            role=status(live region)는 마운트 이후 '변경된' 내용만 읽히는 것이 일반적이라,
+            처음부터 떠 있는 이 배너는 스크린리더가 건너뛸 수 있다. 내용이 바뀌지 않는
+            지속 안내이므로 이름 있는 랜드마크(region)로 두어 목록에서 찾아갈 수 있게 한다.
+          */}
           {readOnlyMenuLabel && (
             <div
-              role="status"
+              role="region"
+              aria-label="읽기 전용 안내"
               className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 print:hidden"
             >
               <Eye className="w-4 h-4 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
