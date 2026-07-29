@@ -278,11 +278,18 @@ export function useClassMatchingManager() {
     [templateDrafts]
   );
 
-  /** 초안 맵을 갱신한다. 저장값과 같아지면 초안에서 빼서 isDirty가 정확히 유지되게 한다. */
-  const putDraft = (drafts: Record<string, string>, beneficiaryId: string, templateId: string) => {
-    if (templateId === (savedTemplateIdMap.get(beneficiaryId) ?? '')) delete drafts[beneficiaryId];
-    else drafts[beneficiaryId] = templateId;
-  };
+  /**
+   * 초안 맵을 갱신한다. 저장값과 같아지면 초안에서 빼서 isDirty가 정확히 유지되게 한다.
+   * useCallback 으로 참조를 고정해 두어야 이 함수를 쓰는 콜백들이 deps 를 정직하게 적을 수 있다
+   * (매 렌더 새 함수면 exhaustive-deps 를 disable 로 가려야 하고, 그러면 진짜 누락도 함께 가려진다).
+   */
+  const putDraft = useCallback(
+    (drafts: Record<string, string>, beneficiaryId: string, templateId: string) => {
+      if (templateId === (savedTemplateIdMap.get(beneficiaryId) ?? '')) delete drafts[beneficiaryId];
+      else drafts[beneficiaryId] = templateId;
+    },
+    [savedTemplateIdMap]
+  );
 
   const setBeneficiaryTemplate = useCallback((beneficiaryId: string, templateId: string) => {
     setTemplateDrafts(prev => {
@@ -290,8 +297,7 @@ export function useClassMatchingManager() {
       putDraft(next, beneficiaryId, templateId);
       return next;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedTemplateIdMap]);
+  }, [putDraft]);
 
   /**
    * 반 전체에 계획틀을 적용한다.
@@ -318,8 +324,7 @@ export function useClassMatchingManager() {
       });
       return targetIds.length;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [matchings, savedTemplateIdMap, templateDrafts]
+    [matchings, savedTemplateIdMap, templateDrafts, putDraft]
   );
 
   /** 반에 배정된 이용자 중 계획틀 미지정 인원 — 실제로 조치가 필요한 대상만 센다 */
@@ -391,8 +396,11 @@ export function useClassMatchingManager() {
     } finally {
       setCarryingOver(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userData?.organizationId, yearMonth, matchings, templates, getTemplateId, savedTemplateIdMap]);
+    // getTemplateId 는 이 안에서 쓰지 않는다(ref 기반 currentTemplateId 로 대체) — deps 에 남기면
+    // 초안이 바뀔 때마다 콜백이 새로 만들어진다. putDraft 는 참조가 고정돼 있다.
+    // deps 에 `userData?.organizationId` 대신 `userData` 를 적는 이유: React Compiler 가 추론하는
+    // 의존성과 어긋나면 이 컴포넌트의 메모이제이션 최적화가 통째로 건너뛰어진다.
+  }, [userData, yearMonth, matchings, templates, savedTemplateIdMap, putDraft]);
 
   const prevMonth = () => { if (selectedMonth === 1) { setSelectedYear(y => y - 1); setSelectedMonth(12); } else setSelectedMonth(m => m - 1); };
   const nextMonth = () => { if (selectedMonth === 12) { setSelectedYear(y => y + 1); setSelectedMonth(1); } else setSelectedMonth(m => m + 1); };
