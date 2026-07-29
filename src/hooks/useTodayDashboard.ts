@@ -10,7 +10,7 @@ import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import { getActivityRecordsByBeneficiariesAndDate } from '../lib/firestore/activityRecords';
 import { getOrganizationMembers } from '../lib/firestore/users';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 
 const membersCache: Record<string, { data: Awaited<ReturnType<typeof getOrganizationMembers>>, timestamp: number }> = {};

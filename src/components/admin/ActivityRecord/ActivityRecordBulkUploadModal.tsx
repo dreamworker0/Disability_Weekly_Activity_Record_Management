@@ -16,7 +16,7 @@ import {
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { User } from '../../../types/user';
 import type { Organization } from '../../../types/organization';
-import toast from 'react-hot-toast';
+import { toast } from '../../../lib/notify';
 import { logger } from '../../../lib/logger';
 import { toHHmm } from '../../../lib/excelTime';
 import { DEFAULT_TIME_SLOTS } from '../../../lib/constants';

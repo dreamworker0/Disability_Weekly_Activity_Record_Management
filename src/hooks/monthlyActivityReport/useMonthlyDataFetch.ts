@@ -14,7 +14,7 @@ import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import type { VoucherPayment } from '../../types/voucherPayment';
-import toast from 'react-hot-toast';
+import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
 import { MONTHLY_REPORT_FETCH_OPTIONS } from '../../lib/prefetchMonthlyData';
 

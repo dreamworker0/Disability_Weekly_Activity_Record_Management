@@ -9,7 +9,7 @@ import type { DailyPlanTemplate, Weekday } from '../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ClassMatching } from '../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
-import toast from 'react-hot-toast';
+import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
 import ModalShell from '../common/ModalShell';
 import { useBulkRows } from '../../hooks/useBulkRows';

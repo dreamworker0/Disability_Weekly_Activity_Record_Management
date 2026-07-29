@@ -5,7 +5,7 @@ import { useAuth } from './useAuth';
 import { useOrientationLock } from './useOrientationLock';
 import { updateUser } from '../lib/firestore/users';
 import { logger } from '../lib/logger';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/notify';
 
 export function useAppInitialization() {
   const theme = useThemeStore(state => state.theme);

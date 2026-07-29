@@ -3,7 +3,7 @@
  */
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Clock, Plus } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { toast } from '../../lib/notify';
 import { useAuth } from '../../hooks/useAuth';
 import { useConfirm } from '../../hooks/useConfirm';
 import {

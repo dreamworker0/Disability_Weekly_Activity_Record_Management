@@ -3,7 +3,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { AlertCircle, X, Save, Loader2 } from 'lucide-react';
 import { addProgram } from '../../../lib/firestore/programs';
 import { PROGRAM_MAIN_CATEGORIES, type ProgramMainCategory } from '../../../types/program';
-import toast from 'react-hot-toast';
+import { toast } from '../../../lib/notify';
 import { logger } from '../../../lib/logger';
 import ModalShell from '../../common/ModalShell';
 
