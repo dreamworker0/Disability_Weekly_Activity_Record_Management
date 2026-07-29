@@ -4,6 +4,9 @@ import type { ActivityRecord } from '../../../../types/activityRecord';
 import type { ActivityPlan } from '../../../../types/activityPlan';
 import type { Program } from '../../../../types/program';
 import ProgramCombobox from './ProgramCombobox';
+import SlotTimeInput from './SlotTimeInput';
+
+const TIME_INPUT_CLASS = 'input text-sm py-1 px-2 w-full max-w-[130px] bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500 shadow-sm';
 
 interface Props {
   slot: string;
@@ -72,18 +75,18 @@ export function ActivitySlotCard({
         </div>
         
         <div className="flex items-center gap-1.5 w-full">
-          <input 
-            type="time" 
-            className="input text-sm py-1 px-2 w-full max-w-[130px] bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500 shadow-sm" 
+          <SlotTimeInput
+            className={TIME_INPUT_CLASS}
+            ariaLabel={`${slot} 시작 시간`}
             value={displayStartTime || ''}
-            onChange={(e) => handleAddOrUpdate(record, plan || groupPlan, slot, 'startTime', e.target.value)}
+            onCommit={(v) => handleAddOrUpdate(record, plan || groupPlan, slot, 'startTime', v)}
           />
           <span className="text-surface-400 font-medium shrink-0">~</span>
-          <input 
-            type="time" 
-            className="input text-sm py-1 px-2 w-full max-w-[130px] bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500 shadow-sm" 
+          <SlotTimeInput
+            className={TIME_INPUT_CLASS}
+            ariaLabel={`${slot} 종료 시간`}
             value={displayEndTime || ''}
-            onChange={(e) => handleAddOrUpdate(record, plan || groupPlan, slot, 'endTime', e.target.value)}
+            onCommit={(v) => handleAddOrUpdate(record, plan || groupPlan, slot, 'endTime', v)}
           />
         </div>
       </div>

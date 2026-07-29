@@ -22,6 +22,7 @@ description: 과거 장애·비용 사고로 제거된 것들의 재도입 금�
 | R7 | **functions에 `googleapis` 추가** | 미사용으로 제거됨 (전이 취약점·번들 비대) | 필요한 개별 `@google-cloud/*` 클라이언트만 추가 |
 | R8 | **`computeDashboardStats` 스케줄 빈도 상향** (시간당 등) | 시간당 대시보드 풀스캔이 Firestore 읽기 폭증 주범 → `every 6 hours`로 완화 (`computeDashboardStatsScheduler.ts`) | 현행 스케줄 유지. 실시간성이 필요하면 델타 캐시 방식으로 설계 |
 | R9 | **자체 구현 오프라인 쓰기 큐** | 2026-06-06 죽은 큐(`offlineSync.ts` 등) 제거 — 실사용 경로 없음 | Firestore 네이티브 오프라인 퍼시스턴스 + `useRetry().runWithRetry` + `OfflineBanner` 유지 |
+| R10 | **활동기록 시간 입력의 `<input type="time">` + onChange 직접 저장** | 2026-07-29 제거 — 시(hour)만 입력된 중간 상태에서 브라우저가 넘기는 `''`가 그대로 저장되어 기존 시간이 지워지고, 폴백 체인이 다시 걸려 키보드 입력 자체가 불가능했다(기관 제보). 키스트로크당 Firestore 쓰기 1건 + 저장 토스트도 함께 발생 | [SlotTimeInput.tsx](../../src/components/admin/ActivityRecord/Editable/SlotTimeInput.tsx) 사용 — 편집 중 draft 유지, 완전한 `HH:MM`만 커밋. 저장 가드는 `isCompleteTime`(`src/lib/activityRecordTime.ts`)로 훅에서 이중 방어 |
 
 ---
 
