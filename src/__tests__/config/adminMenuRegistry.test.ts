@@ -3,6 +3,7 @@ import {
   ADMIN_MENU_REGISTRY,
   ADMIN_MENU_GROUPS,
   ADMIN_MENU_BY_KEY,
+  findMenuByPath,
 } from '../../config/adminMenuRegistry';
 
 describe('adminMenuRegistry — 메뉴 그룹 정합성', () => {
@@ -41,6 +42,36 @@ describe('adminMenuRegistry — 메뉴 그룹 정합성', () => {
   it('모든 메뉴는 /admin 하위 절대경로(to)를 가진다', () => {
     for (const m of ADMIN_MENU_REGISTRY) {
       expect(m.to.startsWith('/admin/')).toBe(true);
+    }
+  });
+});
+
+describe('findMenuByPath', () => {
+  it('경로로 메뉴를 찾는다', () => {
+    expect(findMenuByPath('/admin/beneficiaries')?.key).toBe('beneficiaries');
+    expect(findMenuByPath('/admin/class-matching')?.key).toBe('classMatching');
+  });
+
+  it('접두사가 겹치는 경로를 혼동하지 않는다', () => {
+    // '/admin/activity-plans' 가 '/admin/activity-records' 의 접두사는 아니지만,
+    // 등록 순서대로 startsWith 를 쓰면 유사 경로에서 오판이 나기 쉬운 구간이다.
+    expect(findMenuByPath('/admin/activity-plans')?.key).toBe('activityPlans');
+    expect(findMenuByPath('/admin/activity-records')?.key).toBe('activityRecords');
+    expect(findMenuByPath('/admin/daily-plan-templates')?.key).toBe('dailyPlanTemplates');
+  });
+
+  it('하위 경로에서도 부모 메뉴로 판정한다', () => {
+    expect(findMenuByPath('/admin/beneficiaries/ben-1/detail')?.key).toBe('beneficiaries');
+  });
+
+  it('레지스트리에 없는 경로는 undefined', () => {
+    expect(findMenuByPath('/admin/unknown-page')).toBeUndefined();
+    expect(findMenuByPath('/employee')).toBeUndefined();
+  });
+
+  it('모든 등록 메뉴는 자기 경로로 자신을 찾는다 (접두사 충돌 회귀 방지)', () => {
+    for (const m of ADMIN_MENU_REGISTRY) {
+      expect(findMenuByPath(m.to)?.key).toBe(m.key);
     }
   });
 });
