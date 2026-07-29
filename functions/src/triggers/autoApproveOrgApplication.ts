@@ -47,40 +47,6 @@ function extractStoragePath(urlOrPath: string): string {
 }
 
 /**
- * 비영리 서류 여부 판별 (엄격). 고유번호증은 비영리 확정, 그 외 서류는
- * 사업자번호 중간 2자리 + 기관명 키워드 점수가 임계값(50) 이상일 때만 비영리로 본다.
- * 영리(주식회사 등)는 점수가 낮아 자동 승인되지 않고 pending 으로 남는다.
- */
-function isNonProfitDocument(
-    documentType: string | null,
-    uniqueNumber: string | null,
-    extractedName: string | null,
-    orgName: string,
-): boolean {
-    const docType = (documentType || "").replace(/\s+/g, "");
-    if (docType.includes("고유번호")) return true;
-
-    let score = 0;
-    if (uniqueNumber) {
-        const mid = uniqueNumber.match(/\d{3}-(\d{2})-\d{5}/)?.[1];
-        if (mid === "82") score += 40;
-        else if (mid === "81") score -= 40;
-        else if (mid === "80") score -= 30;
-    }
-    const name = `${extractedName || ""} ${orgName || ""}`.toLowerCase();
-    if (name.includes("사회복지")) score += 40;
-    if (name.includes("사단법인") || name.includes("재단법인")) score += 30;
-    if (name.includes("비영리")) score += 30;
-    if (name.includes("사회적협동조합")) score += 40;
-    else if (name.includes("협동조합")) score += 20;
-    if (name.includes("복지관") || name.includes("복지센터")) score += 20;
-    if (name.includes("주식회사") || name.includes("(주)")) score -= 50;
-    if (name.includes("유한회사") || name.includes("유한책임")) score -= 40;
-
-    return score >= 50;
-}
-
-/**
  * 화면에 남길 실패 메시지 정리 — 길이 제한 + API 키 형태 마스킹.
  * `organizations/{orgId}` 문서는 해당 기관 구성원도 읽을 수 있으므로,
  * 예외 메시지에 자격증명이 섞여 들어갈 여지를 차단한다.
@@ -135,7 +101,9 @@ export const autoApproveOrgApplication = onDocumentCreated(
             const ocr = await analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
 
             // OCR 결과는 승인 여부와 무관하게 항상 기록 → 수동 검토 보조 + 재분석 결과 제공.
-            const detailUpdate: Record<string, unknown> = {
+            // 자동 승인 조건 4가지(기관명 일치·고유번호·비영리·중복없음)를 모두 문서에 남긴다 —
+            // 남기지 않으면 신청 관리 화면에서 "왜 자동승인이 안 됐는지"를 운영자가 색깔로 유추해야 한다.
+            const buildDetailUpdate = (duplicateUniqueNumber: boolean): Record<string, unknown> => ({
                 aiVerified: ocr.aiVerified,
                 aiVerifyDetail: {
                     documentType: ocr.documentType,
@@ -143,16 +111,17 @@ export const autoApproveOrgApplication = onDocumentCreated(
                     extractedName: ocr.extractedName,
                     nameMatch: ocr.nameMatch,
                     address: ocr.address,
+                    nonProfit: ocr.nonProfit,
+                    duplicateUniqueNumber,
                 },
                 uniqueNumber: ocr.uniqueNumber || "",
                 address: ocr.address || "",
                 // 직전 실행이 남긴 실패 기록은 이번 성공으로 무효 — 화면에 유령 경고가 남지 않게 지운다.
                 aiVerifyError: FieldValue.delete(),
-            };
+            });
 
-            const nonProfit = isNonProfitDocument(ocr.documentType, ocr.uniqueNumber, ocr.extractedName, orgName);
             // 엄격 기준: nameMatch(=ocr.aiVerified) + 고유번호 + 비영리. 하나라도 불충족이면 pending 유지.
-            const wantApprove = ocr.aiVerified && nonProfit;
+            const wantApprove = ocr.aiVerified && ocr.nonProfit;
 
             // 승인 확정은 트랜잭션으로: 라이브 상태 재확인(멱등성) + 중복 고유번호 재확인(경합 직렬화) + 문서 쓰기.
             // 트랜잭션 콜백은 재시도될 수 있으므로 내부에서는 순수 Firestore read/write 만 수행한다(외부 I/O 금지).
@@ -164,7 +133,8 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 if (cur.data()?.status !== "pending") return { approved: false as const };
 
                 if (!wantApprove) {
-                    tx.update(ref, detailUpdate); // pending 유지 + 검증 상세 기록
+                    // 중복 검사는 아래에서만 수행하므로 여기서는 미확인(false) 으로 기록한다.
+                    tx.update(ref, buildDetailUpdate(false)); // pending 유지 + 검증 상세 기록
                     return { approved: false as const };
                 }
 
@@ -176,14 +146,14 @@ export const autoApproveOrgApplication = onDocumentCreated(
                             .where("status", "in", ["pending", "approved"]),
                     );
                     if (dupSnap.docs.some((d) => d.id !== orgId)) {
-                        tx.update(ref, detailUpdate); // 중복이면 승인 보류, pending 유지
+                        tx.update(ref, buildDetailUpdate(true)); // 중복이면 승인 보류, pending 유지
                         return { approved: false as const, duplicate: true };
                     }
                 }
 
                 const inviteCode = generateInviteCode();
                 tx.update(ref, {
-                    ...detailUpdate,
+                    ...buildDetailUpdate(false),
                     status: "approved",
                     approvedAt: FieldValue.serverTimestamp(),
                     inviteCode,
@@ -198,7 +168,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
             } else {
                 console.log(
                     `[AutoApprove] 자동 승인 미충족/보류 → pending 유지: ${orgName} (${orgId}) ` +
-                    `nameMatch=${ocr.nameMatch}, uniqueNumber=${!!ocr.uniqueNumber}, nonProfit=${nonProfit}` +
+                    `nameMatch=${ocr.nameMatch}, uniqueNumber=${!!ocr.uniqueNumber}, nonProfit=${ocr.nonProfit}` +
                     ("duplicate" in outcome && outcome.duplicate ? ", duplicate=true" : ""),
                 );
             }

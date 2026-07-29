@@ -4,6 +4,7 @@
  */
 import { memo } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
+import { getAutoApprovalBlockers } from '../../lib/orgApprovalBlockers';
 import DocumentViewer from '../common/DocumentViewer';
 import type { Organization } from '../../types';
 
@@ -32,6 +33,8 @@ export default memo(function OrgAppCard({
     onAiReanalyze,
     onToggleImage,
 }: OrgAppCardProps) {
+    const blockers = getAutoApprovalBlockers(app);
+
     return (
         <div className="glass-card p-5 hover:shadow-glass-lg transition-shadow">
             <div className="flex flex-col md:flex-row md:items-start gap-4">
@@ -50,12 +53,13 @@ export default memo(function OrgAppCard({
                                     ✅ AI 자동 승인
                                 </span>
                             ) : app.aiVerifyDetail ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-700">
-                                    ❌ AI: 거절 추천
+                                // 자동 거절은 하지 않는 설계다 — "거절 추천"이 아니라 "자동승인 조건 미충족"이 정확한 표현.
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-700">
+                                    ⚠️ 자동승인 미충족
                                 </span>
                             ) : app.aiVerifyError ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-700">
-                                    ⚠️ AI 분석 실패
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-700">
+                                    🚫 AI 분석 실패
                                 </span>
                             ) : (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 border border-surface-200 dark:border-surface-600">
@@ -150,7 +154,7 @@ export default memo(function OrgAppCard({
                     {app.aiVerifyError && !app.aiVerifyDetail && (
                         <div
                             role="status"
-                            className="mt-2 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 text-xs text-amber-800 dark:text-amber-300"
+                            className="mt-2 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 text-xs text-red-800 dark:text-red-300"
                         >
                             <span className="font-semibold">자동 AI 분석이 실패했습니다.</span>
                             {app.aiVerifyError.at && (
@@ -197,6 +201,32 @@ export default memo(function OrgAppCard({
                                     {actionLoading[app.id] === 'ai' ? '분석 중...' : '재분석'}
                                 </button>
                             </div>
+
+                            {/* 자동승인 미충족 사유 — 아래 항목별 점 색깔로 유추하게 두지 않고 문장으로 명시한다.
+                                자동 거절은 하지 않으므로, 아래 사유를 보고 운영자가 승인/거절을 판단한다. */}
+                            {blockers.length > 0 && (
+                                <div className="px-2.5 py-2 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700">
+                                    <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                                        자동승인이 되지 않은 이유
+                                    </p>
+                                    <ul className="mt-1 space-y-1">
+                                        {blockers.map(b => (
+                                            <li key={b.key} className="text-xs text-amber-800 dark:text-amber-300 flex gap-1.5">
+                                                <span aria-hidden="true">•</span>
+                                                <span>
+                                                    {b.label}
+                                                    {b.detail && (
+                                                        <span className="block mt-0.5 text-amber-600 dark:text-amber-400 break-all">
+                                                            {b.detail}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-sm">
                                 <div className="flex items-center gap-1.5">
                                     <span className={`w-2 h-2 rounded-full ${app.aiVerifyDetail.documentType === '고유번호증' || app.aiVerifyDetail.documentType === '사업자등록증(비영리)' ? 'bg-green-500 dark:bg-green-400' : 'bg-red-500 dark:bg-red-400'}`} />
