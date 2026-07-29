@@ -77,6 +77,15 @@ describe('organizations — admin update field guard', () => {
     );
   });
 
+  it('admin CANNOT clear the AI verification failure record (aiVerifyError)', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    // 자동 검증 실패 흔적을 테넌트가 지워 "정상 검증됨"처럼 보이게 만들 수 없어야 한다.
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { aiVerifyError: null }),
+    );
+  });
+
   it('admin CANNOT tamper lifecycle timestamps (approvedAt)', async () => {
     await seedOrg(ORG_A, 'applicant-A');
     const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);

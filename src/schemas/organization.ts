@@ -43,6 +43,15 @@ export const organizationSchema = z.object({
         rejected: z.boolean().optional().catch(undefined),
         reason: z.string().optional().catch(undefined),
     }).optional().catch(undefined),
+    /**
+     * AI 분석이 **실행됐지만 실패**한 경우의 흔적. 이게 없으면 신청 관리 화면에서
+     * "아직 안 돌림"과 "돌렸는데 실패함"이 구분되지 않아 장애가 조용히 묻힌다.
+     * 성공하면 서버는 필드를 삭제하고, 클라이언트 재분석은 null 로 덮어쓴다.
+     */
+    aiVerifyError: z.object({
+        message: z.string().optional().catch(undefined),
+        at: timestampSchema.optional().catch(undefined),
+    }).nullable().optional().catch(undefined),
     createdAt: timestampSchema.optional().catch(undefined),
     approvedAt: timestampSchema.optional().catch(undefined),
     rejectedAt: timestampSchema.optional().catch(undefined),
