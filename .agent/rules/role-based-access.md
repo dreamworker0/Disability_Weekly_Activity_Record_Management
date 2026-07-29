@@ -11,6 +11,20 @@
 - **기관 직원 (Role: `employee`)**: 관리자 페이지 진입 버튼, 타 기관 정보, 타 직원의 기록 내역, 기관 설정 변경 탭 등은 보이지 않아야(hidden) 합니다. 자신이 배정된 당사자 목록과 본인의 계획/기록만 접근 가능해야 합니다.
 - 컴포넌트 레벨에서는 `useAuth` 훅 등에서 권한 상태를 받아 **조건부 렌더링** (`{isAdmin && <AdminButton />}`) 으로 접근을 막습니다.
 
+#### 1.1 직원 메뉴 위임(`employeeMenuPermissions`)의 `read` — 알려진 미완 지점
+
+기관 admin은 직원에게 관리자 메뉴를 `'read'` 또는 `'write'` 로 위임할 수 있고(`useEmployeeMenuPermissions`),
+위임받은 직원은 실제로 `/admin/*` 라우트에 진입한다. 그런데 **`read` 로 위임된 화면도 편집 UI가
+그대로 렌더된다** — 위임 가능 화면 11개에 변경 컨트롤이 약 200곳이라 일괄 게이팅이 되어 있지 않다.
+
+- 현재 방어: `AdminLayout` 이 화면 상단에 **읽기 전용 배너**를 띄워 *작업 전에* 알린다
+  (`findMenuByPath` 로 현재 메뉴 판정). 저장 자체는 `firestore.rules` 가 막는다 —
+  **안전성 문제는 아니고 UX 문제**다(입력을 다 한 뒤 permission-denied 를 만나는 헛일).
+- 개별 화면에서 컨트롤을 막을 때는 **진입점(추가·저장·삭제 버튼)만** 막으면 된다.
+  모달 내부 컨트롤은 진입점이 막히면 도달하지 않으므로 200곳을 전부 손댈 필요가 없다.
+  예: `ClassMatchingManager` → 상세 패널의 수정(연필) 버튼을 `getPermission('beneficiaries') === 'write'`
+  로 게이팅(그 문서의 쓰기 권한 기준이 rules 와 동일해야 한다).
+
 ### 2. 백엔드(Firestore / Functions) 상 권한 검증 필수
 - **프론트에서 버튼을 가렸다고 안전한 것이 아닙니다.** 누군가 API나 브라우저 콘솔에서 우회 요청할 수 있으므로, **Firebase Security Rules**와 **Cloud Functions** 내부 로직에서는 요청자의 Role과 `organizationId`를 반드시 재확인해야 합니다.
 - Cloud Function 코드 예시 (2nd gen `onCall` — `request.auth` 사용, v1의 `context.auth` 아님):

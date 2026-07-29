@@ -118,6 +118,21 @@ export const ADMIN_MENU_REGISTRY: AdminMenuDef[] = [
   },
 ];
 
+/**
+ * 현재 경로에 해당하는 메뉴를 찾는다 (없으면 undefined).
+ *
+ * 두 가지를 지킨다:
+ * 1. **경로 구분자 경계에서만 매칭** — 단순 `startsWith` 는 `/admin/beneficiaries-v2` 같은
+ *    미래 경로를 `beneficiaries` 메뉴로 오판한다. 정확히 같거나 `/` 로 이어질 때만 매칭한다.
+ * 2. **더 긴 `to` 를 먼저 비교** — 한 메뉴 경로가 다른 메뉴 경로의 상위일 때
+ *    (`/admin/a` 와 `/admin/a/b`) 더 구체적인 쪽이 이겨야 한다.
+ */
+export function findMenuByPath(pathname: string): AdminMenuDef | undefined {
+  return [...ADMIN_MENU_REGISTRY]
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((m) => pathname === m.to || pathname.startsWith(`${m.to}/`));
+}
+
 export const ADMIN_MENU_BY_KEY: Record<AdminMenuKey, AdminMenuDef> =
   ADMIN_MENU_REGISTRY.reduce((acc, m) => {
     acc[m.key] = m;
