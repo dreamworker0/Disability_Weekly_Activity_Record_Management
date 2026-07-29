@@ -1,6 +1,8 @@
 import * as logger from "firebase-functions/logger";
+import { cleanSecret } from "./cleanSecret";
 
-const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL || "";
+// cleanSecret: 값에 BOM·개행이 섞이면 fetch 가 URL 파싱에서 바로 실패한다.
+const DISCORD_WEBHOOK_URL = cleanSecret(process.env.DISCORD_WEBHOOK_URL);
 
 export interface DiscordAlertOptions {
     title: string;

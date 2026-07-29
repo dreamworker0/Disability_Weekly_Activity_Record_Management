@@ -7,6 +7,7 @@
  */
 import { getStorage } from "firebase-admin/storage";
 import { GoogleGenAI } from "@google/genai";
+import { cleanSecret } from "./cleanSecret";
 
 // 클라이언트(useOrgApplications 'AI 재분석')가 소비하는 계약 — 기관명 대조 검증.
 export interface OcrResult {
@@ -63,7 +64,8 @@ export async function analyzeOrgDocument(
     orgName: unknown,
     apiKey: string,
 ): Promise<OcrResult> {
-    const ai = new GoogleGenAI({ apiKey });
+    // 시크릿에 BOM 이 섞여 있으면 헤더 변환 단계에서 던진다 — cleanSecret 참고.
+    const ai = new GoogleGenAI({ apiKey: cleanSecret(apiKey) });
 
     const prompt = `이 이미지는 비영리 기관의 증빙 서류(고유번호증, 사업자등록증, 법인등기부등본 등)입니다.
 다음 항목을 추출해주세요:

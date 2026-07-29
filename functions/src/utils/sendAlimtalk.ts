@@ -6,6 +6,7 @@
  */
 
 import { fetchWithRetry } from "./fetchWithRetry";
+import { cleanSecret } from "./cleanSecret";
 
 interface AlimtalkResult {
     success: boolean;
@@ -31,7 +32,8 @@ export async function sendApprovalAlimtalk(
     inviteCode: string
 ): Promise<AlimtalkResult> {
     const proxyUrl = process.env.ALIMTALK_PROXY_URL;
-    const proxyToken = process.env.ALIMTALK_PROXY_TOKEN;
+    // cleanSecret: 토큰에 BOM 이 섞이면 X-API-Token 헤더 생성 단계에서 던진다.
+    const proxyToken = cleanSecret(process.env.ALIMTALK_PROXY_TOKEN);
 
     if (!proxyUrl || !proxyToken) {
         console.error("[Alimtalk] ❌ 프록시 환경변수가 설정되지 않았습니다.");
@@ -116,7 +118,8 @@ export async function sendReminderAlimtalk(
     inviteCode: string
 ): Promise<AlimtalkResult> {
     const proxyUrl = process.env.ALIMTALK_PROXY_URL;
-    const proxyToken = process.env.ALIMTALK_PROXY_TOKEN;
+    // cleanSecret: 토큰에 BOM 이 섞이면 X-API-Token 헤더 생성 단계에서 던진다.
+    const proxyToken = cleanSecret(process.env.ALIMTALK_PROXY_TOKEN);
 
     if (!proxyUrl || !proxyToken) {
         console.error("[Alimtalk] ❌ 프록시 환경변수가 설정되지 않았습니다.");

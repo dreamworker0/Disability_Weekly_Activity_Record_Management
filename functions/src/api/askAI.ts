@@ -7,6 +7,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
+import { cleanSecret } from "../utils/cleanSecret";
 import { buildFaqPromptText } from "../utils/faqData";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 
@@ -98,7 +99,7 @@ ${MANUAL_SUMMARY}
 
 답변:`;
 
-            const ai = new GoogleGenAI({ apiKey: geminiApiKey.value() });
+            const ai = new GoogleGenAI({ apiKey: cleanSecret(geminiApiKey.value()) });
             const response = await ai.models.generateContent({
                 model: "gemini-3.1-flash-lite",
                 contents: [{ role: "user", parts: [{ text: prompt }] }],

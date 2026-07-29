@@ -19,6 +19,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { RATE_LIMITS } from "../utils/constants";
+import { cleanSecret } from "../utils/cleanSecret";
 import type { OrderDoc } from "../utils/payment";
 
 // 결제 비밀키 — Secret Manager 로 관리. 배포 전 `firebase functions:secrets:set TOSS_SECRET_KEY` 필요.
@@ -137,7 +138,8 @@ export const confirmPayment = onCall(
         }
 
         // 4. 토스페이먼츠 결제 승인 API 호출
-        const secretKey = TOSS_SECRET_KEY.value();
+        // cleanSecret: 시크릿에 BOM·개행이 섞이면 Basic 인증 헤더가 통째로 깨진다.
+        const secretKey = cleanSecret(TOSS_SECRET_KEY.value());
         const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`;
 
         let tossResponse: Response;

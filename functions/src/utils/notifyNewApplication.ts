@@ -5,13 +5,15 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as nodemailer from "nodemailer";
 import { sendDiscordAlert } from "./discord";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
+import { cleanSecret } from "./cleanSecret";
 
 function createTransporter() {
     return nodemailer.createTransport({
         service: "gmail",
         auth: {
             user: process.env.GMAIL_USER,
-            pass: process.env.GMAIL_APP_PASSWORD,
+            // cleanSecret: 앱 비밀번호에 BOM·개행이 섞이면 SMTP 인증이 실패한다.
+            pass: cleanSecret(process.env.GMAIL_APP_PASSWORD),
         },
     });
 }
