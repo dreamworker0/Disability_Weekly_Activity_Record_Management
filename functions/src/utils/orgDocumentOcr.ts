@@ -17,7 +17,46 @@ export interface OcrResult {
     nameMatch: boolean;
     address: string | null;
     aiVerified: boolean;
+    /** 비영리 서류로 판별됐는지 — 자동 승인 조건 중 하나. 화면에 미충족 사유로 표시된다. */
+    nonProfit: boolean;
     raw: string;
+}
+
+/**
+ * 비영리 서류 여부 판별 (엄격). 고유번호증은 비영리 확정, 그 외 서류는
+ * 사업자번호 중간 2자리 + 기관명 키워드 점수가 임계값(50) 이상일 때만 비영리로 본다.
+ * 영리(주식회사 등)는 점수가 낮아 자동 승인되지 않고 pending 으로 남는다.
+ *
+ * 자동 승인 트리거와 수동 'AI 재분석' 이 같은 결론을 내도록 OCR 코어에 둔다 —
+ * 트리거에만 있으면 재분석 후 화면의 미충족 사유가 트리거 판정과 어긋난다.
+ */
+export function isNonProfitDocument(
+    documentType: string | null,
+    uniqueNumber: string | null,
+    extractedName: string | null,
+    orgName: string,
+): boolean {
+    const docType = (documentType || "").replace(/\s+/g, "");
+    if (docType.includes("고유번호")) return true;
+
+    let score = 0;
+    if (uniqueNumber) {
+        const mid = uniqueNumber.match(/\d{3}-(\d{2})-\d{5}/)?.[1];
+        if (mid === "82") score += 40;
+        else if (mid === "81") score -= 40;
+        else if (mid === "80") score -= 30;
+    }
+    const name = `${extractedName || ""} ${orgName || ""}`.toLowerCase();
+    if (name.includes("사회복지")) score += 40;
+    if (name.includes("사단법인") || name.includes("재단법인")) score += 30;
+    if (name.includes("비영리")) score += 30;
+    if (name.includes("사회적협동조합")) score += 40;
+    else if (name.includes("협동조합")) score += 20;
+    if (name.includes("복지관") || name.includes("복지센터")) score += 20;
+    if (name.includes("주식회사") || name.includes("(주)")) score -= 50;
+    if (name.includes("유한회사") || name.includes("유한책임")) score -= 40;
+
+    return score >= 50;
 }
 
 /**
@@ -109,6 +148,7 @@ export async function analyzeOrgDocument(
         nameMatch: false,
         address: null,
         aiVerified: false,
+        nonProfit: false,
         raw: text,
     };
 
@@ -136,7 +176,17 @@ export async function analyzeOrgDocument(
     // (운영자 최종 승인 보조 신호 — 판정 규칙은 필요 시 조정 가능)
     result.aiVerified = result.nameMatch && !!result.uniqueNumber;
 
-    console.log(`OCR 완료: nameMatch=${result.nameMatch}, aiVerified=${result.aiVerified}`);
+    // 비영리 판별은 자동 승인 조건이자 화면의 미충족 사유 — 두 호출 경로가 같은 값을 쓰도록 여기서 계산한다.
+    result.nonProfit = isNonProfitDocument(
+        result.documentType,
+        result.uniqueNumber,
+        result.extractedName,
+        typeof orgName === "string" ? orgName : "",
+    );
+
+    console.log(
+        `OCR 완료: nameMatch=${result.nameMatch}, aiVerified=${result.aiVerified}, nonProfit=${result.nonProfit}`,
+    );
 
     return result;
 }
