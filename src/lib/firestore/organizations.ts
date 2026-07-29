@@ -298,11 +298,16 @@ export const approveOrganization = async (orgId: string) => {
 };
 
 // 기관 거절
-export const rejectOrganization = async (orgId: string) => {
+/**
+ * 기관 신청 거절. 사유는 반려 안내 알림톡(#{반려사유})과 디스코드 알림이 함께 읽으므로
+ * 문서에 저장해 단일 진실 공급원으로 둔다. 알림톡 변수 길이 제약이 있어 200자로 자른다.
+ */
+export const rejectOrganization = async (orgId: string, reason: string) => {
     try {
         await updateDoc(doc(db, 'organizations', orgId), {
             status: 'rejected',
             rejectedAt: new Date(),
+            rejectionReason: reason.trim().slice(0, 200),
         });
     } catch (error) {
         captureError(error, { context: 'rejectOrganization', orgId });

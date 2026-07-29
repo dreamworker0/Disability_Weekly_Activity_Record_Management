@@ -60,6 +60,8 @@ export const organizationSchema = z.object({
     createdAt: timestampSchema.optional().catch(undefined),
     approvedAt: timestampSchema.optional().catch(undefined),
     rejectedAt: timestampSchema.optional().catch(undefined),
+    /** 거절 사유(운영자 입력). 반려 안내 알림톡 #{반려사유} 와 디스코드 알림이 이 값을 읽는다. */
+    rejectionReason: z.string().optional().catch(undefined),
     deletedAt: timestampSchema.nullable().optional().catch(null),
     withdrawnAt: timestampSchema.nullable().optional().catch(null),
     withdrawalReason: z.string().optional().catch(undefined),

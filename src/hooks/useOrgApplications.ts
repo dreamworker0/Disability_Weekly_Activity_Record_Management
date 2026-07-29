@@ -110,11 +110,27 @@ export default function useOrgApplications(onCountChange?: () => void) {
     };
 
     const handleReject = async (app: Organization) => {
-        if (!await confirm({ message: `${app.name} 기관의 신청을 거절하시겠습니까?`, confirmColor: 'danger' })) return;
+        // 사유는 반려 안내 알림톡 #{반려사유} 로 신청자에게 그대로 전달된다 — 반드시 받는다.
+        // (빈 값이면 알리고가 변수 미치환으로 거부하고, 신청자는 이유도 모른 채 반려만 통보받는다)
+        const input = await confirm({
+            title: `${app.name} 기관 신청 거절`,
+            message: '반려 사유를 입력해 주세요. 입력한 내용이 신청자에게 알림톡으로 그대로 발송됩니다.',
+            type: 'input',
+            inputLabel: '반려 사유',
+            inputPlaceholder: '예) 제출한 증빙서류의 기관명이 신청 기관명과 일치하지 않습니다.',
+            confirmText: '거절하고 안내 발송',
+            confirmColor: 'danger',
+        });
+        if (typeof input !== 'string') return; // 취소
+        const reason = input.trim();
+        if (!reason) {
+            showToast('반려 사유를 입력해야 거절할 수 있습니다.', 'warning');
+            return;
+        }
 
         setActionLoading(prev => ({ ...prev, [app.id]: 'reject' }));
         try {
-            await rejectOrganization(app.id);
+            await rejectOrganization(app.id, reason);
 
             const admins = await getOrganizationMembersByRole(app.id, 'admin');
             for (const admin of admins) {
@@ -127,14 +143,34 @@ export default function useOrgApplications(onCountChange?: () => void) {
                 });
             }
 
+            // 반려 안내 알림톡 (실패해도 거절은 유지 — 승인 흐름과 동일한 원칙).
+            // 서버가 문서의 rejectionReason 을 읽어 발송하므로 사유를 다시 넘기지 않는다.
+            try {
+                if (app.applicantPhone) {
+                    const { getFunctions, httpsCallable } = await import('firebase/functions');
+                    const functions = getFunctions(undefined, 'asia-northeast3');
+                    const sendRejection = httpsCallable(functions, 'sendManualRejectionAlimtalk');
+                    const res = await sendRejection({ orgId: app.id });
+                    const data = res.data as { success?: boolean; message?: string };
+                    if (!data?.success) {
+                        showToast(`거절은 완료됐지만 반려 안내 발송에 실패했습니다.\n${data?.message ?? ''}`, 'warning');
+                    }
+                } else {
+                    showToast('거절은 완료됐지만 신청자 전화번호가 없어 반려 안내를 보내지 못했습니다.', 'warning');
+                }
+            } catch (alimtalkErr) {
+                logger.error('반려 알림톡 발송 실패 (거절은 완료됨):', alimtalkErr);
+                showToast('거절은 완료됐지만 반려 안내 알림톡 발송에 실패했습니다.', 'warning');
+            }
 
             // 로컬 상태 업데이트
             setApplications(prev => prev.filter(a => a.id !== app.id));
-            setRejectedApps(prev => [{ ...app, status: 'rejected' }, ...prev]);
+            setRejectedApps(prev => [{ ...app, status: 'rejected', rejectionReason: reason }, ...prev]);
             onCountChange?.();
 
         } catch (err) {
             logger.error('거절 실패:', err);
+            showToast('거절 처리에 실패했습니다.', 'error');
         } finally {
             setActionLoading(prev => ({ ...prev, [app.id]: null }));
         }

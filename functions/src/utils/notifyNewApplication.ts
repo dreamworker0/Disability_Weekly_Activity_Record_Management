@@ -134,9 +134,10 @@ export const notifyNewApplication = onDocumentWritten(
         
         // 2. 기관 승인 보류(거절) 알림
         else if (isRejected) {
-            // (autoVerifyDocument.ts 등의 AI 검증 사유 혹은 관리자의 수동 입력 사유)
-            const aiDetail = after.aiVerifyDetail as Record<string, any>;
-            let reason = aiDetail?.reason || "알수없는 사유 또는 수동 반려";
+            // 운영자가 거절 시 입력한 사유(rejectionReason). 없으면 사유 미입력 반려.
+            // 예전에는 aiVerifyDetail.reason 을 읽었는데 그 필드는 채워지는 곳이 없어
+            // 항상 폴백 문구만 나갔다 (2026-07-29 수정, 해당 잔재 필드는 제거됨).
+            const reason = (after.rejectionReason as string | undefined)?.trim() || "사유 미입력";
             
             await sendDiscordAlert({
                 title: `⛔ 🏢 기관 신청 보류(거절)`,
