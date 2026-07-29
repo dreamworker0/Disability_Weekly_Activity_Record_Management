@@ -1,7 +1,7 @@
 /**
  * DailyPlanTemplateManager — 하루 계획틀 관리 페이지
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Clock, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../hooks/useAuth';
@@ -19,7 +19,8 @@ import { format } from 'date-fns';
 import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday } from '../../types/dailyPlanTemplate';
 import { WEEKDAY_ORDER } from '../../types/dailyPlanTemplate';
 import DailyPlanTemplateModal from './DailyPlanTemplateModal';
-import DailyPlanTemplateCard from './DailyPlanTemplate/DailyPlanTemplateCard';
+import DailyPlanTemplateList from './DailyPlanTemplate/DailyPlanTemplateList';
+import DailyPlanTemplateDetail from './DailyPlanTemplate/DailyPlanTemplateDetail';
 import type { DailyPlanTemplateItem, DailyPlanTemplateSaveData, SlotsByWeekdayItems } from './DailyPlanTemplate/types';
 
 // DailyPlanTemplateSlot ↔ DailyPlanTemplateItem 변환 (모달 재사용)
@@ -59,6 +60,8 @@ export default function DailyPlanTemplateManager() {
   const [legacySlots, setLegacySlots] = useState<DailyPlanTemplateSlot[]>([]);
   // 이용자별 사용 현황: templateId → 이용자 이름 목록
   const [usageMap, setUsageMap] = useState<Record<string, string[]>>({});
+  // 좌측 목록에서 선택된 계획틀 (우측 상세 패널에 표시)
+  const [selectedId, setSelectedId] = useState('');
 
   // 모달 상태
   const [modalOpen, setModalOpen] = useState(false);
@@ -106,6 +109,20 @@ export default function DailyPlanTemplateManager() {
 
   useEffect(() => { load(); }, [load]);
 
+  // 선택 보정 — 삭제·최초 로드로 선택이 비어 있으면 첫 계획틀을 선택한다.
+  useEffect(() => {
+    if (templates.length === 0) {
+      if (selectedId) setSelectedId('');
+      return;
+    }
+    if (!templates.some(t => t.id === selectedId)) setSelectedId(templates[0].id);
+  }, [templates, selectedId]);
+
+  const selectedTemplate = useMemo(
+    () => templates.find(t => t.id === selectedId) ?? null,
+    [templates, selectedId],
+  );
+
   // 기존 기관 설정(dailyPlanTemplate)을 새 계획틀로 가져오기
   const handleImportLegacy = async () => {
     if (legacySlots.length === 0) {
@@ -129,7 +146,8 @@ export default function DailyPlanTemplateManager() {
     });
     if (!ok) return;
     try {
-      await addDailyPlanTemplate(orgId, { label: targetLabel, slots: legacySlots });
+      const newId = await addDailyPlanTemplate(orgId, { label: targetLabel, slots: legacySlots });
+      setSelectedId(newId);
       toast.success(`'${targetLabel}' 계획틀이 추가되었습니다.`);
       await load();
     } catch {
@@ -175,8 +193,9 @@ export default function DailyPlanTemplateManager() {
     const slots = fromModalItems(data.slots);
     const slotsByWeekday = fromModalWeekdayItems(data.slotsByWeekday);
     if (editingTemplate.id === '') {
-      // 신규
-      await addDailyPlanTemplate(orgId, { label: editingTemplate.label, slots, slotsByWeekday });
+      // 신규 — 저장 직후 좌측 목록에서 새 계획틀이 선택되도록 한다.
+      const newId = await addDailyPlanTemplate(orgId, { label: editingTemplate.label, slots, slotsByWeekday });
+      setSelectedId(newId);
       toast.success(`'${editingTemplate.label}' 계획틀이 추가되었습니다.`);
     } else {
       // 수정 — slotsByWeekday는 항상 전달하여 override 제거도 반영
@@ -317,17 +336,28 @@ export default function DailyPlanTemplateManager() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {templates.map(tmpl => (
-            <DailyPlanTemplateCard
-              key={tmpl.id}
-              tmpl={tmpl}
-              users={usageMap[tmpl.id] ?? []}
+        /* 좌: 계획틀명 목록 / 우: 선택한 계획틀의 상세 일정 */
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(200px,260px)_1fr] gap-4 items-start">
+          <DailyPlanTemplateList
+            templates={templates}
+            usageMap={usageMap}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
+          {selectedTemplate ? (
+            <DailyPlanTemplateDetail
+              tmpl={selectedTemplate}
+              users={usageMap[selectedTemplate.id] ?? []}
               handleLabelChange={handleLabelChange}
               handleEditClick={handleEditClick}
               handleDelete={handleDelete}
             />
-          ))}
+          ) : (
+            <div className="glass-card p-12 text-center text-surface-400 dark:text-surface-500">
+              <Clock className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
+              <p className="text-sm">왼쪽 목록에서 계획틀을 선택하면 상세 일정이 표시됩니다.</p>
+            </div>
+          )}
         </div>
       )}
 

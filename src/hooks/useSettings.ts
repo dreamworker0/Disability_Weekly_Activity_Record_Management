@@ -172,7 +172,8 @@ export default function useSettings() {
                 maxSizeMB: 0.2,
                 maxWidthOrHeight: 500,
                 fileType: 'image/png', // 도장 투명 배경 보존
-                useWebWorker: true,
+                // 웹워커 금지 — CDN importScripts가 CSP에 차단됨 (add-storage-upload 스킬 §2)
+                useWebWorker: false,
             });
             const dataUrl = await blobToDataUrl(compressed);
             // Firestore 문서 1MB 한도에 여유를 둔 안전선 — 압축 후에도 과도하면 차단

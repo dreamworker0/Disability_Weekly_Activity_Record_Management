@@ -2,6 +2,7 @@
  * 활동기록 업로드 양식의 이용자별 슬롯 결정 로직 (순수 함수)
  *
  * 행 생성 기준 (우선순위):
+ *  0. 반(그룹) 필터가 지정되면 그 날짜가 속한 달의 반편성 기준으로 대상 여부를 먼저 판단
  *  1. 그 이용자의 해당 월 하루틀(월간활동에 연결된 계획틀, 없으면 기관 기본틀) 슬롯
  *  2. 그날 활동계획(개인 계획 + 반(그룹) 공통 계획)이 있으면 프로그램명을 미리 채우고,
  *     하루틀에 없는 계획 슬롯(삽입 일정 등)은 행으로 추가
@@ -24,6 +25,17 @@ export interface MonthSlotData {
   monthlyActivities: BeneficiaryMonthlyActivity[];
 }
 
+/**
+ * 반(그룹) 필터. 반편성은 월별로 달라지므로 각 날짜가 속한 달의 반편성으로 판정한다.
+ * 전체 포함일 때는 필터를 아예 넘기지 않는 것을 권한다(기존 동작과 동일).
+ */
+export interface SlotGroupFilter {
+  /** 포함할 반 이름 목록 */
+  groups: string[];
+  /** 그 달에 반편성이 없는 이용자를 포함할지 */
+  includeUnassigned: boolean;
+}
+
 export interface BuildSlotResolverOptions {
   /** 양식의 beneficiaries(이름 배열)와 같은 순서의 이용자 ID 목록 */
   beneficiaryIds: string[];
@@ -33,6 +45,8 @@ export interface BuildSlotResolverOptions {
   templates: DailyPlanTemplate[];
   /** 기관 기본 하루틀 (개인 하루틀이 없을 때 사용) */
   orgDefaultSlots?: DailyPlanTemplateSlot[];
+  /** 지정하면 선택한 반의 이용자만 행을 생성한다 (미지정/null = 전체 포함) */
+  groupFilter?: SlotGroupFilter | null;
 }
 
 const slotSortKey = (name: string) => {
@@ -49,8 +63,10 @@ export function buildSlotResolver({
   monthData,
   templates,
   orgDefaultSlots,
+  groupFilter,
 }: BuildSlotResolverOptions): (beneficiaryIndex: number, dateYMD: string) => TemplateSlotRow[] | null {
   const templatesById = new Map(templates.map(t => [t.id, t]));
+  const allowedGroups = groupFilter ? new Set(groupFilter.groups) : null;
 
   // 월별 사전 인덱싱 (이용자→반, 이용자→하루틀, 날짜→계획)
   const indexed = new Map<string, {
@@ -80,10 +96,20 @@ export function buildSlotResolver({
   return (beneficiaryIndex, dateYMD) => {
     const benId = beneficiaryIds[beneficiaryIndex];
     const month = indexed.get(dateYMD.slice(0, 7));
-    if (!benId || !month) return null;
+    if (!benId) return null;
+    // 반 필터가 있는데 그 달 데이터가 없으면 판정할 수 없다 → 행을 만들지 않는다
+    // (필터 없을 때는 기존처럼 기본 시간대 폴백)
+    if (!month) return groupFilter ? [] : null;
+
+    const group = month.groupByClient.get(benId);
+
+    // 0) 반(그룹) 필터 — 그 달 반편성 기준. 대상이 아니면 그날 행을 만들지 않는다.
+    if (groupFilter && allowedGroups) {
+      const included = group ? allowedGroups.has(group) : groupFilter.includeUnassigned;
+      if (!included) return [];
+    }
 
     // 1) 그날 활동계획 → 슬롯별 프로그램명 (개인 계획 우선, 같은 슬롯은 첫 프로그램 유지)
-    const group = month.groupByClient.get(benId);
     const programBySlot = new Map<string, string>();
     (month.plansByDate.get(dateYMD) ?? []).forEach(p => {
       if (!p.timeSlot) return;

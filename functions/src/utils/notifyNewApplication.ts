@@ -4,6 +4,7 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as nodemailer from "nodemailer";
 import { sendDiscordAlert } from "./discord";
+import { maskEmail, maskPhone } from "./maskPii";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { cleanSecret } from "./cleanSecret";
 
@@ -29,8 +30,11 @@ export const notifyNewApplication = onDocumentWritten(
         const orgId = event.params.orgId;
         const orgName = (after.name as string) || "이름 없음";
         const applicantName = (after.applicantName as string) || "이름 없음";
-        const orgEmail = (after.applicantEmail as string) || "이메일 없음";
-        const orgPhone = (after.applicantPhone as string) || "전화번호 없음";
+        // 원문 — 담당자 안내 메일 본문처럼 실제 연락에 필요한 곳에만 쓴다
+        const rawEmail = after.applicantEmail as string | undefined;
+        const rawPhone = after.applicantPhone as string | undefined;
+        const orgEmail = rawEmail || "이메일 없음";
+        const orgPhone = rawPhone || "전화번호 없음";
 
         const isNewApplication = (!before && after.status === "pending") || (before?.status !== "pending" && after.status === "pending");
         const isRejected = before?.status !== "rejected" && after.status === "rejected";
@@ -48,14 +52,15 @@ export const notifyNewApplication = onDocumentWritten(
 
         // 1. 신규 기관 신청
         if (isNewApplication) {
-            // 디스코드 알림
+            // 디스코드 알림 — 국외(미국) 웹훅이므로 연락처는 마스킹해서 보낸다.
+            // 원문이 필요하면 아래 관리자 이메일 또는 신청 관리 페이지에서 확인한다.
             await sendDiscordAlert({
                 title: `🏢 🆕 새 기관 신청 접수`,
                 description: `**${orgName}** (이름: ${applicantName}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
                 color: 3447003, // 파란색 계열
                 fields: [
-                    { name: "신청자 연락처", value: orgPhone, inline: true },
-                    { name: "기관 이메일", value: orgEmail, inline: true }
+                    { name: "신청자 연락처", value: maskPhone(rawPhone), inline: true },
+                    { name: "기관 이메일", value: maskEmail(rawEmail), inline: true }
                 ]
             }).catch(e => console.error("Discord alert error:", e));
 

@@ -129,15 +129,17 @@ export function initSentry() {
 /**
  * 인증된 사용자 정보를 Sentry 컨텍스트에 설정한다.
  * 에러 발생 시 어떤 사용자/역할/기관에서 발생했는지 추적할 수 있다.
- * @param {{ uid: string, email?: string, role?: string, organizationId?: string }} userInfo
+ *
+ * Sentry(Functional Software, Inc.)는 국외 수탁자이므로 이메일 주소는 보내지 않는다.
+ * UID 만으로 users 문서를 조회하면 대상자를 특정할 수 있어 추적성은 유지된다.
+ * @param {{ uid: string, role?: string, organizationId?: string }} userInfo
  */
-export function setSentryUser(userInfo: { uid: string; email?: string; role?: string; organizationId?: string } | null) {
+export function setSentryUser(userInfo: { uid: string; role?: string; organizationId?: string } | null) {
     if (!SENTRY_DSN) return;
     withSentry(Sentry => {
         if (userInfo) {
             Sentry.setUser({
                 id: userInfo.uid,
-                email: userInfo.email || undefined,
             });
             Sentry.setTag('user.role', userInfo.role || 'unknown');
             if (userInfo.organizationId) {

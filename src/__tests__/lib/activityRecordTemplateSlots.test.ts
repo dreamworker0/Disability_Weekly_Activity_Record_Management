@@ -40,11 +40,13 @@ const makeResolver = (data: Partial<MonthSlotData>, opts?: {
   templates?: DailyPlanTemplate[];
   orgDefaultSlots?: { id: string; name: string; startTime: string; endTime: string }[];
   beneficiaryIds?: string[];
+  groupFilter?: { groups: string[]; includeUnassigned: boolean } | null;
 }) => buildSlotResolver({
   beneficiaryIds: opts?.beneficiaryIds ?? [BEN_A, BEN_B],
   monthData: new Map([['2026-06', { plans: [], classMatchings: [], monthlyActivities: [], ...data }]]),
   templates: opts?.templates ?? [TEMPLATE_SHORT],
   orgDefaultSlots: opts?.orgDefaultSlots,
+  groupFilter: opts?.groupFilter,
 });
 
 describe('buildSlotResolver', () => {
@@ -125,6 +127,45 @@ describe('buildSlotResolver', () => {
     const resolve = makeResolver({ monthlyActivities: [monthlyActivity(BEN_A, 'tpl-short')] });
     expect(resolve(0, '2026-07-01')).toBeNull();
     expect(resolve(99, '2026-06-01')).toBeNull();
+  });
+
+  describe('반(그룹) 필터', () => {
+    const monthData = {
+      classMatchings: [matching(BEN_A, '1반')],
+      monthlyActivities: [monthlyActivity(BEN_A, 'tpl-short'), monthlyActivity(BEN_B, 'tpl-short')],
+    };
+
+    it('선택한 반의 이용자만 행을 생성한다', () => {
+      const resolve = makeResolver(monthData, { groupFilter: { groups: ['1반'], includeUnassigned: false } });
+      expect(resolve(0, '2026-06-01')?.map(r => r.slot)).toEqual(['오전송영', '오전', '점심', '오후1']);
+    });
+
+    it('선택하지 않은 반의 이용자는 빈 배열 (행 없음)', () => {
+      const resolve = makeResolver(monthData, { groupFilter: { groups: ['2반'], includeUnassigned: true } });
+      expect(resolve(0, '2026-06-01')).toEqual([]);
+    });
+
+    it('반 미배정 이용자는 includeUnassigned 에 따라 포함/제외된다', () => {
+      // BEN_B 는 반편성이 없다
+      const included = makeResolver(monthData, { groupFilter: { groups: ['1반'], includeUnassigned: true } });
+      expect(included(1, '2026-06-01')?.length).toBe(4);
+
+      const excluded = makeResolver(monthData, { groupFilter: { groups: ['1반'], includeUnassigned: false } });
+      expect(excluded(1, '2026-06-01')).toEqual([]);
+    });
+
+    it('필터가 있으면 데이터 없는 달은 기본 시간대로 폴백하지 않는다 (빈 배열)', () => {
+      const resolve = makeResolver(monthData, { groupFilter: { groups: ['1반'], includeUnassigned: true } });
+      expect(resolve(0, '2026-07-01')).toEqual([]);
+      // 필터가 없으면 기존처럼 null (호출 측 기본 시간대 폴백)
+      expect(makeResolver(monthData)(0, '2026-07-01')).toBeNull();
+    });
+
+    it('필터를 넘기지 않으면 반과 무관하게 전체 생성 (기존 동작)', () => {
+      const resolve = makeResolver(monthData);
+      expect(resolve(0, '2026-06-01')?.length).toBe(4);
+      expect(resolve(1, '2026-06-01')?.length).toBe(4);
+    });
   });
 
   it('요일별 override 가 있으면 해당 요일 슬롯을 사용한다', () => {

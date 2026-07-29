@@ -3,6 +3,9 @@ import { Clock, CheckCircle2, AlertCircle, Trash2, Edit3 } from 'lucide-react';
 import type { ActivityRecord } from '../../../../types/activityRecord';
 import type { Program } from '../../../../types/program';
 import ProgramCombobox from './ProgramCombobox';
+import SlotTimeInput from './SlotTimeInput';
+
+const TIME_INPUT_CLASS = 'input text-sm py-1 px-2 w-full max-w-[130px] bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500 shadow-sm';
 
 interface Props {
   record: ActivityRecord;
@@ -55,18 +58,18 @@ export function ActivityExtraSlotCard({
           </div>
         </div>
         <div className="flex items-center gap-1.5 w-full">
-          <input
-            type="time"
-            className="input text-sm py-1 px-2 w-full max-w-[130px] bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
+          <SlotTimeInput
+            className={TIME_INPUT_CLASS}
+            ariaLabel={`${label} 시작 시간`}
             value={record.startTime || ''}
-            onChange={(e) => handleAddOrUpdate(record, undefined, record.timeSlot || '', 'startTime', e.target.value)}
+            onCommit={(v) => handleAddOrUpdate(record, undefined, record.timeSlot || '', 'startTime', v)}
           />
           <span className="text-surface-400 font-medium shrink-0">~</span>
-          <input
-            type="time"
-            className="input text-sm py-1 px-2 w-full max-w-[130px] bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500 shadow-sm"
+          <SlotTimeInput
+            className={TIME_INPUT_CLASS}
+            ariaLabel={`${label} 종료 시간`}
             value={record.endTime || ''}
-            onChange={(e) => handleAddOrUpdate(record, undefined, record.timeSlot || '', 'endTime', e.target.value)}
+            onCommit={(v) => handleAddOrUpdate(record, undefined, record.timeSlot || '', 'endTime', v)}
           />
         </div>
       </div>
