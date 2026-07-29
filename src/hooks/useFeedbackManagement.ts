@@ -3,7 +3,7 @@ import { getAllFeedbacks, updateFeedback, deleteFeedback, getOrganization } from
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { Feedback } from '../types';
 import { useToast } from './useToast';
-import { toast } from 'react-hot-toast';
+import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 
 function getTime(fb: Feedback) {

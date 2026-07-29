@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { firebaseFunctions } from '../../lib/firebase';
-import toast from 'react-hot-toast';
+import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
 
 interface PublicFeedbackModalProps {

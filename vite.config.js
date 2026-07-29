@@ -92,7 +92,7 @@ export default defineConfig(({ mode }) => ({
           if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/') || id.includes('node_modules/react-router-dom/') || id.includes('node_modules/@remix-run/')) {
             return 'react-vendor';
           }
-          if (id.includes('lucide-react') || id.includes('zustand') || id.includes('react-hot-toast') || id.includes('react-helmet-async')) {
+          if (id.includes('lucide-react') || id.includes('zustand') || id.includes('react-helmet-async')) {
             return 'ui-vendor';
           }
           if (id.includes('xlsx')) {

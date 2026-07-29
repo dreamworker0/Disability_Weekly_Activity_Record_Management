@@ -64,7 +64,7 @@ Every org-scoped Firestore doc carries an org-isolation field — but the **fiel
 - Full guide: `.agent/rules/state-management.md`, optimization: `.agent/skills/zustand-store-optimization/SKILL.md`.
 
 ### UI conventions
-- **Toasts**: In React components, use `useToast()` hook. In `src/lib/` utilities (outside React tree), import `react-hot-toast` directly: `import { toast } from 'react-hot-toast'; toast.success('msg');`.
+- **Toasts**: In React components, use `useToast()` hook. In `src/lib/` utilities (outside React tree), use `src/lib/notify.ts`: `import { toast } from '../lib/notify'; toast.success('msg');`. Repeating notifications (auto-save) take a `key` so they replace instead of stacking. **`react-hot-toast` must not be reintroduced** — no `<Toaster />` is mounted, so its calls render nothing (see `.agent/rules/do-not-reintroduce.md`).
 - **Confirms**: `useConfirm()` hook → `await confirm({ message, title, confirmColor })`. `window.alert/confirm/prompt` are ESLint-banned.
 - TailwindCSS **v4** (`@tailwindcss/vite`; CSS-first config — `@import "tailwindcss"` + `@theme` in `src/index.css`, no tailwind.config file). v4 emits `oklch()` palette colors. Print/PDF output is **native browser print** (`window.print()`) via `PrintViewShell.tsx` (A4 `@page` + print-only CSS), not DOM capture — the old html2canvas/html2pdf.js PDF-download path was removed 2026-06 (do not reintroduce; see `.agent/skills/add-print-view/SKILL.md`). Dark mode is system+user toggle (`useTheme`, `useForceLightMode` for landing/auth).
 - PWA: two service workers — the app SW is built by `vite-plugin-pwa` (injectManifest, `src/sw.ts`); the FCM SW (`public/firebase-messaging-sw.js`) is generated at prebuild by `scripts/generate-sw-config.ts` (never edit the generated file).

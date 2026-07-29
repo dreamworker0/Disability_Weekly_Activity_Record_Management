@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
 import { getMonthlyMyActivityRecords } from '../lib/firestore/activityRecords';
 import type { ActivityRecord } from '../types/activityRecord';
-import toast from 'react-hot-toast';
+import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 
 export function useMyRecords() {

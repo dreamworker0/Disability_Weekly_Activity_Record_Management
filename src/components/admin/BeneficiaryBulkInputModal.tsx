@@ -3,7 +3,7 @@ import { Trash2 } from 'lucide-react';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
 import { updateBeneficiary, addBeneficiary } from '../../lib/firestore/beneficiaries';
 import { useBulkRows } from '../../hooks/useBulkRows';
-import toast from 'react-hot-toast';
+import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 import BulkPasteGridShell from './common/BulkPasteGridShell';
