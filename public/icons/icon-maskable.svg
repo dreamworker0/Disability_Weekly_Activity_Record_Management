@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">장애인 주간활동</title>
+  <rect width="512" height="512" fill="#146BC2"/>
+  <path d="M0 350C112 294 205 372 304 325C388 285 441 208 512 227V512H0Z" fill="#083D77" opacity=".42"/>
+  <circle cx="416" cy="102" r="54" fill="#78D7FF" opacity=".28"/>
+  <rect x="110" y="124" width="292" height="264" rx="34" fill="#083D77" opacity=".2"/>
+  <rect x="110" y="112" width="292" height="264" rx="34" fill="#FFFFFF"/>
+  <path d="M110 146C110 127 125 112 144 112H368C387 112 402 127 402 146V174H110Z" fill="#FFFFFF"/>
+  <rect x="150" y="92" width="20" height="50" rx="10" fill="#083D77"/>
+  <rect x="342" y="92" width="20" height="50" rx="10" fill="#083D77"/>
+  <path d="M110 174H402V226H110Z" fill="#78D7FF"/>
+  <path d="M168 174V226M227 174V226M285 174V226M344 174V226" stroke="#EAF6FF" stroke-width="6"/>
+  <circle cx="139" cy="200" r="6" fill="#146BC2"/>
+  <circle cx="197" cy="200" r="6" fill="#146BC2"/>
+  <circle cx="256" cy="200" r="6" fill="#146BC2"/>
+  <circle cx="315" cy="200" r="6" fill="#146BC2"/>
+  <circle cx="373" cy="200" r="6" fill="#146BC2"/>
+  <path d="M172 292L228 335L346 258" fill="none" stroke="#B7E36B" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
