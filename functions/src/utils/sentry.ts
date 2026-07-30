@@ -42,32 +42,55 @@ function getSentry(): SentryLike | null {
 }
 
 import { sendDiscordAlert } from "./discord";
+import { scrubPiiObject, scrubPiiString } from "./scrubPii";
+
+/**
+ * Sentry 로 보낼 Error — 메시지·스택에 박힌 연락처를 지운다.
+ *
+ * 가릴 것이 없으면 **원본 객체를 그대로 반환**한다. 항상 사본으로 바꾸면 HttpsError 같은
+ * 하위 타입과 부가 속성이 사라져 Sentry 의 그룹핑·분류가 나빠지므로, PII가 실제로
+ * 발견된 경우에만 사본을 만든다.
+ */
+function scrubError(error: Error): Error {
+    const safeMessage = scrubPiiString(error.message);
+    const safeStack = error.stack ? scrubPiiString(error.stack) : undefined;
+    if (safeMessage === error.message && safeStack === error.stack) return error;
+
+    const clone = new Error(safeMessage);
+    clone.name = error.name;
+    if (safeStack) clone.stack = safeStack;
+    return clone;
+}
 
 /**
  * Sentry에 에러를 전송한다.
  * DSN이 설정되지 않거나 테스트 환경이면 아무것도 하지 않는다.
+ *
+ * context 는 호출부가 자유롭게 담는 객체이고 Sentry(미국)·Discord(미국)로 나가므로,
+ * 전송 직전에 개인정보를 걸러낸다([[scrubPii]]).
  */
 export function captureError(error: unknown, context: Record<string, unknown> = {}): void {
     const sentry = getSentry();
     if (!sentry) return;
-    
+
+    const safeContext = scrubPiiObject(context);
     let errorMessage = "Unknown Error";
 
     if (error instanceof Error) {
-        errorMessage = error.message;
-        sentry.captureException(error, { extra: context });
+        errorMessage = scrubPiiString(error.message);
+        sentry.captureException(scrubError(error), { extra: safeContext });
     } else {
-        errorMessage = String(error);
+        errorMessage = scrubPiiString(String(error));
         sentry.captureMessage(errorMessage, {
             level: "error",
-            extra: context,
+            extra: safeContext,
         });
     }
 
     // 디스코드 웹훅 알림 병행 발송 (Fire-and-forget)
     sendDiscordAlert({
         title: "🚨 Cloud Functions Exception",
-        description: `**Error:** ${errorMessage}\n\n**Context:**\n\`\`\`json\n${JSON.stringify(context, null, 2)}\n\`\`\``.substring(0, 3999),
+        description: `**Error:** ${errorMessage}\n\n**Context:**\n\`\`\`json\n${JSON.stringify(safeContext, null, 2)}\n\`\`\``.substring(0, 3999),
         color: 16711680, // Red
     }).catch(() => {});
 }
@@ -78,9 +101,11 @@ export function captureError(error: unknown, context: Record<string, unknown> = 
 export function captureWarning(message: string, context: Record<string, unknown> = {}): void {
     const sentry = getSentry();
     if (!sentry) return;
-    sentry.captureMessage(message, {
+    // 알림톡 실패 경고처럼 외부 API 응답 문구를 그대로 담는 호출부가 있어,
+    // 메시지 본문에도 번호가 박혀 오는 경우가 있다.
+    sentry.captureMessage(scrubPiiString(message), {
         level: "warning",
-        extra: context,
+        extra: scrubPiiObject(context),
     });
 }
 

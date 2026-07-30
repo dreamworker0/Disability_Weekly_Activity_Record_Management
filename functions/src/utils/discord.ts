@@ -1,5 +1,6 @@
 import * as logger from "firebase-functions/logger";
 import { cleanSecret } from "./cleanSecret";
+import { scrubPiiString } from "./scrubPii";
 
 // cleanSecret: 값에 BOM·개행이 섞이면 fetch 가 URL 파싱에서 바로 실패한다.
 const DISCORD_WEBHOOK_URL = cleanSecret(process.env.DISCORD_WEBHOOK_URL);
@@ -33,14 +34,21 @@ export async function sendDiscordAlert({
             headers: {
                 "Content-Type": "application/json",
             },
+            // 이 웹훅은 국외(미국) 제3자로 나가는 경로다. 호출부가 무엇을 담았는지와 무관하게
+            // 여기서 연락처·주민번호를 한 번 걸러낸다 — 호출부를 하나씩 믿는 방식은
+            // 새 호출부가 생길 때마다 무너진다. (원문이 필요한 업무 경로는 웹훅을 쓰지 않는다)
             body: JSON.stringify({
                 embeds: [
                     {
-                        title,
-                        description: description.substring(0, 4000), // Discord 본문 길이 제한 방어
+                        title: scrubPiiString(title),
+                        description: scrubPiiString(description).substring(0, 4000), // Discord 본문 길이 제한 방어
                         color,
                         timestamp: new Date().toISOString(),
-                        fields,
+                        fields: fields.map((f) => ({
+                            name: scrubPiiString(f.name),
+                            value: scrubPiiString(f.value),
+                            inline: f.inline,
+                        })),
                     },
                 ],
             }),

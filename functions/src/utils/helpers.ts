@@ -7,6 +7,7 @@ import { getAuth } from "firebase-admin/auth";
 import { HttpsError } from "firebase-functions/v2/https";
 import { captureError, flushSentry } from "./sentry";
 import { sendDiscordAlert } from "./discord";
+import { scrubPiiObject } from "./scrubPii";
 
 type Severity = "DEBUG" | "INFO" | "WARNING" | "ERROR";
 
@@ -40,14 +41,20 @@ export function log(severity: Severity, functionName: string, message: string, e
     };
 
     if (severity === "ERROR") {
+        // Cloud Logging 에는 원본을 남긴다 — 장애 대응에 필요하고, 구글은 처리방침에 공개된 수탁자다.
         console.error(JSON.stringify(entry));
-        captureError(new Error(message), { function: functionName, ...extra });
-        
+
+        // 국외 채널(Sentry·Discord)로는 걸러낸 사본만 보낸다. 이름처럼 값 패턴이 없는 PII는
+        // 키 이름으로만 판별되므로, Discord 필드를 만들기 **전에** 걸러야 한다.
+        const safeExtra = scrubPiiObject(extra);
+
+        captureError(new Error(message), { function: functionName, ...safeExtra });
+
         // Discord Webhook으로 심각한 에러 즉시 알림
         sendDiscordAlert({
             title: `🚨 Cloud Function Error: ${functionName}`,
             description: message,
-            fields: Object.entries(extra)
+            fields: Object.entries(safeExtra)
                 .map(([name, value]) => ({
                     name,
                     value: String(value).substring(0, 1024),
