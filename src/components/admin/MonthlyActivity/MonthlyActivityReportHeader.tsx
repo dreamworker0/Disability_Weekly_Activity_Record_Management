@@ -206,7 +206,7 @@ export default function MonthlyActivityReportHeader({
                     >
                       {c.name}
                       {!c.isActive && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-200 dark:bg-surface-600 text-surface-600 dark:text-surface-300">탈퇴</span>
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-200 dark:bg-surface-600 text-surface-600 dark:text-surface-300">종결</span>
                       )}
                     </li>
                   ))}

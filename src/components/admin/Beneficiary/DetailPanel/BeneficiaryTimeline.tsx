@@ -87,7 +87,7 @@ function BeneficiaryTimeline({ selectedB, cityTimeline }: Props) {
                             ? 'bg-emerald-50 text-emerald-600 border-emerald-200/50 dark:bg-emerald-900/20 dark:text-emerald-450 dark:border-emerald-800/30' 
                             : 'bg-rose-50 text-rose-600 border-rose-200/50 dark:bg-rose-900/20 dark:text-rose-450 dark:border-rose-800/30'
                         }`}>
-                          {isCurrentActive ? '활성' : '비활성'}
+                          {isCurrentActive ? '이용 중' : '종결'}
                         </span>
                       </div>
                       {h.reason && (

@@ -137,6 +137,55 @@ describe('useClassMatchingManager', () => {
         });
     });
 
+    describe('종결일자 기준 편성 대상 (월 경계)', () => {
+        /** 훅은 항상 '이번 달'을 조회하므로, 종결일자를 이번 달/지난 달 기준으로 만들어 쓴다 */
+        const ymOffset = (months: number) => {
+            const d = new Date();
+            d.setDate(1);
+            d.setMonth(d.getMonth() + months);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        };
+
+        it('종결일자가 이번 달이면 편성 대상에 남는다 (그 달에는 이용했다)', async () => {
+            mockGetBeneficiaries.mockResolvedValue([
+                { id: 'b1', name: '홍길동', isActive: true, registrationDate: '2023-01-01' },
+                { id: 'b2', name: '김철수', isActive: false, registrationDate: '2023-01-01', terminationDate: `${ymOffset(0)}-15` },
+            ]);
+            mockGetClassMatchings.mockResolvedValue([]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.matchings.map(m => m.beneficiaryId).sort()).toEqual(['b1', 'b2']);
+        });
+
+        it('종결일자가 지난 달이면 편성 대상에서 빠진다', async () => {
+            mockGetBeneficiaries.mockResolvedValue([
+                { id: 'b1', name: '홍길동', isActive: true, registrationDate: '2023-01-01' },
+                { id: 'b2', name: '김철수', isActive: false, registrationDate: '2023-01-01', terminationDate: `${ymOffset(-1)}-20` },
+            ]);
+            mockGetClassMatchings.mockResolvedValue([]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.matchings.map(m => m.beneficiaryId)).toEqual(['b1']);
+        });
+
+        it('종결일자가 없는 비활성 이용자는 종전처럼 제외된다 (하위 호환)', async () => {
+            mockGetBeneficiaries.mockResolvedValue([
+                { id: 'b1', name: '홍길동', isActive: true, registrationDate: '2023-01-01' },
+                { id: 'b2', name: '김철수', isActive: false, registrationDate: '2023-01-01' },
+            ]);
+            mockGetClassMatchings.mockResolvedValue([]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.matchings.map(m => m.beneficiaryId)).toEqual(['b1']);
+        });
+    });
+
     describe('isDirty 계산 (데이터 변경 감지)', () => {
         it('초기 로드 직후 (temp- ID 포함)에는 isDirty가 false이다', async () => {
             mockGetClassMatchings.mockResolvedValue([

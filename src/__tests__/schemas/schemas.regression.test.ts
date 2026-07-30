@@ -78,6 +78,46 @@ describe('BeneficiarySchema', () => {
       },
     },
     {
+      name: '종결일자가 없는 기존 문서는 undefined 로 파싱된다 (registrationDate 와 같은 optional 동작)',
+      input: {
+        id: 'b1',
+        orgId: 'o1',
+        name: '홍길동',
+        birthDate: '2000-01-01',
+        gender: '남',
+        allottedHours: 132,
+        disabilityType: '지체',
+        isActive: false,
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+      expectSuccess: true,
+      assertParsed: (b) => {
+        // 판정 헬퍼(getTerminationYearMonth)가 undefined·'' 를 모두 '종결 아님'으로 처리한다
+        expect(b.terminationDate).toBeUndefined();
+      },
+    },
+    {
+      name: '종결일자가 깨진 값이어도 fallback 으로 통과 (렌더 크래시 방지)',
+      input: {
+        id: 'b1',
+        orgId: 'o1',
+        name: '홍길동',
+        birthDate: '2000-01-01',
+        gender: '남',
+        allottedHours: 132,
+        disabilityType: '지체',
+        isActive: false,
+        terminationDate: 12345,
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+      expectSuccess: true,
+      assertParsed: (b) => {
+        expect(b.terminationDate).toBe('');
+      },
+    },
+    {
       name: 'null 전체 입력은 실패 (객체 자체 형태 위반)',
       input: null,
       expectSuccess: false,
