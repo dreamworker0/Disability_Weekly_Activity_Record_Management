@@ -45,6 +45,11 @@ export const NOTIF_TYPE_COLORS: Record<string, string> = {
 
 /* ── 헬퍼 함수 ── */
 
+export function minutesToHours(minutes: number): string {
+    const hours = Math.max(0, minutes) / 60;
+    return Number.isInteger(hours) ? hours.toFixed(0) : hours.toFixed(1);
+}
+
 export function computeDistance(data: { distance?: number; startKm?: string; endKm?: string }): number {
     if (data.distance != null && data.distance > 0) return data.distance;
     const start = parseFloat(data.startKm ?? '0') || 0;
@@ -84,8 +89,8 @@ export interface ServiceStats {
     totalUsers: number;
     adminCount: number;
     employeeCount: number;
-    totalLogs: number;
-    totalDistance: number;
+    totalRecords: number;
+    totalActivityMinutes: number;
     pendingApps: number;
     themeStats?: {
         dark: number;
@@ -101,11 +106,11 @@ export interface ServiceStats {
 
 export interface MonthlyStatsData {
     monthLabel: string;
-    logs: number;
-    distance: number;
+    records: number;
+    activityMinutes: number;
     activeUsers: number;
-    prevLogs: number;
-    prevDistance: number;
+    prevRecords: number;
+    prevActivityMinutes: number;
     prevActiveUsers: number;
 }
 
