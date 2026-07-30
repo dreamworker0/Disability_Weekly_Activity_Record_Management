@@ -16,6 +16,7 @@ interface BeneficiaryInputRow {
   gender: string;
   disabilityType: string;
   registrationDate: string; // 등록날짜
+  terminationDate: string; // 종결일자 (없으면 빈 문자열 = 이용 중)
   group: string;
   allottedHours: number;
   note: string;
@@ -47,6 +48,7 @@ function BeneficiaryBulkInputModal({
     gender: '남',
     disabilityType: '지적',
     registrationDate: today,
+    terminationDate: '',
     group: '',
     allottedHours: 132,
     note: '',
@@ -130,6 +132,11 @@ function BeneficiaryBulkInputModal({
           let d = val.replace(/\//g, '-').replace(/\./g, '-');
           if(d.endsWith('-')) d = d.slice(0, -1);
           newRows[targetIndex].registrationDate = d;
+        } else if (targetCol === 6 && val) {
+          // 종결일자: 빈 칸이면 그대로 이용 중으로 남긴다
+          let d = val.replace(/\//g, '-').replace(/\./g, '-');
+          if(d.endsWith('-')) d = d.slice(0, -1);
+          newRows[targetIndex].terminationDate = d;
         }
       });
 
@@ -162,10 +169,12 @@ function BeneficiaryBulkInputModal({
           gender: row.gender as '남'|'여',
           disabilityType: row.disabilityType,
           ...(row.registrationDate ? { registrationDate: row.registrationDate } : {}),
+          terminationDate: row.terminationDate,
           group: row.group,
           allottedHours: row.allottedHours as 132|176,
           note: row.note,
-          isActive: row.isActive,
+          // 종결일자가 있으면 이용 상태는 파생값 — 체크박스보다 날짜가 우선한다
+          isActive: row.terminationDate ? false : row.isActive,
           assignedStaffUids: row.assignedStaffUids
         };
 
@@ -207,8 +216,9 @@ function BeneficiaryBulkInputModal({
           <p className="font-bold mb-1">엑셀(스프레드시트) 복사/붙여넣기 가이드</p>
           <p>1. 엑셀에서 아래 열 순서에 맞춰 데이터를 작성하고 복사하세요.</p>
           <p className="font-mono bg-white dark:bg-surface-800 px-2 py-1 rounded my-1 font-semibold text-xs border border-blue-100 dark:border-blue-700 inline-block">
-            이름 | 생년월일 | 성별(남/여) | 수급시간 | 장애유형 | 등록날짜
+            이름 | 생년월일 | 성별(남/여) | 수급시간 | 장애유형 | 등록날짜 | 종결일자
           </p>
+          <p className="text-xs">※ 종결일자는 이미 종결된 과거 이용자를 옮겨 담을 때만 채우세요. 비워 두면 이용 중으로 등록됩니다.</p>
           <p>2. 아래 표의 입력칸(이름 부분 등)을 클릭한 후 <strong>Ctrl + V (붙여넣기)</strong> 하시면 일괄 입력됩니다.</p>
           <p>3. 이름과 생년월일이 입력된 행만 저장됩니다. (<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</p>
         </>
@@ -222,7 +232,8 @@ function BeneficiaryBulkInputModal({
           <th className="px-3 py-3 w-28">수급시간</th>
           <th className="px-3 py-3 w-32">장애유형</th>
           <th className="px-3 py-3 w-36">등록날짜</th>
-          <th className="px-3 py-3 w-16 text-center">상태</th>
+          <th className="px-3 py-3 w-36">종결일자</th>
+          <th className="px-3 py-3 w-16 text-center">이용 중</th>
           <th className="px-3 py-3 w-16 text-center">삭제</th>
         </>
       }
@@ -317,14 +328,30 @@ function BeneficiaryBulkInputModal({
               />
             </td>
 
+            <td className="px-2 py-1">
+              <input
+                type="date"
+                value={row.terminationDate}
+                onChange={e => changeRow(row.id, 'terminationDate', e.target.value)}
+                onFocus={() => setActiveColIndex(6)}
+                min={row.registrationDate || undefined}
+                max={today}
+                aria-label={`${row.name || `${index + 1}행`} 종결일자`}
+                className="w-full bg-transparent border-0 focus:ring-1 focus:ring-primary-500 p-1 text-sm rounded hover:bg-surface-100 dark:hover:bg-surface-800"
+              />
+            </td>
+
             <td className="px-2 py-1 text-center">
               <label className="flex items-center justify-center cursor-pointer p-1">
                 <input
                   type="checkbox"
-                  checked={row.isActive}
+                  checked={row.terminationDate ? false : row.isActive}
+                  disabled={!!row.terminationDate}
                   onChange={e => changeRow(row.id, 'isActive', e.target.checked)}
-                  onFocus={() => setActiveColIndex(6)}
-                  className="w-4 h-4 text-primary-600 rounded border-surface-300"
+                  onFocus={() => setActiveColIndex(7)}
+                  aria-label={`${row.name || `${index + 1}행`} 이용 중`}
+                  title={row.terminationDate ? '종결일자가 있으면 종결 상태로 저장됩니다' : undefined}
+                  className="w-4 h-4 text-primary-600 rounded border-surface-300 disabled:opacity-40"
                 />
               </label>
             </td>

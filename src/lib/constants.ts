@@ -24,6 +24,19 @@ export const ACTIVITY_STATUS_LABEL = {
 } as const;
 export type ActivityStatus = keyof typeof ACTIVITY_STATUS_LABEL;
 
+// 이용자 종결 사유 프리셋 (이용자 추가정보의 '변경 사유' 입력을 채우는 보기)
+// 코드가 아니라 라벨을 그대로 이력(history.reason)에 저장한다 — 이력은 자유 텍스트이고
+// 과거 이력의 사유 문구를 코드로 소급 변환할 수 없기 때문이다.
+export const BENEFICIARY_TERMINATION_REASONS = [
+  '타기관 이전',
+  '전출(주소 이전)',
+  '수급 자격 상실',
+  '건강 악화·입원',
+  '사망',
+  '본인·보호자 요청',
+  '기타',
+] as const;
+
 // 기관 자진 탈퇴 사유 카테고리 (코드 → 라벨)
 // 기관관리자 탈퇴 화면 select 및 슈퍼관리자 통계 표시에서 공유
 export const ORG_WITHDRAWAL_REASONS = {
