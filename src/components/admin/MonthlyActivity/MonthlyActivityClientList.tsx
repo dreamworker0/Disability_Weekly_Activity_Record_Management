@@ -184,7 +184,7 @@ function DetailChips({
 
 function InactiveBadge() {
   return (
-    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-200 dark:bg-surface-600 text-surface-600 dark:text-surface-300 align-middle">탈퇴</span>
+    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-200 dark:bg-surface-600 text-surface-600 dark:text-surface-300 align-middle">종결</span>
   );
 }
 

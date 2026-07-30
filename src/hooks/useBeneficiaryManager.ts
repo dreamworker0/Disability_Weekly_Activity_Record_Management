@@ -5,7 +5,7 @@ import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
 import { getApplicableGroupTypes } from '../types/cityGroupTypeSetting';
-import { getBeneficiaryHoursForMonth } from '../lib/beneficiaryUtils';
+import { getBeneficiaryHoursForMonth, isTerminatedAsOf } from '../lib/beneficiaryUtils';
 import { toLocalDateStr } from '../lib/dateUtils';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
@@ -20,6 +20,33 @@ export type BeneficiaryFormState = BeneficiaryFormData & {
   changeReason: string;
 };
 
+/**
+ * 종결일자와 이용 상태(isActive)의 정합성을 한 곳에서 맞춘다.
+ *
+ * 두 필드를 각각 저장하게 두면 "종결일자는 있는데 이용 중"인 모순 문서가 생기고,
+ * 그 뒤로는 어느 쪽이 진실인지 화면마다 달라진다. 저장 경로는 반드시 이 함수를 통과한다.
+ *
+ * @returns 저장할 값. `error` 가 있으면 저장을 중단하고 그 문구를 사용자에게 알린다.
+ */
+function resolveTermination(
+  input: { registrationDate?: string; terminationDate?: string; isActive: boolean },
+  todayStr: string
+): { terminationDate: string; isActive: boolean; error?: string } {
+  const terminationDate = (input.terminationDate || '').substring(0, 10);
+  const registrationDate = (input.registrationDate || '').substring(0, 10);
+
+  if (terminationDate && registrationDate && terminationDate < registrationDate) {
+    return { terminationDate, isActive: input.isActive, error: '종결일자는 등록일자보다 앞설 수 없습니다.' };
+  }
+  if (terminationDate && terminationDate > todayStr) {
+    return { terminationDate, isActive: input.isActive, error: '종결일자는 오늘 이후로 지정할 수 없습니다.' };
+  }
+
+  // 종결일자가 있으면 그것이 진실 — 이용 상태는 파생값이다.
+  // 종결일자가 없으면 기존 문서처럼 체크박스 값을 그대로 존중한다(하위 호환).
+  return { terminationDate, isActive: !isTerminatedAsOf({ terminationDate, isActive: input.isActive }, todayStr) };
+}
+
 export function useBeneficiaryManager() {
   const { userData } = useAuth();
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
@@ -29,7 +56,9 @@ export function useBeneficiaryManager() {
   const [cityGroupTypeOptions, setCityGroupTypeOptions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  
+  /** 종결된 이용자를 목록에서 감출지 여부 (기본: 표시) */
+  const [hideTerminated, setHideTerminated] = useState(false);
+
   // Bulk Input Modal state
   const [isBulkInputModalOpen, setIsBulkInputModalOpen] = useState(false);
 
@@ -61,6 +90,7 @@ export function useBeneficiaryManager() {
     cityGroupType: null,
     isActive: true,
     registrationDate: today,
+    terminationDate: '',
     appliedYearMonth: currentYM,
     changeReason: '',
   });
@@ -75,6 +105,7 @@ export function useBeneficiaryManager() {
     emoji: undefined,
     note: '',
     registrationDate: today,
+    terminationDate: '',
     isActive: true,
     assignedStaffUids: [],
     appliedYearMonth: currentYM,
@@ -131,6 +162,7 @@ export function useBeneficiaryManager() {
       emoji: b.emoji || undefined,
       note: b.note || '',
       registrationDate: b.registrationDate || today,
+      terminationDate: b.terminationDate || '',
       isActive: b.isActive,
       assignedStaffUids: b.assignedStaffUids || [],
       appliedYearMonth: currentYM,
@@ -152,6 +184,7 @@ export function useBeneficiaryManager() {
       emoji: undefined,
       note: '',
       registrationDate: today,
+      terminationDate: '',
       isActive: true,
       assignedStaffUids: [],
       appliedYearMonth: currentYM,
@@ -213,6 +246,7 @@ export function useBeneficiaryManager() {
       cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
       isActive: b.isActive,
       registrationDate: b.registrationDate || today,
+      terminationDate: b.terminationDate || '',
       appliedYearMonth: currentYM,
       changeReason: '정책 및 배정 정보 변경',
     });
@@ -230,6 +264,12 @@ export function useBeneficiaryManager() {
       const original = beneficiaries.find(b => b.id === editingAdditionalId);
       if (!original) return;
 
+      const termination = resolveTermination(additionalFormData, today);
+      if (termination.error) {
+        toast.error(termination.error);
+        return;
+      }
+
       let newHistory = original.history || [];
 
       // 시비 미신청(cityHours null)이면 그룹형태도 저장하지 않는다.
@@ -243,7 +283,7 @@ export function useBeneficiaryManager() {
         allottedHours: additionalFormData.allottedHours,
         cityHours: additionalFormData.cityHours || null,
         cityGroupType,
-        isActive: additionalFormData.isActive,
+        isActive: termination.isActive,
         updatedAt: new Date().toISOString(),
         reason: additionalFormData.changeReason || '정책 정보 변경'
       };
@@ -257,8 +297,9 @@ export function useBeneficiaryManager() {
         allottedHours: additionalFormData.allottedHours,
         cityHours: additionalFormData.cityHours || null,
         cityGroupType,
-        isActive: additionalFormData.isActive,
+        isActive: termination.isActive,
         registrationDate: additionalFormData.registrationDate,
+        terminationDate: termination.terminationDate,
         history: newHistory
       });
 
@@ -278,6 +319,18 @@ export function useBeneficiaryManager() {
     try {
       const { appliedYearMonth, changeReason, ...rawFormData } = formData;
 
+      const termination = resolveTermination(formData, today);
+      if (termination.error) {
+        toast.error(termination.error);
+        return;
+      }
+      // 종결일자·이용 상태는 항상 정합화된 값으로 저장한다 (폼 값 직접 저장 금지)
+      const policyFields = {
+        ...rawFormData,
+        terminationDate: termination.terminationDate,
+        isActive: termination.isActive,
+      };
+
       if (editingId) {
         const original = beneficiaries.find(b => b.id === editingId);
         let newHistory = original?.history || [];
@@ -285,8 +338,9 @@ export function useBeneficiaryManager() {
         const isPolicyChanged = !original ||
           original.allottedHours !== formData.allottedHours ||
           original.cityHours !== formData.cityHours ||
-          original.isActive !== formData.isActive ||
+          original.isActive !== termination.isActive ||
           original.registrationDate !== formData.registrationDate ||
+          (original.terminationDate || '') !== termination.terminationDate ||
           original.note !== formData.note;
 
         if (isPolicyChanged) {
@@ -294,11 +348,11 @@ export function useBeneficiaryManager() {
             appliedYearMonth: formData.appliedYearMonth || currentYM,
             allottedHours: formData.allottedHours,
             cityHours: formData.cityHours || null,
-            isActive: formData.isActive,
+            isActive: termination.isActive,
             updatedAt: new Date().toISOString(),
             reason: formData.changeReason || '정책 정보 변경'
           };
-          
+
           newHistory = [
             ...newHistory.filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
             historyItem
@@ -306,7 +360,7 @@ export function useBeneficiaryManager() {
         }
 
         await updateBeneficiary(editingId, {
-          ...rawFormData,
+          ...policyFields,
           history: newHistory
         });
         toast.success('수정되었습니다.');
@@ -316,13 +370,13 @@ export function useBeneficiaryManager() {
           appliedYearMonth: firstYM,
           allottedHours: formData.allottedHours,
           cityHours: formData.cityHours || null,
-          isActive: formData.isActive,
+          isActive: termination.isActive,
           updatedAt: new Date().toISOString(),
           reason: '최초 시스템 등록'
         }];
 
         await addBeneficiary(userData.organizationId, {
-          ...rawFormData,
+          ...policyFields,
           history: initialHistory
         });
         toast.success('등록되었습니다.');
@@ -362,8 +416,15 @@ export function useBeneficiaryManager() {
     try {
       const now = new Date();
       const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const nextActive = !b.isActive;
-      
+      const todayStr = toLocalDateStr(now);
+      const wasTerminated = isTerminatedAsOf(b, todayStr);
+      const nextActive = wasTerminated;
+
+      // 토글은 종결일자까지 함께 갱신한다. 상태만 뒤집으면 "비활성인데 종결일자 없음" 문서가
+      // 계속 생겨 월 경계 정리(과거 월 목록에서 빠지는 동작)가 영원히 켜지지 않는다.
+      // 이미 종결일자가 있으면 존중하고, 없을 때만 오늘로 채운다.
+      const nextTerminationDate = nextActive ? '' : (b.terminationDate || todayStr);
+
       const historyItem = {
         appliedYearMonth: currentYM,
         allottedHours: b.allottedHours,
@@ -371,19 +432,24 @@ export function useBeneficiaryManager() {
         cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
         isActive: nextActive,
         updatedAt: now.toISOString(),
-        reason: nextActive ? '당사자 이용 재개 (활성화)' : '당사자 이용 일시 중단 (비활성화)'
+        reason: nextActive ? '당사자 이용 재개' : `당사자 종결 처리 (종결일자 ${nextTerminationDate})`
       };
-      
+
       const newHistory = [
         ...(b.history || []).filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
         historyItem
       ];
-      
-      await updateBeneficiary(b.id, { 
+
+      await updateBeneficiary(b.id, {
         isActive: nextActive,
+        terminationDate: nextTerminationDate,
         history: newHistory
       });
-      toast.success(nextActive ? '활성화 되었습니다.' : '비활성화 되었습니다.');
+      toast.success(
+        nextActive
+          ? '이용 재개로 변경되었습니다. (종결일자 해제)'
+          : `종결 처리되었습니다. (종결일자 ${nextTerminationDate}) 날짜는 상세에서 수정할 수 있습니다.`
+      );
       fetchData();
     } catch (error) {
       logger.error('Error toggling active status:', error);
@@ -391,8 +457,12 @@ export function useBeneficiaryManager() {
     }
   }, [userData?.organizationId, fetchData]);
 
+  const terminatedCount = beneficiaries.filter(b => isTerminatedAsOf(b, today)).length;
+
   const filtered = beneficiaries
     .filter(b => b.name.includes(searchTerm) || b.disabilityType.includes(searchTerm))
+    // 기본값은 '표시' — 숨김을 기본으로 두면 이용자가 사라진 것처럼 보인다.
+    .filter(b => !hideTerminated || !isTerminatedAsOf(b, today))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return {
@@ -404,6 +474,9 @@ export function useBeneficiaryManager() {
     loading,
     searchTerm,
     setSearchTerm,
+    hideTerminated,
+    setHideTerminated,
+    terminatedCount,
     isBulkInputModalOpen,
     setIsBulkInputModalOpen,
     selectedBeneficiaryId,

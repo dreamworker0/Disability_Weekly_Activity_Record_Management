@@ -14,6 +14,7 @@ import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
 import type { VoucherPayment } from '../../types/voucherPayment';
+import { isTerminatedBeforeMonth } from '../../lib/beneficiaryUtils';
 import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
 import { MONTHLY_REPORT_FETCH_OPTIONS } from '../../lib/prefetchMonthlyData';
@@ -52,9 +53,11 @@ export function useMonthlyDataFetch(organizationId: string | undefined, currentM
       const applyData = (data: MonthlyOrgData) => {
         setPlans(data.plans ?? []);
         setRecords(data.records ?? []);
-        // 과거 월 기록지 출력을 위해 비활성(탈퇴) 이용자도 포함한다.
-        // 단, 해당 월보다 나중에 등록된 이용자는 그 달에 존재하지 않았으므로 제외.
+        // 과거 월 기록지 출력을 위해 종결된 이용자도 포함한다.
+        // 단, 종결월이 지난 뒤의 달과, 해당 월보다 나중에 등록된 이용자는 그 달에 없었으므로 제외.
         setBeneficiaries((data.beneficiaries ?? []).filter(b => {
+          // 종결월 당월은 남긴다 — 그 달에는 이용했으므로 기록지가 있어야 한다.
+          if (isTerminatedBeforeMonth(b, yearMonth)) return false;
           if (b.isActive) return true;
           if (!b.registrationDate) return true;
           return b.registrationDate.substring(0, 7) <= yearMonth;

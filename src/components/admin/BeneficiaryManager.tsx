@@ -16,6 +16,9 @@ function BeneficiaryManager() {
     loading,
     searchTerm,
     setSearchTerm,
+    hideTerminated,
+    setHideTerminated,
+    terminatedCount,
     isBulkInputModalOpen,
     setIsBulkInputModalOpen,
     selectedBeneficiaryId,
@@ -75,7 +78,7 @@ function BeneficiaryManager() {
             <UserIcon className="w-6 h-6 text-primary-500" />
             당사자(이용자) 관리
             <span className="text-sm font-normal text-surface-500 bg-surface-100 dark:bg-surface-800 px-2 py-0.5 rounded-full ml-2">
-              전체: {filtered.length}명
+              {hideTerminated ? '표시' : '전체'}: {filtered.length}명
             </span>
           </h1>
           <p className="text-surface-500 dark:text-surface-400 mt-1">당사자 등록 및 담당 활동지원사 매칭을 관리합니다.</p>
@@ -98,15 +101,29 @@ function BeneficiaryManager() {
           <div className="relative">
             <label htmlFor="search-beneficiary" className="sr-only">당사자 검색</label>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400" aria-hidden="true" />
-            <input 
+            <input
               id="search-beneficiary"
-              type="text" 
-              placeholder="이름, 장애유형 검색..." 
+              type="text"
+              placeholder="이름, 장애유형 검색..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="input w-full pl-10"
             />
           </div>
+
+          {/* 종결자 숨기기 — 종결 이용자가 있을 때만 노출한다 */}
+          {terminatedCount > 0 && (
+            <label className="flex items-center gap-2 cursor-pointer self-start text-sm text-surface-600 dark:text-surface-400">
+              <input
+                type="checkbox"
+                checked={hideTerminated}
+                onChange={(e) => setHideTerminated(e.target.checked)}
+                className="w-4 h-4 text-primary-600 rounded border-surface-300"
+                aria-label="종결된 이용자 숨기기"
+              />
+              <span>종결 이용자 숨기기 <span className="text-surface-400">({terminatedCount}명)</span></span>
+            </label>
+          )}
 
           {loading ? (
             <div className="flex justify-center p-12">
