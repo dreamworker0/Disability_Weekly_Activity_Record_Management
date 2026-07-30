@@ -139,6 +139,8 @@ export default function AdminLayout() {
     if (!isEmployeeViewer) return null;
     const current = findMenuByPath(location.pathname);
     if (!current || getPermission(current.key) !== 'read') return null;
+    // 조회 전용 화면(대시보드·통계)에는 입력할 것이 없다 — 경고를 띄우면 근거 없는 알림이 된다.
+    if (current.viewOnly) return null;
     return current.label;
   }, [isEmployeeViewer, location.pathname, getPermission]);
 
