@@ -50,7 +50,7 @@ Create `src/__tests__/themeTokens.test.ts`:
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+const css = readFileSync('src/index.css', 'utf8');
 
 function readHexToken(name: string): string {
   const match = css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`));
@@ -235,7 +235,7 @@ Create `src/__tests__/themeTokens.test.ts`:
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+const css = readFileSync('src/index.css', 'utf8');
 
 function readHexToken(name: string): string {
   const match = css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`));
@@ -416,7 +416,7 @@ Create `src/__tests__/themeTokens.test.ts`:
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+const css = readFileSync('src/index.css', 'utf8');
 
 function readHexToken(name: string): string {
   const match = css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`));
