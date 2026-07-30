@@ -7,11 +7,11 @@
   <circle cx="1130" cy="532" r="180" fill="#B7E36B" opacity=".1"/>
   <rect x="76" y="96" width="168" height="46" rx="23" fill="#EAF6FF"/>
   <circle cx="106" cy="119" r="8" fill="#B7E36B"/>
-  <text x="126" y="127" fill="#083D77" font-family="'Noto Sans KR','Malgun Gothic',sans-serif" font-size="22" font-weight="700">WEEKLY ACTIVITY</text>
-  <text x="76" y="260" fill="#FFFFFF" font-family="'Noto Sans KR','Malgun Gothic',sans-serif" font-size="68" font-weight="800" letter-spacing="-2">장애인 주간활동</text>
-  <text x="76" y="326" fill="#EAF6FF" font-family="'Noto Sans KR','Malgun Gothic',sans-serif" font-size="30" font-weight="500" letter-spacing="-1">계획부터 기록까지, 주간활동 업무를 한곳에서</text>
+  <text x="126" y="127" fill="#083D77" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="22" font-weight="700">WEEKLY ACTIVITY</text>
+  <text x="76" y="260" fill="#FFFFFF" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="68" font-weight="800" letter-spacing="-2">장애인 주간활동</text>
+  <text x="76" y="326" fill="#EAF6FF" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="30" font-weight="500" letter-spacing="-1">계획부터 기록까지, 주간활동 업무를 한곳에서</text>
   <rect x="76" y="382" width="258" height="66" rx="33" fill="#B7E36B"/>
-  <text x="205" y="425" text-anchor="middle" fill="#083D77" font-family="'Noto Sans KR','Malgun Gothic',sans-serif" font-size="24" font-weight="800">더 쉬운 주간 업무</text>
+  <text x="205" y="425" text-anchor="middle" fill="#083D77" font-family="'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif" font-size="24" font-weight="800">더 쉬운 주간 업무</text>
   <rect x="776" y="112" width="332" height="390" rx="54" fill="#083D77" opacity=".26"/>
   <rect x="750" y="86" width="332" height="390" rx="54" fill="#FFFFFF"/>
   <path d="M750 140C750 110 774 86 804 86H1028C1058 86 1082 110 1082 140V174H750Z" fill="#FFFFFF"/>
