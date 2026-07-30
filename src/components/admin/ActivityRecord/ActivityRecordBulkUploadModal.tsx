@@ -518,7 +518,7 @@ export default function ActivityRecordBulkUploadModal({
         {/* Step 2: 양식 다운로드 */}
         <BulkUploadStep number={2} title="엑셀 양식 다운로드 (자동 생성)" dimmed={nothingSelected}>
             <p className="text-sm text-surface-500 dark:text-surface-400">
-              기간을 지정하면 각 이용자의 <span className="font-medium text-surface-700 dark:text-surface-300">활동계획·하루틀에 맞춘</span> 행이 미리 생성되고, 계획된 프로그램명도 채워집니다. (계획·하루틀이 없는 이용자는 기본 시간대로 생성) 탈퇴 이용자·퇴사 직원도 드롭다운에 포함됩니다.
+              기간을 지정하면 각 이용자의 <span className="font-medium text-surface-700 dark:text-surface-300">활동계획·하루틀에 맞춘</span> 행이 미리 생성되고, 계획된 프로그램명도 채워집니다. (계획·하루틀이 없는 이용자는 기본 시간대로 생성) 종결 이용자·퇴사 직원도 드롭다운에 포함됩니다.
             </p>
 
             <div className="bg-surface-50 dark:bg-surface-800/50 p-3 rounded-lg border border-surface-200 dark:border-surface-700 space-y-3">

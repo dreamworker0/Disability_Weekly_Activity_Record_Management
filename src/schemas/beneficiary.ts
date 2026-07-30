@@ -29,6 +29,13 @@ export const BeneficiarySchema = z.object({
   emoji: z.string().optional().catch(withCatchLog(undefined)),
   note: z.string().optional().catch(withCatchLog(undefined)),
   registrationDate: dateStringOrTimestamp.optional().or(z.literal('')).catch(withCatchLog('')),
+  /**
+   * 종결일자(YYYY-MM-DD). 이용 종료의 **끝 경계**로, 등록일자와 대칭을 이룬다.
+   * 빈 값/미설정 = 종결일자 없음 → 이 경우에만 `isActive` 가 이용 여부의 진실이 된다
+   * (기존 문서 수백 건이 종결일자 없이 비활성만 있으므로 하위 호환을 위해 필수).
+   * 월 경계 판정은 `src/lib/beneficiaryUtils.ts` 의 헬퍼로만 하고 직접 비교하지 않는다.
+   */
+  terminationDate: dateStringOrTimestamp.optional().or(z.literal('')).catch(withCatchLog('')),
   isActive: z.boolean().catch(withCatchLog(true)),
   assignedStaffUids: z.array(z.string()).optional().catch(withCatchLog<string[]>([])),
   history: z.array(BeneficiaryHistorySchema).optional().catch(withCatchLog<BeneficiaryHistory[]>([])),
@@ -64,7 +71,8 @@ export const BeneficiaryAdditionalFormDataSchema = BeneficiarySchema.pick({
   cityHours: true,
   cityGroupType: true,
   isActive: true,
-  registrationDate: true
+  registrationDate: true,
+  terminationDate: true
 }).extend({
   appliedYearMonth: z.string().regex(/^\d{4}-\d{2}$/, "YYYY-MM 형식이어야 합니다."),
   changeReason: z.string().min(1, "변경 사유를 입력해주세요.")

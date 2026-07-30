@@ -11,6 +11,7 @@ import {
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
 import { toLocalDateStr, getPrevYearMonth } from '../lib/dateUtils';
+import { isTerminatedBeforeMonth } from '../lib/beneficiaryUtils';
 import type { Beneficiary } from '../types/beneficiary';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import type { User } from '../types/user';
@@ -99,8 +100,12 @@ export function useClassMatchingManager() {
       setTemplates(tmplData);
       setMonthlyActivities(monthlyActs);
 
+      // 해당 월에 실제로 이용 중이던 사람만 편성 대상으로 둔다.
+      // 종결일자가 있으면 그 월 경계가 진실이므로, 종결 처리된 사람도 **종결월까지는** 과거 월
+      // 화면에서 편성·수정할 수 있어야 한다(종결일자가 없던 시절엔 즉시 사라져 손댈 수 없었다).
       const activeBeneficiaries = benData.filter(b => {
-        if (!b.isActive) return false;
+        if (isTerminatedBeforeMonth(b, yearMonth)) return false;
+        if (!b.terminationDate && !b.isActive) return false;
         if (!b.registrationDate) return true;
         return b.registrationDate.substring(0, 7) <= yearMonth;
       });

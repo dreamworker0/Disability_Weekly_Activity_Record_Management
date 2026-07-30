@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { BeneficiaryFormState } from '../../../hooks/useBeneficiaryManager';
+import { toLocalDateStr } from '../../../lib/dateUtils';
 
 interface Props {
   formData: BeneficiaryFormState;
@@ -22,6 +23,9 @@ export default function BeneficiaryFormFields({
   cityHoursDefault,
   onCancel,
 }: Props) {
+  // 저장 검증(resolveTermination)과 같은 로컬 기준 오늘 — UTC 기준이면 자정 직후 오늘이 반려된다
+  const today = toLocalDateStr();
+
   return (
     <div className="space-y-4">
       {/* 이모티콘 선택 */}
@@ -138,26 +142,50 @@ export default function BeneficiaryFormFields({
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-1 flex flex-col justify-end">
-          <label className="flex items-center gap-2 cursor-pointer p-1.5">
-            <input type="checkbox" checked={formData.isActive} onChange={e => setFormData({...formData, isActive: e.target.checked})} className="w-4 h-4 text-primary-600 rounded border-surface-300" />
-            <span className="text-sm font-medium text-surface-700 dark:text-surface-300">활성 상태</span>
+        <div className="space-y-1">
+          <label htmlFor="beneficiary-registration-date" className="text-xs font-medium text-surface-700 dark:text-surface-300">등록일자 *</label>
+          <input
+            id="beneficiary-registration-date"
+            required
+            type="date"
+            className="input w-full py-1.5 text-sm"
+            value={formData.registrationDate || ''}
+            onChange={e => setFormData({...formData, registrationDate: e.target.value})}
+            max={today}
+          />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="beneficiary-termination-date" className="text-xs font-medium text-surface-700 dark:text-surface-300">
+            종결일자 <span className="text-surface-400 font-normal">(선택)</span>
           </label>
+          <input
+            id="beneficiary-termination-date"
+            type="date"
+            className="input w-full py-1.5 text-sm"
+            value={formData.terminationDate || ''}
+            onChange={e => setFormData({...formData, terminationDate: e.target.value})}
+            min={formData.registrationDate || undefined}
+            max={today}
+          />
         </div>
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="beneficiary-registration-date" className="text-xs font-medium text-surface-700 dark:text-surface-300">등록일자 *</label>
-        <input
-          id="beneficiary-registration-date"
-          required
-          type="date"
-          className="input w-full py-1.5 text-sm"
-          value={formData.registrationDate || ''}
-          onChange={e => setFormData({...formData, registrationDate: e.target.value})}
-          max={new Date().toISOString().split('T')[0]}
-        />
-      </div>
+      {/* 이용 상태 — 종결일자가 있으면 그것이 진실이므로 체크박스를 열지 않는다 */}
+      {formData.terminationDate ? (
+        <p className="text-[11px] text-surface-500 dark:text-surface-400 p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 leading-relaxed">
+          종결일자가 입력되어 <span className="font-semibold">종결 상태</span>로 등록됩니다.
+          이미 종결된 과거 이용자를 소급 등록할 때만 사용하세요.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1 flex flex-col justify-end">
+            <label className="flex items-center gap-2 cursor-pointer p-1.5">
+              <input type="checkbox" checked={formData.isActive} onChange={e => setFormData({...formData, isActive: e.target.checked})} className="w-4 h-4 text-primary-600 rounded border-surface-300" />
+              <span className="text-sm font-medium text-surface-700 dark:text-surface-300">이용 중</span>
+            </label>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-1">
         <label htmlFor="beneficiary-note" className="text-xs font-medium text-surface-700 dark:text-surface-300">특이사항 (선택)</label>
