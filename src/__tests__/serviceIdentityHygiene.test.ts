@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +23,10 @@ const checkedPaths = [
   'e2e',
 ];
 const thisTestPath = path.normalize('src/__tests__/serviceIdentityHygiene.test.ts');
+const legacyScreenshotHashes = new Set([
+  'ef200b7f91a280a84e2d228c17ade9ac1adae342dbb190719f7e1214d83bdcf6',
+  'a5cacc084f8a2d439f44cbda84e0cc0eaf71bd2951e40ffd6eb0452f05b61ad9',
+]);
 
 function findForbiddenMatches(directory: string): string[] {
   const matches: string[] = [];
@@ -64,6 +69,13 @@ describe('service identity hygiene', () => {
       .toMatchObject({ width: 390, height: 844, format: 'webp' });
     expect(await sharp('public/icons/screenshot-desktop.webp').metadata())
       .toMatchObject({ width: 1280, height: 800, format: 'webp' });
+    for (const screenshotPath of [
+      'public/icons/screenshot-mobile.webp',
+      'public/icons/screenshot-desktop.webp',
+    ]) {
+      const hash = createHash('sha256').update(readFileSync(screenshotPath)).digest('hex');
+      expect(legacyScreenshotHashes).not.toContain(hash);
+    }
     expect(readFileSync('public/firebase-messaging-sw.template.js', 'utf8'))
       .toContain(`title || '${expectedTitle}'`);
     expect(readFileSync('public/firebase-messaging-sw.template.js', 'utf8'))
