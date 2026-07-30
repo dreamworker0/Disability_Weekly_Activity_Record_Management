@@ -7,6 +7,6 @@ test('공개 랜딩에서 현재 서비스 제목과 로그인 동선을 제공�
 });
 
 test('비로그인 사용자는 활동기록 경로를 사용할 수 없다', async ({ page }) => {
-  await page.goto('/employee/records');
-  await expect(page).not.toHaveURL(/\/employee\/records$/);
+  await page.goto('/employee/my-records');
+  await expect(page).not.toHaveURL(/\/employee\/my-records$/);
 });
