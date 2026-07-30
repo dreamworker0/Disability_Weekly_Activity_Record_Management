@@ -8,18 +8,35 @@
  *
  * organizations 문서의 name·employeeMenuPermissions 두 필드만 읽는다. 쓰기 없음.
  *
- * 실행:
+ * 실행 (PowerShell — 이 저장소의 기본 셸):
+ *   $env:GOOGLE_APPLICATION_CREDENTIALS = "<sa.json 절대경로>"
+ *   $env:FIREBASE_PROJECT_ID = "disability-record-app"
+ *   npx tsx scripts/diagnose-readonly-delegation.ts
+ *
+ * 실행 (bash):
  *   GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=disability-record-app \
  *     npx tsx scripts/diagnose-readonly-delegation.ts
  *
  * 서비스 계정 키는 Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성.
  * (사용자 계정 ADC 로는 Firestore 데이터 IAM 권한이 없어 403 이 난다 — 2026-07-30 확인)
+ * 에뮬레이터 데이터를 보려면 FIRESTORE_EMULATOR_HOST 를 함께 지정한다.
  */
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID;
-if (!PROJECT_ID) throw new Error('FIREBASE_PROJECT_ID 환경변수가 설정되지 않았습니다.');
+if (!PROJECT_ID) {
+  // bash 문법(VAR=값 명령)은 PowerShell 에서 동작하지 않아 실제로 여기서 걸린 적이 있다.
+  console.error('❌ FIREBASE_PROJECT_ID 환경변수가 설정되지 않았습니다.\n');
+  console.error('PowerShell:');
+  console.error('  $env:GOOGLE_APPLICATION_CREDENTIALS = "<sa.json 절대경로>"');
+  console.error('  $env:FIREBASE_PROJECT_ID = "disability-record-app"');
+  console.error('  npx tsx scripts/diagnose-readonly-delegation.ts\n');
+  console.error('bash:');
+  console.error('  GOOGLE_APPLICATION_CREDENTIALS=<sa.json> FIREBASE_PROJECT_ID=disability-record-app \\');
+  console.error('    npx tsx scripts/diagnose-readonly-delegation.ts');
+  process.exit(1);
+}
 initializeApp({ projectId: PROJECT_ID, credential: applicationDefault() });
 const db = getFirestore();
 
