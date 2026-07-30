@@ -16,6 +16,7 @@
     "check:agent-docs": "tsx scripts/check-agent-docs.ts",
     "preview": "vite preview",
     "test": "vitest run",
+    "verify:service-identity": "vitest run src/__tests__/serviceIdentityHygiene.test.ts",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:rules": "vitest run --config tests/firestore-rules/vitest.config.ts",
