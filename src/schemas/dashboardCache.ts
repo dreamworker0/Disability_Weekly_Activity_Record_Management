@@ -2,7 +2,7 @@
  * dashboardCache — superAdmin 서비스 대시보드 캐시 문서 Zod 스키마
  *
  * Cloud Functions가 생성한 cache v2 문서를 안전하게 파싱한다. 버전 1
- * 문서는 차량 통계 값을 변환하지 않고 0/빈 배열의 v2 폴백으로 렌더링한다.
+ * 문서는 이전 캐시 값을 변환하지 않고 0/빈 배열의 v2 폴백으로 렌더링한다.
  */
 import { z } from 'zod';
 
