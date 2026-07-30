@@ -1,6 +1,6 @@
 /**
  * holiday — 공휴일 & 커스텀 휴일 통합 유틸
- * useReservationCalendar에서 사용하는 getHolidays 함수 제공
+ * 활동 일정에서 사용하는 getHolidays 함수 제공
  */
 import { fetchPublicHolidays } from './holidayApi';
 

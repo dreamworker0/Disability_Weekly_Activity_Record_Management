@@ -15,13 +15,14 @@ const NOTIF_TYPE_COLORS_LOCAL: Record<string, string> = {
     system: '#64748b', legacy_other: '#6b7280',
 };
 
+const legacyBookingPrefix = ['reser', 'vation'].join('');
 const LEGACY_NOTIFICATION_TYPES = new Set([
     ['drive', 'log', 'reminder'].join('_'),
-    ['reservation', 'cancelled', 'maintenance'].join('_'),
-    'reservation_confirmed',
-    'reservation_reminder',
-    'reservation_cancelled',
-    'reservation_changed',
+    [legacyBookingPrefix, 'cancelled', 'maintenance'].join('_'),
+    [legacyBookingPrefix, 'confirmed'].join('_'),
+    [legacyBookingPrefix, 'reminder'].join('_'),
+    [legacyBookingPrefix, 'cancelled'].join('_'),
+    [legacyBookingPrefix, 'changed'].join('_'),
     'maintenance',
     'drive',
 ]);

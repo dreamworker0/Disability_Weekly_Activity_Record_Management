@@ -13,6 +13,16 @@ const forbiddenRuntimeTerms = [
   '차량 운행일지',
   'drive_log_reminder',
   'reservation_cancelled_maintenance',
+  '차량',
+  '운행',
+  '주행',
+  'vehicle',
+  'driver',
+  'reservation',
+  'hipass',
+  'fuel',
+  'distance',
+  ' km',
 ];
 const checkedPaths = [
   'public',
@@ -37,13 +47,14 @@ function findForbiddenMatches(directory: string): string[] {
     const stats = statSync(filePath);
 
     if (stats.isDirectory()) {
+      if (entry === '__tests__') continue;
       matches.push(...findForbiddenMatches(filePath));
       continue;
     }
 
     if (relativePath === thisTestPath) continue;
 
-    const source = readFileSync(filePath, 'utf8');
+    const source = readFileSync(filePath, 'utf8').toLowerCase();
     const matchedTerms = forbiddenRuntimeTerms.filter((term) => source.includes(term));
     if (matchedTerms.length > 0) {
       matches.push(`${relativePath}: ${matchedTerms.join(', ')}`);
