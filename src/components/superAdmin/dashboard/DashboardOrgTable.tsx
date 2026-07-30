@@ -81,11 +81,11 @@ function DashboardOrgTable({
                                 <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('users')}>
                                     <span className="hidden sm:inline">사용자</span><span className="sm:hidden">👤</span>{sortIndicator('users')}
                                 </th>
-                                <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('logs')}>
-                                    <span className="hidden sm:inline">활동기록 건수</span><span className="sm:hidden">📊</span>{sortIndicator('logs')}
+                                <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('records')}>
+                                    <span className="hidden sm:inline">활동기록 건수</span><span className="sm:hidden">📊</span>{sortIndicator('records')}
                                 </th>
-                                <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('lastDriveDate')}>
-                                    <span className="hidden sm:inline">최근 기록</span><span className="sm:hidden">📅</span>{sortIndicator('lastDriveDate')}
+                                <th className="text-right py-2 px-1.5 sm:px-3 font-medium text-surface-500 dark:text-surface-400 cursor-pointer select-none hover:text-surface-700 dark:hover:text-surface-200 transition-colors" onClick={() => handleSort('lastRecordDate')}>
+                                    <span className="hidden sm:inline">최근 기록</span><span className="sm:hidden">📅</span>{sortIndicator('lastRecordDate')}
                                 </th>
                                 <th className="text-center py-2 px-1.5 sm:px-3 font-medium hidden sm:table-cell">온보딩</th>
                             </tr>
@@ -93,7 +93,7 @@ function DashboardOrgTable({
                         <tbody>
                             {pagedOrgs.map((org, i) => {
                                 const rank = orgPage * ORG_PAGE_SIZE + i;
-                                const onboarded = org.users > 0 && org.logs > 0;
+                                const onboarded = org.users > 0 && org.records > 0;
                                 return (
                                     <tr key={org.id} className="border-b border-surface-50 hover:bg-surface-50 dark:hover:bg-surface-800 transition-colors">
                                         <td className="py-2.5 px-1.5 sm:px-3">
@@ -103,10 +103,10 @@ function DashboardOrgTable({
                                         </td>
                                         <td className="py-2.5 px-1.5 sm:px-3 font-medium text-surface-800 dark:text-surface-200 max-w-[120px] sm:max-w-none truncate">{org.name}</td>
                                         <td className="py-2.5 px-1.5 sm:px-3 text-right text-surface-600 dark:text-surface-400">{org.users}</td>
-                                        <td className="py-2.5 px-1.5 sm:px-3 text-right text-surface-600 dark:text-surface-400">{org.logs.toLocaleString()}</td>
+                                        <td className="py-2.5 px-1.5 sm:px-3 text-right text-surface-600 dark:text-surface-400">{org.records.toLocaleString()}</td>
                                         <td className="py-2.5 px-1.5 sm:px-3 text-right text-surface-600 dark:text-surface-400">
-                                            {org.lastDriveDate
-                                                ? `${org.lastDriveDate.getMonth() + 1}/${org.lastDriveDate.getDate()}`
+                                            {org.lastRecordDate
+                                                ? `${org.lastRecordDate.getMonth() + 1}/${org.lastRecordDate.getDate()}`
                                                 : '-'}
                                         </td>
                                         <td className="py-2.5 px-1.5 sm:px-3 text-center hidden sm:table-cell">
