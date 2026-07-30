@@ -74,10 +74,19 @@ async function main() {
     }
   }
 
+  // 한 기관이 read 와 write 를 동시에 쓸 수 있어(실제로 그런 기관이 있다) 단순히
+  // read 개수 + write 개수를 나열하면 합이 위임 기관 수를 넘어 모순처럼 보인다.
+  // 겹치지 않는 세 갈래로 쪼개 합이 맞게 출력한다.
+  const readNames = new Set(orgsWithRead.map(o => o.name));
+  const writeNames = new Set(orgsWithWrite.map(o => o.name));
+  const bothCount = [...readNames].filter(n => writeNames.has(n)).length;
+
   console.log(`전체 기관: ${snap.size}개`);
   console.log(`메뉴 위임을 설정한 기관: ${orgsWithAnyDelegation}개`);
-  console.log(`  ├─ 'read'(읽기 전용) 사용: ${orgsWithRead.length}개`);
-  console.log(`  └─ 'write'(쓰기) 사용:     ${orgsWithWrite.length}개\n`);
+  console.log(`  ├─ read 만 사용:         ${readNames.size - bothCount}개`);
+  console.log(`  ├─ write 만 사용:        ${writeNames.size - bothCount}개`);
+  console.log(`  └─ read·write 함께 사용: ${bothCount}개`);
+  console.log(`(유형별 합계 — 중복 포함: read ${readNames.size}개 / write ${writeNames.size}개)\n`);
 
   const dump = (title: string, orgs: { name: string; menus: string[] }[], byMenu: Map<string, number>) => {
     if (orgs.length === 0) {
