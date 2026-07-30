@@ -20,9 +20,6 @@ vi.mock('../../components/superAdmin/dashboard/DashboardNotificationStats', () =
 vi.mock('../../components/superAdmin/dashboard/DashboardChartSection', () => ({
     default: () => <div data-testid="DashboardChartSection" />
 }));
-vi.mock('../../components/superAdmin/dashboard/DashboardDriveAnalysis', () => ({
-    default: () => <div data-testid="DashboardDriveAnalysis" />
-}));
 vi.mock('../../components/superAdmin/dashboard/DashboardFunnelChart', () => ({
     default: () => <div data-testid="DashboardFunnelChart" />
 }));
@@ -38,18 +35,18 @@ const mockData = {
         totalUsers: 150,
         adminCount: 10,
         employeeCount: 140,
-        totalLogs: 1200,
+        totalRecords: 1200,
         approvedOrgs: 50,
         pendingApps: 5,
         calendarSyncOrgs: 20,
-        totalDistance: 150000,
+        totalActivityMinutes: 210,
         themeStats: { dark: 45, light: 75, none: 30 },
         welcomeStats: { dismissed: 120, notDismissed: 30, rate: 80 }
     },
     monthlyStats: { 
         monthLabel: '4월',
-        logs: 500, prevLogs: 450,
-        distance: 12000, prevDistance: 11000,
+        records: 500, prevRecords: 450,
+        activityMinutes: 120, prevActivityMinutes: 60,
         activeUsers: 100, prevActiveUsers: 90
     },
     weeklyActiveRate: { active: 65, total: 100 },
@@ -59,16 +56,6 @@ const mockData = {
     firstEmployeeStats: [],
     firstEmployeeDist: [],
     firstEmployeeTrend: [],
-    inputMethodStats: [],
-    quickDriveStats: [],
-    quickDriveRatio: [],
-    recommendationStats: [],
-    recommendationRatio: [],
-    reservationTypeStats: [],
-    reservationTypeRatio: [],
-    favoriteUserRatio: [],
-    favoriteLogRatio: [],
-    favoriteStats: [],
     orgSizeDistribution: [],
     heatmapData: [],
     hourlyStats: [],
@@ -117,8 +104,11 @@ describe('ServiceDashboard', () => {
 
         // 카드 내 타이틀들
         expect(await screen.findByText('전체 사용자')).toBeInTheDocument();
+        expect(screen.getByText('총 활동시간')).toBeInTheDocument();
+        expect(screen.getByText('3.5')).toBeInTheDocument();
         expect(screen.getByText('주간 활성 (WAU)')).toBeInTheDocument();
         expect(screen.getByText('온보딩 완료율')).toBeInTheDocument();
+        expect(screen.queryByText(/km|하이패스|예약 비율|즐겨찾기/)).not.toBeInTheDocument();
 
         // 수치 렌더링 확인 (150명 가입자)
         expect(screen.getByText('150')).toBeInTheDocument();
