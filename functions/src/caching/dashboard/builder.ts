@@ -18,7 +18,6 @@ export interface DashboardSourceDocument {
     theme?: string;
     welcomeDismissed?: boolean;
     createdBy?: string;
-    driverUid?: string;
     date?: string;
     timestamp?: unknown;
     startTime?: unknown;
@@ -202,7 +201,7 @@ export function buildDashboardStats(
         const orgId = data.organizationId || data.orgId;
         if (orgFilterId && orgId !== orgFilterId) return;
 
-        const uid = data.driverUid || data.createdBy;
+        const uid = data.createdBy;
         const recordDate = toDate(data.timestamp || data.createdAt || data.date);
         const duration = computeDuration(data.startTime, data.endTime);
         totalActivityMinutes += duration;

@@ -52,7 +52,7 @@ describe("Integration Test: computeDashboardStats", () => {
         // 활동 기록 세팅 (최근 1개, 활동시간 60분)
         await db.collection("activityRecords").doc("log-1").set({
             organizationId: orgId,
-            driverUid: "user-1",
+            createdBy: "user-1",
             date: todayStr,
             createdAt: now,
             startTime: "09:00",
