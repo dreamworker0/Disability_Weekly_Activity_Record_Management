@@ -4,7 +4,7 @@ import type { OrgStat } from '../serviceDashboard/types';
 
 export function useDashboardSort(topOrgs: OrgStat[]) {
     const [orgPage, setOrgPage] = useState(0);
-    const [sortKey, setSortKey] = useState<SortKey>('logs');
+    const [sortKey, setSortKey] = useState<SortKey>('records');
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
     const sortedOrgs = useMemo(() => {
@@ -14,9 +14,9 @@ export function useDashboardSort(topOrgs: OrgStat[]) {
             if (sortKey === 'name') {
                 return dir * (a.name || '').localeCompare(b.name || '', 'ko');
             }
-            if (sortKey === 'lastDriveDate') {
-                const ta = a.lastDriveDate ? a.lastDriveDate.getTime() : 0;
-                const tb = b.lastDriveDate ? b.lastDriveDate.getTime() : 0;
+            if (sortKey === 'lastRecordDate') {
+                const ta = a.lastRecordDate ? a.lastRecordDate.getTime() : 0;
+                const tb = b.lastRecordDate ? b.lastRecordDate.getTime() : 0;
                 return dir * (ta - tb);
             }
             return dir * ((a[sortKey as keyof OrgStat] as number) || 0) - ((b[sortKey as keyof OrgStat] as number) || 0);
