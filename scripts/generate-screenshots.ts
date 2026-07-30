@@ -12,7 +12,7 @@ import path from 'path';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ICONS_DIR = path.resolve(__dirname, '..', 'public', 'icons');
-const BASE_URL = 'http://localhost:5173';
+const BASE_URL = process.env.SCREENSHOT_BASE_URL ?? 'http://localhost:5173';
 
 async function captureScreenshot(page: Page, viewport: { width: number; height: number }, outputName: string): Promise<void> {
   await page.setViewportSize(viewport);
