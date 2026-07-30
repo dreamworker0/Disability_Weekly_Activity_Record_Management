@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const css = readFileSync('src/index.css', 'utf8');
+const publicThemeSource = [
+  readFileSync('src/components/auth/LandingPage.tsx', 'utf8'),
+  readFileSync('src/components/common/PublicNav.tsx', 'utf8'),
+].join('\n');
 
 function readHexToken(name: string): string {
   const match = css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`));
@@ -34,5 +38,11 @@ describe('weekly activity theme', () => {
   it('keeps solid brand buttons readable with white text', () => {
     expect(contrastOnWhite(readHexToken('--color-primary-600'))).toBeGreaterThanOrEqual(4.5);
     expect(contrastOnWhite(readHexToken('--color-accent-600'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('routes the public landing palette through brand tokens', () => {
+    expect(publicThemeSource).toContain('bg-surface-950');
+    expect(publicThemeSource).toContain('from-primary-600');
+    expect(publicThemeSource).not.toMatch(/\b(?:indigo|violet|purple|pink|slate)-\d{2,3}\b/);
   });
 });

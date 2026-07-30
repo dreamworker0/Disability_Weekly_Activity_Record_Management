@@ -99,7 +99,7 @@ export default function LandingPage() {
     const navigate = useNavigate();
 
     return (
-        <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500/30 selection:text-indigo-200 overflow-x-hidden relative">
+        <div className="min-h-screen flex flex-col bg-surface-950 text-surface-100 font-sans selection:bg-primary-500/30 selection:text-primary-200 overflow-x-hidden relative">
             <SEOHead
                 title="장애인 활동 지원 앱 - 사회복지기관·비영리단체 전용"
                 description="장애인 당사자의 활동 계획 수립부터 일지 기록까지. 사회복지기관을 위한 활동 지원 관리 서비스."
@@ -108,10 +108,10 @@ export default function LandingPage() {
             />
             {/* 배경 장식 - 네온 글로우 구체 */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-                <div className="absolute -top-40 -right-40 w-[500px] h-[500px] bg-purple-600/10 rounded-full blur-[128px] animate-pulse-soft" />
-                <div className="absolute top-1/4 -left-20 w-[400px] h-[400px] bg-indigo-600/10 rounded-full blur-[110px]" />
-                <div className="absolute bottom-10 right-10 w-[600px] h-[600px] bg-indigo-950/20 rounded-full blur-[140px]" />
-                <div className="absolute top-1/2 left-1/3 w-[350px] h-[350px] bg-pink-600/5 rounded-full blur-[100px]" />
+                <div className="absolute -top-40 -right-40 w-[500px] h-[500px] bg-primary-600/10 rounded-full blur-[128px] animate-pulse-soft" />
+                <div className="absolute top-1/4 -left-20 w-[400px] h-[400px] bg-primary-500/10 rounded-full blur-[110px]" />
+                <div className="absolute bottom-10 right-10 w-[600px] h-[600px] bg-primary-950/20 rounded-full blur-[140px]" />
+                <div className="absolute top-1/2 left-1/3 w-[350px] h-[350px] bg-accent-600/5 rounded-full blur-[100px]" />
             </div>
 
             {/* ─── 상단 네비게이션 ─── */}
@@ -119,19 +119,19 @@ export default function LandingPage() {
 
             {/* ─── 히어로 ─── */}
             <header className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-4 py-20 sm:py-32 max-w-4xl mx-auto">
-                <div className="w-20 h-20 mx-auto mb-8 bg-white/5 backdrop-blur-xl rounded-2xl flex items-center justify-center border border-indigo-500/25 shadow-[0_0_20px_rgba(99,102,241,0.15)] hover:border-indigo-500/40 hover:shadow-[0_0_30px_rgba(99,102,241,0.3)] transition-all duration-500 transform hover:scale-105 animate-scale-in" aria-hidden="true">
-                    <svg className="w-10 h-10 text-indigo-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true">
+                <div className="w-20 h-20 mx-auto mb-8 bg-white/5 backdrop-blur-xl rounded-2xl flex items-center justify-center border border-primary-500/25 shadow-[var(--app-brand-shadow)] hover:border-primary-500/40 hover:shadow-[var(--app-brand-shadow-hover)] transition-all duration-500 transform hover:scale-105 animate-scale-in" aria-hidden="true">
+                    <svg className="w-10 h-10 text-primary-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                     </svg>
                 </div>
 
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-4 animate-fade-in bg-clip-text text-transparent bg-gradient-to-b from-white via-slate-100 to-indigo-200">
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-4 animate-fade-in bg-clip-text text-transparent bg-gradient-to-b from-white via-surface-100 to-primary-200">
                     장애인 활동 지원
                 </h1>
-                <p className="text-indigo-300 text-lg sm:text-xl font-medium max-w-md mb-3 animate-fade-in">
+                <p className="text-primary-300 text-lg sm:text-xl font-medium max-w-md mb-3 animate-fade-in">
                     사회복지기관 · 비영리단체 전용 시스템
                 </p>
-                <p className="text-slate-400 text-sm sm:text-base max-w-lg mb-10 leading-relaxed animate-fade-in">
+                <p className="text-surface-400 text-sm sm:text-base max-w-lg mb-10 leading-relaxed animate-fade-in">
                     활동 계획 수립, 담당자 매칭, 실시간 일지 기록까지.<br className="hidden sm:inline" />
                     당사자 중심의 활동 지원 관리를 하나로 정교하게 해결합니다.
                 </p>
@@ -139,23 +139,23 @@ export default function LandingPage() {
                 <div className="flex flex-col sm:flex-row gap-4 w-full max-w-xs sm:max-w-xl justify-center items-center animate-fade-in z-20">
                     <button
                         onClick={() => navigate('/apply')}
-                        className="w-full sm:w-48 h-12 flex items-center justify-center bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-bold rounded-xl shadow-[0_0_20px_rgba(139,92,246,0.35)] hover:shadow-[0_0_30px_rgba(139,92,246,0.55)] hover:from-violet-500 hover:to-indigo-500 transition-all duration-300 transform hover:-translate-y-0.5"
+                        className="w-full sm:w-48 h-12 flex items-center justify-center bg-gradient-to-r from-primary-600 to-primary-700 text-white font-bold rounded-xl shadow-[var(--app-brand-shadow)] hover:shadow-[var(--app-brand-shadow-hover)] hover:from-primary-500 hover:to-primary-600 transition-all duration-300 transform hover:-translate-y-0.5"
                     >
                         서비스 도입 신청
                     </button>
                     <button
                         onClick={() => navigate('/login')}
-                        className="w-full sm:w-48 h-12 flex items-center justify-center bg-white/5 text-white font-bold rounded-xl border border-white/10 hover:bg-white/10 hover:border-indigo-500/30 backdrop-blur-md transition-all duration-300 transform hover:-translate-y-0.5"
+                        className="w-full sm:w-48 h-12 flex items-center justify-center bg-white/5 text-white font-bold rounded-xl border border-white/10 hover:bg-white/10 hover:border-primary-500/30 backdrop-blur-md transition-all duration-300 transform hover:-translate-y-0.5"
                     >
                         직원 로그인
                     </button>
                 </div>
 
                 <div className="mt-6 flex flex-col items-center gap-3 animate-fade-in">
-                    <p className="text-slate-500 text-xs tracking-wider">✨ 당사자 1인당 5,000원 · 광고 없음 · 클라우드 백업</p>
+                    <p className="text-surface-500 text-xs tracking-wider">✨ 당사자 1인당 5,000원 · 광고 없음 · 클라우드 백업</p>
                     <button 
                         onClick={() => setIsFeedbackModalOpen(true)}
-                        className="text-indigo-400/90 hover:text-indigo-300 text-sm font-medium underline underline-offset-4 transition-colors"
+                        className="text-primary-400/90 hover:text-primary-300 text-sm font-medium underline underline-offset-4 transition-colors"
                     >
                         이용 문의하기
                     </button>
@@ -163,17 +163,17 @@ export default function LandingPage() {
             </header>
 
             {/* ─── 3단계로 시작하세요 ─── */}
-            <section className="relative z-10 bg-slate-900/40 border-y border-white/5 backdrop-blur-sm px-4 py-16 sm:py-20">
+            <section className="relative z-10 bg-surface-900/40 border-y border-white/5 backdrop-blur-sm px-4 py-16 sm:py-20">
                 <div className="max-w-4xl mx-auto">
                     <h2 className="text-2xl sm:text-3xl font-extrabold text-center mb-12 tracking-tight text-white">3단계로 시작하세요</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
                         {STEPS.map((s) => (
                             <div key={s.num} className="text-center group">
-                                <div className="w-12 h-12 mx-auto mb-5 bg-gradient-to-br from-violet-500 to-indigo-500 text-white rounded-full flex items-center justify-center text-xl font-black shadow-[0_0_15px_rgba(99,102,241,0.35)] group-hover:scale-110 transition-transform duration-300">
+                                <div className="w-12 h-12 mx-auto mb-5 bg-gradient-to-br from-primary-500 to-primary-700 text-white rounded-full flex items-center justify-center text-xl font-black shadow-[var(--app-brand-shadow)] group-hover:scale-110 transition-transform duration-300">
                                     {s.num}
                                 </div>
-                                <h3 className="text-lg font-bold mb-2.5 text-slate-100">{s.title}</h3>
-                                <p className="text-slate-400 text-sm leading-relaxed max-w-xs mx-auto">{s.desc}</p>
+                                <h3 className="text-lg font-bold mb-2.5 text-surface-100">{s.title}</h3>
+                                <p className="text-surface-400 text-sm leading-relaxed max-w-xs mx-auto">{s.desc}</p>
                             </div>
                         ))}
                     </div>
@@ -181,20 +181,20 @@ export default function LandingPage() {
             </section>
 
             {/* ─── 주요 기능 ─── */}
-            <section className="relative z-10 bg-slate-950 text-slate-100 px-4 py-20 sm:py-28">
+            <section className="relative z-10 bg-surface-950 text-surface-100 px-4 py-20 sm:py-28">
                 <div className="max-w-5xl mx-auto">
                     <h2 className="text-2xl sm:text-3xl font-extrabold text-center mb-12 tracking-tight">주요 기능</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         {FEATURES.map((f) => (
                             <div
                                 key={f.title}
-                                className="bg-slate-900/40 border border-slate-900 hover:border-indigo-500/25 rounded-2xl p-7 text-center hover:shadow-[0_8px_30px_rgba(99,102,241,0.08)] hover:-translate-y-1 transition-all duration-300 group"
+                                className="bg-surface-900/40 border border-surface-900 hover:border-primary-500/25 rounded-2xl p-7 text-center hover:shadow-[var(--app-brand-shadow)] hover:-translate-y-1 transition-all duration-300 group"
                             >
-                                <div className="w-14 h-14 mx-auto mb-5 bg-indigo-500/10 rounded-full flex items-center justify-center border border-indigo-500/10 shadow-[0_0_15px_rgba(99,102,241,0.08)] group-hover:bg-indigo-500/20 group-hover:scale-105 transition-all duration-300">
+                                <div className="w-14 h-14 mx-auto mb-5 bg-primary-500/10 rounded-full flex items-center justify-center border border-primary-500/10 shadow-[var(--app-brand-shadow)] group-hover:bg-primary-500/20 group-hover:scale-105 transition-all duration-300">
                                     <span className="text-3xl" role="img" aria-label={f.title}>{f.icon}</span>
                                 </div>
-                                <h3 className="text-lg font-bold mb-3 text-slate-100">{f.title}</h3>
-                                <p className="text-sm text-slate-400 leading-relaxed">{f.desc}</p>
+                                <h3 className="text-lg font-bold mb-3 text-surface-100">{f.title}</h3>
+                                <p className="text-sm text-surface-400 leading-relaxed">{f.desc}</p>
                             </div>
                         ))}
                     </div>
@@ -204,7 +204,7 @@ export default function LandingPage() {
                         {SUB_FEATURES.map((s) => (
                             <span
                                 key={s.label}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-950/30 text-indigo-300 border border-indigo-500/15 rounded-full text-xs font-semibold hover:bg-indigo-900/40 hover:border-indigo-500/25 transition-all duration-200 cursor-default"
+                                className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-950/30 text-primary-300 border border-primary-500/15 rounded-full text-xs font-semibold hover:bg-primary-900/40 hover:border-primary-500/25 transition-all duration-200 cursor-default"
                             >
                                 <span role="img" aria-label={s.label}>{s.icon}</span> {s.label}
                             </span>
@@ -214,13 +214,13 @@ export default function LandingPage() {
             </section>
 
             {/* ─── CTA ─── */}
-            <section className="relative z-10 bg-gradient-to-r from-indigo-950/40 via-slate-900 to-purple-950/40 border-t border-white/5 text-white px-4 py-16 sm:py-20 text-center">
+            <section className="relative z-10 bg-gradient-to-r from-primary-950/40 via-surface-900 to-primary-950/40 border-t border-white/5 text-white px-4 py-16 sm:py-20 text-center">
                 <div className="max-w-2xl mx-auto">
                     <h2 className="text-2xl sm:text-3xl font-extrabold mb-3 tracking-tight">지금 바로 시작하세요</h2>
-                    <p className="text-slate-400 text-sm sm:text-base mb-8">신청부터 승인까지 보통 1~2 영업일이면 완료됩니다.</p>
+                    <p className="text-surface-400 text-sm sm:text-base mb-8">신청부터 승인까지 보통 1~2 영업일이면 완료됩니다.</p>
                     <button
                         onClick={() => navigate('/apply')}
-                        className="h-12 px-8 inline-flex items-center justify-center bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-bold rounded-xl shadow-[0_0_20px_rgba(139,92,246,0.35)] hover:shadow-[0_0_30px_rgba(139,92,246,0.55)] hover:from-violet-500 hover:to-indigo-500 transition-all duration-300 transform hover:-translate-y-0.5"
+                        className="h-12 px-8 inline-flex items-center justify-center bg-gradient-to-r from-primary-600 to-primary-700 text-white font-bold rounded-xl shadow-[var(--app-brand-shadow)] hover:shadow-[var(--app-brand-shadow-hover)] hover:from-primary-500 hover:to-primary-600 transition-all duration-300 transform hover:-translate-y-0.5"
                     >
                         기관 사용 신청하기
                     </button>
@@ -228,11 +228,11 @@ export default function LandingPage() {
             </section>
 
             {/* ─── 푸터 ─── */}
-            <footer className="relative z-10 bg-slate-950 border-t border-slate-900 text-slate-500 text-center text-xs px-4 py-8 space-y-3" role="contentinfo">
+            <footer className="relative z-10 bg-surface-950 border-t border-surface-900 text-surface-500 text-center text-xs px-4 py-8 space-y-3" role="contentinfo">
                 <nav className="space-x-3" aria-label="법적 고지">
-                    <a href="/terms" className="hover:text-slate-300 underline underline-offset-4 transition-colors">이용약관</a>
-                    <span className="text-slate-800" aria-hidden="true">|</span>
-                    <a href="/privacy" className="hover:text-slate-300 underline underline-offset-4 transition-colors">개인정보 처리방침</a>
+                    <a href="/terms" className="hover:text-surface-300 underline underline-offset-4 transition-colors">이용약관</a>
+                    <span className="text-surface-800" aria-hidden="true">|</span>
+                    <a href="/privacy" className="hover:text-surface-300 underline underline-offset-4 transition-colors">개인정보 처리방침</a>
                 </nav>
                 <p>© 2026 장애인 활동 지원 시스템. All rights reserved.</p>
             </footer>
