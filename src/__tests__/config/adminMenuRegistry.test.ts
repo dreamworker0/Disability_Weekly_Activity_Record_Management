@@ -4,6 +4,7 @@ import {
   ADMIN_MENU_GROUPS,
   ADMIN_MENU_BY_KEY,
   findMenuByPath,
+  type AdminMenuKey,
 } from '../../config/adminMenuRegistry';
 
 describe('adminMenuRegistry — 메뉴 그룹 정합성', () => {
@@ -37,6 +38,23 @@ describe('adminMenuRegistry — 메뉴 그룹 정합성', () => {
     for (const m of ADMIN_MENU_REGISTRY) {
       expect(ADMIN_MENU_BY_KEY[m.key]).toBe(m);
     }
+  });
+
+  it('조회 전용(viewOnly) 플래그는 쓰기 동작이 없는 화면에만 붙는다', () => {
+    // viewOnly 는 '읽기 전용 위임 배너를 띄우지 않는다'는 뜻이다. 편집 화면에 잘못 붙으면
+    // 읽기 위임 직원이 경고 없이 저장을 시도하게 되므로, 그쪽에 붙는 것을 막는 게 핵심이다.
+    const EDITING_MENUS: AdminMenuKey[] = [
+      'beneficiaries', 'classMatching', 'dailyPlanTemplates', 'programs',
+      'activityPlans', 'activityRecords', 'vouchers', 'monthlyActivityReport',
+      'employees', 'payment', 'settings',
+    ];
+    for (const key of EDITING_MENUS) {
+      expect(ADMIN_MENU_BY_KEY[key].viewOnly, `${key} 는 편집 화면이라 viewOnly 일 수 없다`).toBeFalsy();
+    }
+
+    // 현재 조회 전용으로 판단된 화면 (늘리려면 그 화면에 쓰기 동작이 없음을 확인한 뒤 함께 갱신)
+    const viewOnly = ADMIN_MENU_REGISTRY.filter(m => m.viewOnly).map(m => m.key).sort();
+    expect(viewOnly).toEqual(['analytics', 'dashboard']);
   });
 
   it('모든 메뉴는 /admin 하위 절대경로(to)를 가진다', () => {
