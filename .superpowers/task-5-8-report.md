@@ -44,3 +44,11 @@ All commands used Node `v22.22.1` via the required `fnm.exe`.
 - The emulator expectation file was updated, but the final Functions command intentionally excludes `*.emulator.test.ts` per the repository test script; no running Firebase emulator was available for that integration test.
 - The forbidden-term grep reports only the service-identity regression test's own expected literals; the identity gate itself passes.
 - No Firestore data was mutated and nothing was deployed.
+
+## Review Follow-up
+
+- Replaced the 30-day `activityRecords` query with a full collection read so total activity minutes, organization totals, and the complete previous month use the same truthful all-time source.
+- Removed `driverUid` from production and test code; active-user calculations use `createdBy` only.
+- Froze builder tests at 2026-07-30 and added records from the full previous month and older history.
+- Added a Functions read-path regression test. RED showed all-time and previous-month activity minutes as 0; GREEN includes the older record in global, organization, and previous-month metrics.
+- Final Node 22 verification: Functions 11 suites/74 tests and build passed; frontend targeted 8 tests, identity 2 tests, type-check, and lint passed.

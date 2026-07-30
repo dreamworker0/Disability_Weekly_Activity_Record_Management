@@ -7,8 +7,8 @@ import {
 
 /**
  * SuperAdmin 대시보드 통계를 배치 계산하여 system/ 문서에 캐싱.
- * 기존 6개 컬렉션 풀스캔(~35,000 reads/load)을 3건 read로 대체.
- * 스냅샷 역직렬화(parsing) 비용을 1회로 줄이고, 서브모듈(builder)로 위임하여 처리.
+ * 활동기록은 전체 기간을 조회해 전체/기관 활동시간과 전월 통계를 정확히 계산한다.
+ * 스냅샷 역직렬화(parsing) 비용을 1회로 줄이고, 서브모듈(builder)로 위임한다.
  *
  * 저장 경로:
  *   - system/dashboardStats       (카운터 & 요약)
@@ -19,25 +19,17 @@ export async function computeAllDashboardStats(): Promise<void> {
     const startTime = Date.now();
     const db = getFirestore();
 
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const thirtyDaysAgo = new Date(year, month, now.getDate() - 29);
-    const thirtyDaysAgoStr = `${thirtyDaysAgo.getFullYear()}-${String(thirtyDaysAgo.getMonth() + 1).padStart(2, "0")}-${String(thirtyDaysAgo.getDate()).padStart(2, "0")}`;
-
     // 1. 컬렉션 병렬 조회
     const [
         orgSnap,
         userSnap,
         recordSnap,
-        recordCountSnap,
         beneficiarySnap,
         pendingAppSnap,
     ] = await Promise.all([
         db.collection("organizations").get(),
         db.collection("users").get(),
-        db.collection("activityRecords").where("date", ">=", thirtyDaysAgoStr).get(),
-        db.collection("activityRecords").count().get(),
+        db.collection("activityRecords").get(),
         db.collection("beneficiaries").get(),
         db.collection("orgApplications").where("status", "==", "pending").count().get(),
     ]);
@@ -47,7 +39,7 @@ export async function computeAllDashboardStats(): Promise<void> {
         orgs: orgSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         users: userSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         records: recordSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-        totalRecordsCount: recordCountSnap.data().count,
+        totalRecordsCount: recordSnap.docs.length,
         beneficiaries: beneficiarySnap.docs.map(d => ({ id: d.id, ...d.data() })),
         pendingAppsCount: pendingAppSnap.data().count
     };
