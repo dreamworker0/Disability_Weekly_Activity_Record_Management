@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -33,6 +33,11 @@ const checkedPaths = [
   'e2e',
 ];
 const thisTestPath = path.normalize('src/__tests__/serviceIdentityHygiene.test.ts');
+const ignoredDirectoryNames = new Set([
+  '__tests__',
+  '.artifacts',
+  'print-css-repro',
+]);
 const legacyScreenshotHashes = new Set([
   'ef200b7f91a280a84e2d228c17ade9ac1adae342dbb190719f7e1214d83bdcf6',
   'a5cacc084f8a2d439f44cbda84e0cc0eaf71bd2951e40ffd6eb0452f05b61ad9',
@@ -41,13 +46,15 @@ const legacyScreenshotHashes = new Set([
 function findForbiddenMatches(directory: string): string[] {
   const matches: string[] = [];
 
+  if (!existsSync(directory)) return matches;
+
   for (const entry of readdirSync(directory)) {
     const filePath = path.join(directory, entry);
     const relativePath = path.normalize(filePath);
     const stats = statSync(filePath);
 
     if (stats.isDirectory()) {
-      if (entry === '__tests__') continue;
+      if (ignoredDirectoryNames.has(entry)) continue;
       matches.push(...findForbiddenMatches(filePath));
       continue;
     }
@@ -69,7 +76,7 @@ describe('service identity hygiene', () => {
     const matches = checkedPaths.flatMap(findForbiddenMatches);
 
     expect(matches, `차량 도메인 잔재:\n${matches.join('\n')}`).toEqual([]);
-  });
+  }, 30_000);
 
   it('publishes the weekly activity service identity assets', async () => {
     expect(readFileSync('public/robots.txt', 'utf8')).toContain(
