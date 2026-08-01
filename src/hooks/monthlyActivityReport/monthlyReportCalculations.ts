@@ -19,6 +19,7 @@ import { getGroupTypeRate } from '../../types/cityGroupTypeSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
+import { isLegacyGroupPlanOf, isPlanForBeneficiary, isPlanOwnedBy } from '../../lib/activityPlanOwnership';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 import { computeDailyRow } from './computeDailyRow';
 import { computeCityReportData } from './computeCityReportData';
@@ -250,7 +251,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
         const holidayName = holidays[dateStr];
 
         const hasRealRecord = dayRecords.some(r => r.beneficiaryId === clientId && r.status === 'completed') ||
-                              dayPlans.some(p => p.clientId === clientId && (p.status === 'completed' || p.note));
+                              dayPlans.some(p => isPlanOwnedBy(p, clientId) && (p.status === 'completed' || p.note));
         // 결석 등록일은 결제누락 대상에서 제외한다 (computeDailyRow 의 결석 판정과 동일 기준).
         const isAbsentDay = dayRecords.some(r => r.beneficiaryId === clientId && r.status === 'absent');
 
@@ -273,8 +274,8 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
         clientTemplate.forEach((slotInfo: { name: string, startTime: string, endTime: string }) => {
           const slot = slotInfo.name;
           const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === clientId);
-          const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === clientId);
-          const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === groupName && !p.clientId);
+          const planRecord = dayPlans.find(p => p.timeSlot === slot && isPlanOwnedBy(p, clientId));
+          const groupPlan = dayPlans.find(p => p.timeSlot === slot && isLegacyGroupPlanOf(p, groupName));
 
           if (record?.id) consumedIds.add(record.id);
           if (!record && !groupPlan && !planRecord) return;
@@ -327,7 +328,7 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
         const templateSlotNames = new Set(clientTemplate.map(s => s.name));
         dayPlans.forEach(p => {
           if (!p.timeSlot || templateSlotNames.has(p.timeSlot)) return;
-          const isClientPlan = p.clientId === clientId || (p.group === groupName && !p.clientId);
+          const isClientPlan = isPlanForBeneficiary(p, clientId, groupName);
           if (!isClientPlan) return;
           const program = p.program || p.planTitle || '';
           if (!program) return;
@@ -461,7 +462,7 @@ export function computeReportData(ctx: ReportDataContext) {
       const dayRecords = recordsByDate.get(dateStr) || [];
       const dayPlans = plansByDate.get(dateStr) || [];
       return dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') ||
-             dayPlans.some(p => p.clientId === selectedClient && (p.status === 'completed' || p.note));
+             dayPlans.some(p => isPlanOwnedBy(p, selectedClient) && (p.status === 'completed' || p.note));
     });
 
     const generatedRows = filteredDays.map(day => {

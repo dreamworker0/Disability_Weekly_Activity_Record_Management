@@ -26,12 +26,18 @@
   - [scripts/migrate-activity-plans-rollback.ts](../../scripts/migrate-activity-plans-rollback.ts)
 - **새 입력 경로는 이미 이용자 단위로 통일** — [src/lib/firestore/activityPlans.ts](../../src/lib/firestore/activityPlans.ts) 의
   `upsertCommonSlotActivityPlansBatch`(이용자별 문서만 생성)·`uploadExcelActivityPlansBatch`(`beneficiaryId` 없으면 skip).
+- **읽기 쪽 주인 판정 일원화 (2026-07-31)** — [src/lib/activityPlanOwnership.ts](../../src/lib/activityPlanOwnership.ts).
+  그전까지 개인 단위 소비자들이 `p.clientId === id || (p.group === group && !p.clientId)` 로 판정해
+  `beneficiaryId` 문서를 전부 '반 공통'으로 취급했고, **같은 반 구성원의 계획이 서로 섞였다**
+  (하루틀이 다르면 활동기록 업로드 양식에 남의 시간대가 유령 행으로 붙는 증상).
+  이제 주인(`beneficiaryId`/`clientId`)이 있는 문서는 ID로만 매칭하고, 주인 없는 레거시 문서만 `group` 폴백을 쓴다.
 
 ## 남은 작업
 
 - **3단계 — 실제 마이그레이션 실행**: 테스트 기관 `--execute` 검증 후 전 기관 적용 (현재 드라이런까지만).
 - **4단계 — 폴백 정리**: 마이그레이션 완료 후
   - `getActivityPlansByDateAndGroup`(activityPlans.ts)가 아직 반 공통 문서도 반환하므로 정리,
+  - `activityPlanOwnership` 의 `group` 폴백 분기(레거시 전용)와 그 테스트 제거,
   - 최종적으로 스키마의 `beneficiaryId` 를 필수로 좁히는 것 검토.
 
 > 참고: `.agent/skills/data-migration-script/SKILL.md` 의 예시 파일명(`migrate-legacy-activity-plans.js`)은

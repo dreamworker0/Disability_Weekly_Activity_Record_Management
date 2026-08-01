@@ -168,6 +168,53 @@ describe('buildSlotResolver', () => {
     });
   });
 
+  // 반 일정도 구성원별 문서(group + beneficiaryId)로 저장되므로(ADR-0002), group 만으로 매칭하면
+  // 같은 반 다른 이용자의 슬롯·프로그램이 이 이용자 양식에 섞여 들어온다.
+  describe('이용자 단위 계획 문서 (같은 반 다른 이용자와 섞이지 않는다)', () => {
+    // BEN_B 만 쓰는 하루틀 — '등원 및 점심' 슬롯이 BEN_A 틀에는 없다
+    const TEMPLATE_LUNCH: DailyPlanTemplate = {
+      ...TEMPLATE_SHORT,
+      id: 'tpl-lunch',
+      label: '통합형',
+      slots: [slot('l1', '등원 및 점심'), slot('l2', '오전')],
+    };
+
+    const sameClassResolver = () => makeResolver({
+      classMatchings: [matching(BEN_A, '1반'), matching(BEN_B, '1반')],
+      monthlyActivities: [monthlyActivity(BEN_A, 'tpl-short'), monthlyActivity(BEN_B, 'tpl-lunch')],
+      plans: [
+        plan({ date: '2026-06-01', group: '1반', beneficiaryId: BEN_A, timeSlot: '오전', program: 'A의오전' }),
+        plan({ date: '2026-06-01', group: '1반', beneficiaryId: BEN_B, timeSlot: '오전', program: 'B의오전' }),
+        plan({ date: '2026-06-01', group: '1반', beneficiaryId: BEN_B, timeSlot: '등원 및 점심', program: '점심식사' }),
+      ],
+    }, { templates: [TEMPLATE_SHORT, TEMPLATE_LUNCH] });
+
+    it('같은 반 다른 이용자의 하루틀 슬롯이 유령 행으로 붙지 않는다', () => {
+      expect(sameClassResolver()(0, '2026-06-01')?.map(r => r.slot))
+        .toEqual(['오전송영', '오전', '점심', '오후1']);
+    });
+
+    it('슬롯명이 겹쳐도 본인 계획의 프로그램명으로 채운다', () => {
+      const resolve = sameClassResolver();
+      expect(resolve(0, '2026-06-01')?.find(r => r.slot === '오전')?.program).toBe('A의오전');
+      expect(resolve(1, '2026-06-01')?.find(r => r.slot === '오전')?.program).toBe('B의오전');
+    });
+
+    it('본인 계획 슬롯이 하루틀에 없으면 그 이용자에게만 행으로 추가된다', () => {
+      const rows = sameClassResolver()(1, '2026-06-01');
+      expect(rows?.map(r => r.slot)).toEqual(['등원 및 점심', '오전']);
+      expect(rows?.find(r => r.slot === '등원 및 점심')?.program).toBe('점심식사');
+    });
+
+    it('반편성이 없어도 본인 계획은 그대로 채운다', () => {
+      const resolve = makeResolver({
+        monthlyActivities: [monthlyActivity(BEN_A, 'tpl-short')],
+        plans: [plan({ date: '2026-06-01', group: '1반', beneficiaryId: BEN_A, timeSlot: '오전', program: '미술교실' })],
+      });
+      expect(resolve(0, '2026-06-01')?.find(r => r.slot === '오전')?.program).toBe('미술교실');
+    });
+  });
+
   it('요일별 override 가 있으면 해당 요일 슬롯을 사용한다', () => {
     const tpl: DailyPlanTemplate = {
       ...TEMPLATE_SHORT,
