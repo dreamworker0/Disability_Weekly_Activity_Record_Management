@@ -214,6 +214,7 @@ Disability_Weekly_Activity_Record_Management/
 | `sendAdminNotice` | 관리자 공지 FCM 전송 |
 | `sendApprovalEmail` | 기관 승인 이메일 발송 (서버사이드) |
 | `sendManualApprovalAlimtalk` | 수동 승인 시 알림톡 발송 |
+| `sendManualRejectionAlimtalk` | 기관 신청 거절 시 반려 사유 안내 알림톡 발송 (이메일 폴백 없음) |
 | `disableUser` / `restoreUser` | 사용자 비활성화 및 복원 로직 |
 | `joinOrganization` | 초대 코드로 기관 가입 (권한 처리) |
 | `backupFirestore` | (스케줄) 매주 일요일 03:00 KST Firestore 전체 백업 |
