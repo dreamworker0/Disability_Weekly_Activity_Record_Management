@@ -135,6 +135,19 @@ jobs:
         env:
           CI: true
 
+      # E2E 는 master push 에서만 돌아 PR 로 재현할 수 없다. 실패 시 스크린샷·error-context 를
+      # 남겨야 추측 대신 화면을 보고 고칠 수 있다(2026-08-01 달력 팝오버 실패 진단 때 없어서 곤란했다).
+      - name: Upload Playwright artifacts on failure
+        if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-failure-${{ github.run_id }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Bundle size check
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: npx tsx scripts/check-bundle-size.ts
