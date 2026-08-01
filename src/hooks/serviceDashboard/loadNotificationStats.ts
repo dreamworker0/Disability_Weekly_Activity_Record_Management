@@ -5,21 +5,35 @@ import { logger } from '../../lib/logger';
 
 const NOTIF_TYPE_LABELS_LOCAL: Record<string, string> = {
     admin_notice: '관리자 공지', notice: '공지사항',
-    reservation_confirmed: '예약 확정', reservation_reminder: '예약 알림',
-    reservation_cancelled: '예약 취소', reservation_changed: '예약 변경',
-    reservation_cancelled_maintenance: '정비 취소', drive_log_reminder: '운행일지 알림',
     no_show_reminder: '노쇼 알림', approval: '승인', rejection: '반려',
-    maintenance: '정비 알림', drive: '운행 알림', system: '시스템',
+    system: '시스템', legacy_other: '기타 알림',
 };
 
 const NOTIF_TYPE_COLORS_LOCAL: Record<string, string> = {
     admin_notice: '#8b5cf6', notice: '#a78bfa',
-    reservation_confirmed: '#f59e0b', reservation_reminder: '#fbbf24',
-    reservation_cancelled: '#ef4444', reservation_changed: '#f97316',
-    reservation_cancelled_maintenance: '#dc2626', drive_log_reminder: '#10b981',
     no_show_reminder: '#3b82f6', approval: '#6b7280', rejection: '#9ca3af',
-    maintenance: '#eab308', drive: '#22c55e', system: '#64748b',
+    system: '#64748b', legacy_other: '#6b7280',
 };
+
+/**
+ * 이미 Firestore 에 저장돼 있는 옛 서비스의 알림 타입 — 통계에서 '기타 알림'으로 접는다.
+ * 저장된 값과 글자 단위로 같아야 하므로 문자열을 그대로 적는다
+ * (serviceIdentityHygiene 테스트가 이 파일을 레거시 정규화 지점으로 허용한다).
+ */
+const LEGACY_NOTIFICATION_TYPES = new Set([
+    'drive_log_reminder',
+    'reservation_cancelled_maintenance',
+    'reservation_confirmed',
+    'reservation_reminder',
+    'reservation_cancelled',
+    'reservation_changed',
+    'maintenance',
+    'drive',
+]);
+
+export function normalizeNotificationType(type: string): string {
+    return LEGACY_NOTIFICATION_TYPES.has(type) ? 'legacy_other' : type;
+}
 
 /**
  * 알림 통계 로드
@@ -57,7 +71,9 @@ export async function loadNotificationStats(
         notifRecentSnap.docs.forEach(doc => {
             const data = doc.data();
 
-            const t = (data.type as string) || 'system';
+            const t = normalizeNotificationType(
+                (data.type as string) || 'system',
+            );
             typeMap[t] = (typeMap[t] || 0) + 1;
 
             const ts = data.createdAt?.toDate ? data.createdAt.toDate() : (data.createdAt ? new Date(data.createdAt) : null);

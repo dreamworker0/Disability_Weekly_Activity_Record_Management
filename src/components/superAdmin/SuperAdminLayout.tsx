@@ -132,9 +132,9 @@ export default function SuperAdminLayout() {
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" />
                             </svg>
                         </div>
-                        <div>
-                            <p className="font-semibold text-surface-900 dark:text-surface-100 text-sm">시스템 관리자</p>
-                            <p className="text-xs text-surface-400">{user?.email}</p>
+                        <div className="min-w-0">
+                            <p className="font-bold text-surface-900 dark:text-surface-100 text-sm truncate">장애인 주간활동</p>
+                            <p className="text-xs text-surface-400 truncate">{user?.email}</p>
                         </div>
                     </div>
                 </div>

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { minutesToHours } from './dashboardUtils';
 import type { ServiceStats } from './dashboardUtils';
 
 /* ── 통계 카드 ── */
@@ -66,10 +67,10 @@ function DashboardOverviewCards({ stats }: Props) {
                 color="green"
                 sub={`관리자 ${stats.adminCount} · 직원 ${stats.employeeCount}`}
             />
-            <StatCard label="총 활동기록" value={(stats.totalLogs || 0).toLocaleString()} unit="건" icon="📊" color="purple" />
+            <StatCard label="총 활동기록" value={(stats.totalRecords || 0).toLocaleString()} unit="건" icon="📊" color="purple" />
             <StatCard
                 label="총 활동시간"
-                value={(stats.totalDistance || 0).toLocaleString()}
+                value={minutesToHours(stats.totalActivityMinutes)}
                 unit="시간"
                 icon="⏱️"
                 color="orange"
