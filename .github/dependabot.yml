@@ -1,9 +1,11 @@
 version: 2
 updates:
-  # Actions 분 절감: 에코시스템당 major/minor/patch를 모두 한 PR로 묶는다.
-  # bump마다 개별 PR을 열면 (1) PR 수가 곱절로 늘고 (2) PR 하나 머지 때마다
+  # Actions 분 절감: bump마다 개별 PR을 열면 (1) PR 수가 곱절로 늘고 (2) PR 하나 머지 때마다
   # Dependabot이 나머지 열린 PR을 전부 리베이스→CI 재실행(캐스케이드)해 분을 태운다.
-  # 전면 그룹핑으로 이 두 비용을 함께 제거한다. 한 PR 안의 개별 bump는 리뷰 시 확인.
+  # 그래서 에코시스템당 그룹으로 묶되, **메이저만 따로 뗀다**(2026-08-01):
+  # 메이저를 같은 PR에 섞으면 마이그레이션이 필요한 한 건(예: typescript 7) 때문에
+  # 무해한 minor/patch 수십 건이 통째로 정체된다(#122·#127 이 실제로 그렇게 막혔다).
+  # 그래도 에코시스템당 PR 은 최대 2개라 캐스케이드 비용은 그대로 억제된다.
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -17,9 +19,13 @@ updates:
         patterns:
           - "*"
         update-types:
-          - major
           - minor
           - patch
+      major-updates:
+        patterns:
+          - "*"
+        update-types:
+          - major
 
   - package-ecosystem: npm
     directory: /functions
@@ -35,9 +41,13 @@ updates:
         patterns:
           - "*"
         update-types:
-          - major
           - minor
           - patch
+      major-updates:
+        patterns:
+          - "*"
+        update-types:
+          - major
     ignore:
       # firebase-functions@7의 peer 범위가 admin ^11||^12||^13 뿐이라 admin 14는
       # ERESOLVE로 npm ci가 깨진다(문서화된 제약, security-deps-constraints).
@@ -47,6 +57,8 @@ updates:
 
   # GitHub Actions는 커밋 SHA로 고정(공급망 보안)되어 있으므로,
   # Dependabot이 SHA와 동봉 버전 주석(# vN)을 함께 최신으로 갱신한다.
+  # 여기는 메이저를 떼지 않는다 — 액션은 3개뿐이고 메이저 bump 도 대개 SHA 갱신 수준이라
+  # 나눠서 얻는 이득보다 PR 수가 느는 비용이 크다.
   - package-ecosystem: github-actions
     directory: /
     schedule:
