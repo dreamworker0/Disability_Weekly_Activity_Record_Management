@@ -19,7 +19,7 @@ describe("Integration Test: computeDashboardStats", () => {
         await cleanupAll();
     });
 
-    it("should correctly aggregate organizations, users, and activity records into system/ caching", async () => {
+    it("should aggregate activity records into cache schema version 2 without vehicle collection reads", async () => {
         // 1. 테스트용 Mock 데이터 세팅
         const orgId = "test-org-123";
         const now = new Date();
@@ -49,20 +49,26 @@ describe("Integration Test: computeDashboardStats", () => {
             theme: "light"
         });
 
-        // 활동 기록 세팅 (최근 1개, 거리 15km)
+        // 활동 기록 세팅 (최근 1개, 활동시간 60분)
         await db.collection("activityRecords").doc("log-1").set({
             organizationId: orgId,
-            driverUid: "user-1",
+            createdBy: "user-1",
             date: todayStr,
             createdAt: now,
-            startKm: 100,
-            endKm: 115,  // distance 15
             startTime: "09:00",
             endTime: "10:00"
         });
 
         // 2. computeDashboardStats 실행
-        await computeAllDashboardStats();
+        const collectionSpy = jest.spyOn(db, "collection");
+        try {
+            await computeAllDashboardStats();
+        } finally {
+            const collectionNames = collectionSpy.mock.calls.map(([name]) => name);
+            expect(collectionNames).not.toContain("favorites");
+            expect(collectionNames).not.toContain("reservations");
+            collectionSpy.mockRestore();
+        }
 
         // 3. 결과 검증 (system/ 경로 확인)
         const statsDoc = await db.doc("system/dashboardStats").get();
@@ -71,15 +77,19 @@ describe("Integration Test: computeDashboardStats", () => {
         expect(statsDoc.exists).toBe(true);
         expect(stats?.approvedOrgs).toBe(1);
         expect(stats?.totalUsers).toBe(2);
-        expect(stats?.totalLogs).toBe(1);
-        expect(stats?.totalDistance).toBe(15);
+        expect(stats?.schemaVersion).toBe(2);
+        expect(stats?.totalRecords).toBe(1);
+        expect(stats?.totalActivityMinutes).toBe(60);
+        expect(stats).not.toHaveProperty("totalDistance");
         expect(stats?.themeStats.dark).toBe(1);
         expect(stats?.themeStats.light).toBe(1);
         
         // 특정 기관별 캐시 검증
         const orgStatsDoc = await db.doc(`system/dashboardStats_${orgId}`).get();
         expect(orgStatsDoc.exists).toBe(true);
-        expect(orgStatsDoc.data()?.totalLogs).toBe(1);
+        expect(orgStatsDoc.data()?.schemaVersion).toBe(2);
+        expect(orgStatsDoc.data()?.totalRecords).toBe(1);
+        expect(orgStatsDoc.data()?.totalActivityMinutes).toBe(60);
     });
 
     it("should handle empty collections without throwing errors", async () => {
@@ -92,6 +102,8 @@ describe("Integration Test: computeDashboardStats", () => {
         expect(statsDoc.exists).toBe(true);
         expect(stats?.approvedOrgs).toBe(0);
         expect(stats?.totalUsers).toBe(0);
-        expect(stats?.totalLogs).toBe(0);
+        expect(stats?.schemaVersion).toBe(2);
+        expect(stats?.totalRecords).toBe(0);
+        expect(stats?.totalActivityMinutes).toBe(0);
     });
 });

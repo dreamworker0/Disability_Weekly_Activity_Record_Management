@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { minutesToHours } from './dashboardUtils';
 import type { MonthlyStatsData } from './dashboardUtils';
 
 /* ── 월간 지표 카드 (전월 대비) ── */
@@ -48,8 +49,14 @@ function DashboardMonthlyMetrics({ monthlyStats, weeklyActiveRate, onboardingSta
                 📅 {monthlyStats.monthLabel} 운영 지표
             </h2>
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                <MonthlyMetric label="이번 달 활동기록" value={monthlyStats.logs} prev={monthlyStats.prevLogs} unit="건" color="primary" />
-                <MonthlyMetric label="이번 달 활동시간" value={monthlyStats.distance} prev={monthlyStats.prevDistance} unit="시간" color="emerald" />
+                <MonthlyMetric label="이번 달 활동기록" value={monthlyStats.records} prev={monthlyStats.prevRecords} unit="건" color="primary" />
+                <MonthlyMetric
+                    label="이번 달 활동시간"
+                    value={Number(minutesToHours(monthlyStats.activityMinutes))}
+                    prev={Number(minutesToHours(monthlyStats.prevActivityMinutes))}
+                    unit="시간"
+                    color="emerald"
+                />
                 <MonthlyMetric label="활성 사용자" value={monthlyStats.activeUsers} prev={monthlyStats.prevActiveUsers} unit="명" color="amber" />
                 <div className="text-center p-4 bg-surface-50 dark:bg-surface-800 rounded-xl">
                     <p className="text-2xl font-bold text-cyan-600 dark:text-cyan-400">

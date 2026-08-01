@@ -1,37 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://vehicle-drive-log.web.app/</loc>
+    <loc>https://disability-record-app.web.app/</loc>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://vehicle-drive-log.web.app/login</loc>
+    <loc>https://disability-record-app.web.app/login</loc>
     <changefreq>yearly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://vehicle-drive-log.web.app/apply</loc>
+    <loc>https://disability-record-app.web.app/apply</loc>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://vehicle-drive-log.web.app/terms</loc>
+    <loc>https://disability-record-app.web.app/terms</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://vehicle-drive-log.web.app/privacy</loc>
+    <loc>https://disability-record-app.web.app/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://vehicle-drive-log.web.app/release-notes</loc>
+    <loc>https://disability-record-app.web.app/release-notes</loc>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://vehicle-drive-log.web.app/faq</loc>
+    <loc>https://disability-record-app.web.app/faq</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
