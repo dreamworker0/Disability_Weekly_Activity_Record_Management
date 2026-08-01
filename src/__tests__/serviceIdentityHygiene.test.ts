@@ -33,6 +33,14 @@ const checkedPaths = [
   'e2e',
 ];
 const thisTestPath = path.normalize('src/__tests__/serviceIdentityHygiene.test.ts');
+/**
+ * 레거시 데이터 정규화 지점 — Firestore 에 이미 저장된 옛 알림 타입 문자열을 글자 그대로
+ * 적어야 하는 파일. 금지어 스캔에서 제외한다(제외하지 않으면 문자열을 쪼개 우회하는
+ * 코드가 되어 테스트가 오히려 코드를 나쁘게 만든다). 새 기능이 차량 용어를 쓰는 것과는 다르다.
+ */
+const legacyDataNormalizationPaths = new Set([
+  path.normalize('src/hooks/serviceDashboard/loadNotificationStats.ts'),
+]);
 const ignoredDirectoryNames = new Set([
   '__tests__',
   '.artifacts',
@@ -60,6 +68,7 @@ function findForbiddenMatches(directory: string): string[] {
     }
 
     if (relativePath === thisTestPath) continue;
+    if (legacyDataNormalizationPaths.has(relativePath)) continue;
 
     const source = readFileSync(filePath, 'utf8').toLowerCase();
     const matchedTerms = forbiddenRuntimeTerms.filter((term) => source.includes(term));
