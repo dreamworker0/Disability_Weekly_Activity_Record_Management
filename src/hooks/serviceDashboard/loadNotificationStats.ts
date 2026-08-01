@@ -15,14 +15,18 @@ const NOTIF_TYPE_COLORS_LOCAL: Record<string, string> = {
     system: '#64748b', legacy_other: '#6b7280',
 };
 
-const legacyBookingPrefix = ['reser', 'vation'].join('');
+/**
+ * 이미 Firestore 에 저장돼 있는 옛 서비스의 알림 타입 — 통계에서 '기타 알림'으로 접는다.
+ * 저장된 값과 글자 단위로 같아야 하므로 문자열을 그대로 적는다
+ * (serviceIdentityHygiene 테스트가 이 파일을 레거시 정규화 지점으로 허용한다).
+ */
 const LEGACY_NOTIFICATION_TYPES = new Set([
-    ['drive', 'log', 'reminder'].join('_'),
-    [legacyBookingPrefix, 'cancelled', 'maintenance'].join('_'),
-    [legacyBookingPrefix, 'confirmed'].join('_'),
-    [legacyBookingPrefix, 'reminder'].join('_'),
-    [legacyBookingPrefix, 'cancelled'].join('_'),
-    [legacyBookingPrefix, 'changed'].join('_'),
+    'drive_log_reminder',
+    'reservation_cancelled_maintenance',
+    'reservation_confirmed',
+    'reservation_reminder',
+    'reservation_cancelled',
+    'reservation_changed',
     'maintenance',
     'drive',
 ]);
