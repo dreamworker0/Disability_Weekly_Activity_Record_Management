@@ -1,6 +1,7 @@
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import { calculateDurationHours } from '../../../hooks/monthlyActivityReport/utils';
+import { isLegacyGroupPlanOf, isPlanOwnedBy } from '../../../lib/activityPlanOwnership';
 
 export interface ActivityRecordMinutesParams {
   dynamicSlots: string[];
@@ -33,8 +34,8 @@ export function computeActivityRecordMinutes(params: ActivityRecordMinutesParams
     if (hiddenSlots.includes(slot)) return;
 
     const record = records.find(r => r.date === selectedDate && r.timeSlot === slot && r.beneficiaryId === selectedClient);
-    const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.clientId === selectedClient);
-    const groupPlan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.group === clientGroup && !p.clientId);
+    const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && isPlanOwnedBy(p, selectedClient));
+    const groupPlan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && isLegacyGroupPlanOf(p, clientGroup));
 
     const defaultTime = getSlotDefaultTime(slot);
     const displayStartTime = isValidTime(record?.startTime) ? record?.startTime : (isValidTime(plan?.startTime) ? plan?.startTime : (isValidTime(groupPlan?.startTime) ? groupPlan?.startTime : defaultTime.start));

@@ -4,6 +4,7 @@ import { FileText } from 'lucide-react';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
+import { isLegacyGroupPlanOf, isPlanOwnedBy } from '../../lib/activityPlanOwnership';
 
 export interface StaffPopoverInfo {
   anchor: { top: number; left: number };
@@ -57,8 +58,8 @@ function ActivityCalendarCell({
       const consumedIds = new Set<string>();
       dynamicSlots.forEach(slot => {
         const record = dayRecords.find(r => r.timeSlot === slot && r.status !== 'hidden' && r.beneficiaryId === ben.id);
-        const personalPlan = dayPlans.find(p => p.timeSlot === slot && p.clientId === ben.id);
-        const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === userGroup && !p.clientId);
+        const personalPlan = dayPlans.find(p => p.timeSlot === slot && isPlanOwnedBy(p, ben.id));
+        const groupPlan = dayPlans.find(p => p.timeSlot === slot && isLegacyGroupPlanOf(p, userGroup));
 
         if (record?.id) consumedIds.add(record.id);
         const hasHiddenRecord = dayRecords.some(r => r.timeSlot === slot && r.status === 'hidden' && r.beneficiaryId === ben.id);

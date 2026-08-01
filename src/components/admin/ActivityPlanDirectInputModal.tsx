@@ -5,6 +5,7 @@ import { X, Edit2, Loader2, Save, Trash2 } from 'lucide-react';
 import { TimeSlot, ActivityPlan } from '../../types/activityPlan';
 import { uploadExcelActivityPlansBatch } from '../../lib/firestore/activityPlans';
 import { buildFanoutPlans } from '../../lib/activityPlanDirectInputFanout';
+import { planOwnerId } from '../../lib/activityPlanOwnership';
 import type { DailyPlanTemplate, Weekday } from '../../types/dailyPlanTemplate';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ClassMatching } from '../../types/classMatching';
@@ -109,22 +110,31 @@ export default function ActivityPlanDirectInputModal({
         ? usedTemplateIds.map(id => allTemplates.find(t => t.id === id)).filter(Boolean) as DailyPlanTemplate[]
         : [];
 
+      /**
+       * 기존 계획 찾기 — 반 일정도 구성원별 문서로 저장되므로(buildFanoutPlans) 반 이름만으로 찾으면
+       * 같은 반의 **다른 계획틀 구성원** 계획이 이 행에 딸려 온다. 저장 때와 같은 대상자 범위로 좁힌다.
+       */
+      const findExistingProgram = (dateStr: string, timeSlot: string, memberIds: Set<string>) =>
+        existingPlans.find(p => {
+          if (p.date !== dateStr || p.timeSlot !== timeSlot) return false;
+          const owner = planOwnerId(p);
+          return owner ? memberIds.has(owner) : p.group === group;
+        })?.program || '';
+
       if (templatesToUse.length === 0) {
-        // 계획틀 지정이 없는 경우 기본 슬롯 사용
+        // 계획틀 지정이 없는 경우 기본 슬롯 사용 (저장 시 반 전원에게 fan-out)
         const defaultSlots = DEFAULT_TIME_SLOTS;
+        const allMemberIds = new Set(groupMembers.map(m => m.beneficiaryId));
         validDays.forEach(day => {
           const dateStr = format(day, 'yyyy-MM-dd');
           defaultSlots.forEach(slot => {
-            const existingPlan = existingPlans.find(
-              p => p.date === dateStr && p.group === group && p.timeSlot === slot
-            );
             newRows.push({
               id: Math.random().toString(36).substring(2, 9),
               date: dateStr,
               group,
               templateName: '기본(미지정)',
               timeSlot: slot as TimeSlot,
-              program: existingPlan?.program || ''
+              program: findExistingProgram(dateStr, slot, allMemberIds)
             });
           });
         });
@@ -136,6 +146,12 @@ export default function ActivityPlanDirectInputModal({
         //   - slotsByWeekday 있음: 명시적으로 설정된 요일만 행 생성 (공통 slots 폴백 없음)
         //     → 예) 목요일만 설정된 통합돌봄 → 목요일 날짜만 생성
         templatesToUse.forEach(tmpl => {
+          // 저장(buildFanoutPlans)과 동일한 대상자 — 같은 반 + 이 계획틀을 쓰는 이용자
+          const tmplMemberIds = new Set(
+            groupMembers
+              .filter(m => beneficiaryActivities.find(a => a.beneficiaryId === m.beneficiaryId)?.dailyPlanTemplateId === tmpl.id)
+              .map(m => m.beneficiaryId)
+          );
           const weekdayMap = tmpl.slotsByWeekday;
           const isWeekdayTemplate = weekdayMap != null && Object.values(weekdayMap).some(arr => arr && arr.length > 0);
 
@@ -153,9 +169,6 @@ export default function ActivityPlanDirectInputModal({
             }
 
             daySlots.forEach(slot => {
-              const existingPlan = existingPlans.find(
-                p => p.date === dateStr && p.group === group && p.timeSlot === slot.name
-              );
               newRows.push({
                 id: Math.random().toString(36).substring(2, 9),
                 date: dateStr,
@@ -163,7 +176,7 @@ export default function ActivityPlanDirectInputModal({
                 templateName: tmpl.label,
                 templateId: tmpl.id,
                 timeSlot: slot.name as TimeSlot,
-                program: existingPlan?.program || ''
+                program: findExistingProgram(dateStr, slot.name, tmplMemberIds)
               });
             });
           });

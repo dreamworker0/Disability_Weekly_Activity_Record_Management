@@ -7,6 +7,7 @@
  */
 import { calculateDurationHours } from '../hooks/monthlyActivityReport/utils';
 import { getRecordDurationHours, type SlotTimes } from './activityRecordTime';
+import { isLegacyGroupPlanOf, isPlanOwnedBy } from './activityPlanOwnership';
 import type { ActivityRecord } from '../types/activityRecord';
 import type { ActivityPlan } from '../types/activityPlan';
 
@@ -23,8 +24,8 @@ export function computeDayActivityHours(
   template.forEach(slotInfo => {
     const slot = slotInfo.name;
     const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === clientId);
-    const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === clientId);
-    const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === group && !p.clientId);
+    const planRecord = dayPlans.find(p => p.timeSlot === slot && isPlanOwnedBy(p, clientId));
+    const groupPlan = dayPlans.find(p => p.timeSlot === slot && isLegacyGroupPlanOf(p, group));
 
     if (record?.id) consumedIds.add(record.id);
     if (!record && !groupPlan && !planRecord) return;

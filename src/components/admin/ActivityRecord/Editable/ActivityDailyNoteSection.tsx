@@ -3,6 +3,7 @@ import { Edit2 } from 'lucide-react';
 import type { ActivityRecord } from '../../../../types/activityRecord';
 import type { ActivityPlan } from '../../../../types/activityPlan';
 import { isAutoUnusedNote } from '../../../../lib/timeIntervalMerge';
+import { isPlanOwnedBy } from '../../../../lib/activityPlanOwnership';
 
 interface Props {
   records: ActivityRecord[];
@@ -21,7 +22,7 @@ export function ActivityDailyNoteSection({
 }: Props) {
   const { dailyNoteRecord, dailyNotePlan, initialNote, isExplicitlyCleared, isDefaultNote } = useMemo(() => {
     const dRecord = records.find(r => r.date === selectedDate && r.timeSlot === '기타' && r.beneficiaryId === selectedClient);
-    const dPlan = plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && p.clientId === selectedClient);
+    const dPlan = plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && isPlanOwnedBy(p, selectedClient));
 
     const savedNote = dRecord?.activityNote ?? dPlan?.note ?? '';
     const explicitlyCleared = dRecord !== undefined && dRecord.activityNote === '';

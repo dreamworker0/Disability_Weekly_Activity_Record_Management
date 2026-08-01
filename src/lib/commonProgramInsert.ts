@@ -11,6 +11,7 @@
 import { getSlotsForDate, type DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import { getRecordTimeRange } from './activityRecordTime';
 import { overlapsWindow, windowRemainders, type RecordPiece } from './activityRecordSplit';
+import { isLegacyGroupPlanOf, isPlanOwnedBy } from './activityPlanOwnership';
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ActivityRecord } from '../types/activityRecord';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
@@ -92,8 +93,8 @@ export function planCommonProgramInsert(
   // 기록이 없는 계획틀 슬롯 → 계획 블록 (화면에 표시되는 계획 일정)
   for (const s of slots) {
     if (!s.name || recordSlotNames.has(s.name)) continue;
-    const indiv = plans.find(p => p.date === date && p.timeSlot === s.name && p.clientId === beneficiaryId);
-    const grp = plans.find(p => p.date === date && p.timeSlot === s.name && p.group === group && !p.clientId);
+    const indiv = plans.find(p => p.date === date && p.timeSlot === s.name && isPlanOwnedBy(p, beneficiaryId));
+    const grp = plans.find(p => p.date === date && p.timeSlot === s.name && isLegacyGroupPlanOf(p, group));
     const prog = indiv?.program || indiv?.planTitle || grp?.program || grp?.planTitle || '';
     const start = indiv?.startTime || grp?.startTime || s.startTime;
     const end = indiv?.endTime || grp?.endTime || s.endTime;

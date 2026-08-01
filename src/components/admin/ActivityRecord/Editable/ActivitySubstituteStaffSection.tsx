@@ -3,6 +3,7 @@ import { Edit2, ChevronDown } from 'lucide-react';
 import type { ActivityRecord } from '../../../../types/activityRecord';
 import type { ActivityPlan } from '../../../../types/activityPlan';
 import type { User as AppUser } from '../../../../types/user';
+import { isPlanOwnedBy } from '../../../../lib/activityPlanOwnership';
 
 interface Props {
   records: ActivityRecord[];
@@ -27,7 +28,7 @@ export function ActivitySubstituteStaffSection({
   const { dailyNoteRecord, dailyNotePlan } = useMemo(() => {
     return {
       dailyNoteRecord: records.find(r => r.date === selectedDate && r.timeSlot === '기타' && r.beneficiaryId === selectedClient),
-      dailyNotePlan: plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && p.clientId === selectedClient)
+      dailyNotePlan: plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && isPlanOwnedBy(p, selectedClient))
     };
   }, [records, plans, selectedDate, selectedClient]);
 
