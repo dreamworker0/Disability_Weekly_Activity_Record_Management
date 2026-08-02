@@ -44,6 +44,12 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 
 주의: 중요 에러(사용자 동작 실패, DB 기록 실패)까지 삼키는 과잉 패턴을 넣지 않는다. 패턴은 가능한 한 좁게.
 
+### fire-and-forget 경로는 `logger.error` 가 아니라 `logger.warn`
+
+접속기록(`src/lib/auditSession.ts`·`src/lib/auditLog.ts`)처럼 **실패해도 사용자 작업이 그대로 진행되는** 경로는 warning 으로 보고한다. 2026-08-02에 콜드 스타트로 첫 콜러블 호출이 `internal` 로 실패하고 재시도가 200으로 성공했는데, 첫 실패가 `logger.error` 로 올라가 **실제로 성공한 기록에 error 알람**이 울렸다. 일시적 실패가 error 로 쌓이면 "기록이 계속 실패한다"는 진짜 신호가 묻힌다.
+
+단, `ignoreErrors` 로 **완전히 삼키지는 않는다** — 접속기록이 지속적으로 실패하면 법정 기록의 공백이 생긴다. warning 으로 남겨 추이는 보이게 하고, 에러 코드(`code=…`)를 메시지에 넣어 진단 가능하게 한다.
+
 ---
 
 ## 3. Firebase App Check — 실제 구성 (`src/lib/firebase.ts`)
