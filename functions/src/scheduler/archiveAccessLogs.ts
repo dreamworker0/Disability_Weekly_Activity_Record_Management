@@ -1,0 +1,65 @@
+/**
+ * archiveAccessLogs — 접속기록 월 1회 별도 아카이브 (고시 제8조 3항, ADR-0006 Phase 3).
+ *
+ * **왜 주간 전체 백업과 별개로 두는가**
+ *  - 전체 백업(backupFirestore)은 주 1회 순환하며 오래된 회차가 사라진다. 접속기록은 2~3년
+ *    보관해야 하므로 백업 주기와 보관 의무의 수명이 다르다.
+ *  - 경로를 분리해 두면 버킷 단위로 **보존 정책(retention policy)** 을 걸 수 있다. 같은 버킷에
+ *    운영 백업과 섞여 있으면 보존 정책이 백업 순환까지 묶어 버린다.
+ *
+ * ⚠️ **버킷 잠금(bucket lock)은 걸지 않았다.** 한 번 잠그면 25개월간 버킷 삭제도 보존기간
+ *    축소도 불가능해 되돌릴 수 없다. 도입 여부는 운영 판단 사항으로 남긴다 —
+ *    설정 절차는 docs/internal-management-plan.md 제7.5조에 적어 두었다.
+ *
+ * 현재 위·변조 방지는 ⓐ 보안 규칙상 어떤 클라이언트도 수정·삭제 불가 ⓑ 서버 코드에도 갱신·삭제
+ * 경로 없음 ⓒ 주간 전체 백업 ⓓ 이 월간 전용 아카이브의 네 겹으로 이뤄진다.
+ */
+import { onSchedule } from "firebase-functions/v2/scheduler";
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const firestoreAdmin = require("@google-cloud/firestore");
+
+/** 아카이브가 담기는 경로 — 운영 백업(backups/firestore)과 분리한다 */
+export const ACCESS_LOG_ARCHIVE_PREFIX = "audit-archive/accessLogs";
+
+/** 직전 달 'YYYY-MM' (KST 기준). 매월 1일 새벽에 돌므로 항상 전월을 가리킨다. */
+export function previousYearMonthKst(now: Date): string {
+    const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+    const year = kst.getUTCFullYear();
+    const month = kst.getUTCMonth(); // 0-based — 그대로 쓰면 이미 '전월'이다
+    const target = month === 0
+        ? { y: year - 1, m: 12 }
+        : { y: year, m: month };
+    return `${target.y}-${String(target.m).padStart(2, "0")}`;
+}
+
+export const archiveAccessLogs = onSchedule(
+    {
+        // 매월 1일 UTC 18:10 = KST 2일 03:10 (주간 전체 백업 03:00 과 겹치지 않게 뒤로 뺀다)
+        schedule: "10 18 1 * *",
+        timeZone: "Asia/Seoul",
+        retryCount: 1,
+    },
+    async function () {
+        const projectId = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
+        const yearMonth = previousYearMonthKst(new Date());
+        const outputUri = `gs://${projectId}.appspot.com/${ACCESS_LOG_ARCHIVE_PREFIX}/${yearMonth}`;
+
+        try {
+            const client = new firestoreAdmin.v1.FirestoreAdminClient();
+            const [response] = await client.exportDocuments({
+                name: client.databasePath(projectId, "(default)"),
+                outputUriPrefix: outputUri,
+                // 컬렉션 그룹 단위 — 모든 기관의 accessLogs 서브컬렉션이 한 번에 담긴다.
+                collectionIds: ["accessLogs", "auditReviews"],
+            });
+
+            console.log(`[archiveAccessLogs] ${yearMonth} 아카이브 시작: ${outputUri}`);
+            console.log(`[archiveAccessLogs] Operation: ${response.name}`);
+        } catch (err: unknown) {
+            // 실패해도 원본 로그는 Firestore 에 그대로 있다. 다음 달 재시도 전에 알아채도록 크게 남긴다.
+            console.error(`[archiveAccessLogs] ${yearMonth} 아카이브 실패:`, (err as Error).message);
+            throw err;
+        }
+    }
+);

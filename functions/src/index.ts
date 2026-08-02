@@ -52,6 +52,8 @@ export {
     auditActivityRecordWrite,
     auditActivityPlanWrite,
     auditUserWrite,
+    // 접근권한 변경(직원 메뉴 위임)만 골라 기록 — 3년 보관 트랙(고시 제5조)
+    auditOrgPermissionWrite,
 } from "./triggers/auditDataWrite";
 
 // =======================
@@ -59,6 +61,8 @@ export {
 // =======================
 export { syncHolidaysScheduled } from "./scheduler/syncHolidays";
 export { backupFirestore } from "./scheduler/backupFirestore";
+// 접속기록 월 1회 별도 아카이브 (고시 제8조 3항 위·변조 방지)
+export { archiveAccessLogs } from "./scheduler/archiveAccessLogs";
 export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
 export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";

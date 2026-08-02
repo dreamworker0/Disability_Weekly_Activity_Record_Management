@@ -14,6 +14,33 @@ import { Timestamp } from "firebase-admin/firestore";
 export const AUDIT_RETENTION_DAYS = 730;
 
 /**
+ * 접근권한 부여·변경·말소 기록의 보관 기간 — **3년**(고시 제5조).
+ * 접속기록(2년)과 트랙이 다르다. 같은 컬렉션에 섞여 있으므로 문서마다 expireAt 을 달리 잡는다.
+ */
+export const PERMISSION_RETENTION_DAYS = 1095;
+
+/**
+ * 이 필드가 바뀌면 '접근권한 변경'으로 보고 3년 트랙을 적용한다.
+ * - users: role(역할) · status/isActive(계정 상태 = 접근권한 말소·복원)
+ * - organizations: employeeMenuPermissions(직원 메뉴별 read/write 위임)
+ */
+const PERMISSION_FIELDS = new Set([
+    "role",
+    "status",
+    "isActive",
+    "employeeMenuPermissions",
+]);
+
+export function isPermissionChange(changedFields: string[]): boolean {
+    return changedFields.some(field => PERMISSION_FIELDS.has(field));
+}
+
+/** 이 기록을 며칠 보관할지 — 권한 변경이 섞여 있으면 긴 쪽(3년)을 따른다 */
+export function retentionDaysFor(changedFields: string[]): number {
+    return isPermissionChange(changedFields) ? PERMISSION_RETENTION_DAYS : AUDIT_RETENTION_DAYS;
+}
+
+/**
  * 기관에 속하지 않는 행위자(superAdmin 등)의 기록을 모으는 가상 기관 ID.
  * 실제 organizations 문서가 없어도 서브컬렉션 경로는 유효하다.
  */
@@ -22,6 +49,8 @@ export const PLATFORM_LOG_ORG = "_platform";
 export type AuditAction =
     | "login"
     | "logout"
+    /** 인증은 됐지만 서비스가 접속을 거부함(미승인·비활성 계정, 삭제된 기관) */
+    | "loginDenied"
     | "create"
     | "update"
     | "delete";
@@ -48,6 +77,13 @@ export interface AuditLogEntry {
     /** 세션 로그에만 채운다 */
     ip?: string;
     userAgent?: string;
+    /**
+     * 접근권한 부여·변경·말소 기록 표시. 보관 트랙이 3년으로 달라지고,
+     * 점검 화면에서 별도로 뽑아 볼 수 있어야 한다(고시 제5조).
+     */
+    isPermissionChange?: boolean;
+    /** 접속 거부 사유 코드 — 'inactive' | 'pending' | 'orgDeleted' | 'noUserDoc' */
+    denyReason?: string;
 }
 
 /** 'YYYY-MM' (KST 기준 — 점검은 한국 시간 월 단위로 한다) */
@@ -56,9 +92,12 @@ export function toYearMonthKst(date: Date): string {
     return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/** 보관 기간이 지난 시각 (TTL 정책이 이 필드를 보고 자동 파기한다) */
-export function expireAtFrom(date: Date): Timestamp {
-    return Timestamp.fromMillis(date.getTime() + AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+/**
+ * 보관 기간이 지난 시각 (TTL 정책이 이 필드를 보고 자동 파기한다).
+ * 기본은 접속기록 2년이고, 접근권한 변경 기록은 3년을 넘겨 받는다.
+ */
+export function expireAtFrom(date: Date, retentionDays: number = AUDIT_RETENTION_DAYS): Timestamp {
+    return Timestamp.fromMillis(date.getTime() + retentionDays * 24 * 60 * 60 * 1000);
 }
 
 type DocData = Record<string, unknown> | undefined;

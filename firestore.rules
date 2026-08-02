@@ -219,6 +219,18 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // 접속기록 **점검 이력** — 감사에서 실제로 요구받는 것은 로그가 아니라 '점검했다는 기록'이다.
+      // 점검 주체(기관 admin·superAdmin)만 남기고, 남긴 뒤에는 고칠 수 없다 —
+      // 점검 기록을 나중에 손볼 수 있으면 점검 자체의 증거력이 사라진다.
+      match /auditReviews/{reviewId} {
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
+        allow create: if (isOrgAdmin(orgId) || isSuperAdmin())
+                      && request.resource.data.reviewedBy == request.auth.uid
+                      && request.resource.data.reviewedAt == request.time
+                      && request.resource.data.targetYearMonth is string;
+        allow update, delete: if false;
+      }
+
       // 공통 프로그램 변경 감사 로그 (서브컬렉션, 쓰기 후 불변)
       match /programChangeLogs/{logId} {
         allow read: if isOrgMember(orgId) || isSuperAdmin();

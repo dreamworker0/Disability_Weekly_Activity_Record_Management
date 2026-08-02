@@ -1,18 +1,26 @@
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useEffect, useMemo } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import { updateUser } from '../../lib/firestore/users';
 import { logout } from '../../lib/auth';
 import { logger } from '../../lib/logger';
+import { recordAccessDenied, type AccessDenyReason } from '../../lib/auditSession';
 
 /** 비활성화/기관 삭제 등 차단 상태 공통 화면 */
-export function BlockedScreen({ emoji, title, description, uid }: {
+export function BlockedScreen({ emoji, title, description, uid, denyReason }: {
   emoji: string;
   title: string;
   description: ReactNode;
   uid: string;
+  /** 접속기록에 남길 거부 사유 (법정 기록 — ADR-0006 Phase 3) */
+  denyReason: AccessDenyReason;
 }) {
+  // 인증은 통과했는데 서비스가 막은 접속이다. 반복되면 계정 도용 시도를 의심할 근거가 된다.
+  useEffect(() => {
+    recordAccessDenied(denyReason);
+  }, [denyReason]);
+
   const handleTransferOrg = async () => {
     try {
       await updateUser(uid, {
@@ -107,6 +115,7 @@ export function AuthGuard({
         title="계정이 비활성화되었습니다"
         description={<>기관 관리자에 의해 계정이 비활성화되었습니다.<br />관리자가 다시 활성화하면 이용하실 수 있습니다.</>}
         uid={user!.uid}
+        denyReason="inactive"
       />
     );
   }
@@ -119,6 +128,7 @@ export function AuthGuard({
         title="기관이 삭제되었습니다"
         description={<>소속 기관이 관리자에 의해 삭제되었습니다.<br />다른 기관의 초대 코드로 새로 가입할 수 있습니다.</>}
         uid={user!.uid}
+        denyReason="orgDeleted"
       />
     );
   }

@@ -6,9 +6,12 @@
  * `rawRequest` 에서 IP·User-Agent 를 뽑아 기록한다. 이후 열람 로그(Phase 2)는 여기서 발급한
  * `sessionId` 만 참조해 IP 를 조인한다 — 매 이벤트마다 callable 을 부르는 것보다 비용·지연이 훨씬 낫다.
  *
- * ⚠️ 로그인 **실패** 는 여기서 남길 수 없다. Google 팝업 인증이 클라이언트에서 끝나 서버가
- *    관측하지 못하고, 미인증 호출을 열면 그 자체가 남용 통로가 된다. Identity Platform 의
- *    blocking function 이 필요하며 별도 과제로 둔다(내부관리계획 제7.3조의 미충족 항목).
+ * **로그인 실패와 접속 거부는 다르다.**
+ *  - *인증 실패*(비밀번호 오류 등)는 Google 에서 끝나 우리 시스템에 도달하지 않는다. 우리
+ *    개인정보처리시스템 밖의 사건이고, 기록 주체도 Google 이다. blocking function 을 붙여도
+ *    잡히지 않는다 — beforeSignIn 은 자격증명 검증에 **성공한 뒤** 호출되기 때문이다.
+ *  - *접속 거부*(미승인·비활성 계정, 삭제된 기관)는 **우리 시스템이 내린 판단**이라 반드시 남긴다.
+ *    점검에서 의미 있는 신호(반복 거부 = 계정 도용 시도 가능성)도 이쪽이다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -40,13 +43,20 @@ export const recordAuditSession = onCall(
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         }
 
-        const { action, sessionId } = request.data as {
-            action?: "login" | "logout";
+        const { action, sessionId, denyReason } = request.data as {
+            action?: "login" | "logout" | "loginDenied";
             sessionId?: string;
+            denyReason?: string;
         };
-        if (action !== "login" && action !== "logout") {
-            throw new HttpsError("invalid-argument", "action 은 login 또는 logout 이어야 합니다.");
+        if (action !== "login" && action !== "logout" && action !== "loginDenied") {
+            throw new HttpsError("invalid-argument", "action 은 login·logout·loginDenied 여야 합니다.");
         }
+
+        // 거부 사유는 정해진 코드만 받는다 — 자유 문자열을 받으면 로그에 개인정보가 흘러들 수 있다.
+        const DENY_REASONS = ["inactive", "pending", "orgDeleted", "noUserDoc"] as const;
+        const reason = DENY_REASONS.includes(denyReason as typeof DENY_REASONS[number])
+            ? (denyReason as string)
+            : "unknown";
 
         const token = request.auth.token as { role?: string; orgId?: string };
         const orgId = token.orgId || PLATFORM_LOG_ORG;
@@ -67,6 +77,7 @@ export const recordAuditSession = onCall(
             expireAt: expireAtFrom(now),
             ip: extractIp(request.rawRequest),
             userAgent: extractUserAgent(request.rawRequest),
+            ...(action === "loginDenied" ? { denyReason: reason } : {}),
         };
 
         const ref = await getFirestore()
