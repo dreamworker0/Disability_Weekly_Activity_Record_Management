@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
+import { useAuditView } from './useAuditView';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
 import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
@@ -55,6 +56,16 @@ export function useBeneficiaryManager() {
   // 현재 월 기준 적용 중인 시비 그룹형태 이름 목록 (추가정보 폼의 그룹형태 select 옵션)
   const [cityGroupTypeOptions, setCityGroupTypeOptions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // 접속기록 — 이용자 목록에는 장애유형(민감정보)이 들어간다. 목록이 실제로 뜬 뒤 1회만 남긴다.
+  useAuditView({
+    resource: 'beneficiaries',
+    screen: 'BeneficiaryManager',
+    subjectIds: beneficiaries.map(b => b.id),
+    queryCond: '기관 이용자 전체',
+    enabled: !loading && beneficiaries.length > 0,
+  });
+
   const [searchTerm, setSearchTerm] = useState('');
   /** 종결된 이용자를 목록에서 감출지 여부 (기본: 표시) */
   const [hideTerminated, setHideTerminated] = useState(false);

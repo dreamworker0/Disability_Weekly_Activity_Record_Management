@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { useAuditView } from '../../hooks/useAuditView';
 import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
 import { getProgramChangeLogsByMonth } from '../../lib/firestore/programChangeLogs';
 import type { ActivityRecord } from '../../types/activityRecord';
@@ -39,6 +40,15 @@ function LogManager() {
         };
         fetchData();
     }, [userData?.organizationId, activeTab, yearMonth]);
+
+    // 접속기록 — 기관 전체의 한 달치 활동기록을 훑는 화면이라 대량조회다.
+    // 대상이 많아 ID 대신 조회 조건(월·탭)으로 남긴다.
+    useAuditView({
+        resource: activeTab === 'activity' ? 'activityRecords' : 'programChangeLogs',
+        screen: 'LogManager',
+        queryCond: `${yearMonth} / ${activeTab === 'activity' ? '활동기록 조회' : '프로그램 변경 이력'}`,
+        enabled: !loading && !!userData?.organizationId,
+    });
 
     return (
         <div className="max-w-6xl mx-auto animate-fade-in">

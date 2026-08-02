@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from './useAuth';
+import { useAuditView } from './useAuditView';
 import { useToast } from './useToast';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getOrganizationMembers, getOrganization } from '../lib/firestore';
@@ -40,6 +41,15 @@ export function useClassMatchingManager() {
   const [selectedYear, setSelectedYear] = useState(today.getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(today.getMonth() + 1);
   const yearMonth = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`;
+
+  // 접속기록 — 반 편성은 이용자·직원 명단을 함께 연다. 월을 바꾸면 다른 열람으로 본다.
+  useAuditView({
+    resource: 'classMatchings',
+    screen: 'ClassMatchingManager',
+    subjectIds: beneficiaries.map(b => b.id),
+    queryCond: yearMonth,
+    enabled: !loading && beneficiaries.length > 0,
+  });
 
   // Group Manager
   const [isGroupManagerOpen, setIsGroupManagerOpen] = useState(false);

@@ -67,6 +67,12 @@ export default function MonthlyActivityPlanPrintView({
   return (
     <PrintViewShell
       title="활동계획지 미리보기"
+      audit={{
+        resource: 'activityPlans',
+        screen: 'MonthlyActivityPlanPrintView',
+        subjectIds: [client.id],
+        queryCond: format(currentMonth, 'yyyy-MM'),
+      }}
       onClose={onClose}
       headerExtras={sealImageDataUrl ? <SealToggle checked={includeSeal} onChange={setIncludeSeal} /> : undefined}
     >
