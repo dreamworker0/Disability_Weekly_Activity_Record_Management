@@ -2,9 +2,12 @@
  * helpers — Cloud Functions 공통 유틸리티
  * 구조화 로깅, HTTP 에러 래퍼, Callable 에러 래퍼
  */
-import type { Request, Response } from "express";
+// Request 는 express 가 아니라 **firebase-functions 가 내보내는 타입**을 쓴다.
+// onRequest 핸들러의 실제 인자 타입이 이것이고, express 쪽 Request 로 적으면
+// firebase-functions 가 express 타입을 올릴 때마다(7.3 에서 실제로 발생) 시그니처가 어긋난다.
+import type { Response } from "express";
 import { getAuth } from "firebase-admin/auth";
-import { HttpsError } from "firebase-functions/v2/https";
+import { HttpsError, type Request } from "firebase-functions/v2/https";
 import { captureError, flushSentry } from "./sentry";
 import { sendDiscordAlert } from "./discord";
 import { scrubPiiObject } from "./scrubPii";
