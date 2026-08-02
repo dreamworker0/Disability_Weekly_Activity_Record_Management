@@ -1,6 +1,6 @@
 # Cloud Functions API 문서
 
-> **최종 갱신일:** 2026-06-12
+> **최종 갱신일:** 2026-08-01
 > **리전:** `asia-northeast3` (서울)
 > **전역 설정:** `maxInstances: 50`, `memory: 256MiB`, `timeout: 120s`, `concurrency: 15`
 
@@ -8,13 +8,14 @@
 
 ## 목차
 
-- [1. API (Callable / HTTP)](#1-api-callable--http) — 13개
-- [2. Triggers (Firestore / Auth)](#2-triggers-firestore--auth) — 4개
-- [3. Scheduler](#3-scheduler) — 6개
-- [4. Utils (알림 및 공통 헬퍼)](#4-utils-알림-및-공통-헬퍼) — 5개
-- [5. Caching](#5-caching) — 1개
+- [1. API (Callable / HTTP)](#1-api-callable--http)
+- [2. Triggers (Firestore / Auth)](#2-triggers-firestore--auth)
+- [3. Scheduler](#3-scheduler)
+- [4. Utils (알림 및 공통 헬퍼)](#4-utils-알림-및-공통-헬퍼)
+- [5. Caching](#5-caching)
 
-**총 함수 수: 29개**
+> 함수 개수는 적지 않는다 — 정본은 `functions/src/index.ts` 의 export 목록이다.
+> (실제로 이 목차는 29개로 적혀 있는 동안 코드에는 33개가 있었다.)
 
 ---
 
@@ -190,6 +191,32 @@
 
 ---
 
+### 1.14 `reactivateUser`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 소프트 비활성화된 직원의 접근 권한 재부여 — Auth re-enable + Custom Claims 복원 + `users.status: active` 를 함께 처리 |
+| **필수 파라미터** | `uid` (string) |
+| **응답 형식** | `{ success: boolean, message: string }` |
+| **권한 요구사항** | 같은 기관 `admin` 또는 `superAdmin` (자기 자신은 불가) |
+| **비고** | `enforceAppCheck: true`. `restoreUser`(superAdmin 전용·삭제 문서 재생성)와 **다른 함수다** — 직원 재활성화에는 이쪽을 쓴다 |
+
+---
+
+### 1.15 `withdrawOrganization`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 기관 자진 탈퇴 — `status: withdrawn` + `deletedAt` 기록, 소속 사용자 접근 회수 |
+| **필수 파라미터** | `reason` (string, 사유 카테고리). 선택: `reasonDetail` (string, 1000자 절단) |
+| **응답 형식** | `{ success: boolean, message: string }` |
+| **권한 요구사항** | 해당 기관 `admin` (orgId 는 입력받지 않고 호출자 문서에서 도출) |
+| **비고** | `enforceAppCheck: true`. superAdmin soft-delete 와 달리 상태를 `withdrawn` 으로 남겨 자진 이탈을 구분한다. `deletedAt` 을 함께 써서 `autoPurgeOrgs`(30일 후 영구삭제) 흐름을 재사용 |
+
+---
+
 ## 2. Triggers (Firestore / Auth)
 
 ### 2.1 `setCustomClaims`
@@ -241,6 +268,19 @@
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (트리거 — 권한 검사 없음) |
 | **비고** | 기존 역할이 `superAdmin`이 아닌 사용자가 `superAdmin`으로 변경될 때만 알림 발송. 디스코드 웹훅으로 치명적 권한 변경 경고 전송 |
+
+---
+
+### 2.5 `autoApproveOrgApplication`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onDocumentCreated` |
+| **트리거 조건** | `organizations/{orgId}` 문서 생성 시 (`status: "pending"`) |
+| **설명** | 증빙서류를 OCR 분석해 **엄격 기준을 모두 만족할 때만** 자동 승인. ① 서류상 기관명 = 신청 기관명 ② 고유번호 추출 ③ 비영리 판별 ④ 동일 고유번호 중복 없음 |
+| **응답 형식** | (반환값 없음) |
+| **권한 요구사항** | (트리거 — 권한 검사 없음) |
+| **비고** | secrets: `GEMINI_API_KEY`, `GMAIL_APP_PASSWORD`, `ALIMTALK_PROXY_TOKEN`. **자동 거절은 하지 않는다** — 하나라도 불충족이면 `pending` 을 유지해 superAdmin 이 수동 검토(fail-safe). 승인 확정은 트랜잭션 안에서 라이브 문서를 재확인해 at-least-once 중복 전달·수동 승인 경합을 막고, 비멱등 알림톡은 실제로 승인을 성사시킨 실행에서만 1회 발송. 2026-06 제거됐다가 2026-07-22 엄격 기준으로 재도입 — `nameMatch` 조건을 완화하지 말 것 |
 
 ---
 
@@ -365,7 +405,20 @@
 
 ---
 
-### 4.4 `notifyNewApplication`
+### 4.4 `sendManualRejectionAlimtalk`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 기관 신청 거절 시 신청자에게 반려 사유 안내 알림톡 발송 (알리고 템플릿 `UJ_9012`) |
+| **필수 파라미터** | `orgId` (string) |
+| **응답 형식** | `{ success: boolean, message: string }` |
+| **권한 요구사항** | `superAdmin` 전용 |
+| **비고** | secrets: `ALIMTALK_PROXY_TOKEN`. 사유는 클라이언트 값이 아니라 **문서의 `rejectionReason`** 을 읽어 쓴다. `status !== "rejected"`·전화번호 없음·사유 없음이면 발송하지 않고 사유를 담아 반환한다(빈 변수는 알리고가 거부). **승인과 달리 이메일 폴백이 없다** — 실패 시 Sentry 경고만 남으므로 운영자가 수동 연락해야 한다. 발송은 비멱등이라 자동 재시도를 붙이지 말 것 |
+
+---
+
+### 4.5 `notifyNewApplication`
 
 | 항목 | 내용 |
 |------|------|
@@ -378,7 +431,7 @@
 
 ---
 
-### 4.5 `sendFeedbackReply`
+### 4.6 `sendFeedbackReply`
 
 | 항목 | 내용 |
 |------|------|
@@ -412,7 +465,7 @@
 |-------------|----------|
 | `GEMINI_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft` |
 | `TOSS_SECRET_KEY` | `confirmPayment` |
-| `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendInactiveOrgAlimtalkScheduled` |
+| `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendInactiveOrgAlimtalkScheduled` |
 | `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication` |
 | `HOLIDAY_API_KEY` (params) | `holidayProxy`, `syncHolidaysScheduled` |
 
@@ -423,7 +476,7 @@
 | **인증 불요** (공개) | `submitOrgApplication`, `submitPublicFeedback` |
 | **인증 필수** (로그인만) | `ocrDocument`, `holidayProxy`, `joinOrganization`, `askAI`, `confirmPayment` |
 | **admin / superAdmin** | `disableUser`, `createOrder` |
-| **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendBulkReminder`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
+| **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendBulkReminder`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
 | **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `onUserDelete`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
 | **스케줄러 (권한 없음)** | `syncHolidaysScheduled`, `backupFirestore`, `autoPurgeOrgs`, `cleanupCertificateImages`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |
