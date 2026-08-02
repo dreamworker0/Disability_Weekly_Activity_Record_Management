@@ -1,0 +1,136 @@
+/**
+ * auditLog — 접속기록(accessLogs) 공통 로직.
+ *
+ * 법정 요건: 「개인정보의 안전성 확보조치 기준」 제8조. 이 서비스는 장애유형(민감정보)을
+ * 처리하므로 **2년 이상 보관**이 확정된다. 설계 배경은 docs/decisions/0006-personal-data-audit-logging.md,
+ * 운영 기준(점검 주기·담당)은 docs/internal-management-plan.md.
+ *
+ * ⚠️ **로그 본문에 개인정보 값을 넣지 않는다.** 변경 내역은 `changedFields`(필드명)까지만 남긴다.
+ *    값을 복사하면 로그가 또 하나의 민감정보 저장소가 되고 파기 대상이 두 배가 된다.
+ */
+import { Timestamp } from "firebase-admin/firestore";
+
+/** 접속기록 보관 기간 — 민감정보 처리 시스템이라 2년(고시 제8조 1항) */
+export const AUDIT_RETENTION_DAYS = 730;
+
+/**
+ * 기관에 속하지 않는 행위자(superAdmin 등)의 기록을 모으는 가상 기관 ID.
+ * 실제 organizations 문서가 없어도 서브컬렉션 경로는 유효하다.
+ */
+export const PLATFORM_LOG_ORG = "_platform";
+
+export type AuditAction =
+    | "login"
+    | "logout"
+    | "create"
+    | "update"
+    | "delete";
+
+export interface AuditLogEntry {
+    actorUid: string;
+    actorRole: string;
+    /** 세션 로그의 문서 ID — 이후 로그가 IP·UA 를 조인하는 키 */
+    sessionId: string | null;
+    at: Timestamp;
+    /** 'YYYY-MM' — 복합색인 회피용 (programChangeLogs 와 같은 패턴) */
+    yearMonth: string;
+    action: AuditAction;
+    /** 'activityRecords' | 'beneficiaries' | 'session' … */
+    resource: string;
+    /** 처리한 정보주체 식별자 (고시 필수 항목) */
+    subjectIds: string[];
+    /** 변경된 필드 '이름'만 — 값은 절대 넣지 않는다 */
+    changedFields: string[];
+    /** 'trigger'(서버 기록·위조 불가) | 'client'(계측) */
+    source: "trigger" | "client";
+    /** TTL 정책용 파기 예정 시각 */
+    expireAt: Timestamp;
+    /** 세션 로그에만 채운다 */
+    ip?: string;
+    userAgent?: string;
+}
+
+/** 'YYYY-MM' (KST 기준 — 점검은 한국 시간 월 단위로 한다) */
+export function toYearMonthKst(date: Date): string {
+    const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+    return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** 보관 기간이 지난 시각 (TTL 정책이 이 필드를 보고 자동 파기한다) */
+export function expireAtFrom(date: Date): Timestamp {
+    return Timestamp.fromMillis(date.getTime() + AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+}
+
+type DocData = Record<string, unknown> | undefined;
+
+/**
+ * 로그를 어느 기관 아래에 남길지 결정한다.
+ * 컬렉션마다 조직 격리 필드 이름이 다르다(`orgId` vs `organizationId`) — 둘 다 본다.
+ * 삭제된 문서는 after 가 없으므로 before 도 함께 확인한다.
+ */
+export function resolveLogOrgId(before: DocData, after: DocData): string {
+    const pick = (d: DocData): string | undefined => {
+        if (!d) return undefined;
+        const orgId = d.orgId;
+        if (typeof orgId === "string" && orgId) return orgId;
+        const organizationId = d.organizationId;
+        if (typeof organizationId === "string" && organizationId) return organizationId;
+        return undefined;
+    };
+    return pick(after) ?? pick(before) ?? PLATFORM_LOG_ORG;
+}
+
+/** 값 비교 — Timestamp·객체까지 안전하게 비교하기 위해 JSON 직렬화로 갈음한다 */
+function isSameValue(a: unknown, b: unknown): boolean {
+    if (a === b) return true;
+    try {
+        return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    } catch {
+        // 순환 참조 등 직렬화 불가 → 다르다고 보고 필드명을 남긴다(누락보다 낫다)
+        return false;
+    }
+}
+
+/**
+ * 변경된 **필드명만** 뽑는다. 값은 반환하지 않는다.
+ * 생성/삭제는 문서 전체가 대상이므로 그 시점의 키 목록을 낸다.
+ */
+export function diffChangedFields(before: DocData, after: DocData): string[] {
+    const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
+    const changed: string[] = [];
+    for (const key of keys) {
+        if (!isSameValue(before?.[key], after?.[key])) changed.push(key);
+    }
+    return changed.sort();
+}
+
+/**
+ * 이 변경이 '기록할 가치가 있는가'.
+ * updatedAt 같은 메타 필드만 바뀐 재저장은 로그를 부풀리기만 한다.
+ */
+const META_ONLY_FIELDS = new Set(["updatedAt", "syncSource", "lastSyncedAt"]);
+
+export function isMeaningfulChange(changedFields: string[]): boolean {
+    return changedFields.some(field => !META_ONLY_FIELDS.has(field));
+}
+
+/** 문서가 가리키는 정보주체 식별자 — 이용자 문서는 자기 ID, 기록/계획은 beneficiaryId */
+export function resolveSubjectIds(
+    resource: string,
+    docId: string,
+    before: DocData,
+    after: DocData,
+): string[] {
+    if (resource === "beneficiaries" || resource === "users") return [docId];
+    const data = after ?? before;
+    const beneficiaryId = data?.beneficiaryId ?? data?.clientId;
+    return typeof beneficiaryId === "string" && beneficiaryId ? [beneficiaryId] : [];
+}
+
+/** 생성/수정/삭제 판정 */
+export function resolveWriteAction(before: DocData, after: DocData): AuditAction | null {
+    if (!before && after) return "create";
+    if (before && !after) return "delete";
+    if (before && after) return "update";
+    return null;
+}

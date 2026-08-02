@@ -35,6 +35,8 @@ export { regenerateFeedbackDraft } from "./api/regenerateFeedbackDraft";
 export { createOrder } from "./api/createOrder";
 export { confirmPayment } from "./api/confirmPayment";
 export { sendBulkReminder } from "./api/sendBulkReminder";
+// 세션 접속기록 (ADR-0006 Phase 1) — IP·UA 는 서버만 알 수 있어 로그인 시 1회 호출
+export { recordAuditSession } from "./api/recordAuditSession";
 
 // =======================
 // 2. Triggers (Firestore / Auth)
@@ -44,6 +46,13 @@ export { trackFirstEmployee } from "./triggers/trackFirstEmployee";
 export { onUserDelete } from "./triggers/onUserDelete";
 export { notifyRoleChange } from "./triggers/notifyRoleChange";
 export { autoApproveOrgApplication } from "./triggers/autoApproveOrgApplication";
+// 개인정보 쓰기 감사 로그 (ADR-0006 Phase 1) — 행위자를 서버가 직접 기록하므로 위조 불가
+export {
+    auditBeneficiaryWrite,
+    auditActivityRecordWrite,
+    auditActivityPlanWrite,
+    auditUserWrite,
+} from "./triggers/auditDataWrite";
 
 // =======================
 // 3. Scheduler
