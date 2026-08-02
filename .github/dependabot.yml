@@ -26,6 +26,14 @@ updates:
           - "*"
         update-types:
           - major
+    ignore:
+      # typescript 7 은 **우리 코드가 아니라 주변 도구가 막는다**(2026-08-02 실측):
+      #   - typescript-eslint 8.65(현행 latest)가 "does not support TS 7.0" 으로 즉시 죽어 lint 게이트가 통째로 실패
+      #   - @capacitor/cli 의 capacitor.config.ts 로더가 TS7 API 에서 TypeError (ModuleKind 접근)
+      # 정작 `tsc --noEmit` 은 TS7 에서도 통과했다 — 즉 도구가 따라오면 바로 올릴 수 있다.
+      # typescript-eslint 가 TS7 지원을 내면 이 ignore 를 지우고 root/functions 를 함께 올릴 것.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /functions
@@ -62,6 +70,13 @@ updates:
       # 그때까지 7.3+ 를 보류해 나머지 무해한 bump 가 함께 막히지 않게 한다.
       - dependency-name: "firebase-functions"
         versions: [">=7.3.0"]
+      # @types/express 5 는 위 firebase-functions 보류와 한 몸이다 — 런타임이 express 4 인 채
+      # 타입만 5 로 올리면 실제와 어긋난 타입으로 컴파일하게 된다. express 5 마이그레이션 때 함께.
+      - dependency-name: "@types/express"
+        update-types: ["version-update:semver-major"]
+      # typescript 7 보류 사유는 root 블록 주석 참고 (도구 미지원 — 우리 코드는 통과).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions는 커밋 SHA로 고정(공급망 보안)되어 있으므로,
   # Dependabot이 SHA와 동봉 버전 주석(# vN)을 함께 최신으로 갱신한다.
