@@ -31,7 +31,7 @@ export default function PrivacyPage() {
                     <div className="text-center border-b border-surface-100 dark:border-surface-700 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">개인정보 처리방침</h1>
                         <p className="text-sm text-surface-400">시행일: 2026년 8월 4일</p>
-                        <p className="text-xs text-surface-400 mt-1">공고일: 2026년 7월 28일 · 이전 처리방침 시행일: 2026년 2월 1일</p>
+                        <p className="text-xs text-surface-400 mt-1">공고일: 2026년 7월 28일 (제8조의2 접속기록 조항 추가 공고: 2026년 8월 3일) · 이전 처리방침 시행일: 2026년 2월 1일</p>
                     </div>
 
                     {/* 제1조 */}
@@ -293,6 +293,54 @@ export default function PrivacyPage() {
                         </div>
                     </section>
 
+                    {/* 제8조의2 */}
+                    <section className="space-y-3">
+                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제8조의2 (접속기록의 생성 및 보관)</h2>
+                        <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-2">
+                            <p>
+                                「개인정보의 안전성 확보조치 기준」 제8조에 따라, 서비스는 개인정보처리시스템에 접속한 기록을
+                                자동으로 생성·보관합니다. 이는 개인정보를 안전하게 지키고 부정한 접근을 확인하기 위한 것으로,
+                                이용자(수급자·보호자)가 아니라 <strong>시스템에 접속하는 담당자</strong>의 활동에 대한 기록입니다.
+                            </p>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-xs border-collapse min-w-[520px]">
+                                    <caption className="sr-only">접속기록의 항목과 보관 기간</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" className={TH}>구분</th>
+                                            <th scope="col" className={TH}>기록 항목</th>
+                                            <th scope="col" className={TH}>보관 기간</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>접속기록</th>
+                                            <td className={TD}>
+                                                계정 식별자, 접속 일시, 접속지 정보(IP·브라우저 정보), 처리한 정보주체 식별자,
+                                                수행업무(조회·입력·변경·삭제·출력·다운로드)
+                                            </td>
+                                            <td className={TD}>
+                                                <strong>2년</strong>
+                                                <br />
+                                                <span className="text-surface-500">(민감정보를 처리하는 시스템)</span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>접근권한 기록</th>
+                                            <td className={TD}>권한의 부여·변경·말소 내역</td>
+                                            <td className={TD}><strong>3년</strong></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <ul className="list-disc list-inside space-y-1 ml-2">
+                                <li>접속기록에는 <strong>개인정보의 내용(값)을 담지 않습니다.</strong> 어떤 항목이 바뀌었는지 이름까지만 남습니다.</li>
+                                <li>기록은 생성된 뒤 <strong>수정하거나 삭제할 수 없으며</strong>, 보관 기간이 지나면 자동으로 파기됩니다.</li>
+                                <li>기록은 기관의 관리자와 서비스 운영자만 열람할 수 있고, 정해진 주기에 따라 점검합니다.</li>
+                            </ul>
+                        </div>
+                    </section>
+
                     {/* 제9조 */}
                     <section className="space-y-3">
                         <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제9조 (개인정보의 파기)</h2>
@@ -300,6 +348,7 @@ export default function PrivacyPage() {
                             <ul className="list-disc list-inside space-y-1 ml-2">
                                 <li>기관 삭제 또는 이용자 탈퇴 시 해당 계정과 연결된 프로필 정보는 완전히 삭제됩니다.</li>
                                 <li>단, 관계 법령에 따라 일정 기간 보존이 필요한 정보는 안전하게 보관 후 파기됩니다.</li>
+                                <li>접속기록은 제8조의2에 정한 기간(2년 · 접근권한 기록 3년)이 지나면 자동으로 파기됩니다.</li>
                             </ul>
                         </div>
                     </section>
@@ -370,7 +419,8 @@ export default function PrivacyPage() {
                     <div className="border-t border-surface-100 dark:border-surface-700 pt-4 text-center space-y-1">
                         <p className="text-xs text-surface-400">본 개인정보 처리방침은 2026년 8월 4일부터 시행됩니다.</p>
                         <p className="text-xs text-surface-400">
-                            개정 내용: 제3조 AI 처리 범위 명확화, 제7조(처리업무 위탁) · 제8조(국외 이전) · 제12조(개인정보 보호책임자) 신설
+                            개정 내용: 제3조 AI 처리 범위 명확화, 제7조(처리업무 위탁) · 제8조(국외 이전) · 제12조(개인정보 보호책임자) 신설,
+                            제8조의2(접속기록의 생성 및 보관) 신설 — 2026년 8월 3일 추가 공고
                         </p>
                     </div>
                 </div>

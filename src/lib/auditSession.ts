@@ -34,11 +34,15 @@ function writeSessionId(sessionId: string | null): void {
     }
 }
 
-async function callRecordSession(action: 'login' | 'logout', sessionId?: string | null) {
+async function callRecordSession(
+    action: 'login' | 'logout' | 'loginDenied',
+    sessionId?: string | null,
+    denyReason?: AccessDenyReason,
+) {
     const { getFunctions, httpsCallable } = await import('firebase/functions');
     const functions = getFunctions(undefined, 'asia-northeast3');
     const record = httpsCallable(functions, 'recordAuditSession');
-    const res = await record({ action, sessionId: sessionId ?? undefined });
+    const res = await record({ action, sessionId: sessionId ?? undefined, denyReason });
     return (res.data as { sessionId?: string | null })?.sessionId ?? null;
 }
 
@@ -76,4 +80,30 @@ export async function endAuditSession(): Promise<void> {
 /** 세션 조인 키 — Phase 2 열람 로그가 사용한다 */
 export function currentAuditSessionId(): string | null {
     return readSessionId();
+}
+
+/**
+ * 서비스가 접속을 거부한 사유.
+ * 정해진 코드만 쓴다 — 자유 문자열을 서버로 보내면 로그에 개인정보가 흘러들 수 있다.
+ */
+export type AccessDenyReason = 'inactive' | 'pending' | 'orgDeleted' | 'noUserDoc';
+
+/** 같은 사유를 화면 재렌더마다 다시 남기지 않는다 */
+const deniedReported = new Set<AccessDenyReason>();
+
+/**
+ * **접속 거부** 기록 — 인증(Google)은 통과했지만 서비스가 막은 경우.
+ *
+ * 인증 실패 자체(비밀번호 오류 등)는 Google 에서 끝나 우리 시스템에 도달하지 않는다.
+ * 반면 미승인·비활성 계정, 삭제된 기관의 접속 시도는 **우리가 내린 판단**이라 남겨야 하고,
+ * 반복되면 계정 도용 시도를 의심할 근거가 된다(점검 항목).
+ */
+export async function recordAccessDenied(reason: AccessDenyReason): Promise<void> {
+    if (deniedReported.has(reason)) return;
+    deniedReported.add(reason);
+    try {
+        await callRecordSession('loginDenied', null, reason);
+    } catch (err) {
+        logger.error('[auditSession] 접속 거부 기록 실패:', err);
+    }
 }

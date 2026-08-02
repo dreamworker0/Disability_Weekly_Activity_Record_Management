@@ -1,14 +1,18 @@
 import {
     AUDIT_RETENTION_DAYS,
+    PERMISSION_RETENTION_DAYS,
     PLATFORM_LOG_ORG,
     diffChangedFields,
     expireAtFrom,
     isMeaningfulChange,
+    isPermissionChange,
     resolveLogOrgId,
     resolveSubjectIds,
     resolveWriteAction,
+    retentionDaysFor,
     toYearMonthKst,
 } from "../utils/auditLog";
+import { previousYearMonthKst } from "../scheduler/archiveAccessLogs";
 
 describe("auditLog — 접속기록 공통 로직", () => {
     describe("diffChangedFields", () => {
@@ -99,6 +103,44 @@ describe("auditLog — 접속기록 공통 로직", () => {
             const expire = expireAtFrom(at);
             const days = (expire.toMillis() - at.getTime()) / (24 * 60 * 60 * 1000);
             expect(days).toBe(730);
+        });
+    });
+
+    describe("접근권한 변경 — 3년 트랙 (고시 제5조)", () => {
+        it("역할·계정상태·메뉴권한 변경을 권한 변경으로 본다", () => {
+            expect(isPermissionChange(["role"])).toBe(true);
+            expect(isPermissionChange(["status"])).toBe(true);
+            expect(isPermissionChange(["isActive"])).toBe(true);
+            expect(isPermissionChange(["employeeMenuPermissions"])).toBe(true);
+        });
+
+        it("일반 정보 수정은 권한 변경이 아니다", () => {
+            expect(isPermissionChange(["name", "phone"])).toBe(false);
+        });
+
+        it("권한 변경이 섞여 있으면 긴 쪽(3년)을 따른다 — 한 문서에 두 트랙을 담을 수 없다", () => {
+            expect(retentionDaysFor(["name"])).toBe(AUDIT_RETENTION_DAYS);
+            expect(retentionDaysFor(["name", "role"])).toBe(PERMISSION_RETENTION_DAYS);
+            expect(PERMISSION_RETENTION_DAYS).toBe(1095);
+        });
+
+        it("expireAt 이 보관 기간을 그대로 반영한다", () => {
+            const at = new Date("2026-08-02T00:00:00.000Z");
+            const days = (expireAtFrom(at, PERMISSION_RETENTION_DAYS).toMillis() - at.getTime())
+                / (24 * 60 * 60 * 1000);
+            expect(days).toBe(1095);
+        });
+    });
+
+    describe("previousYearMonthKst — 월간 아카이브 대상", () => {
+        it("매월 1일에 돌아 직전 달을 가리킨다", () => {
+            // KST 2026-09-01 03:10 (UTC 로는 8/31)
+            expect(previousYearMonthKst(new Date("2026-08-31T18:10:00.000Z"))).toBe("2026-08");
+        });
+
+        it("연초에는 전년 12월로 넘어간다", () => {
+            // KST 2027-01-02 03:10
+            expect(previousYearMonthKst(new Date("2027-01-01T18:10:00.000Z"))).toBe("2026-12");
         });
     });
 

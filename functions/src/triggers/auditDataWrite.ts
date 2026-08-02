@@ -14,9 +14,11 @@ import {
     diffChangedFields,
     expireAtFrom,
     isMeaningfulChange,
+    isPermissionChange,
     resolveLogOrgId,
     resolveSubjectIds,
     resolveWriteAction,
+    retentionDaysFor,
     toYearMonthKst,
     type AuditLogEntry,
 } from "../utils/auditLog";
@@ -27,9 +29,18 @@ const AUDITED_COLLECTIONS = [
     "activityRecords",
     "activityPlans",
     "users",
+    // 기관 문서 자체는 개인정보가 아니지만 **직원 메뉴 권한 위임**이 여기 있어
+    // 접근권한 변경(고시 제5조, 3년 보관) 대상이다. 권한 필드가 바뀔 때만 기록한다.
+    "organizations",
 ] as const;
 
 type AuditedCollection = typeof AUDITED_COLLECTIONS[number];
+
+/**
+ * 기관 문서는 설정·계획틀 등 무관한 필드가 수시로 바뀐다.
+ * 전부 남기면 로그가 운영 소음으로 뒤덮여 점검이 불가능해지므로 권한 변경만 남긴다.
+ */
+const PERMISSION_ONLY_COLLECTIONS = new Set<AuditedCollection>(["organizations"]);
 
 interface WrittenEvent {
     data?: {
@@ -55,6 +66,9 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
     const changedFields = diffChangedFields(before, after);
     if (action === "update" && !isMeaningfulChange(changedFields)) return;
 
+    const permissionChange = isPermissionChange(changedFields);
+    if (PERMISSION_ONLY_COLLECTIONS.has(resource) && !permissionChange) return;
+
     const docId = event.params.docId ?? Object.values(event.params)[0] ?? "";
     const now = new Date();
 
@@ -70,10 +84,13 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
         subjectIds: resolveSubjectIds(resource, docId, before, after),
         changedFields,
         source: "trigger",
-        expireAt: expireAtFrom(now),
+        // 접근권한 변경은 3년 트랙(고시 제5조) — 접속기록 2년보다 길다.
+        expireAt: expireAtFrom(now, retentionDaysFor(changedFields)),
+        ...(permissionChange ? { isPermissionChange: true } : {}),
     };
 
-    const orgId = resolveLogOrgId(before, after);
+    // 기관 문서는 자기 자신이 기관이다 — 격리 필드(orgId)를 갖고 있지 않다.
+    const orgId = resource === "organizations" ? docId : resolveLogOrgId(before, after);
     try {
         await getFirestore().collection(`organizations/${orgId}/accessLogs`).add(entry);
     } catch (err) {
@@ -95,3 +112,4 @@ export const auditBeneficiaryWrite = createTrigger("beneficiaries");
 export const auditActivityRecordWrite = createTrigger("activityRecords");
 export const auditActivityPlanWrite = createTrigger("activityPlans");
 export const auditUserWrite = createTrigger("users");
+export const auditOrgPermissionWrite = createTrigger("organizations");
