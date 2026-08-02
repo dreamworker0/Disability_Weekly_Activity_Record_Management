@@ -188,3 +188,63 @@ describe('accessLogs 클라이언트 열람 기록 규칙', () => {
     await assertFails(deleteDoc(doc(db(ADMIN_A), `organizations/${ORG_A}/accessLogs/to-delete`)));
   });
 });
+
+/**
+ * 점검 이력(auditReviews) — 감사에서 실제로 요구받는 것은 로그가 아니라 '점검했다는 기록'이다.
+ * 점검 기록을 나중에 고칠 수 있으면 점검 자체의 증거력이 사라진다.
+ */
+describe('auditReviews 규칙 — 점검 이력', () => {
+  let n = 0;
+  const review = (actor: Actor, override: Record<string, unknown> = {}) => ({
+    targetYearMonth: '2026-08',
+    reviewedBy: actor.uid,
+    reviewedAt: serverTimestamp(),
+    reviewedByName: '김점검',
+    logCount: 120,
+    anomalyCount: 2,
+    note: '심야 접속 2건 본인 확인 완료',
+    actionTaken: '해당 없음',
+    ...override,
+  });
+  const save = (actor: Actor, override: Record<string, unknown> = {}, orgId = ORG_A) =>
+    setDoc(
+      doc(authed(env, actor.uid, actor.claims as never).firestore(), `organizations/${orgId}/auditReviews/r-${(n += 1)}`),
+      review(actor, override),
+    );
+
+  it('기관 admin 은 점검 기록을 남길 수 있다', async () => {
+    await assertSucceeds(save(ADMIN_A));
+  });
+
+  it('superAdmin 도 남길 수 있다', async () => {
+    await assertSucceeds(save(SUPER as Actor));
+  });
+
+  it('employee 는 남길 수 없다 — 점검 주체가 아니다', async () => {
+    await assertFails(save(EMP_A));
+  });
+
+  it('남의 이름으로 점검했다고 남길 수 없다', async () => {
+    await assertFails(save(ADMIN_A, { reviewedBy: EMP_A.uid }));
+  });
+
+  it('점검 시각을 앞뒤로 옮길 수 없다', async () => {
+    await assertFails(save(ADMIN_A, { reviewedAt: Timestamp.fromMillis(Date.now() - 86400000) }));
+  });
+
+  it('다른 기관의 점검 기록을 남길 수 없다', async () => {
+    await assertFails(save(ADMIN_A, {}, ORG_B));
+  });
+
+  it('남긴 점검 기록은 수정·삭제할 수 없다', async () => {
+    await assertSucceeds(save(ADMIN_A, {}, ORG_A));
+    const path = `organizations/${ORG_A}/auditReviews/r-${n}`;
+    await assertFails(updateDoc(doc(db(ADMIN_A), path), { note: '고쳐 쓰기' }));
+    await assertFails(deleteDoc(doc(db(ADMIN_A), path)));
+  });
+
+  it('기관 admin 은 자기 기관 점검 이력을 읽는다', async () => {
+    await assertSucceeds(save(ADMIN_A, {}, ORG_A));
+    await assertSucceeds(getDoc(doc(db(ADMIN_A), `organizations/${ORG_A}/auditReviews/r-${n}`)));
+  });
+});
