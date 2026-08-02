@@ -84,4 +84,26 @@ describe('computeReportReadiness', () => {
 
     expect(ids(r.noPlanWithRecords)).toEqual(['E']);
   });
+
+  it('같은 반 동료의 이용자 단위 계획은 내 계획으로 쳐주지 않는다', () => {
+    // 반 일정도 구성원별 문서(group + beneficiaryId)로 저장되므로(ADR-0002),
+    // group 만으로 매칭하면 계획이 하나도 없는 이용자가 '계획 있음'으로 잡혀 점검을 통과해 버린다.
+    const I = ben('I', '계획없는동료');
+    const J = ben('J', '계획있는동료');
+    const activeClients = [I, J];
+
+    const r = computeReportReadiness({
+      beneficiaries: activeClients,
+      classMatchings: [
+        match('I', '바', { staffId: 's1' }),
+        match('J', '바', { staffId: 's1' }),
+      ],
+      records: [rec('I'), rec('J')],
+      employees: [{ id: 's1' }],
+      plans: [{ group: '바', beneficiaryId: 'J' } as ActivityPlan],
+      activeClients,
+    });
+
+    expect(ids(r.noPlanWithRecords)).toEqual(['I']);
+  });
 });

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import { isAutoUnusedNote } from '../../../lib/timeIntervalMerge';
+import { isLegacyGroupPlanOf, isPlanOwnedBy } from '../../../lib/activityPlanOwnership';
 import { ActivityStaffDailyRecord } from './ActivityStaffDailyRecord';
 
 interface ActivityRecordReadOnlyProps {
@@ -36,8 +37,8 @@ export function ActivityRecordReadOnly({
           if (hiddenSlots.includes(slot)) return;
 
           const record = records.find(r => r.date === selectedDate && r.timeSlot === slot && r.beneficiaryId === selectedClient);
-          const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.clientId === selectedClient);
-          const groupPlan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.group === clientGroup && !p.clientId);
+          const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && isPlanOwnedBy(p, selectedClient));
+          const groupPlan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && isLegacyGroupPlanOf(p, clientGroup));
 
           const isCompleted = record?.status === 'completed';
 
@@ -128,7 +129,7 @@ export function ActivityRecordReadOnly({
       {/* 특이사항 및 대체인력 (읽기 전용) */}
       {(() => {
         const dailyNoteRecord = records.find(r => r.date === selectedDate && r.timeSlot === '기타' && r.beneficiaryId === selectedClient);
-        const dailyNotePlan = plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && p.clientId === selectedClient);
+        const dailyNotePlan = plans.find(p => p.date === selectedDate && p.timeSlot === '기타' && isPlanOwnedBy(p, selectedClient));
         
         const savedNote = dailyNoteRecord?.activityNote || dailyNotePlan?.note || '';
         // '시간별 미이용' 자동 문구는 생성·표시하지 않는다 — 수기로 적은 특이사항만 표시.

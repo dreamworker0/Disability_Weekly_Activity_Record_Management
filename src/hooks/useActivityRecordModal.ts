@@ -10,6 +10,7 @@ import type { User as AppUser } from '../types/user';
 import type { Program } from '../types/program';
 import { resolveNewProgramDefaults } from '../lib/activityPlanProgramCategory';
 import { isCompleteTime } from '../lib/activityRecordTime';
+import { isLegacyGroupPlanOf, isPlanOwnedBy } from '../lib/activityPlanOwnership';
 
 import { logger } from '../lib/logger';
 
@@ -360,8 +361,8 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
         if (hiddenSlots.includes(slot)) continue;
         
         const record = records.find(r => r.date === selectedDate && r.timeSlot === slot && r.beneficiaryId === selectedClient);
-        const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.clientId === selectedClient);
-        const groupPlan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.group === clientGroup && !p.clientId);
+        const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && isPlanOwnedBy(p, selectedClient));
+        const groupPlan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && isLegacyGroupPlanOf(p, clientGroup));
         const currentPlan = plan || groupPlan;
         
         if (record) {

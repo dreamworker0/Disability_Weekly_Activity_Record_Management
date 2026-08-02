@@ -254,3 +254,42 @@ describe('computeDailyRow — 계획틀에 없는 요일(off-template) 계획 �
     expect(row.dailyInternal).toBe(7); // getSlotCategory → 내부
   });
 });
+
+describe('computeDailyRow — 같은 반 다른 이용자 계획 섞임 방지', () => {
+  // 반 일정도 구성원별 문서(group + beneficiaryId)로 저장된다(ADR-0002).
+  // group 만으로 매칭하면 같은 반 다른 이용자의 계획이 이 행에 들어온다.
+  const mine = (timeSlot: string, program: string, startTime: string, endTime: string) =>
+    ({ id: `p-mine-${timeSlot}`, date: D, timeSlot, group: 'A반', beneficiaryId: 'b1', program, startTime, endTime });
+  const mate = (timeSlot: string, program: string, startTime: string, endTime: string) =>
+    ({ id: `p-mate-${timeSlot}`, date: D, timeSlot, group: 'A반', beneficiaryId: 'b2', program, startTime, endTime });
+
+  it('같은 슬롯이면 같은 반 동료 계획이 아니라 본인 계획을 표시한다', () => {
+    const { row } = computeDailyRow(makeCtx({
+      plansByDate: new Map([[D, [mate('오전', '동료미술', '10:00', '11:00'), mine('오전', '내미술', '09:30', '12:00')]]]),
+    }));
+    expect(row.planText).toBe('09:30~12:00 내미술');
+  });
+
+  it('본인 계획이 없는 슬롯에 동료 계획만 있으면 그 슬롯은 표시하지 않는다', () => {
+    const { row, accumulators } = computeDailyRow(makeCtx({
+      plansByDate: new Map([[D, [mate('오전', '동료미술', '09:30', '12:00')]]]),
+    }));
+    expect(row.planText).toBe('');
+    expect(accumulators.tPlanned).toBe(0);
+  });
+
+  it('템플릿 밖 슬롯도 동료 계획이면 이 이용자 행에 가산하지 않는다', () => {
+    const { row, accumulators } = computeDailyRow(makeCtx({
+      plansByDate: new Map([[D, [mate('나들이', '나들이체험', '10:00', '17:00')]]]),
+    }));
+    expect(row.planText).toBe('');
+    expect(accumulators.tPlanned).toBe(0);
+  });
+
+  it('레거시 반 공통 문서(주인 없음)는 기존대로 반 전원에게 적용된다', () => {
+    const { row } = computeDailyRow(makeCtx({
+      plansByDate: new Map([[D, [groupPlan('오전', '반공통미술', '09:30', '12:00')]]]),
+    }));
+    expect(row.planText).toBe('09:30~12:00 반공통미술');
+  });
+});
