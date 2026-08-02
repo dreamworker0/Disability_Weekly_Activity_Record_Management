@@ -1,8 +1,15 @@
+import { useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { logout } from '../../lib/auth';
+import { recordAccessDenied } from '../../lib/auditSession';
 
 export default function PendingApprovalPage() {
     const { user } = useAuth();
+
+    // 접속기록 — 인증은 됐으나 미승인이라 서비스가 막은 접속(ADR-0006 Phase 3)
+    useEffect(() => {
+        recordAccessDenied('pending');
+    }, []);
 
     return (
         <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-surface-50 to-amber-50 px-4">

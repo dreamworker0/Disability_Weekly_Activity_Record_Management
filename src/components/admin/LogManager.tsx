@@ -7,10 +7,14 @@ import type { ActivityRecord } from '../../types/activityRecord';
 import type { ProgramChangeLog } from '../../schemas/programChangeLog';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
+import AccessLogTab from './AccessLogTab';
 
 function LogManager() {
     const { userData } = useAuth();
-    const [activeTab, setActiveTab] = useState<'activity' | 'program'>('activity');
+    const [activeTab, setActiveTab] = useState<'activity' | 'program' | 'access'>('activity');
+    // 접속기록은 기관 admin·superAdmin 만 읽을 수 있다(보안 규칙) — 로그도 개인정보다.
+    // 권한 없는 사람에게 탭을 보여 주면 눌렀을 때 권한 오류만 만난다.
+    const canReviewAccessLogs = userData?.role === 'admin' || userData?.role === 'superAdmin';
     const [yearMonth, setYearMonth] = useState(() => {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -22,6 +26,8 @@ function LogManager() {
 
     useEffect(() => {
         if (!userData?.organizationId) return;
+        // 접속기록 탭은 자기 데이터를 스스로 불러온다
+        if (activeTab === 'access') return;
         const fetchData = async () => {
             setLoading(true);
             try {
@@ -69,6 +75,15 @@ function LogManager() {
                     >
                         프로그램 변경 이력
                     </button>
+
+                    {canReviewAccessLogs && (
+                        <button
+                            onClick={() => setActiveTab('access')}
+                            className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'access' ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-primary-400 shadow' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
+                        >
+                            접속기록 점검
+                        </button>
+                    )}
                 </div>
                 
                 <input 
@@ -81,7 +96,9 @@ function LogManager() {
 
             <div className="glass-card overflow-hidden">
                 <div className="overflow-x-auto">
-                    {loading ? (
+                    {activeTab === 'access' ? (
+                        <AccessLogTab yearMonth={yearMonth} />
+                    ) : loading ? (
                         <div className="p-10 text-center text-surface-500">데이터를 불러오는 중입니다...</div>
                     ) : activeTab === 'activity' ? (
                         activities.length > 0 ? (
