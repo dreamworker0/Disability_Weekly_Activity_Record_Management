@@ -175,6 +175,15 @@ service cloud.firestore {
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
+      // 개인정보 접속기록 (서브컬렉션) — 법정 보관 대상, ADR-0006
+      // 기록은 **서버(Admin SDK)만** 남긴다. 클라이언트 create 를 열면 행위자·시각 위조가 가능해지고
+      // 로그 자체가 신뢰할 수 없게 된다(Phase 2 열람 로그도 서버 경유로 붙인다).
+      // 로그도 개인정보이므로 employee 는 읽지 못한다.
+      match /accessLogs/{logId} {
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
+        allow create, update, delete: if false;
+      }
+
       // 공통 프로그램 변경 감사 로그 (서브컬렉션, 쓰기 후 불변)
       match /programChangeLogs/{logId} {
         allow read: if isOrgMember(orgId) || isSuperAdmin();

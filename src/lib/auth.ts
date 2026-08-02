@@ -3,6 +3,7 @@ import type { AuthError } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import { logger } from './logger';
 import { isNativeApp } from './env';
+import { endAuditSession } from './auditSession';
 
 /**
  * Google 로그인.
@@ -54,6 +55,9 @@ export const handleRedirectResult = async () => {
 };
 
 export const logout = async () => {
+    // 접속기록(로그아웃)은 signOut **전에** 남긴다 — 로그아웃 후에는 callable 인증이 사라진다.
+    // 실패해도 로그아웃은 그대로 진행한다(감사 로그가 사용자 흐름을 막지 않는다).
+    await endAuditSession();
     try {
         if (isNativeApp()) {
             console.info('[Auth] 로그아웃 - Native Capacitor 시도');
