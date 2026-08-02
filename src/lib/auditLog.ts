@@ -218,7 +218,12 @@ export async function flushAuditLog(): Promise<void> {
 
         if (written > 0) await batch.commit();
     } catch (err) {
-        logger.error('[auditLog] 접속기록 기록 실패:', err);
+        // **error 가 아니라 warning 이다.** 이 경로는 fire-and-forget 이고, 오프라인이면
+        // Firestore 가 알아서 다음 실행 때 전송한다 — 일시적 실패에 error 알람을 울리면
+        // 정작 "규칙 불일치로 전부 거부되고 있다" 같은 진짜 신호가 노이즈에 묻힌다.
+        // 그렇다고 삼키지는 않는다: 지속적 실패는 법정 기록의 공백을 뜻한다.
+        const code = (err as { code?: string })?.code ?? 'unknown';
+        logger.warn(`[auditLog] 접속기록 기록 실패 (code=${code})`);
     }
 }
 
