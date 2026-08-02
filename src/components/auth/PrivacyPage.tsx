@@ -328,10 +328,49 @@ export default function PrivacyPage() {
                         </div>
                     </section>
 
+                    {/* 제12조 — 법 제30조 1항 5호의 필수 기재사항(보호책임자 성명·연락처) */}
+                    <section className="space-y-3">
+                        <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제12조 (개인정보 보호책임자)</h2>
+                        <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-3">
+                            <p>
+                                서비스는 개인정보 처리에 관한 업무를 총괄해서 책임지고, 개인정보 처리와 관련한 이용자의
+                                문의·불만처리·피해구제 등을 위하여 아래와 같이 개인정보 보호책임자를 지정하고 있습니다.
+                            </p>
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm border border-surface-200 dark:border-surface-700">
+                                    <caption className="sr-only">개인정보 보호책임자</caption>
+                                    <tbody>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300 w-32`}>성명</th>
+                                            <td className={TD}>김종원</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>직책</th>
+                                            <td className={TD}>개인정보 보호책임자 (개인정보 보호담당자 겸임)</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>연락처</th>
+                                            <td className={TD}>ehseh@gmail.com</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p>
+                                이용자는 서비스를 이용하면서 발생한 모든 개인정보 보호 관련 문의, 불만처리, 피해구제 등에 관한
+                                사항을 개인정보 보호책임자에게 문의할 수 있으며, 서비스 내 건의하기 기능으로도 접수할 수 있습니다.
+                            </p>
+                            <p className="text-xs">
+                                개인정보 침해에 대한 신고나 상담이 필요하신 경우에는 개인정보침해신고센터(국번없이 118),
+                                개인정보 분쟁조정위원회(1833-6972), 대검찰청 사이버수사과(국번없이 1301),
+                                경찰청 사이버수사국(국번없이 182)에 문의하실 수 있습니다.
+                            </p>
+                        </div>
+                    </section>
+
                     <div className="border-t border-surface-100 dark:border-surface-700 pt-4 text-center space-y-1">
                         <p className="text-xs text-surface-400">본 개인정보 처리방침은 2026년 8월 4일부터 시행됩니다.</p>
                         <p className="text-xs text-surface-400">
-                            개정 내용: 제3조 AI 처리 범위 명확화, 제7조(처리업무 위탁) 및 제8조(국외 이전) 신설
+                            개정 내용: 제3조 AI 처리 범위 명확화, 제7조(처리업무 위탁) · 제8조(국외 이전) · 제12조(개인정보 보호책임자) 신설
                         </p>
                     </div>
                 </div>
