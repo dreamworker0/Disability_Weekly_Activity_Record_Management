@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, createContext, useContext, ReactNode } fr
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { auth, authReady } from '../lib/firebase';
 import { handleRedirectResult } from '../lib/auth';
+import { startAuditSession } from '../lib/auditSession';
 import type { User as UserDoc } from '../types/user';
 import { logger } from '../lib/logger';
 import { useUserSync } from './auth/useUserSync';
@@ -61,6 +62,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // 3. 사용자 및 기관 데이터 Firestore 동기화
     const { userData, orgDeleted, loading: syncLoading } = useUserSync(user);
+
+    // 3-1. 접속기록(로그인) — 법정 기록. userData 까지 온 뒤 세션당 1회만 남긴다.
+    // Custom Claims 가 준비된 뒤여야 서버가 기관·역할을 제대로 붙일 수 있고,
+    // 실패해도 앱 흐름은 그대로 진행된다(startAuditSession 내부에서 삼킨다).
+    useEffect(() => {
+        if (!user || !userData) return;
+        startAuditSession();
+    }, [user, userData]);
 
     // 4. 로딩 타임아웃 방어 로직
     const [isTimeout, setIsTimeout] = useState(false);

@@ -1,0 +1,112 @@
+import {
+    AUDIT_RETENTION_DAYS,
+    PLATFORM_LOG_ORG,
+    diffChangedFields,
+    expireAtFrom,
+    isMeaningfulChange,
+    resolveLogOrgId,
+    resolveSubjectIds,
+    resolveWriteAction,
+    toYearMonthKst,
+} from "../utils/auditLog";
+
+describe("auditLog — 접속기록 공통 로직", () => {
+    describe("diffChangedFields", () => {
+        it("변경된 필드 '이름'만 낸다 — 값은 반환하지 않는다", () => {
+            const before = { name: "홍길동", disabilityType: "지적장애", allottedHours: 132 };
+            const after = { name: "홍길동", disabilityType: "자폐성장애", allottedHours: 140 };
+
+            const changed = diffChangedFields(before, after);
+
+            expect(changed).toEqual(["allottedHours", "disabilityType"]);
+            // 민감정보 값이 어디에도 섞여 나오지 않아야 한다
+            expect(JSON.stringify(changed)).not.toContain("자폐성장애");
+            expect(JSON.stringify(changed)).not.toContain("홍길동");
+        });
+
+        it("생성·삭제는 그 시점 문서의 키 목록을 낸다", () => {
+            expect(diffChangedFields(undefined, { a: 1, b: 2 })).toEqual(["a", "b"]);
+            expect(diffChangedFields({ a: 1 }, undefined)).toEqual(["a"]);
+        });
+
+        it("중첩 객체도 값이 같으면 변경으로 보지 않는다", () => {
+            const before = { history: [{ yearMonth: "2026-01", hours: 132 }] };
+            const after = { history: [{ yearMonth: "2026-01", hours: 132 }] };
+            expect(diffChangedFields(before, after)).toEqual([]);
+        });
+    });
+
+    describe("isMeaningfulChange", () => {
+        it("updatedAt 만 바뀐 재저장은 기록하지 않는다", () => {
+            expect(isMeaningfulChange(["updatedAt"])).toBe(false);
+            expect(isMeaningfulChange(["updatedAt", "syncSource"])).toBe(false);
+        });
+
+        it("실제 필드가 하나라도 바뀌면 기록한다", () => {
+            expect(isMeaningfulChange(["updatedAt", "supportContent"])).toBe(true);
+        });
+    });
+
+    describe("resolveLogOrgId", () => {
+        it("컬렉션마다 다른 조직 격리 필드(orgId / organizationId)를 모두 인식한다", () => {
+            expect(resolveLogOrgId(undefined, { orgId: "org-a" })).toBe("org-a");
+            expect(resolveLogOrgId(undefined, { organizationId: "org-b" })).toBe("org-b");
+        });
+
+        it("삭제된 문서는 before 에서 기관을 찾는다", () => {
+            expect(resolveLogOrgId({ orgId: "org-c" }, undefined)).toBe("org-c");
+        });
+
+        it("기관을 찾을 수 없으면 플랫폼 로그로 보낸다 — 기록을 버리지 않는다", () => {
+            expect(resolveLogOrgId(undefined, { name: "x" })).toBe(PLATFORM_LOG_ORG);
+        });
+    });
+
+    describe("resolveSubjectIds", () => {
+        it("이용자·사용자 문서는 자기 ID 가 정보주체다", () => {
+            expect(resolveSubjectIds("beneficiaries", "ben-1", undefined, {})).toEqual(["ben-1"]);
+            expect(resolveSubjectIds("users", "uid-1", undefined, {})).toEqual(["uid-1"]);
+        });
+
+        it("활동기록·계획은 beneficiaryId(구버전 clientId)를 정보주체로 잡는다", () => {
+            expect(resolveSubjectIds("activityRecords", "rec-1", undefined, { beneficiaryId: "ben-9" }))
+                .toEqual(["ben-9"]);
+            expect(resolveSubjectIds("activityPlans", "plan-1", undefined, { clientId: "ben-8" }))
+                .toEqual(["ben-8"]);
+        });
+
+        it("정보주체를 특정할 수 없으면 빈 배열", () => {
+            expect(resolveSubjectIds("activityPlans", "plan-2", undefined, { group: "A반" })).toEqual([]);
+        });
+    });
+
+    describe("resolveWriteAction", () => {
+        it("before/after 존재 여부로 생성·수정·삭제를 가른다", () => {
+            expect(resolveWriteAction(undefined, {})).toBe("create");
+            expect(resolveWriteAction({}, {})).toBe("update");
+            expect(resolveWriteAction({}, undefined)).toBe("delete");
+            expect(resolveWriteAction(undefined, undefined)).toBeNull();
+        });
+    });
+
+    describe("보관 기간", () => {
+        it("민감정보 처리 시스템이라 2년(730일)을 쓴다", () => {
+            expect(AUDIT_RETENTION_DAYS).toBe(730);
+        });
+
+        it("expireAt 은 기록 시각 + 보관 기간이다", () => {
+            const at = new Date("2026-08-02T00:00:00.000Z");
+            const expire = expireAtFrom(at);
+            const days = (expire.toMillis() - at.getTime()) / (24 * 60 * 60 * 1000);
+            expect(days).toBe(730);
+        });
+    });
+
+    describe("toYearMonthKst", () => {
+        it("UTC 가 아니라 KST 기준으로 월을 가른다 (점검은 한국 시간 월 단위)", () => {
+            // UTC 로는 7월 31일이지만 KST 로는 8월 1일
+            expect(toYearMonthKst(new Date("2026-07-31T15:30:00.000Z"))).toBe("2026-08");
+            expect(toYearMonthKst(new Date("2026-07-31T14:00:00.000Z"))).toBe("2026-07");
+        });
+    });
+});
