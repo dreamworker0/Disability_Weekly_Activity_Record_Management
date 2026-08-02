@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'fs';
 import {
   ADMIN_MENU_REGISTRY,
   ADMIN_MENU_GROUPS,
@@ -61,6 +62,26 @@ describe('adminMenuRegistry — 메뉴 그룹 정합성', () => {
     for (const m of ADMIN_MENU_REGISTRY) {
       expect(m.to.startsWith('/admin/')).toBe(true);
     }
+  });
+
+  it('모든 메뉴 경로에 실제 라우트가 선언돼 있다', () => {
+    // 2026-08-03: 접속기록 점검 화면을 **라우터에 없는 컴포넌트**(LogManager)에 넣어
+    // 사용자가 도달할 수 없었다. 레지스트리·그룹 정합성만 검사하고 라우트는 안 봐서
+    // 통과했다 — 메뉴와 화면이 어긋나는 것을 여기서 잡는다.
+    const layout = readFileSync('src/components/admin/AdminLayout.tsx', 'utf8');
+    const declared = new Set(
+      [...layout.matchAll(/<Route\s+path="([^"]+)"/g)].map(m => m[1]),
+    );
+    const missing = ADMIN_MENU_REGISTRY
+      .map(m => ({ key: m.key, path: m.to.replace('/admin/', '') }))
+      .filter(m => !declared.has(m.path))
+      .map(m => `${m.key} → ${m.path}`);
+
+    expect(missing).toEqual([]);
+  });
+
+  it('접속기록 점검 화면은 관리자 전용이다 (로그도 개인정보 — 보안 규칙과 같은 선)', () => {
+    expect(ADMIN_MENU_BY_KEY.logs.alwaysAdminOnly).toBe(true);
   });
 });
 
