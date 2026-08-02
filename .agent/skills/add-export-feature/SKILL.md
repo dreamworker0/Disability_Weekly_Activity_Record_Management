@@ -66,4 +66,5 @@ PDF·A4 양식 출력은 **브라우저 네이티브 인쇄**(`window.print()` +
 - [ ] `import('@e965/xlsx')` / `import('exceljs')`를 함수 내부에 배치해 **동적 임포트** 준수
 - [ ] Firestore Timestamp 데이터가 섞여있다면 `?.toDate?.()`로 순수 Date 변환
 - [ ] 컴포넌트 레벨에서 `onError`를 주입해 에러 시 Toast 알림 연결
+- [ ] **개인정보가 담긴 파일이면 접속기록에 남긴다** — 파일 생성 성공 직후 `logAuditExport({ resource, screen, subjectIds, queryCond })` (`src/lib/auditLog.ts`). '다운로드'는 접속기록 법정 필수 항목이다(ADR-0006). 대상이 많으면 ID 대신 `queryCond`(기간·반)로 갈음한다
 - [ ] PDF/인쇄 요청이면 이 스킬이 아니라 [add-print-view](../add-print-view/SKILL.md)로 전환

@@ -1,9 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { ZoomIn, ZoomOut, Printer, X, FileSpreadsheet } from 'lucide-react';
+import { logAuditPrint } from '../../../lib/auditLog';
+
+/**
+ * 접속기록용 출력 대상 정보. **선택 항목이 아니다** —
+ * '출력'은 접속기록 필수 기재 항목(고시 제8조 1항)이라 새 인쇄 화면이 계측을 빠뜨리면 안 된다.
+ * 체크리스트 대신 타입으로 강제한다.
+ */
+export interface PrintAuditInfo {
+  /** 'activityRecords' | 'activityPlans' … */
+  resource: string;
+  /** 화면 이름 (컴포넌트명) */
+  screen: string;
+  /** 출력물에 담긴 정보주체 식별자 */
+  subjectIds?: string[];
+  /** 대상 집합 설명 (예: '2026-08') */
+  queryCond?: string;
+}
 
 interface Props {
   /** 상단 미리보기 바 제목 (예: '행정 문서 미리보기', '활동계획지 미리보기') */
   title: string;
+  /** 접속기록(출력)에 남길 대상 정보 — 법정 필수 항목이라 생략할 수 없다. */
+  audit: PrintAuditInfo;
   /** 상단 바 기본 클래스 앞에 덧붙일 클래스 (예: 'relative z-10') */
   headerClassName?: string;
   onClose: () => void;
@@ -21,7 +40,7 @@ interface Props {
  * 출력은 브라우저 네이티브 인쇄(→ 'PDF로 저장')로 처리한다. 인쇄는 벡터 출력이라
  * 표 선·글자가 선명하고 파일도 작다(과거 html2canvas 비트맵 캡처는 수십 MB로 비대해 제거됨).
  */
-export default function PrintViewShell({ title, headerClassName, onClose, headerExtras, onExportExcel, children }: Props) {
+export default function PrintViewShell({ title, audit, headerClassName, onClose, headerExtras, onExportExcel, children }: Props) {
   const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
@@ -33,6 +52,14 @@ export default function PrintViewShell({ title, headerClassName, onClose, header
   }, [onClose]);
 
   const handlePrint = () => {
+    // 접속기록(출력) — 인쇄 대화상자에서 취소해도 남는다.
+    // 미리보기를 띄운 시점이 아니라 출력을 시도한 시점을 남기는 편이 점검에 정확하다.
+    logAuditPrint({
+      resource: audit.resource,
+      screen: audit.screen,
+      subjectIds: audit.subjectIds,
+      queryCond: audit.queryCond,
+    });
     window.print();
   };
 

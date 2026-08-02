@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { format } from 'date-fns';
 import { useMonthlyDataFetch } from './monthlyActivityReport/useMonthlyDataFetch';
 import { useMonthlyCalculations } from './monthlyActivityReport/useMonthlyCalculations';
+import { useAuditView } from './useAuditView';
 
 // Export these for backwards compatibility if anyone imports them from here
 export { calculateDurationHours, DEFAULT_TEMPLATE } from './monthlyActivityReport/utils';
@@ -54,6 +56,16 @@ export function useMonthlyActivityReport(organizationId?: string) {
     monthlyActivities,
     cityHoursSettings,
     vouchers
+  });
+
+  // 접속기록 — 한 이용자의 한 달치 기록·계획 전체를 여는 화면이다.
+  // 이용자를 고르기 전 화면에는 개인정보가 없으므로 고른 뒤에만 남긴다.
+  useAuditView({
+    resource: 'activityRecords',
+    screen: 'MonthlyActivityReport',
+    subjectIds: selectedClient ? [selectedClient] : [],
+    queryCond: format(currentMonth, 'yyyy-MM'),
+    enabled: !loading && !!selectedClient,
   });
 
   return {

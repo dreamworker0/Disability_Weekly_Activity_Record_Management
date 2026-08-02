@@ -4,6 +4,7 @@ import type { Beneficiary } from '../../../types/beneficiary';
 import type { User as AppUser } from '../../../types/user';
 import { useToast } from '../../../hooks/useToast';
 import { logger } from '../../../lib/logger';
+import { logAuditExport } from '../../../lib/auditLog';
 import PrintViewShell from './PrintViewShell';
 import {
   NationalSummaryTable,
@@ -135,6 +136,13 @@ export default function MonthlyActivityPrintView({
           { onError: (m) => showToast(m, 'error') },
         );
       }
+      // 접속기록(다운로드) — 파일이 실제로 만들어진 뒤에만 남긴다
+      logAuditExport({
+        resource: 'activityRecords',
+        screen: 'MonthlyActivityPrintView',
+        subjectIds: [client.id],
+        queryCond: `${format(currentMonth, 'yyyy-MM')} / ${isCity ? '시비' : '국비'} 양식`,
+      });
     } catch (e) {
       logger.error('월별 활동기록지 엑셀 저장 실패:', e);
       showToast('엑셀 저장 중 오류가 발생했습니다.', 'error');
@@ -144,6 +152,12 @@ export default function MonthlyActivityPrintView({
   return (
     <PrintViewShell
       title="활동 기록지 미리보기"
+      audit={{
+        resource: 'activityRecords',
+        screen: 'MonthlyActivityPrintView',
+        subjectIds: [client.id],
+        queryCond: format(currentMonth, 'yyyy-MM'),
+      }}
       headerClassName="relative z-10"
       onClose={onClose}
       onExportExcel={handleExcelExport}

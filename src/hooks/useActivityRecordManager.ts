@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useDebouncedMonthEffect } from './useDebouncedMonthEffect';
 import { format } from 'date-fns';
 import { useAuth } from './useAuth';
+import { useAuditView } from './useAuditView';
 import { fetchMonthlyOrgData, peekMonthlyOrgData } from '../lib/firestore/monthlyOrgData';
 import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../lib/firestore/monthlyOrgData';
 import { useMonthlyActivityRecords } from './firestore/useActivityRecords';
@@ -97,6 +98,16 @@ export function useActivityRecordManager() {
   const { beneficiaries: rawBeneficiaries } = useBeneficiaries(userData?.organizationId || undefined);
   // 렌더마다 새 배열이 되면 activeClients useMemo와 memo된 달력 셀들이 전부 무효화된다.
   const beneficiaries = useMemo(() => rawBeneficiaries.filter(b => b.isActive), [rawBeneficiaries]);
+
+  // 접속기록 — 활동기록에는 건강·행동 서술(민감정보)이 들어간다.
+  // 월 단위 대량조회라 월(조회 조건)이 바뀔 때마다 1건씩 남는다.
+  useAuditView({
+    resource: 'activityRecords',
+    screen: 'ActivityRecordManager',
+    subjectIds: beneficiaries.map(b => b.id),
+    queryCond: yearMonth,
+    enabled: beneficiaries.length > 0,
+  });
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
 

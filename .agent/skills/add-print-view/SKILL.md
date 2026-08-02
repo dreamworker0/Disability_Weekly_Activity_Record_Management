@@ -102,6 +102,7 @@ export default function MonthlyActivityPrintView({ client, reportData, organizat
 - [ ] Wrapper(선택 UI) / PrintView(출력 본문) 2분리 구조
 - [ ] 데이터는 도메인 훅에서 주입 (PrintView는 표시 전용, Firestore 직접 호출 금지 → D9)
 - [ ] 출력 본문을 `PrintViewShell`로 감쌈 (인쇄 CSS·줌·컨트롤 재사용, `window.print()` 사용)
+- [ ] `audit={{ resource, screen, subjectIds, queryCond }}` 전달 — **필수 prop**이라 빠뜨리면 컴파일 실패한다. 출력은 접속기록 법정 필수 항목이며 골격이 인쇄 시 자동으로 남긴다(ADR-0006)
 - [ ] **html2canvas/html2pdf.js 등 DOM 캡처 미사용** (네이티브 인쇄로 일원화)
 - [ ] 출력 본문 폭 `794px`, 라이트 고정(`bg-white text-black`), 컨트롤은 골격 헤더(`print:hidden`)
 - [ ] 세로 병합은 `rowSpan` 대신 `dc-top/dc-mid/dc-bot`
