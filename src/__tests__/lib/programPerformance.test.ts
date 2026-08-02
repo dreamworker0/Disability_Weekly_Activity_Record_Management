@@ -108,7 +108,7 @@ describe('aggregateProgramPerformance', () => {
         expect(result.rows[0]).toMatchObject({ count: 4, uniquePeople: 2, cumulativePeople: 3 });
     });
 
-    it('합계의 실인원·연인원은 분류를 가로질러 중복 제거한다 (열의 단순 합이 아니다)', () => {
+    it('합계는 각 열의 단순 합이다 (기관 요청 기준)', () => {
         const result = aggregateProgramPerformance({
             records: [
                 rec({ beneficiaryId: 'b1', date: '2026-01-05', programCategory: '음악놀이' }),
@@ -119,9 +119,39 @@ describe('aggregateProgramPerformance', () => {
             months: MONTHS_1_3,
         });
 
-        // 두 행 각각 실인원 1명이지만, 같은 사람이므로 합계는 1명
+        // 같은 사람이 두 분류에 참여 → 분류마다 1명씩 세어 합계 2명
         expect(result.rows.map(r => r.uniquePeople)).toEqual([1, 1]);
-        expect(result.total).toMatchObject({ count: 2, uniquePeople: 1, cumulativePeople: 1 });
+        expect(result.total).toMatchObject({ count: 2, uniquePeople: 2, cumulativePeople: 2 });
+    });
+
+    it('중복 제거 합계는 dedupedTotal 로 따로 낸다 (기준 변경 대비)', () => {
+        const result = aggregateProgramPerformance({
+            records: [
+                rec({ beneficiaryId: 'b1', date: '2026-01-05', programCategory: '음악놀이' }),
+                rec({ beneficiaryId: 'b1', date: '2026-01-06', programCategory: '산책' }),
+            ],
+            categoryMap,
+            beneficiaryIds: ['b1'],
+            months: MONTHS_1_3,
+        });
+
+        // 기관 전체로는 1명 — 건수는 어느 기준이든 같다
+        expect(result.dedupedTotal).toMatchObject({ count: 2, uniquePeople: 1, cumulativePeople: 1 });
+    });
+
+    it('한 분류만 있으면 단순 합과 중복 제거 합계가 같다', () => {
+        const result = aggregateProgramPerformance({
+            records: [
+                rec({ beneficiaryId: 'b1', date: '2026-01-05', programCategory: '음악놀이' }),
+                rec({ beneficiaryId: 'b2', date: '2026-02-05', programCategory: '노래교실' }),
+            ],
+            categoryMap,
+            beneficiaryIds: ['b1', 'b2'],
+            months: MONTHS_1_3,
+        });
+
+        expect(result.total).toMatchObject({ count: 2, uniquePeople: 2, cumulativePeople: 2 });
+        expect(result.dedupedTotal).toMatchObject({ count: 2, uniquePeople: 2, cumulativePeople: 2 });
     });
 
     it('선택하지 않은 이용자와 기간 밖 기록은 빼고 센다', () => {
@@ -149,6 +179,7 @@ describe('aggregateProgramPerformance', () => {
 
         expect(result.rows).toEqual([]);
         expect(result.total).toMatchObject({ count: 0, uniquePeople: 0, cumulativePeople: 0 });
+        expect(result.dedupedTotal).toMatchObject({ count: 0, uniquePeople: 0, cumulativePeople: 0 });
     });
 
     it('결석·빈 슬롯은 건수에서 빠진다', () => {
