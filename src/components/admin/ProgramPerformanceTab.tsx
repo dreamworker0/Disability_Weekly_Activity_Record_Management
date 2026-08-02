@@ -78,6 +78,11 @@ export default function ProgramPerformanceTab() {
 
     const allSelected = effectiveIds.size === sortedBeneficiaries.length && sortedBeneficiaries.length > 0;
 
+    // 단순 합과 중복 제거 값이 갈리면 참고로 함께 알린다 — 어느 기준을 쓸지 담당자가 정할 수 있게.
+    const dedupDiffers =
+        result.total.uniquePeople !== result.dedupedTotal.uniquePeople ||
+        result.total.cumulativePeople !== result.dedupedTotal.cumulativePeople;
+
     const toggleOne = useCallback((id: string) => {
         setSelectedIds(prev => {
             const base = prev ?? new Set(sortedBeneficiaries.map(b => b.id));
@@ -340,7 +345,13 @@ export default function ProgramPerformanceTab() {
 
                                 <div className="mt-4 space-y-1 text-xs text-surface-400">
                                     <p>* 건수는 선택 기간·선택 이용자의 참여 기록 수, 실인원은 중복을 제외한 이용자 수, 연인원은 월별 실인원의 합입니다.</p>
-                                    <p>* 합계의 실인원·연인원은 분류를 가로질러 중복을 제거하므로 각 열의 단순 합보다 작을 수 있습니다.</p>
+                                    <p>* 합계는 각 열의 단순 합입니다. 한 사람이 여러 분류에 참여하면 분류마다 1명으로 세어집니다.</p>
+                                    {dedupDiffers && (
+                                        <p>
+                                            * 참고 — 분류를 가로질러 중복을 제거하면 실인원 {result.dedupedTotal.uniquePeople.toLocaleString()}명 ·
+                                            연인원 {result.dedupedTotal.cumulativePeople.toLocaleString()}명입니다 (기관 전체 기준 고유 인원).
+                                        </p>
+                                    )}
                                     <p>* 결석·빈 슬롯 기록과 프로그램명이 비어 있는 기록은 집계에서 제외합니다.</p>
                                 </div>
                             </>
