@@ -14,6 +14,7 @@ import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 import { useProgramPerformance } from '../../hooks/useProgramPerformance';
 import { aggregateProgramPerformance, buildMonthRange } from '../../lib/programPerformance';
 import { downloadProgramPerformanceExcel } from '../../lib/excel/programPerformanceExcel';
+import { logAuditExport } from '../../lib/auditLog';
 import { isBeneficiaryTerminated } from '../../lib/beneficiaryUtils';
 import { logger } from '../../lib/logger';
 
@@ -112,6 +113,13 @@ export default function ProgramPerformanceTab() {
                 result,
                 periodLabel,
                 beneficiaryNames: sortedBeneficiaries.filter(b => effectiveIds.has(b.id)).map(b => b.name),
+            });
+            // 접속기록(다운로드) — 선택한 이용자들의 참여 실적이 파일로 빠져나간다
+            logAuditExport({
+                resource: 'activityRecords',
+                screen: 'ProgramPerformanceTab',
+                subjectIds: [...effectiveIds],
+                queryCond: `${periodLabel} / 프로그램 실적`,
             });
             showToast('엑셀 파일을 내려받았습니다.', 'success');
         } catch (e) {

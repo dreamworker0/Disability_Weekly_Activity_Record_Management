@@ -4,6 +4,7 @@
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
+import { useAuditView } from './useAuditView';
 import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
 import useRetry from './useRetry';
@@ -41,6 +42,16 @@ export default function useEmployeeManager() {
     const [preRegisteredEmployees, setPreRegisteredEmployees] = useState<PreRegistered[]>([]);
     const [organization, setOrganization] = useState<Organization | null>(null);
     const [loading, setLoading] = useState(true);
+
+    // 접속기록 — 직원 명단(이메일·연락처)도 개인정보다. 정보주체는 직원 자신이다.
+    useAuditView({
+        resource: 'users',
+        screen: 'EmployeeManager',
+        subjectIds: employees.map(e => e.id),
+        queryCond: '기관 직원 전체',
+        enabled: !loading && employees.length > 0,
+    });
+
     const [showAddForm, setShowAddForm] = useState(false);
     const [newEmployee, setNewEmployee] = useState({ name: '', email: '' });
     const [copiedType, setCopiedType] = useState<'none' | 'link' | 'code'>('none');
