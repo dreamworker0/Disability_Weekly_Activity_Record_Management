@@ -50,6 +50,35 @@ service cloud.firestore {
       return isOrgAdmin(orgId) || isSuperAdmin() || employeeMenuWrite(orgId, menuKey);
     }
 
+    // === 접속기록(accessLogs) 위조 방지 ===
+    // 열람·다운로드·인쇄는 서버가 관측할 수 없어 클라이언트가 남긴다(ADR-0006 §2).
+    // 클라이언트 기록이므로 **행위자·시각·보관기간·행위 종류를 규칙이 못 박는다**:
+    //  - actorUid/actorRole 을 토큰과 대조 → 남의 이름으로 남길 수 없다
+    //  - at == request.time → 시각을 앞뒤로 옮길 수 없다
+    //  - expireAt 을 2년 전후로 제한 → 짧게 잡아 자기 흔적을 조기 파기시킬 수 없다
+    //    (클라이언트가 서버 시각을 모르므로 ±7일 여유 — 기기 시계 오차 흡수)
+    //  - action 은 열람 계열만 → login/update 등 서버 전용 기록을 위조할 수 없다
+    //  - hasOnly 로 changedFields·ip·userAgent 등 서버 전용 필드 차단
+    // subjectIds 상한 20은 src/lib/auditLog.ts 의 MAX_SUBJECT_IDS 와 맞춘다.
+    function isValidClientAccessLog() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['actorUid', 'actorRole', 'sessionId', 'at', 'yearMonth', 'action',
+                               'resource', 'screen', 'subjectIds', 'subjectCount', 'queryCond',
+                               'source', 'expireAt'])
+        && d.actorUid == request.auth.uid
+        && d.actorRole == request.auth.token.role
+        && d.at == request.time
+        && d.source == 'client'
+        && d.action in ['read', 'export', 'print']
+        && d.resource is string
+        && d.screen is string
+        && d.subjectIds is list
+        && d.subjectIds.size() <= 20
+        && d.expireAt is timestamp
+        && d.expireAt > request.time + duration.value(723, 'd')
+        && d.expireAt < request.time + duration.value(737, 'd');
+    }
+
     // org 격리 필드(orgId/organizationId)는 update 로 변경 불가.
     // 권한 검사는 기존 orgId(resource.data) 기준이므로, 이를 막지 않으면
     // 자기 기관 문서의 격리 필드를 타 기관으로 바꿔 그 기관의 쿼리 결과에
@@ -176,12 +205,18 @@ service cloud.firestore {
       }
 
       // 개인정보 접속기록 (서브컬렉션) — 법정 보관 대상, ADR-0006
-      // 기록은 **서버(Admin SDK)만** 남긴다. 클라이언트 create 를 열면 행위자·시각 위조가 가능해지고
-      // 로그 자체가 신뢰할 수 없게 된다(Phase 2 열람 로그도 서버 경유로 붙인다).
-      // 로그도 개인정보이므로 employee 는 읽지 못한다.
+      //
+      // 쓰기(생성·수정·삭제)·세션 기록은 **서버**가 남긴다 — Admin SDK 는 규칙을 우회하므로
+      // 아래 create 조건과 무관하고, 행위자 UID 도 이벤트에서 직접 와 위조가 불가능하다.
+      //
+      // 열람·다운로드·인쇄만 클라이언트가 남기며, 그 위조 방지는 isValidClientAccessLog() 가 맡는다.
+      // superAdmin 이 타 기관 데이터를 열면 그 기관 아래에 남는다 — 기관이 점검할 수 있어야 한다.
+      //
+      // 로그도 개인정보이므로 employee 는 읽지 못한다. 수정·삭제는 누구도 못 한다(보관 의무).
       match /accessLogs/{logId} {
         allow read: if isOrgAdmin(orgId) || isSuperAdmin();
-        allow create, update, delete: if false;
+        allow create: if (isOrgMember(orgId) || isSuperAdmin()) && isValidClientAccessLog();
+        allow update, delete: if false;
       }
 
       // 공통 프로그램 변경 감사 로그 (서브컬렉션, 쓰기 후 불변)

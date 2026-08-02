@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './useAuth';
+import { useAuditView } from './useAuditView';
 import { getMonthlyMyActivityRecords } from '../lib/firestore/activityRecords';
 import type { ActivityRecord } from '../types/activityRecord';
 import { toast } from '../lib/notify';
@@ -45,6 +46,16 @@ export function useMyRecords() {
     }
     loadRecords();
   }, [userData]);
+
+  // 접속기록 — 활동지원사가 담당 이용자의 기록(건강·행동 서술)을 여는 지점이다.
+  // 개정 고시는 "개인정보처리시스템에 접속한 모든 자"를 대상으로 하므로 employee 도 남긴다.
+  useAuditView({
+    resource: 'activityRecords',
+    screen: 'MyRecords',
+    subjectIds: [...new Set([...thisMonthRecords, ...lastMonthRecords].map(r => r.beneficiaryId).filter(Boolean))],
+    queryCond: '본인 작성 기록 · 당월+전월',
+    enabled: !isLoading && thisMonthRecords.length + lastMonthRecords.length > 0,
+  });
 
   return { thisMonthRecords, lastMonthRecords, isLoading };
 }

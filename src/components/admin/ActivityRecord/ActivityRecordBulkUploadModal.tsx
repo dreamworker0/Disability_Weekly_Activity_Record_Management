@@ -18,6 +18,7 @@ import type { User } from '../../../types/user';
 import type { Organization } from '../../../types/organization';
 import { toast } from '../../../lib/notify';
 import { logger } from '../../../lib/logger';
+import { logAuditExport } from '../../../lib/auditLog';
 import { toHHmm } from '../../../lib/excelTime';
 import { DEFAULT_TIME_SLOTS } from '../../../lib/constants';
 import BulkUploadShell, {
@@ -285,6 +286,14 @@ export default function ActivityRecordBulkUploadModal({
         holidays,
         resolveSlots,
         onError: (msg) => toast.error(msg),
+      });
+
+      // 접속기록(다운로드) — 업로드 양식에는 이용자 이름이 미리 채워져 나간다
+      logAuditExport({
+        resource: 'activityRecords',
+        screen: 'ActivityRecordBulkUploadModal',
+        subjectIds: beneficiaries.map(b => b.id),
+        queryCond: `${startDate}~${endDate} / 업로드 양식`,
       });
     } catch (err) {
       logger.error('활동기록 업로드 양식 생성 실패', err);

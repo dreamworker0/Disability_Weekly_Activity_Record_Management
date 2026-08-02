@@ -4,16 +4,18 @@ import {
   assertSucceeds,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { ADMIN_A, ADMIN_B, EMP_A, ORG_A, SUPER, authed, createTestEnv } from './setup';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { ADMIN_A, ADMIN_B, EMP_A, ORG_A, ORG_B, SUPER, authed, createTestEnv } from './setup';
 
 /**
  * 접속기록(accessLogs) 규칙 — 법정 보관 대상(ADR-0006).
  *
- * 두 가지가 핵심이다.
- *  1. **클라이언트는 절대 쓸 수 없다.** 기록은 서버(Admin SDK)만 남긴다 — 열어 두면
- *     행위자·시각을 위조할 수 있어 로그 자체가 증거로서 의미를 잃는다.
- *  2. **로그도 개인정보다.** 기관 admin·superAdmin 만 읽고 employee 는 못 읽는다.
+ * 세 가지가 핵심이다.
+ *  1. **로그도 개인정보다.** 기관 admin·superAdmin 만 읽고 employee 는 못 읽는다.
+ *  2. **누구도 고치거나 지울 수 없다.** 보관 의무가 있는 기록이다.
+ *  3. **클라이언트도 열람 기록은 남긴다** — 읽기는 서버가 관측할 수 없기 때문이다(Phase 2).
+ *     대신 행위자·시각·보관기간·행위 종류를 규칙이 못 박아 위조를 막는다. 여기서 규칙이
+ *     느슨해지면 로그가 증거로서 의미를 잃고, 반대로 너무 좁으면 열람 기록이 통째로 사라진다.
  */
 
 let env: RulesTestEnvironment;
@@ -68,15 +70,6 @@ describe('accessLogs 규칙', () => {
     await assertFails(getDoc(doc(db(ADMIN_B), LOG_PATH)));
   });
 
-  it('클라이언트는 기록을 생성할 수 없다 — 행위자·시각 위조 차단', async () => {
-    await assertFails(
-      setDoc(doc(db(ADMIN_A), `organizations/${ORG_A}/accessLogs/forged`), {
-        actorUid: 'someone-else',
-        action: 'login',
-      }),
-    );
-  });
-
   it('admin·superAdmin 도 기록을 수정할 수 없다 (불변)', async () => {
     await assertFails(updateDoc(doc(db(ADMIN_A), LOG_PATH), { action: 'login' }));
     await assertFails(updateDoc(doc(db(SUPER), LOG_PATH), { action: 'login' }));
@@ -85,5 +78,113 @@ describe('accessLogs 규칙', () => {
   it('admin·superAdmin 도 기록을 삭제할 수 없다 (보관 의무)', async () => {
     await assertFails(deleteDoc(doc(db(ADMIN_A), LOG_PATH)));
     await assertFails(deleteDoc(doc(db(SUPER), LOG_PATH)));
+  });
+});
+
+/**
+ * 클라이언트가 남기는 열람·다운로드·인쇄 기록의 위조 방지.
+ * 필드 구성은 src/lib/auditLog.ts 의 flushAuditLog 가 실제로 쓰는 것과 같아야 한다 —
+ * 어긋나면 배포 후 모든 열람 기록이 조용히 거부된다.
+ */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type Actor = { uid: string; claims: { role: string; orgId?: string } };
+
+const clientLog = (actor: Actor, override: Record<string, unknown> = {}) => ({
+  actorUid: actor.uid,
+  actorRole: actor.claims.role,
+  sessionId: 'session-1',
+  at: serverTimestamp(),
+  yearMonth: '2026-08',
+  action: 'read',
+  resource: 'beneficiaries',
+  screen: 'BeneficiaryManager',
+  subjectIds: ['ben-1'],
+  subjectCount: 1,
+  queryCond: '',
+  source: 'client',
+  expireAt: Timestamp.fromMillis(Date.now() + 730 * DAY_MS),
+  ...override,
+});
+
+describe('accessLogs 클라이언트 열람 기록 규칙', () => {
+  // 한 테스트 안에서 같은 문서 ID 를 재사용하면 두 번째 쓰기가 create 가 아니라 update 로
+  // 평가돼(=항상 거부) 검증이 무의미해진다. 쓰기마다 새 ID 를 쓴다.
+  let seq = 0;
+  const write = (
+    actor: Actor,
+    override: Record<string, unknown> = {},
+    orgId = ORG_A,
+    logId = `new-${(seq += 1)}`,
+  ) =>
+    setDoc(
+      doc(authed(env, actor.uid, actor.claims as never).firestore(), `organizations/${orgId}/accessLogs/${logId}`),
+      clientLog(actor, override),
+    );
+
+  it('제대로 채운 열람 기록은 남길 수 있다 (admin)', async () => {
+    await assertSucceeds(write(ADMIN_A));
+  });
+
+  it('employee 도 열람 기록은 남긴다 — 개정 고시는 접속한 모든 자가 대상이다', async () => {
+    await assertSucceeds(write(EMP_A));
+  });
+
+  it('다운로드·인쇄도 남길 수 있다', async () => {
+    await assertSucceeds(write(ADMIN_A, { action: 'export' }));
+    await assertSucceeds(write(ADMIN_A, { action: 'print' }));
+  });
+
+  it('남의 이름으로는 남길 수 없다', async () => {
+    await assertFails(write(ADMIN_A, { actorUid: EMP_A.uid }));
+  });
+
+  it('권한을 부풀려 적을 수 없다 — actorRole 은 토큰과 대조한다', async () => {
+    await assertFails(write(EMP_A, { actorRole: 'admin' }));
+  });
+
+  it('시각을 앞뒤로 옮길 수 없다 — at 은 서버 시각이어야 한다', async () => {
+    await assertFails(write(ADMIN_A, { at: Timestamp.fromMillis(Date.now() - 60 * 60 * 1000) }));
+  });
+
+  it('보관기간을 짧게 잡아 자기 흔적을 조기 파기시킬 수 없다', async () => {
+    await assertFails(write(ADMIN_A, { expireAt: Timestamp.fromMillis(Date.now() + DAY_MS) }));
+  });
+
+  it('보관기간을 과도하게 늘릴 수도 없다 (파기 의무)', async () => {
+    await assertFails(write(ADMIN_A, { expireAt: Timestamp.fromMillis(Date.now() + 3650 * DAY_MS) }));
+  });
+
+  it('서버 전용 행위(login·update·delete)를 위조할 수 없다', async () => {
+    await assertFails(write(ADMIN_A, { action: 'login' }));
+    await assertFails(write(ADMIN_A, { action: 'update' }));
+    await assertFails(write(ADMIN_A, { action: 'delete' }));
+  });
+
+  it('서버 기록인 척(source: trigger) 할 수 없다', async () => {
+    await assertFails(write(ADMIN_A, { source: 'trigger' }));
+  });
+
+  it('서버 전용 필드(changedFields·ip)를 끼워 넣을 수 없다', async () => {
+    await assertFails(write(ADMIN_A, { changedFields: ['disabilityType'] }));
+    await assertFails(write(ADMIN_A, { ip: '1.2.3.4' }));
+  });
+
+  it('정보주체 ID 를 무제한으로 담을 수 없다 — 대량조회는 조회 조건으로 갈음한다', async () => {
+    const many = Array.from({ length: 21 }, (_, i) => `ben-${i}`);
+    await assertFails(write(ADMIN_A, { subjectIds: many, subjectCount: 21 }));
+  });
+
+  it('다른 기관 아래에는 남길 수 없다', async () => {
+    await assertFails(write(ADMIN_A, {}, ORG_B));
+  });
+
+  it('superAdmin 은 열람한 기관 아래에 남길 수 있다 — 기관이 점검할 수 있어야 한다', async () => {
+    await assertSucceeds(write(SUPER as Actor, {}, ORG_B));
+  });
+
+  it('한 번 쓴 열람 기록도 되돌려 지울 수 없다', async () => {
+    await assertSucceeds(write(ADMIN_A, {}, ORG_A, 'to-delete'));
+    await assertFails(deleteDoc(doc(db(ADMIN_A), `organizations/${ORG_A}/accessLogs/to-delete`)));
   });
 });

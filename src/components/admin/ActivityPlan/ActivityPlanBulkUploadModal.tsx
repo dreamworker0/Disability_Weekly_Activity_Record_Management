@@ -11,6 +11,7 @@ import type { ClassMatching } from '../../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 import { toast } from '../../../lib/notify';
 import { logger } from '../../../lib/logger';
+import { logAuditExport } from '../../../lib/auditLog';
 import { DEFAULT_TIME_SLOTS } from '../../../lib/constants';
 import BulkUploadShell, {
   BulkUploadStep,
@@ -288,6 +289,12 @@ export default function ActivityPlanBulkUploadModal({
                     existingPlans: plans as unknown as { date: string; group: string; timeSlot: string; program?: string; [key: string]: unknown }[],
                     dailyPlanTemplates: dailyPlanTemplatesData,
                     groupTemplateMap: groupTemplateMap,
+                  });
+                  // 접속기록(다운로드) — 반별 기존 계획이 채워져 나간다. 반 단위라 ID 대신 조회 조건으로 남긴다.
+                  logAuditExport({
+                    resource: 'activityPlans',
+                    screen: 'ActivityPlanBulkUploadModal',
+                    queryCond: `${excelStartDate}~${excelEndDate} / ${selectedGroups.join('·')} / 업로드 양식`,
                   });
                 }}
                 disabled={selectedGroups.length === 0}
