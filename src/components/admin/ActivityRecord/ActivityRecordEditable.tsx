@@ -3,6 +3,7 @@ import type { ActivityRecord } from '../../../types/activityRecord';
 import type { ActivityPlan } from '../../../types/activityPlan';
 import type { Program } from '../../../types/program';
 import type { User as AppUser } from '../../../types/user';
+import { isLegacyGroupPlanOf, isPlanOwnedBy } from '../../../lib/activityPlanOwnership';
 
 import ActivitySlotCard from './Editable/ActivitySlotCard';
 import ActivityExtraSlotCard from './Editable/ActivityExtraSlotCard';
@@ -82,8 +83,8 @@ export function ActivityRecordEditable({
       if (hiddenSlots.includes(slot)) return;
 
       const record = records.find(r => r.date === selectedDate && r.timeSlot === slot && r.beneficiaryId === selectedClient);
-      const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.clientId === selectedClient);
-      const groupPlan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && p.group === clientGroup && !p.clientId);
+      const plan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && isPlanOwnedBy(p, selectedClient));
+      const groupPlan = plans.find(p => p.date === selectedDate && p.timeSlot === slot && isLegacyGroupPlanOf(p, clientGroup));
       const defaultTime = getSlotDefaultTime(slot);
 
       const displayStartTime = record?.startTime || plan?.startTime || groupPlan?.startTime || defaultTime.start;

@@ -12,6 +12,7 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import { isAutoUnusedNote } from '../../lib/timeIntervalMerge';
+import { isLegacyGroupPlanOf, isPlanForBeneficiary, isPlanOwnedBy } from '../../lib/activityPlanOwnership';
 import type { DiscrepanciesByClient } from './types';
 
 type TemplateSlot = { name: string; startTime: string; endTime: string };
@@ -75,7 +76,7 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
 
   const holidayName = holidays[dateStr];
   const hasRealRecord = dayRecords.some(r => r.beneficiaryId === selectedClient && r.status === 'completed') ||
-                        dayPlans.some(p => p.clientId === selectedClient && (p.status === 'completed' || p.note));
+                        dayPlans.some(p => isPlanOwnedBy(p, selectedClient) && (p.status === 'completed' || p.note));
 
   if (holidayName && !hasRealRecord) {
     return {
@@ -110,8 +111,8 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
   const sortedSlots = clientTemplate.map((slotInfo) => {
     const slot = slotInfo.name;
     const record = dayRecords.find(r => r.timeSlot === slot && r.beneficiaryId === selectedClient);
-    const planRecord = dayPlans.find(p => p.timeSlot === slot && p.clientId === selectedClient);
-    const groupPlan = dayPlans.find(p => p.timeSlot === slot && p.group === matching?.group && !p.clientId);
+    const planRecord = dayPlans.find(p => p.timeSlot === slot && isPlanOwnedBy(p, selectedClient));
+    const groupPlan = dayPlans.find(p => p.timeSlot === slot && isLegacyGroupPlanOf(p, matching?.group));
     return { slot, slotInfo, record, planRecord, groupPlan };
   }).filter(s => s.record || s.planRecord || s.groupPlan);
 
@@ -246,7 +247,7 @@ export function computeDailyRow(ctx: DailyRowContext): { row: DailyRow; accumula
   const extraPlans = dayPlans.filter(p => {
     if (!p.timeSlot || templateSlotNames.has(p.timeSlot)) return false;
     if (p.id && consumedPlanKeys.has(p.id)) return false;
-    const isClientPlan = p.clientId === selectedClient || (p.group === matching?.group && !p.clientId);
+    const isClientPlan = isPlanForBeneficiary(p, selectedClient, matching?.group);
     return isClientPlan && !!(p.program || p.planTitle);
   });
   extraPlans.forEach(p => {

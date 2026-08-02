@@ -6,6 +6,7 @@ import type { Beneficiary } from '../../types/beneficiary';
 import type { ClassMatching } from '../../types/classMatching';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { ActivityPlan } from '../../types/activityPlan';
+import { isPlanForBeneficiary } from '../../lib/activityPlanOwnership';
 
 export interface ReadinessInput {
   /** 해당 월에 유효한(활성 + 그달 이전 등록한 비활성 포함) 이용자 */
@@ -55,7 +56,7 @@ export function computeReportReadiness({
   const noPlanWithRecords = activeClients.filter(c => {
     if (!recordedIds.has(c.id)) return false;
     const group = classMatchings.find(mm => mm.beneficiaryId === c.id && mm.group)?.group;
-    const hasPlan = plans.some(p => p.clientId === c.id || (group && p.group === group && !p.clientId));
+    const hasPlan = plans.some(p => isPlanForBeneficiary(p, c.id, group));
     return !hasPlan;
   });
 

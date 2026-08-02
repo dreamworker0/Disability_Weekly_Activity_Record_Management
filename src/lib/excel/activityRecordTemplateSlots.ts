@@ -4,11 +4,14 @@
  * 행 생성 기준 (우선순위):
  *  0. 반(그룹) 필터가 지정되면 그 날짜가 속한 달의 반편성 기준으로 대상 여부를 먼저 판단
  *  1. 그 이용자의 해당 월 하루틀(월간활동에 연결된 계획틀, 없으면 기관 기본틀) 슬롯
- *  2. 그날 활동계획(개인 계획 + 반(그룹) 공통 계획)이 있으면 프로그램명을 미리 채우고,
- *     하루틀에 없는 계획 슬롯(삽입 일정 등)은 행으로 추가
+ *  2. 그날 활동계획(본인 계획 + 레거시 반 공통 계획)이 있으면 프로그램명을 미리 채우고,
+ *     하루틀에 없는 계획 슬롯(삽입 일정 등)은 행으로 추가.
+ *     계획의 주인 판정은 activityPlanOwnership 에 위임한다 — 반 일정도 구성원별 문서로
+ *     저장되므로 group 만으로 매칭하면 같은 반 다른 이용자의 슬롯이 섞인다.
  *  3. 하루틀·계획이 모두 없으면 null 반환 → 호출 측 기본 시간대로 폴백
  */
 import { getSlotsForDate } from '../../types/dailyPlanTemplate';
+import { isLegacyGroupPlanOf, isPlanOwnedBy } from '../activityPlanOwnership';
 import type { DailyPlanTemplate, DailyPlanTemplateSlot } from '../../types/dailyPlanTemplate';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ClassMatching } from '../../types/classMatching';
@@ -109,15 +112,19 @@ export function buildSlotResolver({
       if (!included) return [];
     }
 
-    // 1) 그날 활동계획 → 슬롯별 프로그램명 (개인 계획 우선, 같은 슬롯은 첫 프로그램 유지)
+    // 1) 그날 활동계획 → 슬롯별 프로그램명.
+    //    반 일정도 구성원별 문서로 저장되므로 반드시 주인(beneficiaryId/clientId)으로 판정한다 —
+    //    group 만으로 매칭하면 같은 반 다른 이용자의 슬롯이 이 이용자 양식에 섞여 들어온다.
+    //    우선순위는 기록지 표시(computeDailyRow)와 동일하게 '레거시 반 공통 → 이용자 단위'.
+    const dayPlans = month.plansByDate.get(dateYMD) ?? [];
     const programBySlot = new Map<string, string>();
-    (month.plansByDate.get(dateYMD) ?? []).forEach(p => {
+    const fillFrom = (plans: ActivityPlan[]) => plans.forEach(p => {
       if (!p.timeSlot) return;
-      const mine = p.clientId === benId || (!p.clientId && !!p.group && p.group === group);
-      if (!mine) return;
       const program = (p.program || p.planTitle || '').trim();
       if (!programBySlot.get(p.timeSlot)) programBySlot.set(p.timeSlot, program);
     });
+    fillFrom(dayPlans.filter(p => isLegacyGroupPlanOf(p, group)));
+    fillFrom(dayPlans.filter(p => isPlanOwnedBy(p, benId)));
 
     // 2) 하루틀 슬롯 (개인 하루틀 → 기관 기본틀)
     const templateId = month.templateIdByClient.get(benId);
