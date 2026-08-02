@@ -83,17 +83,26 @@ describe('ProgramPerformanceTab', () => {
         expect(within(walkRow).getByText('외부')).toBeInTheDocument();
     });
 
-    it('합계는 분류를 가로질러 중복 제거한 실인원을 보여준다', () => {
+    it('합계는 각 열의 단순 합으로 보여주고, 중복 제거 값은 참고로 덧붙인다', () => {
         setup([
             record('b1', '05', '음악놀이'),
             record('b1', '12', '산책'),
         ]);
         render(<ProgramPerformanceTab />);
 
-        // 두 행 각각 실인원 1명이지만 같은 사람 → 총 연인원 카드도 1명
+        // 같은 사람이 두 분류에 참여 → 단순 합이라 2명
         expect(screen.getByText('총 이용 건수').parentElement).toHaveTextContent('2건');
-        expect(screen.getByText('총 연인원').parentElement).toHaveTextContent('1명');
-        expect(screen.getByText('총 연인원').parentElement).toHaveTextContent('실인원 1명');
+        expect(screen.getByText('총 연인원').parentElement).toHaveTextContent('2명');
+        expect(screen.getByText('총 연인원').parentElement).toHaveTextContent('실인원 2명');
+        // 기준이 갈리는 경우에만 중복 제거 값을 참고로 노출한다
+        expect(screen.getByText(/중복을 제거하면 실인원 1명/)).toBeInTheDocument();
+    });
+
+    it('단순 합과 중복 제거 값이 같으면 참고 문구를 띄우지 않는다', () => {
+        setup([record('b1', '05', '음악놀이')]);
+        render(<ProgramPerformanceTab />);
+
+        expect(screen.queryByText(/중복을 제거하면/)).not.toBeInTheDocument();
     });
 
     it('이용자 체크를 해제하면 그 사람의 실적이 빠진다', () => {
