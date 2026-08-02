@@ -54,6 +54,14 @@ updates:
       # firebase-functions가 admin 14를 지원하기 전까지 major 업데이트 보류.
       - dependency-name: "firebase-admin"
         update-types: ["version-update:semver-major"]
+      # firebase-functions 7.3 은 **마이너 bump 인데 express 4 → 5 를 끌고 온다**
+      # (7.2.5: express ^4.21 / @types/express ^4.17 → 7.3.x: express ^5.2 / @types/express ^5.0).
+      # 우리 functions 는 @types/express 4 를 직접 devDep 으로 물고 있어(TS6 해석 문제로 의도된 구성)
+      # 타입이 어긋나고(TS2345 Response.sendfile), 무엇보다 onRequest 핸들러의 **런타임이 express 5**
+      # 로 바뀐다. 타입만 고쳐 통과시키면 안 되고 express 5 마이그레이션으로 다뤄야 한다.
+      # 그때까지 7.3+ 를 보류해 나머지 무해한 bump 가 함께 막히지 않게 한다.
+      - dependency-name: "firebase-functions"
+        versions: [">=7.3.0"]
 
   # GitHub Actions는 커밋 SHA로 고정(공급망 보안)되어 있으므로,
   # Dependabot이 SHA와 동봉 버전 주석(# vN)을 함께 최신으로 갱신한다.
