@@ -9,9 +9,13 @@
  *  - **실인원** 기간 내 한 번이라도 참여한 **고유 이용자 수**(중복 제외).
  *  - **연인원** 기간 내 **월별 실인원의 합**. 3개월 모두 참여한 사람은 3으로 센다.
  *
- * ⚠️ 합계 행의 실인원·연인원은 **열의 단순 합이 아니다.** 한 사람이 여러 분류에 참여하면
- *    분류마다 1명씩 잡히지만 기관 전체로는 1명이므로, 합계는 분류를 가로질러 다시 중복 제거한다
- *    (연인원도 같은 달 안에서 중복 제거한 뒤 월별로 더한다). 따라서 합계 ≤ 열의 합이다.
+ * **합계(`total`)는 각 열의 단순 합이다** (기관 요청, 2026-08-02). 한 사람이 여러 분류에
+ * 참여하면 분류마다 1명씩 세어지므로 기관 전체 인원보다 커질 수 있다. 보고서 양식이 그렇게
+ * 요구하는 경우가 많아 이 값을 표에 쓴다.
+ *
+ * 중복을 제거한 값(기관 전체 기준 고유 인원)은 `dedupedTotal` 로 함께 낸다 — 두 값이 다르면
+ * 화면·엑셀에 참고로 보여, 담당자가 어느 기준을 쓸지 판단할 수 있게 한다. 기준이 확정되면
+ * 표에 쓰는 값만 바꾸면 된다(행 계산은 어느 쪽이든 동일).
  */
 import type { ProgramCategory } from './activityPlanProgramCategory';
 
@@ -38,8 +42,14 @@ export interface ProgramPerformanceRow {
 
 export interface ProgramPerformanceResult {
     rows: ProgramPerformanceRow[];
-    /** 합계 — 분류를 가로질러 중복 제거한 값 (열의 단순 합이 아니다) */
+    /** 합계 — 각 열의 단순 합 (표·엑셀에 쓰는 값) */
     total: ProgramPerformanceRow;
+    /**
+     * 분류를 가로질러 중복 제거한 합계 — 기관 전체 기준 고유 인원.
+     * 한 사람이 여러 분류에 참여하면 `total` 보다 작다. 어느 기준을 쓸지 판단하도록 참고로 노출한다.
+     * (건수는 기록 하나가 한 분류에만 속하므로 두 값이 항상 같다.)
+     */
+    dedupedTotal: ProgramPerformanceRow;
     /** 분류표에 없는 프로그램명 — 화면에서 '분류표를 채우라'고 안내하는 데 쓴다 */
     unclassifiedPrograms: string[];
 }
@@ -183,10 +193,21 @@ export function aggregateProgramPerformance({
         }))
         .sort(compareRows);
 
+    // 표에 쓰는 합계 = 각 열의 단순 합 (기관 요청)
+    const sumOf = (pick: (row: ProgramPerformanceRow) => number) =>
+        rows.reduce((sum, row) => sum + pick(row), 0);
+
     return {
         rows,
         total: {
             mainCategory: '합계',
+            midCategory: '',
+            count: sumOf(r => r.count),
+            uniquePeople: sumOf(r => r.uniquePeople),
+            cumulativePeople: sumOf(r => r.cumulativePeople),
+        },
+        dedupedTotal: {
+            mainCategory: '합계(중복 제거)',
             midCategory: '',
             count: totalBucket.count,
             uniquePeople: totalBucket.people.size,
