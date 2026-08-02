@@ -14,6 +14,7 @@ export type AdminMenuKey =
   | 'monthlyActivityReport'
   | 'analytics'
   | 'payment'
+  | 'logs'
   | 'settings';
 
 export type EmployeeMenuPermission = 'read' | 'write';
@@ -123,6 +124,16 @@ export const ADMIN_MENU_REGISTRY: AdminMenuDef[] = [
     alwaysAdminOnly: true,
   },
   {
+    key: 'logs',
+    to: '/admin/logs',
+    label: '기록 관리',
+    // 접속기록은 법정 보관 대상이고 그 자체가 개인정보다 — 보안 규칙도 기관 admin·superAdmin
+    // 에게만 읽기를 허용한다. 직원 위임 대상이 될 수 없다.
+    alwaysAdminOnly: true,
+    // ⚠️ viewOnly 를 붙이지 않는다 — 접속기록 점검 결과를 저장하는 쓰기 동작이 있다.
+    icon: icon(createElement('path', { strokeLinecap: 'round', strokeLinejoin: 'round', d: 'M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z' })),
+  },
+  {
     key: 'settings',
     to: '/admin/settings',
     label: '설정',
@@ -163,5 +174,5 @@ export const ADMIN_MENU_GROUPS: AdminMenuGroup[] = [
   { label: '기초 설정', keys: ['beneficiaries', 'classMatching', 'dailyPlanTemplates', 'programs', 'employees'] },
   { label: '활동 기록', keys: ['activityPlans', 'activityRecords', 'monthlyActivityReport'] },
   { label: '바우처·정산', keys: ['vouchers'] },
-  { label: '설정', keys: ['settings', 'payment'] },
+  { label: '설정', keys: ['settings', 'logs', 'payment'] },
 ];
