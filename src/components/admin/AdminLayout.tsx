@@ -26,6 +26,7 @@ const ClassMatchingManager = lazyWithRetry(() => import('./ClassMatchingManager'
 const MonthlyActivityReport = lazyWithRetry(() => import('./MonthlyActivityReport'));
 const DailyPlanTemplateManager = lazyWithRetry(() => import('./DailyPlanTemplateManager'));
 const VoucherUploadTab = lazyWithRetry(() => import('./VoucherUploadTab'));
+const LogManager = lazyWithRetry(() => import('./LogManager'));
 const PaymentPage = lazyWithRetry(() => import('../payment/PaymentPage'));
 const PaymentHistoryPage = lazyWithRetry(() => import('../payment/PaymentHistoryPage'));
 
@@ -273,6 +274,7 @@ export default function AdminLayout() {
                 <Route path="payment" element={<PaymentHistoryPage />} />
                 <Route path="payment/checkout" element={<PaymentPage />} />
                 <Route path="analytics" element={<AnalyticsDashboard />} />
+                <Route path="logs" element={<LogManager />} />
                 <Route path="settings" element={<Settings />} />
                 <Route index element={<Navigate to="dashboard" replace />} />
                 <Route path="*" element={
