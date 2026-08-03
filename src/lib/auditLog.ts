@@ -164,10 +164,15 @@ async function resolveIdentity(): Promise<Identity | null> {
 /**
  * 로그를 어느 기관 아래에 남길지. superAdmin 이 타 기관 데이터를 열면 **그 기관 아래**에 남긴다 —
  * 기관이 자기 데이터에 누가 접근했는지 점검할 수 있어야 한다.
+ *
+ * ⚠️ superAdmin 이 **자기도 어느 기관에 속해 있는 경우**(1인 운영 구조에서 흔하다)를 빠뜨리면
+ *    안 된다. 열람 대상 기관이 지정되지 않았다고 곧바로 플랫폼 로그로 보내면, 세션 기록은
+ *    기관 아래(서버가 `token.orgId` 를 쓴다)에 남는데 열람 기록만 다른 곳으로 가서
+ *    **기관 점검 화면에 조회 기록이 아예 안 보인다.** 서버 쪽 배치 규칙과 같은 순서로 맞춘다.
  */
 function resolveOrgId(identity: Identity, event: QueuedEvent): string | null {
     if (identity.role !== 'superAdmin') return identity.orgId;
-    return event.orgId || PLATFORM_LOG_ORG;
+    return event.orgId || identity.orgId || PLATFORM_LOG_ORG;
 }
 
 /**

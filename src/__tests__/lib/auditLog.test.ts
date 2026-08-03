@@ -214,7 +214,25 @@ describe('auditLog — 열람·다운로드·인쇄 계측', () => {
         expect(written()[0].path).toBe('organizations/org-b/accessLogs');
     });
 
-    it('기관을 특정할 수 없는 superAdmin 행위는 플랫폼 로그로 간다', async () => {
+    it('기관에 속한 superAdmin 의 열람은 자기 기관 아래에 남는다', async () => {
+        // 1인 운영 구조에서 흔한 경우다. 여기서 플랫폼 로그로 보내면 세션 기록만 기관 아래
+        // 남고 조회 기록은 다른 곳으로 가서 **기관 점검 화면에 조회가 아예 안 보인다.**
+        signIn('superAdmin', 'org-a');
+        logAuditView({ resource: 'beneficiaries', screen: 'BeneficiaryManager' });
+        await flushAuditLog();
+
+        expect(written()[0].path).toBe('organizations/org-a/accessLogs');
+    });
+
+    it('기관에 속한 superAdmin 이 타 기관을 열면 그쪽 기관에 남는다 (자기 기관보다 우선)', async () => {
+        signIn('superAdmin', 'org-a');
+        logAuditView({ orgId: 'org-b', resource: 'beneficiaries', screen: 'SuperAdminOrgDetail' });
+        await flushAuditLog();
+
+        expect(written()[0].path).toBe('organizations/org-b/accessLogs');
+    });
+
+    it('어느 기관에도 속하지 않은 superAdmin 행위는 플랫폼 로그로 간다', async () => {
         signIn('superAdmin', null);
         logAuditView({ resource: 'organizations', screen: 'SuperAdminDashboard' });
         await flushAuditLog();
