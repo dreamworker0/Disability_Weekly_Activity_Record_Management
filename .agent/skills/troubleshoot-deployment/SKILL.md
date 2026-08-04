@@ -13,13 +13,18 @@ Firebase 배포(Hosting, Functions, Firestore Rules)가 실패했을 때의 진�
 
 **master 푸시 = 프로덕션 배포**다. `.github/workflows/deploy.yml`이 Hosting + Functions + Rules + Indexes를 전체 배포한다 (문서/워크플로만 바뀐 커밋은 `paths-ignore: '.github/**', '**.md'`로 제외 — 필요 시 `workflow_dispatch` 수동 실행). 수동 `firebase deploy`는 예외 경로다. 상세 절차: [deploy 워크플로우](../../workflows/deploy.md), 배포 전 검증 규칙: [deploy-guard](../../rules/deploy-guard.md).
 
-배포 실패는 **에이전트가 gh CLI로 직접 진단**한다 — 사용자에게 에러를 복사해 달라고 요청하지 않는다:
+배포 실패는 **에이전트가 직접 진단**한다 — 사용자에게 에러를 복사해 달라고 요청하지 않는다:
 
 ```bash
 gh run list --limit 5                # 최근 실행 상태
 gh run watch <run-id>                # 진행 중 실행 감시
 gh run view <run-id> --log-failed    # 실패 스텝 로그만 출력
 ```
+
+> **클라우드 세션(Claude Code on the web)에는 `gh` CLI 가 없다.** 위 명령의 GitHub MCP 대응표
+> (`pull_request_read`/`get_check_runs`, `actions_list`, `get_job_logs`+`failed_only`)는
+> [deploy-guard §2.1](../../rules/deploy-guard.md)에 있다. 블로킹 감시(`gh run watch`)가 없으므로
+> `sleep` 폴링 대신 PR 이벤트 구독이나 `send_later` 재점검을 쓴다.
 
 ### 알려진 반복 이슈 (이미 해결된 것 — 재발 시 참고)
 
@@ -119,7 +124,7 @@ GitHub Actions 워크플로 실패? (gh run view <id> --log-failed 로 스텝 �
 ## 5. 공통 진단 명령어
 
 ```bash
-# CI 배포 상태 (표준 경로)
+# CI 배포 상태 (표준 경로) — 클라우드 세션은 GitHub MCP 로 대체(§0 노트)
 gh run list --limit 5
 gh run view <run-id> --log-failed
 
@@ -143,7 +148,7 @@ firebase firestore:rules:list
 ## 6. 에이전트 체크리스트
 
 배포 실패 시:
-- [ ] 표준 배포(master 푸시)라면 `gh run view --log-failed`로 실패 스텝을 직접 특정한다 — 사용자에게 에러 복사를 요청하지 않는다
+- [ ] 표준 배포(master 푸시)라면 실패 스텝을 직접 특정한다 — 로컬은 `gh run view --log-failed`, 클라우드 세션은 `get_job_logs`(`failed_only`). 사용자에게 에러 복사를 요청하지 않는다
 - [ ] §0의 알려진 반복 이슈(무해 400·프리뷰 409·시크릿 overlap)인지 먼저 대조한다
 - [ ] 에러 메시지를 정확히 읽고 위 플로우차트에서 해당 경로를 따라간다
 - [ ] 로컬에서 빌드/린트/타입체크가 통과하는지 먼저 확인한다
