@@ -1,0 +1,76 @@
+---
+description: 클라우드 세션(Claude Code on the web)에서 작업할 때의 환경 제약과 함정. 로컬 터미널과 다른 점만 모았다.
+---
+
+# ☁️ 클라우드 세션 작업 규칙
+
+Claude Code on the web(원격 컨테이너) 세션에서만 해당하는 제약이다. 로컬 터미널 작업에는 적용되지 않는다.
+`$CLAUDE_CODE_REMOTE=true` 로 환경을 판별할 수 있다.
+
+아래 내용은 모두 이 저장소에서 **실측으로 확인**한 것이다(2026-08, Node 22.22.2 / 4 vCPU).
+
+## 1. 컨테이너는 일회성
+
+- 세션이 끝나거나 유휴 상태로 회수되면 **커밋·푸시하지 않은 작업은 사라진다.** 로컬처럼 "나중에 이어서"가 없다.
+- `node_modules` 도 세션마다 비어 있다 → `.claude/hooks/session-start.sh`(SessionStart 훅)가 루트 + `functions` 의존성을 자동 설치한다.
+  훅은 `CLAUDE_CODE_REMOTE=true` 일 때만 돌고 로컬에서는 no-op다. 훅이 실패했으면 `npm ci` + `npm ci --prefix functions` 를 직접 돌린다.
+
+## 2. 빌드가 만드는 추적 파일 2개를 커밋하지 말 것 (D21)
+
+`npm run build`(정확히는 `prebuild`)는 **git 이 추적하는** 파일 두 개를 환경변수 기준으로 다시 쓴다:
+
+| 파일 | 생성 주체 | 저장소에 커밋된 상태 |
+|---|---|---|
+| `public/firebase-messaging-sw.js` | `scripts/generate-sw-config.ts` | Firebase config 가 **빈 문자열**인 플레이스홀더 |
+| `public/og-image.png` | `scripts/generate-brand-assets.ts` | 생성 결과(바이트가 매번 미세하게 달라짐) |
+
+커밋하면 특정 환경의 config 가 박힌 채로 저장소에 남아, CI 가 `ENV_FILE` 시크릿으로 채우는 전제가 깨진다.
+빌드 후에는 반드시 원복한다:
+
+```bash
+git checkout -- public/firebase-messaging-sw.js public/og-image.png
+```
+
+`git status` 로 확인하는 습관을 들일 것 — 커밋 직전에야 발견하면 스테이징을 되돌려야 한다.
+
+## 3. 주입된 환경변수는 핵심 6개뿐
+
+클라우드 환경에는 Firebase 핵심 설정만 들어 있다. 코드가 읽는 나머지는 **미설정**이다:
+
+| 주입됨 | 미설정 (해당 기능이 클라우드 dev 에서 초기화되지 않음) |
+|---|---|
+| `VITE_FIREBASE_API_KEY` · `AUTH_DOMAIN` · `PROJECT_ID` · `STORAGE_BUCKET` · `MESSAGING_SENDER_ID` · `APP_ID` | `VITE_FIREBASE_MEASUREMENT_ID`(Analytics) · `VITE_FIREBASE_VAPID_KEY`(FCM 푸시) · `VITE_RECAPTCHA_V3_SITE_KEY`(App Check) · `VITE_SENTRY_DSN` · `VITE_TOSS_CLIENT_KEY`(결제) |
+
+- FCM 푸시·App Check·Sentry·결제 UI를 **클라우드 세션에서 실제로 동작시켜야 하면** 환경 설정에 해당 변수를 추가해야 한다. 없는 상태의 실패를 코드 버그로 오진하지 말 것.
+- `.env.local` 파일은 없어도 된다 — Vite 는 `VITE_` 접두사가 붙은 OS 환경변수를 그대로 읽는다.
+- **배포 산출물은 영향받지 않는다**: `ci.yml`·`deploy.yml`·`preview.yml` 은 `ENV_FILE` 시크릿으로 `.env` 를 만들어 빌드한다.
+
+## 4. 앱 화면을 사용자 브라우저로 직접 볼 수 없다
+
+`npm run dev`(localhost:5173)는 컨테이너 안에서만 열린다. 사용자에게 화면을 보여줄 방법은 두 가지다:
+
+1. **PR 프리뷰 채널** — PR 을 열면 `preview.yml` 이 Firebase Hosting 프리뷰 채널에 배포하고 URL 을 PR 에 코멘트한다. 사용자가 폰·PC 에서 실물로 확인할 수 있는 유일한 경로다. (단 `**.md`·`docs/**` 만 바뀐 PR 은 실행되지 않는다.)
+2. **Playwright 스크린샷** — 세션 안에서 캡처해 전달한다. 로그인·실데이터가 필요한 화면은 에뮬레이터 E2E 로 띄운다 → [run-app 스킬](../../.claude/skills/run-app/SKILL.md)
+
+## 5. Playwright 브라우저는 프리설치본을 쓴다
+
+- 이미지에 Chromium 이 프리설치돼 있고(`/opt/pw-browsers/chromium`), `playwright.config.js` / `playwright.emulator.config.ts` 가 그 경로가 있을 때만 `executablePath` 로 지정한다.
+- **`npx playwright install` 을 실행하지 말 것.** 프리설치 빌드 번호가 `@playwright/test` 의 기대값과 달라 기본 탐색이 실패하는데, 해결책은 재다운로드가 아니라 위 경로 지정이다.
+
+## 6. 4 vCPU — 병렬 테스트가 로컬보다 잘 흔들린다
+
+- **빌드와 테스트를 동시에 돌리지 말 것.** 실측: 동시 실행 시 단위 테스트 771건 중 1건이 실패했고, 단독 재실행에서는 전부 통과했다.
+- 재시도 설정이 다르다: mock E2E 는 비CI 에서 `retries: 1`, **에뮬레이터 E2E 는 `retries: 0`** — 1회 flake 로 바로 빨간불이 된다.
+  실패를 회귀로 판정하기 전에 해당 스펙만 단독 재실행한다:
+
+```bash
+npx firebase emulators:exec --only auth,firestore --project demo-e2e-disability \
+  "npx playwright test --config playwright.emulator.config.ts --retries=2 --grep <테스트명>"
+```
+
+- `npm run test:e2e:emulator -- --retries=2` 는 통하지 않는다 — `--` 뒤 인자가 Playwright 가 아니라 `firebase` 로 전달된다.
+- CI(ubuntu-latest)는 `retries: 2` 라서 같은 flake 가 초록으로 지나간다. **로컬 빨강 ≠ CI 빨강**임을 감안할 것.
+
+## 7. `gh` CLI 가 없다
+
+Actions 감시·실패 진단은 GitHub MCP 도구로 한다 → [deploy-guard §2.1](deploy-guard.md)
