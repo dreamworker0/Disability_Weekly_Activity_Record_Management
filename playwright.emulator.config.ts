@@ -1,7 +1,14 @@
 import { defineConfig } from '@playwright/test';
+import { existsSync } from 'node:fs';
 import { DEV_SERVER_PORT, E2E_PROJECT_ID } from './e2e/emulator/constants';
 
 const isCI = !!process.env.CI;
+
+// playwright.config.js 와 동일한 이유 — 클라우드 컨테이너의 프리설치 Chromium 을 사용한다.
+const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium';
+const launchOptions = existsSync(PREINSTALLED_CHROMIUM)
+    ? { executablePath: PREINSTALLED_CHROMIUM }
+    : undefined;
 
 // Firebase 에뮬레이터(Auth/Firestore) 기반 E2E 구성.
 // 실행: npm run test:e2e:emulator  (firebase emulators:exec 가 에뮬레이터 수명주기를 관리)
@@ -20,6 +27,7 @@ export default defineConfig({
         baseURL: `http://localhost:${DEV_SERVER_PORT}`,
         headless: true,
         screenshot: 'only-on-failure',
+        ...(launchOptions ? { launchOptions } : {}),
     },
     webServer: {
         command: `npx vite --port ${DEV_SERVER_PORT} --strictPort`,
