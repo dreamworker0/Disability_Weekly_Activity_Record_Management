@@ -1,6 +1,6 @@
 ---
 name: deploy-gh-actions
-description: GitHub Actions 배포 파이프라인 상태 확인·감시·실패 진단 (gh CLI)
+description: GitHub Actions 배포 파이프라인 상태 확인·감시·실패 진단 (로컬은 gh CLI, 클라우드 세션은 GitHub MCP)
 ---
 
 # GitHub Actions 배포 감시·진단
@@ -8,6 +8,10 @@ description: GitHub Actions 배포 파이프라인 상태 확인·감시·실패
 CI/CD는 **이미 구축되어 있다** (`.github/workflows/`): `ci.yml`(PR 검증), `deploy.yml`(master push 시
 Hosting+Functions+Rules 전체 배포), `preview.yml`, `lighthouse.yml`.
 이 워크플로우는 푸시/머지 후 배포가 실제로 성공했는지 **에이전트가 직접 확인·진단**하는 절차다.
+
+> **클라우드 세션(Claude Code on the web)에는 `gh` CLI 가 없다.** 아래 명령 대신 GitHub MCP
+> 도구를 쓴다 — 대응표와 함정은 [deploy-guard §2.1](../rules/deploy-guard.md) 참고.
+> 또한 `deploy.yml` 은 CI 성공을 받아 도는 `workflow_run` 트리거라 **감시할 실행이 CI → Deploy 둘**이다.
 
 ## 1. 최근 실행 상태 확인
 

@@ -80,7 +80,7 @@ description: 랜딩 페이지·FAQ·업데이트 소식(릴리스노트) 등 서
 ## 4. 배포 트리거 주의
 
 - **master push = 프로덕션 배포**다 (`deploy.yml`). 단 `paths-ignore: ['.github/**', '**.md']` — **`.md`만 바꾼 커밋은 배포를 건너뛴다.**
-- 이 스킬이 다루는 파일(`faqData.ts`, `releaseNotes.ts`, `LandingPage.tsx`)은 전부 **코드(.ts/.tsx)라서 배포가 돈다.** "문서만 고쳤으니 배포 안 되겠지"라고 착각하지 말 것 — 콘텐츠 커밋도 일반 릴리스와 동일하게 CI를 통과해야 하고, push 후 `gh run watch`로 감시한다.
+- 이 스킬이 다루는 파일(`faqData.ts`, `releaseNotes.ts`, `LandingPage.tsx`)은 전부 **코드(.ts/.tsx)라서 배포가 돈다.** "문서만 고쳤으니 배포 안 되겠지"라고 착각하지 말 것 — 콘텐츠 커밋도 일반 릴리스와 동일하게 CI를 통과해야 하고, push 후 직접 감시한다(로컬 `gh run watch` / 클라우드 세션은 GitHub MCP — [deploy-guard §2.1](../../rules/deploy-guard.md)).
 - 반대로 릴리스노트만 `.md`로 옮기자는 제안은 하지 말 것 — 소식 페이지는 TS 데이터에서 렌더링되는 현 구조가 정본.
 
 ---
@@ -94,4 +94,4 @@ description: 랜딩 페이지·FAQ·업데이트 소식(릴리스노트) 등 서
 - [ ] 랜딩 문구(요금·기능 주장)가 현실과 일치 — 요금 변경은 랜딩+FAQ 동시 수정
 - [ ] 경량 엔트리에 무거운 의존성 미추가 (번들 사이즈 게이트 통과)
 - [ ] `npm run type-check` + 로컬에서 `/`·`/faq`·`/release-notes` 눈으로 확인 (비로그인 화면이므로 mock E2E/로컬 dev로 충분)
-- [ ] push 후 Actions 감시 (`gh run list` / `gh run watch`) — 콘텐츠 커밋도 배포를 돌린다
+- [ ] push 후 Actions 감시 (로컬 `gh run list`·`gh run watch` / 클라우드 세션 GitHub MCP) — 콘텐츠 커밋도 배포를 돌린다
