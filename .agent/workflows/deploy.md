@@ -40,6 +40,8 @@ gh run list --limit 3
 gh run watch <run-id>
 # 실패 시: gh run view <run-id> --log-failed
 ```
+> 클라우드 세션에는 `gh` 가 없다 → GitHub MCP 도구로 대체한다 ([deploy-guard §2.1](../rules/deploy-guard.md)).
+> CI 성공 후 `deploy.yml` 이 따로 도니 **두 실행을 모두** 확인한다.
 
 ## 예외 경로: 수동 부분 배포
 
