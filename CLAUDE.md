@@ -81,7 +81,7 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIM
 `src/main.tsx` is the standard entry. `src/lightEntry.tsx` and `src/appEntry.tsx` exist for split entries (lighter bundle for landing vs full app) — check `vite.config.js` before changing entry behavior.
 
 ## Key references
-- `.agent/rules/` — authoritative coding conventions (`coding-conventions.md`), Cloud Functions (`cloud-functions.md`), Firestore rules (`firestore-rules.md`), RBAC (`role-based-access.md`), **do-not-reintroduce (`do-not-reintroduce.md` — removed-for-a-reason list)**, deploy guard (`deploy-guard.md`), error handling, offline-first, PWA mobile-first, design system, state management, secure coding, pre-commit, monthly-activity-report.
+- `.agent/rules/` — authoritative coding conventions (`coding-conventions.md`), Cloud Functions (`cloud-functions.md`), Firestore rules (`firestore-rules.md`), RBAC (`role-based-access.md`), **do-not-reintroduce (`do-not-reintroduce.md` — removed-for-a-reason list)**, deploy guard (`deploy-guard.md`), **cloud session (`cloud-session.md` — Claude Code on the web 전용 제약: 커밋 금지 생성 파일, 미주입 env, 4 vCPU flake)**, error handling, offline-first, PWA mobile-first, design system, state management, secure coding, pre-commit, monthly-activity-report.
 - `.agent/skills/` — task playbooks. **Consult the relevant SKILL.md before non-trivial changes** in its area:
 
 | Task | Skill path |
