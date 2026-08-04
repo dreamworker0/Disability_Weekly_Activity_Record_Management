@@ -230,7 +230,7 @@ API 키/토큰류는 `.env`가 아니라 **Secret Manager**로 관리한다 ([cl
 
 ## 배포 및 검증
 
-**표준 경로는 master 푸시 → GitHub Actions 자동 배포**다 (`/deploy` 워크플로우 — [deploy.md](../../workflows/deploy.md)). 푸시 후 `gh run list` / `gh run watch`로 직접 감시한다.
+**표준 경로는 master 푸시 → GitHub Actions 자동 배포**다 (`/deploy` 워크플로우 — [deploy.md](../../workflows/deploy.md)). 푸시 후 CI → Deploy 두 실행을 직접 감시한다 — 로컬은 `gh run list` / `gh run watch`, 클라우드 세션은 GitHub MCP ([deploy-guard §2.1](../../rules/deploy-guard.md)).
 
 수동 부분 배포가 필요한 예외 상황:
 
