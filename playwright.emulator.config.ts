@@ -20,7 +20,11 @@ export default defineConfig({
     testDir: './e2e/emulator',
     timeout: 60000,
     retries: isCI ? 2 : 0,
-    // 시드 데이터를 공유하지만 모든 테스트가 읽기 전용이거나 자기 데이터만 만지므로 병렬 허용
+    // 시드 데이터를 공유하지만 모든 테스트가 읽기 전용이거나 자기 데이터만 만지므로 병렬 허용.
+    // ⚠️ 예외: beforeAll 로 파일 전용 시드를 만들고 afterAll 에서 지우는 스펙은 이 설정 아래서
+    //    훅이 **워커마다** 실행돼, 먼저 끝난 워커의 afterAll 이 다른 워커의 시드를 지운다.
+    //    그런 파일은 `test.describe.configure({ mode: 'default' })` 로 한 워커에 묶을 것
+    //    (refactor-smoke · payment-threshold · program-delete-in-use).
     fullyParallel: true,
     globalSetup: './e2e/emulator/global-setup.ts',
     use: {
