@@ -242,6 +242,8 @@ export default function CityGroupTypeSection({ settings, saving, onAdd, onUpdate
             </div>
             <p className="text-xs text-surface-400 mb-3">
                 시비는 그룹형태(예: 2인/3인/집중서비스-1인)에 따라 시간당 단가가 다릅니다. 이용자 관리에서 시비 신청 시 그룹형태를 선택합니다.
+                같은 달에 적용되는 그룹형태는 <strong>한 적용 월 아래에 모두</strong> 넣으세요 — 이미 등록한 달로 다시 추가하면 그 달 설정에 합쳐집니다.
+                (적용 월은 그 달에 쓸 수 있는 그룹형태 전체 목록입니다. 다음 이력이 생기면 이전 목록은 대체됩니다.)
                 단가가 매년 오르면 새 적용 월로 이력을 추가하세요. (그룹형태 이름은 이용자 이력과 이름으로 연결되므로 변경 시 주의)
             </p>
 
