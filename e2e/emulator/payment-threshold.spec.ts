@@ -32,6 +32,11 @@ function runAdminScript(fileName: string) {
     execFileSync('npx', ['tsx', script], { stdio: 'inherit', shell: true });
 }
 
+// 두 테스트가 beforeAll 의 전용 시드를 공유하고 afterAll 에서 지운다 — fullyParallel 아래서는
+// 훅이 워커마다 돌아 먼저 끝난 워커의 afterAll 이 다른 워커의 시드를 지운다.
+// mode 'default' 로 파일 전체를 한 워커에서 순차 실행한다. (refactor-smoke.spec.ts 와 같은 이유)
+test.describe.configure({ mode: 'default' });
+
 test.beforeAll(() => {
     runAdminScript('payment-threshold.setup.ts');
 });
