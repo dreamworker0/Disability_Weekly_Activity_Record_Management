@@ -12,7 +12,7 @@
  *  - 부동소수점 허용오차(30초) 비교 — 누적 가산 오차로 인한 거짓 불일치 방지
  */
 import { describe, it, expect } from 'vitest';
-import { computeDiscrepancies, computeVoucherHours, computeVoucherComparisonHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
+import { aggregateBeneficiarySettlement, computeDiscrepancies, computeVoucherHours, computeVoucherComparisonHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
 import { DEFAULT_TEMPLATE } from '../../../hooks/monthlyActivityReport/utils';
 
 const MON = '2026-06-08'; // 월요일
@@ -406,12 +406,10 @@ describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', (
     expect(computeVoucherHours(v({ serviceType: '인정결제' }))).toBe(0);
   });
 
-  it('승인취소 + 인정결제는 이중 차감(-2×)된다 — 실데이터 미존재 확인됨', () => {
-    // paymentType 부호와 serviceType 차감이 독립 적용되어 -12h 가 된다.
-    // 2026-06-13 프로덕션 전수 진단(scripts/diagnose-voucher-cancel-combo.ts, 6,065건):
-    // 취소 행 0건·인정결제 8건 전부 정상결제 — 이 조합은 실데이터에 존재하지 않아
-    // 현행 동작을 유지한다. (조합이 새로 나타나면 업무 규칙 재확인 필요)
-    expect(computeVoucherHours(v({ paymentType: '승인취소', serviceType: '인정결제' }))).toBe(-12);
+  it('승인취소 + 인정결제도 취소건이므로 0 (과거의 이중 차감 -2× 해소)', () => {
+    // 취소 행은 제외가 원칙이므로 serviceType 차감도 적용되지 않는다.
+    // (과거에는 paymentType 부호와 serviceType 차감이 독립 적용돼 -12h 가 됐다)
+    expect(computeVoucherHours(v({ paymentType: '승인취소', serviceType: '인정결제' }))).toBe(0);
   });
 
   it('음수 totalMinutes 는 절대값으로 환산한다', () => {
@@ -460,5 +458,33 @@ describe('computeVoucherComparisonHours — 취소 짝 상쇄(하루치 대조 �
     const positive = { paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 10 } as any;
     const cancel = { paymentType: '승인취소', serviceType: '주간활동', totalMinutes: 0, usedHours: 10 / 60 } as any;
     expect(computeVoucherComparisonHours([positive, cancel])).toBe(0);
+  });
+});
+
+describe('aggregateBeneficiarySettlement — 승인취소 반영 (2026-06 김종호 실사례)', () => {
+  // 사회보장정보원 '결제(승인/취소) 관리' 6월 김종호 39건:
+  //   전체 단순합 2,487,600원 / 180시간
+  //   그중 06-29 4시간(55,280원) 1건이 승인취소 → 시스템 합계 2,432,320원 / 176시간
+  //   ("합계에는 취소건이 포함되지 않습니다")
+  const row = (paymentType: string, minutes: number, amount: number) => ({
+    beneficiaryName: '김종호', paymentType, serviceType: '주간활동',
+    totalMinutes: minutes, amount,
+  }) as any;
+
+  const vouchers = [
+    row('정상결제', 60 * 176, 2_432_320), // 취소되지 않은 나머지 38건의 합
+    row('승인취소', 240, 55_280),          // 06-29 승인취소 1건
+  ];
+
+  it('취소건은 합계에서 제외된다 (빼지 않는다)', () => {
+    const [settlement] = aggregateBeneficiarySettlement(vouchers);
+    expect(settlement.convertedHours).toBe(176);
+    expect(settlement.totalAmount).toBe(2_432_320);
+  });
+
+  it('취소건이 없으면 단순합과 같다', () => {
+    const [settlement] = aggregateBeneficiarySettlement([vouchers[0]]);
+    expect(settlement.convertedHours).toBe(176);
+    expect(settlement.totalAmount).toBe(2_432_320);
   });
 });

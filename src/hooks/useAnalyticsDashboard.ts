@@ -33,11 +33,32 @@ function calcHours(startTime?: string | null, endTime?: string | null): number {
   return mins > 0 ? mins / 60 : 0;
 }
 
+/**
+ * 활동시간 집계에 넣을 기록만 남긴다 — 월간 활동기록지(computeDailyRow)와 같은 규칙.
+ *
+ * 기록지는 (1) status 'hidden' 기록(분할·대체로 감춰진 조각)을 건너뛰고,
+ * (2) 결석으로 등록된 날은 그 날 활동시간을 0으로 처리하며,
+ * (3) 프로그램이 비어 있는 기록(일일 특이사항용 '기타' 행 등)은 시간에 넣지 않는다.
+ * 통계가 이 규칙 없이 모든 기록의 시작~종료를 단순 합산하면 기록지보다 시간이 부풀어,
+ * 같은 달·같은 사람인데 기록지의 시비 시간과 통계의 시비 시간이 어긋난다.
+ */
+function toCountableRecords(records: ActivityRecord[]): ActivityRecord[] {
+  const absentDayKeys = new Set(
+    records.filter(r => r.status === 'absent' && r.beneficiaryId).map(r => `${r.date}_${r.beneficiaryId}`),
+  );
+  return records.filter(r =>
+    r.status !== 'hidden' &&
+    r.status !== 'absent' &&
+    !!r.programCategory &&
+    !absentDayKeys.has(`${r.date}_${r.beneficiaryId}`),
+  );
+}
+
 // ─── 단일 달 통계 조회 ────────────────────────────────────────────────────────
 // 같은 org+월 데이터를 직접 풀스캔하지 않고 getActivityRecordsByMonth(델타 캐시 + 60초
 // localCache)를 공유한다 — 재진입/월 이동 시 전체 재과금 대신 변경분 읽기만 발생.
 async function fetchMonthStats(orgId: string, ym: string): Promise<{ aHours: number; records: ActivityRecord[] }> {
-  const records = await getActivityRecordsByMonth(orgId, ym);
+  const records = toCountableRecords(await getActivityRecordsByMonth(orgId, ym));
 
   let aHours = 0;
   records.forEach(r => {

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { SavedVoucher } from '../../../hooks/useVoucherUpload';
+import { isCancelledVoucher } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
 
 interface VoucherDashboardWidgetsProps {
     filteredList: SavedVoucher[];
@@ -17,9 +18,15 @@ export default function VoucherDashboardWidgets({ filteredList, totalBeneficiari
         return { min: dates[0], max: dates[dates.length - 1] };
     }, [filteredList]);
 
-    // 대시보드 지표
-    const totalAmount = useMemo(() => filteredList.reduce((sum, item) => sum + (item.amount || 0), 0), [filteredList]);
-    const totalUsedHours = useMemo(() => filteredList.reduce((sum, item) => sum + (item.usedHours || 0), 0), [filteredList]);
+    // 대시보드 지표 — 승인취소·매입취소 행은 제외한다.
+    // 전자바우처는 취소된 결제를 별도 차감 행이 아니라 그 행의 결제구분을 '승인취소'로 바꿔
+    // 그대로 내려주고, 사회보장정보원 화면 합계도 "합계에는 취소건이 포함되지 않습니다"라며
+    // 그 행을 빼고 더한다. 단순 합산하면 취소된 금액·시간이 그대로 합계에 남는다.
+    const activeList = useMemo(() => filteredList.filter(v => !isCancelledVoucher(v)), [filteredList]);
+    const cancelledCount = filteredList.length - activeList.length;
+
+    const totalAmount = useMemo(() => activeList.reduce((sum, item) => sum + (item.amount || 0), 0), [activeList]);
+    const totalUsedHours = useMemo(() => activeList.reduce((sum, item) => sum + (item.usedHours || 0), 0), [activeList]);
 
     // 이용자 통계
     const activeBeneficiariesCount = useMemo(() => {
@@ -52,6 +59,9 @@ export default function VoucherDashboardWidgets({ filteredList, totalBeneficiari
                 </div>
                 <span className="text-xs font-semibold text-surface-500 mb-1 relative z-10">총 결제 금액</span>
                 <span className="text-2xl font-extrabold text-primary-600 dark:text-primary-400 relative z-10">{totalAmount.toLocaleString()} <span className="text-sm font-medium text-primary-700/50">원</span></span>
+                {cancelledCount > 0 && (
+                    <p className="text-[10px] text-surface-400 mt-2 relative z-10">취소 {cancelledCount}건 제외 합계</p>
+                )}
             </div>
 
             <div className="glass-card p-5 flex flex-col justify-center border-l-4 border-l-emerald-500 relative overflow-hidden group">
@@ -60,6 +70,9 @@ export default function VoucherDashboardWidgets({ filteredList, totalBeneficiari
                 </div>
                 <span className="text-xs font-semibold text-surface-500 mb-1 relative z-10">총 제공 시간</span>
                 <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 relative z-10">{totalUsedHours.toLocaleString()} <span className="text-sm font-medium text-emerald-700/50">시간</span></span>
+                {cancelledCount > 0 && (
+                    <p className="text-[10px] text-surface-400 mt-2 relative z-10">취소 {cancelledCount}건 제외 합계</p>
+                )}
             </div>
 
             <div className="glass-card p-5 flex flex-col justify-center border-l-4 border-l-violet-500 relative overflow-hidden group">
