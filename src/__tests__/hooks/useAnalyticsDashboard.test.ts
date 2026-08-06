@@ -97,12 +97,13 @@ describe('useAnalyticsDashboard — 오류/빈 상태 구분', () => {
 });
 
 describe('useAnalyticsDashboard — 활동시간 집계 대상 기록', () => {
-    // 월간 활동기록지(computeDailyRow)는 status 'hidden' 기록을 건너뛰고, 결석 등록된 날은
-    // 활동시간을 0 으로 처리한다. 통계가 모든 기록을 단순 합산하면 기록지보다 시간이 부풀어,
-    // 같은 달·같은 사람인데 기록지의 시비 시간(국비 초과분)과 통계의 시비 시간이 어긋난다.
+    // 월간 활동기록지(computeDailyRow)의 dailyTotal 은 status 'hidden' 조각과 timeSlot '기타'
+    // 행을 시간에서 빼고, 결석 기록은 완료 기록이 아니라 애초에 가산하지 않는다. 통계가 모든
+    // 기록을 단순 합산하면 기록지보다 시간이 부풀어, 같은 달·같은 사람인데 기록지의 시비
+    // 시간(국비 초과분)과 통계의 시비 시간이 어긋난다. 반대로 과하게 거르는 것도 회귀다.
     const record = (over: Record<string, unknown>) => ({
         beneficiaryId: 'b1', date: '2026-07-01', startTime: '09:30', endTime: '16:00',
-        programCategory: '미술', status: 'completed', ...over,
+        timeSlot: '오전', programCategory: '미술', status: 'completed', ...over,
     });
 
     beforeEach(() => {
@@ -113,18 +114,44 @@ describe('useAnalyticsDashboard — 활동시간 집계 대상 기록', () => {
         mockGetBeneficiaries.mockResolvedValue([]);
     });
 
-    it('hidden 기록·결석일 기록·프로그램 없는 기록은 활동시간에서 제외한다', async () => {
+    it("hidden 조각·'기타' 행·결석 기록은 활동시간에서 제외한다", async () => {
         mockGetActivityRecordsByMonth.mockResolvedValue([
-            record({}),                                                       // 6.5h — 집계 대상
-            record({ date: '2026-07-02', status: 'hidden' }),                 // 감춰진 조각
-            record({ date: '2026-07-03', status: 'absent', programCategory: '' }),
-            record({ date: '2026-07-03' }),                                   // 결석일의 기록
-            record({ date: '2026-07-06', programCategory: '' }),              // 일일 특이사항 행
+            record({}),                                              // 6.5h — 집계 대상
+            record({ date: '2026-07-02', status: 'hidden' }),        // 감춰진 조각
+            record({ date: '2026-07-03', status: 'absent' }),        // 결석 기록 자체
+            record({ date: '2026-07-06', timeSlot: '기타' }),         // 일일 특이사항 행
         ]);
 
         const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
 
         await waitFor(() => expect(result.current.loading).toBe(false));
         expect(result.current.monthStats.activityHours).toBe(6.5);
+    });
+
+    it('결석이 등록된 날이라도 같은 날 완료 기록은 기록지처럼 그대로 집계한다', async () => {
+        // 한 슬롯만 결석인 날 — 기록지는 결석을 isAbsent 표시로만 쓰고 완료 기록은 가산한다.
+        mockGetActivityRecordsByMonth.mockResolvedValue([
+            record({ date: '2026-07-03', timeSlot: '오전', status: 'absent' }),
+            record({ date: '2026-07-03', timeSlot: '오후', startTime: '13:00', endTime: '16:00' }),
+        ]);
+
+        const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
+
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.monthStats.activityHours).toBe(3);
+    });
+
+    it('programCategory 가 비어 있어도 완료 기록이면 활동시간에 넣는다', async () => {
+        // 기록지는 프로그램명 유무로 활동시간을 거르지 않는다. programCategory 를 요구했다가
+        // 통계 활동시간이 통째로 0 이 됐다(2026-08-06 refactor-smoke E2E 실패).
+        mockGetActivityRecordsByMonth.mockResolvedValue([
+            record({ startTime: '10:00', endTime: '12:00', programCategory: '' }),
+            record({ date: '2026-07-02', startTime: '10:00', endTime: '12:00', programCategory: '' }),
+        ]);
+
+        const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
+
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.monthStats.activityHours).toBe(4);
     });
 });
