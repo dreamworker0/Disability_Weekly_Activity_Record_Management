@@ -34,23 +34,24 @@ function calcHours(startTime?: string | null, endTime?: string | null): number {
 }
 
 /**
- * 활동시간 집계에 넣을 기록만 남긴다 — 월간 활동기록지(computeDailyRow)와 같은 규칙.
+ * 활동시간 집계에 넣을 기록만 남긴다 — 월간 활동기록지(computeDailyRow)의 dailyTotal 과 같은 규칙.
  *
- * 기록지는 (1) status 'hidden' 기록(분할·대체로 감춰진 조각)을 건너뛰고,
- * (2) 결석으로 등록된 날은 그 날 활동시간을 0으로 처리하며,
- * (3) 프로그램이 비어 있는 기록(일일 특이사항용 '기타' 행 등)은 시간에 넣지 않는다.
- * 통계가 이 규칙 없이 모든 기록의 시작~종료를 단순 합산하면 기록지보다 시간이 부풀어,
- * 같은 달·같은 사람인데 기록지의 시비 시간과 통계의 시비 시간이 어긋난다.
+ * 기록지가 활동시간에서 빼는 것은 (1) status 'hidden' 기록(분할·대체로 감춰진 조각),
+ * (2) timeSlot '기타' 행(일일 특이사항 전용 — 시간에 넣지 않는다), (3) 결석 기록 자체다
+ * (완료 기록이 아니므로 가산되지 않는다). 통계가 이 규칙 없이 모든 기록의 시작~종료를 단순
+ * 합산하면 기록지보다 시간이 부풀어, 같은 달·같은 사람인데 기록지의 시비 시간(국비 초과분)과
+ * 통계의 시비 시간이 어긋난다.
+ *
+ * 반대로 **과하게 걸러도** 안 된다 — 결석이 등록된 날이라도 그 날의 완료 기록은 기록지가
+ * 그대로 가산하고(결석은 isAbsent 표시용 플래그일 뿐 그 날 전체를 0으로 만들지 않는다),
+ * programCategory 가 비어 있는 완료 기록도 기록지는 시간에 넣는다. 이 둘을 제외했다가
+ * 통계 활동시간이 통째로 0 으로 떨어졌다(2026-08-06 refactor-smoke E2E 실패).
  */
 function toCountableRecords(records: ActivityRecord[]): ActivityRecord[] {
-  const absentDayKeys = new Set(
-    records.filter(r => r.status === 'absent' && r.beneficiaryId).map(r => `${r.date}_${r.beneficiaryId}`),
-  );
   return records.filter(r =>
     r.status !== 'hidden' &&
     r.status !== 'absent' &&
-    !!r.programCategory &&
-    !absentDayKeys.has(`${r.date}_${r.beneficiaryId}`),
+    r.timeSlot !== '기타',
   );
 }
 
