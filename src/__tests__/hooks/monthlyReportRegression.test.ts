@@ -63,9 +63,11 @@ describe('computeVoucherHours (결제구분 부호)', () => {
     expect(computeVoucherHours(v({ paymentType: '소급결제', totalMinutes: 270 }))).toBe(4.5);
   });
 
-  it('승인취소·매입취소는 -시간 (정상결제와 합산 시 상쇄)', () => {
-    expect(computeVoucherHours(v({ paymentType: '승인취소' }))).toBe(-6);
-    expect(computeVoucherHours(v({ paymentType: '매입취소' }))).toBe(-6);
+  it('승인취소·매입취소는 합계에서 제외된다 (차감이 아니라 0)', () => {
+    // 전자바우처는 취소된 결제를 별도 차감 행이 아니라 그 행의 결제구분을 바꿔 내려주므로,
+    // 부호를 뒤집어 더하면 취소분이 두 번 빠진다. (사회보장정보원 합계도 취소건을 제외한다)
+    expect(computeVoucherHours(v({ paymentType: '승인취소' }))).toBe(0);
+    expect(computeVoucherHours(v({ paymentType: '매입취소' }))).toBe(0);
   });
 
   it('인정결제(serviceType)는 차감으로 작용한다', () => {

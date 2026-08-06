@@ -1,9 +1,9 @@
 /**
  * 진단 스크립트(READ-ONLY) — 취소+인정결제 이중 차감 의심 조합의 실데이터 존재 여부 확인
  *
- * computeVoucherHours 는 paymentType(승인취소/매입취소 → −) 부호와
- * serviceType(인정결제 → −) 차감을 독립 적용해서, 두 조건이 겹치는 행은
- * −2×시간이 된다. 이 조합이 실제 업로드된 바우처 데이터에 존재하는지 센다. 쓰기 없음.
+ * (2026-08 이후) computeVoucherHours 는 취소 행(승인취소/매입취소)을 차감이 아니라
+ * 합계에서 제외하므로 아래 '−2× 조합'은 더 이상 발생하지 않는다. 이 스크립트는 취소·
+ * 인정결제 행의 분포를 확인하는 진단 용도로만 남겨 둔다. 쓰기 없음.
  *
  * 실행:
  *   FIREBASE_PROJECT_ID=disability-record-app npx tsx scripts/diagnose-voucher-cancel-combo.ts

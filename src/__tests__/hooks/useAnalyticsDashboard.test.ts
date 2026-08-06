@@ -95,3 +95,36 @@ describe('useAnalyticsDashboard — 오류/빈 상태 구분', () => {
         expect(result.current.error).toBeNull();
     });
 });
+
+describe('useAnalyticsDashboard — 활동시간 집계 대상 기록', () => {
+    // 월간 활동기록지(computeDailyRow)는 status 'hidden' 기록을 건너뛰고, 결석 등록된 날은
+    // 활동시간을 0 으로 처리한다. 통계가 모든 기록을 단순 합산하면 기록지보다 시간이 부풀어,
+    // 같은 달·같은 사람인데 기록지의 시비 시간(국비 초과분)과 통계의 시비 시간이 어긋난다.
+    const record = (over: Record<string, unknown>) => ({
+        beneficiaryId: 'b1', date: '2026-07-01', startTime: '09:30', endTime: '16:00',
+        programCategory: '미술', status: 'completed', ...over,
+    });
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockGetVoucherPaymentsByYearMonth.mockResolvedValue([]);
+        mockGetPaymentThresholdSettings.mockResolvedValue([]);
+        mockGetCityGroupTypeSettings.mockResolvedValue([]);
+        mockGetBeneficiaries.mockResolvedValue([]);
+    });
+
+    it('hidden 기록·결석일 기록·프로그램 없는 기록은 활동시간에서 제외한다', async () => {
+        mockGetActivityRecordsByMonth.mockResolvedValue([
+            record({}),                                                       // 6.5h — 집계 대상
+            record({ date: '2026-07-02', status: 'hidden' }),                 // 감춰진 조각
+            record({ date: '2026-07-03', status: 'absent', programCategory: '' }),
+            record({ date: '2026-07-03' }),                                   // 결석일의 기록
+            record({ date: '2026-07-06', programCategory: '' }),              // 일일 특이사항 행
+        ]);
+
+        const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
+
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.monthStats.activityHours).toBe(6.5);
+    });
+});
