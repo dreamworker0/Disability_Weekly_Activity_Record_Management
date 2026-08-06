@@ -10,6 +10,11 @@ import { signInAs } from './helpers';
 const PROGRAM_NAME = '걷기운동(E2E)';
 const UNUSED_PROGRAM_NAME = '뜨개질(E2E미사용)';
 
+// 두 테스트가 beforeAll 의 전용 시드를 공유한다. 정리(afterAll)는 없지만 fullyParallel 아래서는
+// 훅이 워커마다 돌아, 한 워커의 재시드가 다른 워커의 삭제 테스트 도중 프로그램을 되살릴 수 있다.
+// mode 'default' 로 파일 전체를 한 워커에서 순차 실행한다. (refactor-smoke.spec.ts 와 같은 이유)
+test.describe.configure({ mode: 'default' });
+
 test.beforeAll(async () => {
   // firebase-admin 을 playwright 로더 컨텍스트에서 import 하면 gaxios→uuid(ESM override)
   // require 링킹이 깨지므로, 시드 쓰기는 별도 tsx 프로세스로 실행한다.
