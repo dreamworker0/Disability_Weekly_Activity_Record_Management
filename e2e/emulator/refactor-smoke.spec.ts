@@ -30,6 +30,15 @@ function runAdminScript(fileName: string) {
     execFileSync('npx', ['tsx', script], { stdio: 'inherit', shell: true });
 }
 
+// 이 파일의 세 테스트는 beforeAll 이 만든 전용 시드 하나를 공유하고 afterAll 에서 지운다.
+// 프로젝트 기본값인 fullyParallel 아래서는 파일 안 테스트가 워커별로 쪼개지고 beforeAll/afterAll
+// 은 **워커마다** 돌기 때문에, 먼저 끝난 워커의 afterAll 이 아직 실행 중인 다른 워커의 시드를
+// 지운다. (2026-08-06: 통계분석 테스트가 삭제된 시드를 읽어 0h 로 실패. 그 전부터 '알려진
+// flake'로 재시도에 흡수되고 있었다 — README '알려진 flake' 참고)
+// mode 'default' 로 되돌려 파일 전체를 한 워커에서 순차 실행한다. serial 과 달리 앞 테스트가
+// 실패해도 뒤 테스트를 건너뛰지 않아, 실패 하나가 나머지의 신호를 가리지 않는다.
+test.describe.configure({ mode: 'default' });
+
 test.beforeAll(() => {
     runAdminScript('refactor-smoke.setup.ts');
 });
