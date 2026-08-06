@@ -28,13 +28,28 @@ import type { DiscrepanciesByClient } from './types';
 type TemplateSlot = { name: string; startTime: string; endTime: string };
 
 
+/**
+ * 취소된 결제 행인지 판정한다. (승인취소 · 매입취소)
+ *
+ * 전자바우처 결제(승인/취소) 내역은 취소된 결제를 **원결제 행과 별도의 차감 행으로 내려주지
+ * 않는다.** 그 결제 항목 한 행의 결제구분이 '승인취소'로 바뀌어 (화면에서는 취소선으로)
+ * 그대로 남는다. 사회보장정보원 화면 합계도 그래서 "합계에는 취소건이 포함되지 않습니다"라며
+ * 그 행을 **제외**한다.
+ *
+ * 따라서 취소 행은 **빼는 게 아니라 제외**해야 한다. 부호를 뒤집어 더하면(과거 동작)
+ * 취소 금액·시간이 두 번 차감된다. (예: 4시간 승인취소 → 실제 176h 인데 172h 로 표시)
+ */
+export function isCancelledVoucher(v: { paymentType?: string | null }): boolean {
+  return v.paymentType === '승인취소' || v.paymentType === '매입취소';
+}
+
 /** 바우처 결제 1건의 시간(시간 단위)을 결제구분 부호와 함께 계산한다. (테스트를 위해 export) */
 export function computeVoucherHours(v: VoucherPayment): number {
+  if (isCancelledVoucher(v)) return 0; // 취소건은 합계에서 제외 (차감 아님)
   const baseMins = Math.abs(v.totalMinutes || ((v.usedHours ?? 0) * 60));
   const baseHours = baseMins / 60;
   let hours = 0;
   if (v.paymentType === '정상결제' || v.paymentType === '소급결제') hours += baseHours;
-  else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') hours -= baseHours;
   if (v.serviceType === '인정결제') hours -= baseHours;
   return hours;
 }
@@ -78,14 +93,14 @@ export function computeVoucherComparisonHours(dayVouchers: VoucherPayment[]): nu
 
 /**
  * 바우처 결제 1건의 금액(원)을 결제구분 부호와 함께 계산한다.
- * computeVoucherHours 와 동일한 부호 규칙(정상/소급 +, 취소 −, 인정결제 −)을 적용해
- * 취소·인정결제가 누적에서 차감되도록 한다. (raw 단순합이 아닌 결제 net)
+ * computeVoucherHours 와 동일한 규칙(정상/소급 +, 취소 제외, 인정결제 −)을 적용해
+ * 취소건은 합계에서 빠지고 인정결제는 차감되도록 한다. (raw 단순합이 아닌 결제 net)
  */
 export function computeVoucherAmount(v: VoucherPayment): number {
+  if (isCancelledVoucher(v)) return 0; // 취소건은 합계에서 제외 (차감 아님)
   const base = Math.abs(v.amount || 0);
   let amt = 0;
   if (v.paymentType === '정상결제' || v.paymentType === '소급결제') amt += base;
-  else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') amt -= base;
   if (v.serviceType === '인정결제') amt -= base;
   return amt;
 }

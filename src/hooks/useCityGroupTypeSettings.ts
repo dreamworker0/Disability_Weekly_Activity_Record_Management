@@ -12,9 +12,20 @@ import {
     updateCityGroupTypeSetting,
     deleteCityGroupTypeSetting,
 } from '../lib/firestore/cityGroupTypeSettings';
-import type { CityGroupTypeSetting, CityGroupTypeSettingFormData } from '../types/cityGroupTypeSetting';
+import type { CityGroupType, CityGroupTypeSetting, CityGroupTypeSettingFormData } from '../types/cityGroupTypeSetting';
 import { getApplicableGroupTypes } from '../types/cityGroupTypeSetting';
 import { logger } from '../lib/logger';
+
+/** 같은 적용 월의 그룹형태 목록을 합친다. 이름(label)이 같으면 새로 입력한 단가로 갱신. */
+export function mergeGroupTypes(existing: CityGroupType[], incoming: CityGroupType[]): CityGroupType[] {
+    const merged = [...existing];
+    incoming.forEach(next => {
+        const idx = merged.findIndex(g => g.label === next.label);
+        if (idx >= 0) merged[idx] = next;
+        else merged.push(next);
+    });
+    return merged;
+}
 
 export default function useCityGroupTypeSettings() {
     const { userData } = useAuth();
@@ -47,14 +58,29 @@ export default function useCityGroupTypeSettings() {
         fetch();
     }, [orgId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // 추가
+    // 추가 — 같은 적용 월에 이미 이력이 있으면 그 이력의 그룹형태에 합친다.
+    // 1인·2인·3인은 보통 같은 달부터 함께 적용되는데, 한 적용 월 = 한 문서(groupTypes 배열)
+    // 구조라 '이미 존재합니다'로 막으면 같은 달에 두 번째 그룹형태를 등록할 방법이 없었다.
+    // 새 이력을 만드는 대신 기존 달에 합쳐 넣는다(같은 이름이면 방금 입력한 단가로 갱신).
     const handleAdd = useCallback(async (data: CityGroupTypeSettingFormData): Promise<boolean> => {
         if (!orgId) return false;
 
-        const duplicate = settings.find(s => s.effectiveFrom === data.effectiveFrom);
-        if (duplicate) {
-            showToast(`${data.effectiveFrom}에 이미 그룹형태 설정이 존재합니다. 수정을 이용해주세요.`, 'error');
-            return false;
+        const sameMonth = settings.find(s => s.effectiveFrom === data.effectiveFrom);
+        if (sameMonth) {
+            const merged = mergeGroupTypes(sameMonth.groupTypes, data.groupTypes);
+            setSaving(true);
+            try {
+                await updateCityGroupTypeSetting(orgId, sameMonth.id, { groupTypes: merged });
+                setSettings(prev => prev.map(s => s.id === sameMonth.id ? { ...s, groupTypes: merged } : s));
+                showToast(`${data.effectiveFrom} 설정에 그룹형태를 추가했습니다.`, 'success');
+                return true;
+            } catch (err) {
+                logger.error('시비 그룹형태 설정 병합 실패:', err);
+                showToast('설정 추가에 실패했습니다.', 'error');
+                return false;
+            } finally {
+                setSaving(false);
+            }
         }
 
         setSaving(true);
@@ -87,7 +113,10 @@ export default function useCityGroupTypeSettings() {
                 s => s.effectiveFrom === data.effectiveFrom && s.id !== settingId
             );
             if (duplicate) {
-                showToast(`${data.effectiveFrom}에 이미 설정이 존재합니다.`, 'error');
+                showToast(
+                    `${data.effectiveFrom}에 이미 설정이 존재합니다. 그 달에 그룹형태를 더 넣으려면 '추가' 버튼으로 등록하세요 — 같은 달이면 기존 설정에 합쳐집니다.`,
+                    'error',
+                );
                 return false;
             }
         }
