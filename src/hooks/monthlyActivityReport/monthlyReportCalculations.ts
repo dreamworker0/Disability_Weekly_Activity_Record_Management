@@ -184,6 +184,38 @@ export function aggregateCitySettlement(
   return result.sort((a, b) => b.amount - a.amount);
 }
 
+/**
+ * 시비 표가 비었을 때 **어느 조건에서 걸렸는지** 세어 돌려준다.
+ *
+ * `aggregateCitySettlement` 은 두 관문을 모두 통과한 당사자만 남기므로, 표가 비면 화면은
+ * "그룹형태가 지정되고 국비를 초과한 당사자가 없습니다"라고만 말할 수 있었다. 둘 중 어느
+ * 쪽인지 알 수 없어, 그룹형태를 지정했는데도 표가 비는 상황(=지정한 **적용 연월**이 조회
+ * 월보다 뒤인 경우)을 화면만 보고는 진단할 수 없었다. 그룹형태는 배정시간과 같은 이력
+ * 필드라 `적용 연월 ≤ 조회 월` 인 이력에만 반영된다 — 오늘 지정하면 이번 달부터 잡히고
+ * 지난 달 표는 그대로 빈다.
+ */
+export interface CitySettlementGap {
+  /** 조회 월 기준 시비 그룹형태가 지정된 당사자 수 */
+  withGroupType: number;
+  /** 그룹형태와 무관하게 활동기록이 국비 배정시간을 초과한 당사자 수 */
+  withExcess: number;
+}
+
+export function summarizeCitySettlementGap(
+  beneficiaries: Beneficiary[],
+  activityHoursById: Map<string, number>,
+  yearMonth: string,
+): CitySettlementGap {
+  let withGroupType = 0;
+  let withExcess = 0;
+  beneficiaries.forEach(b => {
+    const info = getBeneficiaryHoursForMonth(b, yearMonth);
+    if (info.cityGroupType) withGroupType++;
+    if ((activityHoursById.get(b.id) ?? 0) - info.allottedHours > 0) withExcess++;
+  });
+  return { withGroupType, withExcess };
+}
+
 export interface DiscrepancyContext {
   activeClients: Beneficiary[];
   clientMapByName: Map<string, Beneficiary>;

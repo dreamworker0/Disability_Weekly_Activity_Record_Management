@@ -62,7 +62,7 @@ export default function ActivityAnalysisTab() {
     const orgId = userData?.organizationId ?? '';
     const [yearMonth, setYearMonth] = useState(getYearMonth());
 
-    const { loading, error, monthStats, beneficiarySettlement, citySettlement, paymentTiers, paymentTiersDefaulted, refetch } =
+    const { loading, error, monthStats, beneficiarySettlement, citySettlement, citySettlementGap, paymentTiers, paymentTiersDefaulted, refetch } =
         useAnalyticsDashboard(orgId, yearMonth);
 
     // 당사자별 누적 결제의 월 합계 (요약 카드용)
@@ -279,8 +279,22 @@ export default function ActivityAnalysisTab() {
                         </SectionTitle>
                         {citySettlement.length === 0 ? (
                             <p className="text-sm text-surface-400 py-8 text-center">
-                                시비 그룹형태가 지정되고 활동기록이 국비 배정시간을 초과한 당사자가 없습니다.
-                                (이용자 관리에서 시비 그룹형태를 지정하고, 설정에서 그룹형태 단가를 등록하세요)
+                                {citySettlementGap.withExcess === 0 ? (
+                                    <>{monthLabel}월 활동기록이 국비 배정시간을 초과한 당사자가 없습니다.</>
+                                ) : citySettlementGap.withGroupType === 0 ? (
+                                    <>
+                                        국비 배정시간을 초과한 당사자는 {citySettlementGap.withExcess}명 있지만,
+                                        <strong className="text-surface-500"> {monthLabel}월 기준 시비 그룹형태가 지정된 당사자가 없습니다.</strong>
+                                        <br />
+                                        그룹형태는 배정시간과 같은 <strong className="text-surface-500">이력</strong> 항목이라 <strong className="text-surface-500">적용 연월 이후</strong> 달에만 반영됩니다 —
+                                        이용자 관리 → 추가 정보 수정에서 <strong className="text-surface-500">적용 연월을 {monthLabel}월로</strong> 지정해 저장하세요.
+                                    </>
+                                ) : (
+                                    <>
+                                        {monthLabel}월 기준 시비 그룹형태가 지정된 당사자({citySettlementGap.withGroupType}명)와
+                                        국비 배정시간을 초과한 당사자({citySettlementGap.withExcess}명)가 서로 겹치지 않습니다.
+                                    </>
+                                )}
                             </p>
                         ) : (
                             <div className="overflow-x-auto">
