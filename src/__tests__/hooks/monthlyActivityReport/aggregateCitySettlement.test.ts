@@ -14,7 +14,7 @@
  *  - 이력(history)의 그룹형태/배정시간이 우선 적용
  */
 import { describe, it, expect } from 'vitest';
-import { aggregateCitySettlement } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
+import { aggregateCitySettlement, summarizeCitySettlementGap } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { CityGroupTypeSetting } from '../../../types/cityGroupTypeSetting';
 
@@ -145,5 +145,56 @@ describe('aggregateCitySettlement', () => {
     expect(result[0].groupType).toBe('3인');
     expect(result[0].cityHours).toBe(24);
     expect(result[0].unitPrice).toBe(13820);
+  });
+});
+
+/**
+ * summarizeCitySettlementGap — 시비 표가 비었을 때 어느 관문에서 걸렸는지 진단한다.
+ *
+ * 실제 사례(2026-06 김종호): 기록지에는 시비 14.0h 가 찍히는데 통계의 시비 표는 비어 있었다.
+ * 그룹형태를 지정했더라도 그 이력의 **적용 연월이 조회 월보다 뒤면** 그 달에는 반영되지
+ * 않기 때문인데, 기존 안내 문구는 두 관문을 뭉뚱그려 원인을 알 수 없었다.
+ */
+describe('summarizeCitySettlementGap', () => {
+  it('그룹형태만 없고 초과분은 있는 경우를 구분해 센다', () => {
+    const beneficiaries = [
+      // 6월 기준 이력에는 그룹형태가 없다 (8월 이력에만 지정 — 조회 월보다 뒤라 미반영)
+      ben({
+        name: '김종호',
+        allottedHours: 176,
+        history: [
+          { appliedYearMonth: '2026-01', allottedHours: 176, cityGroupType: null, cityHours: 44, isActive: true, updatedAt: '2026-01-01', reason: '등록' },
+          { appliedYearMonth: '2026-08', allottedHours: 176, cityGroupType: '2인', cityHours: 44, isActive: true, updatedAt: '2026-08-01', reason: '그룹형태 지정' },
+        ],
+      }),
+    ];
+    const activity = new Map([['김종호', 190]]); // 176 초과 → 14h
+
+    expect(aggregateCitySettlement(beneficiaries, activity, groupTypeSettings, YM)).toHaveLength(0);
+    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 0, withExcess: 1 });
+  });
+
+  it('적용 연월을 조회 월로 맞추면 그룹형태가 잡힌다', () => {
+    const beneficiaries = [
+      ben({
+        name: '김종호',
+        allottedHours: 176,
+        history: [
+          { appliedYearMonth: '2026-06', allottedHours: 176, cityGroupType: '2인', cityHours: 44, isActive: true, updatedAt: '2026-08-01', reason: '그룹형태 지정' },
+        ],
+      }),
+    ];
+    const activity = new Map([['김종호', 190]]);
+
+    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 1, withExcess: 1 });
+    const result = aggregateCitySettlement(beneficiaries, activity, groupTypeSettings, YM);
+    expect(result).toHaveLength(1);
+    expect(result[0].cityHours).toBe(14);
+  });
+
+  it('초과분이 아예 없으면 withExcess 가 0 이다', () => {
+    const beneficiaries = [ben({ name: '주중호', allottedHours: 132, cityGroupType: '2인' })];
+    const activity = new Map([['주중호', 132]]);
+    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 1, withExcess: 0 });
   });
 });
