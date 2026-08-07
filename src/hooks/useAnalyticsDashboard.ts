@@ -10,12 +10,16 @@ import { getBeneficiaryHoursForMonth } from '../lib/beneficiaryUtils';
 import {
   aggregateBeneficiarySettlement,
   aggregateCitySettlement,
+  summarizeCitySettlementGap,
   type BeneficiarySettlement,
   type CityBeneficiarySettlement,
+  type CitySettlementGap,
 } from './monthlyActivityReport/monthlyReportCalculations';
 import { logger } from '../lib/logger';
 
-export type { BeneficiarySettlement, CityBeneficiarySettlement };
+export type { BeneficiarySettlement, CityBeneficiarySettlement, CitySettlementGap };
+
+const EMPTY_CITY_GAP: CitySettlementGap = { withGroupType: 0, withExcess: 0 };
 
 // ─── 타입 정의 ────────────────────────────────────────────────────────────────
 
@@ -82,6 +86,8 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
   });
   const [beneficiarySettlement, setBeneficiarySettlement] = useState<BeneficiarySettlement[]>([]);
   const [citySettlement, setCitySettlement] = useState<CityBeneficiarySettlement[]>([]);
+  // 시비 표가 비었을 때 두 관문(그룹형태 지정 / 국비 초과) 중 어느 쪽이 걸렸는지 화면에 알리기 위한 집계
+  const [citySettlementGap, setCitySettlementGap] = useState<CitySettlementGap>(EMPTY_CITY_GAP);
   const [paymentTiers, setPaymentTiers] = useState<PaymentThresholdTier[]>([]);
   const [paymentTiersDefaulted, setPaymentTiersDefaulted] = useState(false);
 
@@ -144,10 +150,12 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
           );
         });
         setCitySettlement(aggregateCitySettlement(beneficiaries, activityHoursById, groupTypeSettings, yearMonth));
+        setCitySettlementGap(summarizeCitySettlementGap(beneficiaries, activityHoursById, yearMonth));
       } catch (e) {
         logger.error('[useAnalyticsDashboard] 바우처 결제 집계 실패:', e, { orgId, yearMonth });
         setBeneficiarySettlement([]);
         setCitySettlement([]);
+        setCitySettlementGap(EMPTY_CITY_GAP);
         setPaymentTiers([]);
         setPaymentTiersDefaulted(false);
         sectionFailed = true;
@@ -173,6 +181,7 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
     monthStats,
     beneficiarySettlement,
     citySettlement,
+    citySettlementGap,
     paymentTiers,
     paymentTiersDefaulted,
     refetch: fetchAll,
