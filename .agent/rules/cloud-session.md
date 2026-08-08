@@ -15,21 +15,27 @@ Claude Code on the web(원격 컨테이너) 세션에서만 해당하는 제약�
 - `node_modules` 도 세션마다 비어 있다 → `.claude/hooks/session-start.sh`(SessionStart 훅)가 루트 + `functions` 의존성을 자동 설치한다.
   훅은 `CLAUDE_CODE_REMOTE=true` 일 때만 돌고 로컬에서는 no-op다. 훅이 실패했으면 `npm ci` + `npm ci --prefix functions` 를 직접 돌린다.
 
-## 2. 빌드가 만드는 추적 파일 2개를 커밋하지 말 것 (D21)
+## 2. 빌드가 만드는 추적 파일을 커밋하지 말 것 (D21)
 
-`npm run build`(정확히는 `prebuild`)는 **git 이 추적하는** 파일 두 개를 환경변수 기준으로 다시 쓴다:
+`npm run build`(정확히는 `prebuild`)는 **git 이 추적하는** 파일을 환경변수 기준으로 다시 쓴다:
 
 | 파일 | 생성 주체 | 저장소에 커밋된 상태 |
 |---|---|---|
 | `public/firebase-messaging-sw.js` | `scripts/generate-sw-config.ts` | Firebase config 가 **빈 문자열**인 플레이스홀더 |
-| `public/og-image.png` | `scripts/generate-brand-assets.ts` | 생성 결과(바이트가 매번 미세하게 달라짐) |
 
 커밋하면 특정 환경의 config 가 박힌 채로 저장소에 남아, CI 가 `ENV_FILE` 시크릿으로 채우는 전제가 깨진다.
 빌드 후에는 반드시 원복한다:
 
 ```bash
-git checkout -- public/firebase-messaging-sw.js public/og-image.png
+git checkout -- public/firebase-messaging-sw.js
 ```
+
+`public/og-image.png` 등 브랜드 PNG 는 과거 매 빌드 재생성되어 같은 문제를 일으켰으나,
+2026-08 부터 `scripts/generate-brand-assets.ts` 가 소스 SVG 해시 매니페스트
+(`scripts/brand-assets.manifest.json`) 기반으로 멱등해져 **SVG 를 실제로 수정했을 때만** 다시
+생성된다. 빌드 후 og-image 가 변경으로 뜬다면 SVG 를 건드렸다는 뜻이므로, 재생성된 PNG 와
+매니페스트를 같은 커밋으로 올리면 된다. 단, 클라우드 세션은 로컬과 폰트가 달라 og-image 의
+텍스트 렌더링이 어긋날 수 있으니 **SVG 수정·재생성은 가급적 로컬에서** 할 것.
 
 `git status` 로 확인하는 습관을 들일 것 — 커밋 직전에야 발견하면 스테이징을 되돌려야 한다.
 
