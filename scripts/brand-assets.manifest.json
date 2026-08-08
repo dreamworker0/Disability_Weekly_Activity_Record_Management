@@ -1,0 +1,8 @@
+{
+  "recipeVersion": 1,
+  "sources": {
+    "public/icons/icon-512.svg": "c25388b6551d37be8f027d02888c03cdbd1a6506db071b4c9f1f7316fa290805",
+    "public/icons/icon-maskable.svg": "68d3091276d1cad0c80107f9fd96478da0cd823320f0d64d6bd225f100180c46",
+    "public/og-image.svg": "15f2afbdfe0316f16a910487456a49fc3934f83371254ff4557911b0bfc2ce07"
+  }
+}
