@@ -6,10 +6,13 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { log } from "../utils/helpers";
 
 export const cleanupCertificateImages = onSchedule(
     {
-        schedule: "0 19 * * *", // UTC 19:00 = KST 04:00
+        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적으면 안 된다.
+        // 과거 "0 19 * * *"(UTC 변환 의도)로 적어 실제로는 매일 19:00 KST(업무시간)에 Storage 삭제가 돌았다.
+        schedule: "0 4 * * *", // 매일 04:00 KST
         timeZone: "Asia/Seoul",
         retryCount: 1,
     },
@@ -62,16 +65,21 @@ export const cleanupCertificateImages = onSchedule(
                     totalCleaned++;
                     console.log(`Cleaned certificate for "${orgName}" (${orgId})`);
                 } catch (err: unknown) {
-                    console.error(
-                        `Failed to clean certificate for "${orgName}" (${orgId}):`,
-                        (err as Error).message
-                    );
+                    // 고유번호증 사본은 승인 30일 후 파기가 원칙 — 실패가 방치되면 개인정보(증빙서류)가
+                    // 무기한 잔존하므로 Sentry·Discord 로 드러낸다. (orgName 은 기관명이라 PII 아님)
+                    log("ERROR", "cleanupCertificateImages", `Failed to clean certificate for "${orgName}" (${orgId}): ${(err as Error).message}`, {
+                        orgId,
+                        stack: (err as Error).stack,
+                    });
                 }
             }
 
             console.log(`Certificate cleanup complete: ${totalCleaned} images deleted.`);
         } catch (err: unknown) {
-            console.error("Certificate cleanup failed:", (err as Error).message);
+            log("ERROR", "cleanupCertificateImages", `Certificate cleanup failed: ${(err as Error).message}`, {
+                stack: (err as Error).stack,
+            });
+            throw err;
         }
     }
 );

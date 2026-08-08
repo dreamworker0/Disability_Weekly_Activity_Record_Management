@@ -15,6 +15,7 @@
  * 경로 없음 ⓒ 주간 전체 백업 ⓓ 이 월간 전용 아카이브의 네 겹으로 이뤄진다.
  */
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { log } from "../utils/helpers";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const firestoreAdmin = require("@google-cloud/firestore");
@@ -35,8 +36,10 @@ export function previousYearMonthKst(now: Date): string {
 
 export const archiveAccessLogs = onSchedule(
     {
-        // 매월 1일 UTC 18:10 = KST 2일 03:10 (주간 전체 백업 03:00 과 겹치지 않게 뒤로 뺀다)
-        schedule: "10 18 1 * *",
+        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적으면 안 된다.
+        // 과거 "10 18 1 * *"(UTC 변환 의도)로 적어 실제로는 매월 1일 18:10 KST 에 돌았다.
+        // 매월 2일 03:10 KST — 2일이 일요일이면 03:00 주간 전체 백업과 겹치므로 10분 뒤로 뺀다.
+        schedule: "10 3 2 * *",
         timeZone: "Asia/Seoul",
         retryCount: 1,
     },
@@ -57,8 +60,13 @@ export const archiveAccessLogs = onSchedule(
             console.log(`[archiveAccessLogs] ${yearMonth} 아카이브 시작: ${outputUri}`);
             console.log(`[archiveAccessLogs] Operation: ${response.name}`);
         } catch (err: unknown) {
-            // 실패해도 원본 로그는 Firestore 에 그대로 있다. 다음 달 재시도 전에 알아채도록 크게 남긴다.
-            console.error(`[archiveAccessLogs] ${yearMonth} 아카이브 실패:`, (err as Error).message);
+            // 실패해도 원본 로그는 Firestore 에 그대로 있다. 다음 달 재시도 전에 알아채도록
+            // Cloud Logging 뿐 아니라 Sentry·Discord 로도 알린다.
+            log("ERROR", "archiveAccessLogs", `${yearMonth} 아카이브 실패: ${(err as Error).message}`, {
+                yearMonth,
+                outputUri,
+                stack: (err as Error).stack,
+            });
             throw err;
         }
     }
