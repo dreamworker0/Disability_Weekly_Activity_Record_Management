@@ -129,9 +129,22 @@ service cloud.firestore {
       allow read: if isSuperAdmin()
                   || isOrgMember(orgId)
                   || (isSignedIn() && resource.data.applicantUid == request.auth.uid);
+      // create 시에도 update 와 동일한 위변조 방어를 건다. status 를 'pending' 으로 강제하고
+      // 승인/검증/생명주기/권한 필드를 주입하지 못하게 막지 않으면, 로그인만 한 사용자가
+      // status:'approved' + inviteCode + aiVerified 로 기관을 만들어 superAdmin 승인·OCR·결제를
+      // 전면 우회하고 스스로 admin 이 될 수 있다(joinOrganization 은 approved + 코드만 검증).
+      // 정식 신청은 Admin SDK(submitOrgApplication)로 rules 를 우회해 생성되므로 영향 없다.
       allow create: if isSignedIn()
                     && request.resource.data.keys().hasAll(['name', 'applicantUid'])
-                    && request.resource.data.applicantUid == request.auth.uid;
+                    && request.resource.data.applicantUid == request.auth.uid
+                    && request.resource.data.status == 'pending'
+                    && !request.resource.data.keys().hasAny([
+                          'aiVerified', 'aiVerifyDetail', 'aiVerifyError',
+                          'approvedAt', 'rejectedAt', 'rejectionReason', 'deletedAt',
+                          'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
+                          'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy',
+                          'inviteCode', 'employeeMenuPermissions'
+                       ]);
       // 기관 admin은 운영 필드만 수정 가능. 승인 상태(status)·생명주기 타임스탬프·
       // OCR 검증 결과(aiVerified 등)·신청자 식별값은 플랫폼/Cloud Functions 전용이므로
       // 테넌트 admin 이 위변조(자가 승인, 삭제 해제, 검증 위조)하지 못하도록 차단한다.

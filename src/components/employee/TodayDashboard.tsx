@@ -76,6 +76,9 @@ export default function TodayDashboard() {
   });
 
   const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
+  // 현장 모바일 네트워크에서 응답이 느려 저장 버튼을 두 번 누르면 활동기록이 중복 생성된다.
+  // 이 기록은 바우처 정산의 근거 데이터라 중복이 정산 오류로 이어진다 → 진행 중 재제출을 막는다.
+  const [isSaving, setIsSaving] = useState(false);
 
   // memo 된 BeneficiaryList 에 넘기는 핸들러 — useCallback 으로 안정화해 불필요한 리렌더 방지
   const handleOpenMatchingModal = useCallback((match: ClassMatching) => {
@@ -119,7 +122,9 @@ export default function TodayDashboard() {
   const handleSaveRecord = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeModal || !userData?.organizationId || !userData?.id) return;
+    if (isSaving) return; // 진행 중 재제출 방지 (중복 기록 생성 차단)
 
+    setIsSaving(true);
     try {
       const ben = beneficiaries[activeModal.beneficiaryId];
       const todayStrFormat = format(selectedDate, 'yyyy-MM-dd');
@@ -170,6 +175,8 @@ export default function TodayDashboard() {
       setActiveModal(null);
     } catch {
       toast.error('일지 저장에 실패했습니다.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -268,6 +275,7 @@ export default function TodayDashboard() {
           onClose={() => setActiveModal(null)}
           onSave={handleSaveRecord}
           isReadOnly={isReadOnly}
+          isSaving={isSaving}
           recordData={recordData}
           setRecordData={setRecordData}
           beneficiaryName={beneficiaries[activeModal.beneficiaryId]?.name || '미지정'}

@@ -11,6 +11,7 @@ import {
   EMP_A,
   ORG_A,
   SUPER,
+  anon,
   authed,
   createTestEnv,
 } from './setup';
@@ -115,6 +116,93 @@ describe('organizations — admin update field guard', () => {
     const ctx = authed(env, SUPER.uid, SUPER.claims);
     await assertSucceeds(
       updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { status: 'deleted' }),
+    );
+  });
+});
+
+describe('organizations — create field guard', () => {
+  // 클라이언트 create 경로(rules 적용 대상). 정식 신청은 Admin SDK(submitOrgApplication)로
+  // rules 를 우회하므로 아래 제약은 그 경로에 영향을 주지 않는다.
+  const NEW_ORG = 'org-new';
+
+  it('signed-in user CAN create a pending org for themselves', async () => {
+    const ctx = authed(env, 'applicant-X', {});
+    await assertSucceeds(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '새기관',
+        applicantUid: 'applicant-X',
+        status: 'pending',
+        createdAt: new Date(),
+      }),
+    );
+  });
+
+  it('anonymous (unauthenticated) user CANNOT create an org', async () => {
+    const ctx = anon(env);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '새기관',
+        applicantUid: 'whoever',
+        status: 'pending',
+      }),
+    );
+  });
+
+  it('CANNOT self-provision an approved org (status bypass)', async () => {
+    const ctx = authed(env, 'attacker', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '자가승인기관',
+        applicantUid: 'attacker',
+        status: 'approved',
+      }),
+    );
+  });
+
+  it('CANNOT inject inviteCode at create', async () => {
+    const ctx = authed(env, 'attacker', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '기관',
+        applicantUid: 'attacker',
+        status: 'pending',
+        inviteCode: 'HACKED',
+      }),
+    );
+  });
+
+  it('CANNOT forge OCR verification (aiVerified) at create', async () => {
+    const ctx = authed(env, 'attacker', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '기관',
+        applicantUid: 'attacker',
+        status: 'pending',
+        aiVerified: true,
+      }),
+    );
+  });
+
+  it('CANNOT inject employeeMenuPermissions at create', async () => {
+    const ctx = authed(env, 'attacker', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '기관',
+        applicantUid: 'attacker',
+        status: 'pending',
+        employeeMenuPermissions: { all: true },
+      }),
+    );
+  });
+
+  it('CANNOT create an org owned by someone else (applicantUid mismatch)', async () => {
+    const ctx = authed(env, 'attacker', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '기관',
+        applicantUid: 'someone-else',
+        status: 'pending',
+      }),
     );
   });
 });
