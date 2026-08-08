@@ -1,5 +1,6 @@
 import { toast } from './notify';
 import { withSentry, type SentryApi } from './sentryLazy';
+import { scrubSentryEvent } from './scrubPii';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
 
@@ -113,7 +114,10 @@ export function initSentry() {
                 return null;
             }
 
-            return event;
+            // 국외 이전 직전 마지막 게이트: extra·contexts·breadcrumb·예외 메시지에서 개인정보를 가린다.
+            // captureError(context)·captureMessage(extra)·logger.error(args)·스키마 파싱 실패의 rawData 가
+            // 전부 이 지점을 지나므로, 호출부가 실수로 수급자 문서를 담아도 여기서 걸러진다.
+            return scrubSentryEvent(event);
         },
     });
 

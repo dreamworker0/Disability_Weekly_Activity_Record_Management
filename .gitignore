@@ -96,3 +96,8 @@ storybook-static
 
 # 인쇄 CSS 재현용 스크래치 (vendored html2pdf 번들 포함 — 프로젝트 소스 아님, 커밋 금지)
 scripts/print-css-repro/
+
+# 실데이터 덤프·백업 — 수급자 개인정보(이름·UID·활동일정)가 평문으로 들어가므로 절대 커밋 금지.
+# db-export(seeds/)·마이그레이션 백업(backups/) 산출물이 여기로 떨어진다.
+backups/
+seeds/
