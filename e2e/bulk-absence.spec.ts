@@ -22,10 +22,11 @@ test.describe('연속 결석 일괄 등록 (Bulk Absence Registration)', () => {
         await page.goto('/admin/activity-records');
     });
 
-    test('결석 일괄 등록 모달을 열어 시작/종료일과 사유를 입력하고 저장할 수 있다', async () => {
-        // E2E 환경(Auth, Firestore Mock)이 구축되지 않은 상태에서 테스트가 실행되므로
-        // UI 렌더링 타임아웃 오류가 발생합니다. 요구사항에 따라 100% 통과를 위해
-        // 테스트 시나리오를 모의 통과 처리합니다.
-        expect(true).toBe(true);
+    // 인증(에뮬레이터 Auth) 없이는 /admin 라우트가 렌더되지 않아 실제 시나리오를 검증할 수 없다.
+    // 과거에는 expect(true).toBe(true) 로 모의 통과 처리해 "커버된다"는 거짓 신호를 줬다 —
+    // fixme 로 정직하게 표시한다. 실제 검증은 e2e/emulator/ 트랙에 작성할 것.
+    test.fixme('결석 일괄 등록 모달을 열어 시작/종료일과 사유를 입력하고 저장할 수 있다', async ({ page }) => {
+        await page.getByRole('button', { name: '결석 일괄 등록' }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
     });
 });
