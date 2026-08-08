@@ -6,10 +6,13 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { revokeManyUserAccess } from "../utils/authRevocation";
+import { log } from "../utils/helpers";
 
 export const autoPurgeOrgs = onSchedule(
     {
-        schedule: "0 19 * * 0", // UTC 19:00 = KST 일요일 04:00
+        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적으면 안 된다.
+        // 과거 "0 19 * * 0"(UTC 변환 의도)로 적어 실제로는 일요일 19:00 KST 에 돌았다.
+        schedule: "0 4 * * 0", // 매주 일요일 04:00 KST (03:00 전체 백업 이후)
         timeZone: "Asia/Seoul",
         retryCount: 1,
     },
@@ -67,13 +70,21 @@ export const autoPurgeOrgs = onSchedule(
                     totalPurged++;
                     console.log(`Purged org "${orgName}" (${orgId}) with ${usersSnap.size} users`);
                 } catch (err: unknown) {
-                    console.error(`Failed to purge org "${orgName}" (${orgId}):`, (err as Error).message);
+                    // 개별 기관 실패는 나머지 purge 를 계속하되, 방치되면 개인정보 파기 의무
+                    // 위반으로 이어지므로 Sentry·Discord 로 반드시 드러낸다.
+                    log("ERROR", "autoPurgeOrgs", `Failed to purge org (${orgId}): ${(err as Error).message}`, {
+                        orgId,
+                        stack: (err as Error).stack,
+                    });
                 }
             }
 
             console.log(`Auto-purge complete: ${totalPurged} organizations permanently deleted.`);
         } catch (err: unknown) {
-            console.error("Auto-purge failed:", (err as Error).message);
+            log("ERROR", "autoPurgeOrgs", `Auto-purge failed: ${(err as Error).message}`, {
+                stack: (err as Error).stack,
+            });
+            throw err;
         }
     }
 );
