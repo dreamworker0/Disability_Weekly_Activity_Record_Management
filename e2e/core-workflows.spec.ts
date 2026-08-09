@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('공개 랜딩에서 현재 서비스 제목과 로그인 동선을 제공한다', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle(/장애인 활동 지원 앱/);
+  await expect(page).toHaveTitle(/장애인 주간활동 · 바우처 결제 관리 앱/);
   await expect(page.getByRole('button', { name: /로그인/ })).toBeVisible();
 });
 
