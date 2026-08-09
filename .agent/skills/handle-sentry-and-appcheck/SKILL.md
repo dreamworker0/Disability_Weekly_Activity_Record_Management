@@ -79,6 +79,7 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 - **enforce 는 제품별로 따로 판단한다.** 같은 시점(2026-08) 실측에서 Cloud Firestore 는 100%
   였지만 **Authentication(프리뷰)은 36%** 였다 — 여기서 enforce 를 켰다면 나머지 64% 가
   차단된다. 한 제품이 100% 라고 전체를 켜지 말 것.
+  전말·기각된 가설·해제 조건은 [ADR-0008](../../../docs/decisions/0008-appcheck-auth-unknown-origin.md) 참고.
 
 ---
 
