@@ -53,22 +53,38 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
             retryTimers.add(timer);
         };
 
+        /**
+         * 권한 오류가 반복될 때의 자동 복구. 순서가 중요하다.
+         *
+         * resetFirestoreCache() 는 terminate() 로 Firestore 를 **앱 전역에서** 내린다.
+         * 이 훅의 구독만 해제하고 호출하면, 다른 화면에 살아 있는 onSnapshot 들이
+         * "Firestore shutting down" 으로 터진다(실제 사고: /invite 의 구독).
+         * 그래서 로그아웃으로 앱 트리를 먼저 정리한 뒤 마지막에 캐시를 비운다.
+         */
         const handleForceRecovery = async () => {
-            try {
-                if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
-                if (unsubscribeOrg) { unsubscribeOrg(); unsubscribeOrg = null; }
+            if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
+            if (unsubscribeOrg) { unsubscribeOrg(); unsubscribeOrg = null; }
 
+            // 1) 먼저 로그아웃 — Firestore 가 살아 있어야 감사 기록·signOut 이 정상 동작하고,
+            //    AuthProvider 가 내려가며 나머지 구독도 함께 해제된다.
+            try {
+                await logout();
+            } catch (logoutErr) {
+                // 로그아웃 실패가 아래 새로고침을 막으면 안 된다 — 죽은 인스턴스를 안은 채
+                // 페이지에 남는 것이 최악이다.
+                console.warn('[Auth] 자동 복구 중 로그아웃 실패:', logoutErr);
+            }
+
+            // 2) 그다음에야 캐시 초기화(terminate → clear). 실패해도 계속 진행한다.
+            try {
                 await resetFirestoreCache();
                 console.info('[Auth] Firestore 로컬 캐시(IndexedDB) 비우기 완료');
             } catch (clearErr) {
                 console.warn('[Auth] Firestore 캐시 비우기 실패:', clearErr);
-            } finally {
-                await logout();
-                // resetFirestoreCache 가 Firestore 인스턴스를 종료했으므로 이 페이지에서는
-                // 더 이상 어떤 쿼리도 나가지 않는다. 새로고침해야 재초기화된다.
-                // 중간에 실패했더라도 terminate 까지는 끝났을 수 있어 성공/실패와 무관하게 새로고침한다.
-                if (typeof window !== 'undefined') window.location.reload();
             }
+
+            // 3) 어떤 경우에도 도달해야 한다 — terminate 된 인스턴스는 새로고침으로만 되살아난다.
+            if (typeof window !== 'undefined') window.location.reload();
         };
 
         const startUserWatch = (retryCount = 0) => {

@@ -158,6 +158,13 @@ function isCacheCorruptionError(msg: string) {
  *
  * ⚠️ 호출 후 `db` 인스턴스는 **다시 쓸 수 없다.** 호출자는 반드시 페이지를 새로고침해
  *    Firestore 를 재초기화해야 한다.
+ *
+ * ⚠️ **영향 범위는 앱 전역이다.** `terminate()` 는 이 인스턴스를 쓰는 **모든** 구독·쿼리를
+ *    끊는다(현재 `onSnapshot` 사용 파일 16개). 호출한 쪽의 구독만 정리하고 부르면, 다른
+ *    화면에 살아 있던 리스너들이 곧바로 `Firestore shutting down` 으로 터진다.
+ *    → 실제 사고(2026-08-09): useUserSync 의 자동 복구가 자기 구독 2개만 해제하고 호출해
+ *      `/invite` 화면의 구독이 터졌다. **호출 전에 로그아웃 등으로 앱 트리를 먼저 내리고,
+ *      호출 직후 곧바로 새로고침할 것.**
  */
 export async function resetFirestoreCache(): Promise<void> {
     await terminate(db);
