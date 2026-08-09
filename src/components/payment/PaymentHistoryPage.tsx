@@ -4,7 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { getUserPayments } from '../../lib/firestore';
 import { useAuth } from '../../hooks/useAuth';
 import { format } from 'date-fns';
-import { Receipt, CreditCard, AlertCircle, Plus, Loader2 } from 'lucide-react';
+import { Receipt, CreditCard, AlertCircle, Loader2, Gift } from 'lucide-react';
+import {
+  UNIT_PRICE_PER_BENEFICIARY,
+  FREE_PERIOD_END_LABEL,
+  BILLING_START_LABEL,
+  isBillingActive,
+} from '../../lib/billingPolicy';
 
 interface PaymentData {
   id: string;
@@ -22,7 +28,8 @@ interface PaymentData {
 export default function PaymentHistoryPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  
+  const billingActive = isBillingActive();
+
   const [payments, setPayments] = useState<PaymentData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,17 +75,52 @@ export default function PaymentHistoryPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-surface-900 dark:text-white">결제 관리</h1>
-            <p className="text-sm text-surface-500 dark:text-surface-400">서비스 이용료 결제 내역을 확인하고 결제할 수 있습니다.</p>
+            <p className="text-sm text-surface-500 dark:text-surface-400">
+              {billingActive
+                ? '서비스 이용료 결제 내역을 확인하고 결제할 수 있습니다.'
+                : `${FREE_PERIOD_END_LABEL}까지 무료입니다. 결제는 ${BILLING_START_LABEL}부터 시작됩니다.`}
+            </p>
           </div>
         </div>
-        <button
-          onClick={() => navigate('checkout')}
-          className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition-colors shadow-sm"
-        >
-          <CreditCard size={18} />
-          이용료 결제하기
-        </button>
+        {billingActive ? (
+          <button
+            onClick={() => navigate('checkout')}
+            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition-colors shadow-sm"
+          >
+            <CreditCard size={18} />
+            이용료 결제하기
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="flex items-center gap-2 px-4 py-2.5 bg-surface-200 dark:bg-surface-700 text-surface-500 dark:text-surface-400 font-medium rounded-xl cursor-not-allowed"
+          >
+            <CreditCard size={18} aria-hidden="true" />
+            {BILLING_START_LABEL} 결제 시작
+          </button>
+        )}
       </div>
+
+      {!billingActive && (
+        <div
+          className="flex items-start gap-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-2xl p-5"
+          role="status"
+        >
+          <Gift size={20} className="mt-0.5 shrink-0 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-primary-700 dark:text-primary-300">
+              {FREE_PERIOD_END_LABEL}까지 모든 기능이 무료입니다
+            </p>
+            <p className="text-sm text-primary-700/90 dark:text-primary-300/90 leading-relaxed">
+              무료 기간에는 결제가 진행되지 않으며, 결제 수단을 등록하실 필요도 없습니다.
+              {BILLING_START_LABEL}부터 당사자 1인당 월 {UNIT_PRICE_PER_BENEFICIARY.toLocaleString()}원으로
+              전환될 예정이며, 시행 전에 공지사항으로 다시 안내해 드립니다.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-sm border border-surface-200 dark:border-surface-700 overflow-hidden">
         <div className="p-6 border-b border-surface-200 dark:border-surface-700">
