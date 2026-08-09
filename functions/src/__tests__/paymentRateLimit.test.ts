@@ -46,12 +46,20 @@ const wrappedConfirmPayment = testEnv.wrap(confirmPayment);
 
 const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } as any };
 
+/** 유료 전환(2027-01-01 KST) 이후 시각. 이 시각을 고정해야 createOrder 가 시행일 게이트를 통과한다. */
+const AFTER_BILLING_START = Date.UTC(2027, 1, 1);
+
 describe("결제 함수 레이트리밋 배선", () => {
+    let nowSpy: jest.SpyInstance<number, []>;
+
     beforeEach(() => {
         jest.clearAllMocks();
         mockCheckRateLimitByUid.mockResolvedValue(undefined);
         mockCountGet.mockResolvedValue({ data: () => ({ count: 1 }) });
+        nowSpy = jest.spyOn(Date, "now").mockReturnValue(AFTER_BILLING_START);
     });
+
+    afterEach(() => nowSpy.mockRestore());
 
     afterAll(() => testEnv.cleanup());
 

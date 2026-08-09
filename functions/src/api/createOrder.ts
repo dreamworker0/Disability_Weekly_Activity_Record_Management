@@ -10,6 +10,8 @@
  * - 금액은 서버에서만 산정 (클라이언트 입력 신뢰하지 않음)
  * - orderId 도 서버에서 생성 (클라이언트 위조 방지, 추적 가능)
  * - Firebase Auth 인증 필수
+ * - 유료 전환(2027-01-01 KST) 전에는 주문 생성을 거부한다. 결제의 유일한 진입점이라
+ *   여기서 막으면 confirmPayment 로 넘어갈 orderId 자체가 발급되지 않는다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -20,6 +22,7 @@ import { RATE_LIMITS } from "../utils/constants";
 import {
     UNIT_PRICE_PER_BENEFICIARY,
     ORDER_EXPIRY_MS,
+    isBillingActive,
     type OrderDoc,
 } from "../utils/payment";
 
@@ -53,6 +56,16 @@ export const createOrder = onCall(
         const role = request.auth.token.role as string | undefined;
         if (role !== "admin" && role !== "superAdmin") {
             throw new HttpsError("permission-denied", "결제는 기관 관리자만 진행할 수 있습니다.");
+        }
+
+        // 무료 이용 기간에는 주문 자체를 만들지 않는다. UI 를 우회해 직접 호출해도
+        // 여기서 막히므로, 화면의 안내 문구가 아니라 이 가드가 실제 차단 지점이다.
+        // (이용자 수 집계보다 앞에 두어 불필요한 Firestore 읽기를 피한다)
+        if (!isBillingActive()) {
+            throw new HttpsError(
+                "failed-precondition",
+                "2026년 12월 31일까지는 무료 이용 기간입니다. 결제는 2027년 1월부터 시작됩니다."
+            );
         }
 
         // 2. 서버에서 이용자 수를 세어 결제 금액 확정

@@ -7,6 +7,11 @@ import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
 import PublicNav from '../common/PublicNav';
 import PublicFeedbackModal from '../common/PublicFeedbackModal';
+import {
+    UNIT_PRICE_PER_BENEFICIARY,
+    FREE_PERIOD_END_LABEL,
+    BILLING_START_LABEL,
+} from '../../lib/billingPolicy';
 
 interface Feature {
     icon: string;
@@ -29,6 +34,11 @@ const FEATURES: Feature[] = [
         icon: '👤',
         title: '당사자 맞춤 관리',
         desc: '당사자별 매칭된 담당 직원, 장애 유형, 보호자 정보 등 필수 정보를 안전하게 보관합니다.',
+    },
+    {
+        icon: '💳',
+        title: '바우처 결제 대조',
+        desc: '결제승인 내역 엑셀을 올리면 활동 기록과 자동으로 대조합니다. 인정결제 기준 관리와 정산 통계까지 한 화면에서 확인하세요.',
     },
     {
         icon: '🏢',
@@ -82,7 +92,6 @@ const SUB_FEATURES: SubFeature[] = [
     { icon: '📝', label: '모바일 일지 작성' },
     { icon: '🖨️', label: '월간 기록지 인쇄' },
     { icon: '📊', label: '엑셀 내보내기' },
-    { icon: '💳', label: '바우처 결제 대조' },
     { icon: '🖋️', label: '기관 직인 출력' },
     { icon: '🗓️', label: '결석 관리' },
     { icon: '📴', label: '오프라인 캐시 지원' },
@@ -93,6 +102,61 @@ const SUB_FEATURES: SubFeature[] = [
     { icon: '💬', label: '의견 보내기' },
 ];
 
+interface PricingPhase {
+    badge: string;
+    period: string;
+    price: string;
+    note: string;
+    points: string[];
+    highlighted: boolean;
+}
+
+const PRICING_PHASES: PricingPhase[] = [
+    {
+        badge: '지금 이용 중',
+        period: `${FREE_PERIOD_END_LABEL}까지`,
+        price: '무료',
+        note: '기능 제한 없음',
+        points: [
+            '모든 기능을 요금 없이 이용합니다.',
+            '결제 수단을 등록하실 필요가 없습니다.',
+            '무료 기간에 남긴 기록은 그대로 이어집니다.',
+        ],
+        highlighted: true,
+    },
+    {
+        badge: '예정',
+        period: `${BILLING_START_LABEL}부터`,
+        price: `당사자 1인당 월 ${UNIT_PRICE_PER_BENEFICIARY.toLocaleString()}원`,
+        note: `예) 당사자 20명 기관 → 월 ${(UNIT_PRICE_PER_BENEFICIARY * 20).toLocaleString()}원`,
+        points: [
+            '등록된 당사자 수만큼만 부과됩니다.',
+            `결제 기능은 ${BILLING_START_LABEL}에 열립니다.`,
+            '시행 전에 공지사항으로 다시 안내해 드립니다.',
+        ],
+        highlighted: false,
+    },
+];
+
+interface UpcomingService {
+    icon: string;
+    title: string;
+    desc: string;
+}
+
+const UPCOMING_SERVICES: UpcomingService[] = [
+    {
+        icon: '🤝',
+        title: '장애인 통합돌봄',
+        desc: '통합돌봄 사업의 대상자 관리와 서비스 제공 기록에 맞춘 별도 서비스를 만들고 있습니다.',
+    },
+    {
+        icon: '🎒',
+        title: '장애 청소년 방과후교실',
+        desc: '방과후 프로그램 운영과 출결·활동 기록에 맞춘 별도 서비스를 만들고 있습니다.',
+    },
+];
+
 export default function LandingPage() {
     const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
     useForceLightMode();
@@ -101,8 +165,8 @@ export default function LandingPage() {
     return (
         <div className="min-h-screen flex flex-col bg-surface-950 text-surface-100 font-sans selection:bg-primary-500/30 selection:text-primary-200 overflow-x-hidden relative">
             <SEOHead
-                title="장애인 활동 지원 앱 - 사회복지기관·비영리단체 전용"
-                description="장애인 당사자의 활동 계획 수립부터 일지 기록까지. 사회복지기관을 위한 활동 지원 관리 서비스."
+                title="장애인 주간활동 · 바우처 결제 관리 앱 - 사회복지기관 전용"
+                description="장애인 주간활동서비스와 바우처 결제 대조에 최적화된 기록 관리 서비스. 활동 계획 수립부터 일지 기록, 결제 내역 검수까지 한 곳에서. 2026년 12월 31일까지 무료."
                 path="/"
                 isHome
             />
@@ -132,8 +196,9 @@ export default function LandingPage() {
                     사회복지기관 · 비영리단체 전용 시스템
                 </p>
                 <p className="text-surface-400 text-sm sm:text-base max-w-lg mb-10 leading-relaxed animate-fade-in">
-                    활동 계획 수립, 담당자 매칭, 실시간 일지 기록까지.<br className="hidden sm:inline" />
-                    당사자 중심의 활동 지원 관리를 하나로 정교하게 해결합니다.
+                    <strong className="text-surface-200 font-semibold">장애인 주간활동서비스</strong>와{' '}
+                    <strong className="text-surface-200 font-semibold">바우처 결제</strong> 상황에 맞춰 설계했습니다.<br className="hidden sm:inline" />
+                    활동 계획 수립부터 일지 기록, 결제 내역 대조까지 하나로 해결합니다.
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-4 w-full max-w-xs sm:max-w-xl justify-center items-center animate-fade-in z-20">
@@ -152,7 +217,10 @@ export default function LandingPage() {
                 </div>
 
                 <div className="mt-6 flex flex-col items-center gap-3 animate-fade-in">
-                    <p className="text-surface-500 text-xs tracking-wider">✨ 당사자 1인당 5,000원 · 광고 없음 · 클라우드 백업</p>
+                    <p className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent-600/10 text-accent-300 border border-accent-600/25 rounded-full text-xs font-semibold tracking-wide">
+                        🎉 {FREE_PERIOD_END_LABEL}까지 전면 무료
+                    </p>
+                    <p className="text-surface-500 text-xs tracking-wider">광고 없음 · 클라우드 백업 · 설치 없이 바로 사용</p>
                     <button 
                         onClick={() => setIsFeedbackModalOpen(true)}
                         className="text-primary-400/90 hover:text-primary-300 text-sm font-medium underline underline-offset-4 transition-colors"
@@ -180,8 +248,54 @@ export default function LandingPage() {
                 </div>
             </section>
 
+            {/* ─── 요금 안내 ─── */}
+            <section className="relative z-10 bg-surface-950 text-surface-100 px-4 py-20 sm:py-28" aria-labelledby="pricing-heading">
+                <div className="max-w-4xl mx-auto">
+                    <h2 id="pricing-heading" className="text-2xl sm:text-3xl font-extrabold text-center mb-3 tracking-tight">요금 안내</h2>
+                    <p className="text-surface-400 text-sm text-center mb-12">
+                        {FREE_PERIOD_END_LABEL}까지는 요금 없이 이용하시고, {BILLING_START_LABEL}부터 유료로 전환됩니다.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        {PRICING_PHASES.map((p) => (
+                            <div
+                                key={p.period}
+                                className={`rounded-2xl p-7 border transition-all duration-300 ${
+                                    p.highlighted
+                                        ? 'bg-accent-600/10 border-accent-600/30 shadow-[var(--app-brand-shadow)]'
+                                        : 'bg-surface-900/40 border-surface-900'
+                                }`}
+                            >
+                                <span
+                                    className={`inline-block px-3 py-1 rounded-full text-xs font-bold mb-4 ${
+                                        p.highlighted
+                                            ? 'bg-accent-600/20 text-accent-300 border border-accent-600/30'
+                                            : 'bg-primary-950/40 text-primary-300 border border-primary-500/20'
+                                    }`}
+                                >
+                                    {p.badge}
+                                </span>
+                                <p className="text-surface-400 text-sm mb-1">{p.period}</p>
+                                <p className="text-2xl font-extrabold text-surface-100 mb-1.5">{p.price}</p>
+                                <p className="text-surface-500 text-xs mb-5">{p.note}</p>
+                                <ul className="space-y-2.5 text-sm text-surface-400">
+                                    {p.points.map((point) => (
+                                        <li key={point} className="flex gap-2 leading-relaxed">
+                                            <span className="text-primary-400 shrink-0" aria-hidden="true">·</span>
+                                            <span>{point}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ))}
+                    </div>
+                    <p className="text-surface-500 text-xs text-center mt-8 leading-relaxed">
+                        ※ 결제 기능은 {BILLING_START_LABEL}에 열립니다. 그 전까지는 결제가 진행되지 않습니다.
+                    </p>
+                </div>
+            </section>
+
             {/* ─── 주요 기능 ─── */}
-            <section className="relative z-10 bg-surface-950 text-surface-100 px-4 py-20 sm:py-28">
+            <section className="relative z-10 bg-surface-900/40 border-y border-white/5 backdrop-blur-sm text-surface-100 px-4 py-20 sm:py-28">
                 <div className="max-w-5xl mx-auto">
                     <h2 className="text-2xl sm:text-3xl font-extrabold text-center mb-12 tracking-tight">주요 기능</h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -213,11 +327,41 @@ export default function LandingPage() {
                 </div>
             </section>
 
+            {/* ─── 준비 중인 서비스 ─── */}
+            <section className="relative z-10 bg-surface-950 text-surface-100 px-4 py-20 sm:py-24" aria-labelledby="upcoming-heading">
+                <div className="max-w-4xl mx-auto">
+                    <h2 id="upcoming-heading" className="text-2xl sm:text-3xl font-extrabold text-center mb-3 tracking-tight">준비 중인 서비스</h2>
+                    <p className="text-surface-400 text-sm text-center mb-12">
+                        아래 두 서비스는 현재 만드는 중이며, 준비되는 대로 안내해 드립니다.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        {UPCOMING_SERVICES.map((s) => (
+                            <div
+                                key={s.title}
+                                className="relative bg-surface-900/40 border border-dashed border-surface-800 rounded-2xl p-7"
+                            >
+                                <span className="absolute top-5 right-5 px-2.5 py-1 bg-surface-800 text-surface-400 rounded-full text-[11px] font-bold">
+                                    준비 중
+                                </span>
+                                <div className="w-14 h-14 mb-5 bg-surface-900 rounded-full flex items-center justify-center border border-surface-800">
+                                    <span className="text-3xl opacity-60" role="img" aria-label={s.title}>{s.icon}</span>
+                                </div>
+                                <h3 className="text-lg font-bold mb-3 text-surface-300">{s.title}</h3>
+                                <p className="text-sm text-surface-500 leading-relaxed">{s.desc}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
             {/* ─── CTA ─── */}
             <section className="relative z-10 bg-gradient-to-r from-primary-950/40 via-surface-900 to-primary-950/40 border-t border-white/5 text-white px-4 py-16 sm:py-20 text-center">
                 <div className="max-w-2xl mx-auto">
                     <h2 className="text-2xl sm:text-3xl font-extrabold mb-3 tracking-tight">지금 바로 시작하세요</h2>
-                    <p className="text-surface-400 text-sm sm:text-base mb-8">신청부터 승인까지 보통 1~2 영업일이면 완료됩니다.</p>
+                    <p className="text-surface-400 text-sm sm:text-base mb-8">
+                        신청부터 승인까지 보통 1~2 영업일이면 완료됩니다.<br className="hidden sm:inline" />
+                        {FREE_PERIOD_END_LABEL}까지는 요금 없이 이용하실 수 있습니다.
+                    </p>
                     <button
                         onClick={() => navigate('/apply')}
                         className="h-12 px-8 inline-flex items-center justify-center bg-gradient-to-r from-primary-600 to-primary-700 text-white font-bold rounded-xl shadow-[var(--app-brand-shadow)] hover:shadow-[var(--app-brand-shadow-hover)] hover:from-primary-500 hover:to-primary-600 transition-all duration-300 transform hover:-translate-y-0.5"

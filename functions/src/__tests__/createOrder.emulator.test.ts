@@ -9,8 +9,19 @@ const wrappedCreateOrder = testEnv.wrap(createOrder);
 
 const ORG = "org-pay-1";
 
+/** 유료 전환(2027-01-01 KST) 이후 시각 — 주문 생성이 허용되는 구간. */
+const AFTER_BILLING_START = Date.UTC(2027, 1, 1);
+/** 무료 이용 기간 중의 시각 — 주문 생성이 거부되어야 하는 구간. */
+const DURING_FREE_PERIOD = Date.UTC(2026, 7, 9);
+
 describe("Integration Test: createOrder API", () => {
     let db: FirebaseFirestore.Firestore;
+    let nowSpy: jest.SpyInstance<number, []> | undefined;
+
+    /** Date.now 만 고정한다. 가짜 타이머를 쓰면 Firestore 클라이언트의 비동기 처리가 멈춘다. */
+    const freezeNow = (epochMs: number) => {
+        nowSpy = jest.spyOn(Date, "now").mockReturnValue(epochMs);
+    };
 
     beforeAll(() => {
         initializeTestApp();
@@ -19,6 +30,13 @@ describe("Integration Test: createOrder API", () => {
 
     beforeEach(async () => {
         await clearFirestoreData();
+        // 기본값은 유료 전환 이후 — 시행일 게이트와 무관한 검증에 집중하기 위함.
+        freezeNow(AFTER_BILLING_START);
+    });
+
+    afterEach(() => {
+        nowSpy?.mockRestore();
+        nowSpy = undefined;
     });
 
     afterAll(async () => {
@@ -83,5 +101,37 @@ describe("Integration Test: createOrder API", () => {
                 auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
             })
         ).rejects.toThrow("결제할 이용자가 없습니다. 이용자를 먼저 등록해 주세요.");
+    });
+
+    describe("무료 이용 기간 게이트", () => {
+        beforeEach(() => {
+            nowSpy?.mockRestore();
+            freezeNow(DURING_FREE_PERIOD);
+        });
+
+        it("admin 이어도 무료 기간에는 주문을 만들 수 없다", async () => {
+            await seedBeneficiaries(ORG, 3);
+
+            await expect(
+                wrappedCreateOrder({
+                    data: {},
+                    auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
+                })
+            ).rejects.toThrow("2026년 12월 31일까지는 무료 이용 기간입니다.");
+        });
+
+        it("거부된 요청은 orders 문서를 남기지 않는다", async () => {
+            await seedBeneficiaries(ORG, 3);
+
+            await expect(
+                wrappedCreateOrder({
+                    data: {},
+                    auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
+                })
+            ).rejects.toThrow();
+
+            const orders = await db.collection("orders").get();
+            expect(orders.empty).toBe(true);
+        });
     });
 });
