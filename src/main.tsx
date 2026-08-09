@@ -16,8 +16,11 @@
 import { z } from 'zod';
 z.config({ jitless: true });
 
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth, authReady } from './lib/firebaseAuth';
+// ⚠️ './lib/firebaseAuth' 는 정적 import 하지 않는다. 그 모듈은 평가 시점에
+// getAuth() 를 동기 호출하는데, Firebase config 가 비어 있으면 여기서 던져
+// 아래 렌더링 코드가 한 줄도 실행되지 못한다(흰 화면). config 를 먼저 확인한 뒤
+// 동적으로 불러온다.
+import { getMissingFirebaseConfigKeys } from './lib/firebaseConfig';
 import './index.css';
 
 // PWA beforeinstallprompt 이벤트 전역 캡처
@@ -71,19 +74,59 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// persistence 설정 완료를 기다린 뒤 Auth 상태 확인
-authReady.then(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-        unsubscribe();
+/**
+ * 설정 누락·초기화 실패 시 원인을 알려주는 화면.
+ *
+ * 이게 없으면 흰 화면만 남아 사용자도 운영자도 원인을 알 수 없다.
+ * React 마운트 전에도 그려져야 하므로 인라인 스타일로 직접 그린다.
+ */
+function renderStartupError(detail: string) {
+    root.innerHTML = `
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f8fafc">
+        <div role="alert" style="max-width:520px;text-align:center;font-family:system-ui,sans-serif;color:#0f172a">
+          <div style="font-size:40px;line-height:1;margin-bottom:16px" aria-hidden="true">⚠️</div>
+          <h1 style="font-size:20px;font-weight:700;margin:0 0 12px">서비스를 시작할 수 없습니다</h1>
+          <p style="font-size:14px;line-height:1.7;color:#475569;margin:0 0 20px">
+            서버 설정에 문제가 있어 앱을 불러오지 못했습니다.<br />
+            잠시 후 다시 시도해 주시고, 계속 같은 화면이 보이면 담당자에게 알려 주세요.
+          </p>
+          <p style="font-size:12px;line-height:1.6;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:0;word-break:break-all">
+            ${detail}
+          </p>
+        </div>
+      </div>
+    `;
+}
 
-        if (user && !user.isAnonymous) {
-            // 인증 사용자 → 전체 앱 로드
-            const { renderFullApp } = await import('./appEntry');
-            renderFullApp();
-        } else {
-            // 비인증 사용자 → 경량 앱 로드
-            const { renderLightApp } = await import('./lightEntry');
-            renderLightApp();
-        }
-    });
-});
+const missingConfigKeys = getMissingFirebaseConfigKeys();
+
+if (missingConfigKeys.length > 0) {
+    // 배포 시 .env 가 비어 있으면(예: ENV_FILE 시크릿 누락) 여기로 온다.
+    console.error('[main] Firebase 설정 누락:', missingConfigKeys.join(', '));
+    renderStartupError(`환경 설정 누락: ${missingConfigKeys.join(', ')}`);
+} else {
+    // persistence 설정 완료를 기다린 뒤 Auth 상태 확인
+    import('./lib/firebaseAuth')
+        .then(async ({ auth, authReady }) => {
+            const { onAuthStateChanged } = await import('firebase/auth');
+            await authReady;
+
+            const unsubscribe = onAuthStateChanged(auth, async (user) => {
+                unsubscribe();
+
+                if (user && !user.isAnonymous) {
+                    // 인증 사용자 → 전체 앱 로드
+                    const { renderFullApp } = await import('./appEntry');
+                    renderFullApp();
+                } else {
+                    // 비인증 사용자 → 경량 앱 로드
+                    const { renderLightApp } = await import('./lightEntry');
+                    renderLightApp();
+                }
+            });
+        })
+        .catch((err) => {
+            console.error('[main] Firebase 초기화 실패:', err);
+            renderStartupError(err instanceof Error ? err.message : String(err));
+        });
+}

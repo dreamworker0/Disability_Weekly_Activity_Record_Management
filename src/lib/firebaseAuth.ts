@@ -15,16 +15,13 @@
  */
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, browserLocalPersistence, setPersistence, connectAuthEmulator } from 'firebase/auth';
+import { firebaseConfig } from './firebaseConfig';
 
-const firebaseConfig = {
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: import.meta.env.VITE_FIREBASE_APP_ID,
-    measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
-};
+// ⚠️ 아래 getAuth 는 모듈 평가 시점에 동기적으로 실행된다. config 가 비어 있으면
+// 여기서 auth/invalid-api-key 가 던져지고, main.tsx 는 이 모듈을 import 한 뒤에야
+// 렌더링하므로 화면에 아무것도 그려지지 않는다(흰 화면). 그래서 main.tsx 는 이
+// 모듈을 정적 import 하지 않고, getMissingFirebaseConfigKeys() 로 먼저 확인한 뒤
+// 동적으로 불러온다. 이 파일을 정적 import 하는 코드를 추가할 때 같은 함정을 주의할 것.
 
 // 이미 초기화된 앱이 있으면 재사용 (appEntry에서 firebase.ts 로드 시 충돌 방지)
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
