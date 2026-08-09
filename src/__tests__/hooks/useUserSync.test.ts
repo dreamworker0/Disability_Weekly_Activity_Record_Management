@@ -368,10 +368,29 @@ describe('useUserSync', () => {
             expect(mockRefreshToken).not.toHaveBeenCalled();
         });
 
-        it('재시도가 소진되면 캐시를 비우고 로그아웃한 뒤 새로고침한다', async () => {
-            // 프로덕션에서 이 경로가 조용히 죽어 있었다: 살아 있는 Firestore 인스턴스에
-            // clearIndexedDbPersistence 를 호출해 항상 failed-precondition 으로 실패했다.
-            // 이제 lib/firebase 의 resetFirestoreCache(terminate → clear)를 거쳐야 한다.
+        /** 권한 오류 재시도(1s→2s 백오프)를 소진시켜 자동 복구 분기까지 몰고 간다. */
+        const driveToForceRecovery = async () => {
+            const user = makeFirebaseUser('uid-exhausted');
+            renderHook(() => useUserSync(user as never));
+            // 1회차(retryCount=0) → 토큰 갱신 후 1s 뒤 재구독
+            await act(async () => {
+                captureUserErrCallback({ code: 'permission-denied' });
+                await vi.advanceTimersByTimeAsync(1000);
+            });
+            // 2회차(retryCount=1) → 2s 뒤 재구독
+            await act(async () => {
+                captureUserErrCallback({ code: 'permission-denied' });
+                await vi.advanceTimersByTimeAsync(2000);
+            });
+            // 3회차(retryCount=2) → 재시도 소진 → 자동 복구
+            await act(async () => {
+                captureUserErrCallback({ code: 'permission-denied' });
+                await vi.advanceTimersByTimeAsync(0);
+            });
+        };
+
+        /** window.location.reload 를 스텁하고 가짜 타이머를 켠 뒤 fn 실행. 항상 원복한다. */
+        const withReloadStub = async (fn: (reload: () => void) => Promise<void>) => {
             const reload = vi.fn();
             const originalLocation = window.location;
             Object.defineProperty(window, 'location', {
@@ -380,30 +399,8 @@ describe('useUserSync', () => {
             });
             // 재시도는 1s → 2s 백오프로 스케줄된다. 실제 타이머로는 소진 분기에 닿지 못한다.
             vi.useFakeTimers();
-
             try {
-                const user = makeFirebaseUser('uid-exhausted');
-                renderHook(() => useUserSync(user as never));
-
-                // 1회차(retryCount=0) → 토큰 갱신 후 1s 뒤 재구독
-                await act(async () => {
-                    captureUserErrCallback({ code: 'permission-denied' });
-                    await vi.advanceTimersByTimeAsync(1000);
-                });
-                // 2회차(retryCount=1) → 2s 뒤 재구독
-                await act(async () => {
-                    captureUserErrCallback({ code: 'permission-denied' });
-                    await vi.advanceTimersByTimeAsync(2000);
-                });
-                // 3회차(retryCount=2) → 재시도 소진 → 자동 복구
-                await act(async () => {
-                    captureUserErrCallback({ code: 'permission-denied' });
-                    await vi.advanceTimersByTimeAsync(0);
-                });
-
-                expect(mockResetFirestoreCache).toHaveBeenCalled();
-                expect(mockLogout).toHaveBeenCalled();
-                expect(reload).toHaveBeenCalled();
+                await fn(reload);
             } finally {
                 vi.useRealTimers();
                 Object.defineProperty(window, 'location', {
@@ -411,6 +408,36 @@ describe('useUserSync', () => {
                     value: originalLocation,
                 });
             }
+        };
+
+        it('재시도가 소진되면 로그아웃 → 캐시 비우기 → 새로고침 순으로 복구한다', async () => {
+            // 순서가 핵심이다. resetFirestoreCache 는 terminate() 로 Firestore 를 앱 전역에서
+            // 내리므로, 로그아웃으로 앱 트리를 먼저 정리하지 않으면 다른 화면의 onSnapshot 들이
+            // "Firestore shutting down" 으로 터진다(2026-08-09 /invite 사고).
+            await withReloadStub(async (reload) => {
+                await driveToForceRecovery();
+
+                expect(mockLogout).toHaveBeenCalled();
+                expect(mockResetFirestoreCache).toHaveBeenCalled();
+                expect(reload).toHaveBeenCalled();
+
+                // logout 이 resetFirestoreCache 보다 먼저 불려야 한다
+                expect(mockLogout.mock.invocationCallOrder[0])
+                    .toBeLessThan(mockResetFirestoreCache.mock.invocationCallOrder[0]);
+            });
+        });
+
+        it('로그아웃이 실패해도 새로고침은 반드시 실행된다', async () => {
+            // 회귀 방지: 예전에는 finally 안에서 await logout() 이 던지면 reload 가 통째로
+            // 건너뛰어져, 사용자가 종료된 Firestore 인스턴스를 안은 페이지에 갇혔다.
+            mockLogout.mockRejectedValueOnce(new Error('signOut 실패'));
+
+            await withReloadStub(async (reload) => {
+                await driveToForceRecovery();
+
+                expect(mockLogout).toHaveBeenCalled();
+                expect(reload).toHaveBeenCalled();
+            });
         });
     });
 });

@@ -25,6 +25,11 @@ export function initSentry() {
             /is not a function or its return value is not iterable/,
             'Failed to get document because the client is offline',
             /FirebaseError.*unavailable/,
+            // 자동 복구가 terminate() 로 Firestore 를 의도적으로 내린 뒤 곧바로 새로고침하는데,
+            // 그 사이 남아 있던 구독이 내는 에러다. 앱 버그가 아니라 예상된 정리 과정이며,
+            // 이 문자열은 terminate() 이후에만 발생하므로 필터링해도 진짜 버그를 가리지 않는다.
+            // (resetFirestoreCache — src/lib/firebase.ts)
+            'Firestore shutting down',
             /is not a valid JavaScript MIME type/,
             // 배포 후 구버전 청크 로드 에러
             'ChunkLoadError',
