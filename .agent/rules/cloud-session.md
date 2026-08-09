@@ -41,14 +41,27 @@ git checkout -- public/firebase-messaging-sw.js
 
 ## 3. 주입된 환경변수는 핵심 6개뿐
 
-클라우드 환경에는 Firebase 핵심 설정만 들어 있다. 코드가 읽는 나머지는 **미설정**이다:
+**환경변수는 하나도 주입돼 있지 않다고 전제하라.** 2026-08 실측에서 `VITE_` 변수가 0개였다
+(이전 판 문서는 "Firebase 핵심 6개는 주입됨"이라고 적고 있었으나 실제와 달랐다).
+환경마다 다를 수 있으므로 단정하지 말고 `env | grep VITE_` 로 확인하는 것이 정확하다.
 
-| 주입됨 | 미설정 (해당 기능이 클라우드 dev 에서 초기화되지 않음) |
+| 코드가 읽는 변수 | 없을 때 |
 |---|---|
-| `VITE_FIREBASE_API_KEY` · `AUTH_DOMAIN` · `PROJECT_ID` · `STORAGE_BUCKET` · `MESSAGING_SENDER_ID` · `APP_ID` | `VITE_FIREBASE_MEASUREMENT_ID`(Analytics) · `VITE_FIREBASE_VAPID_KEY`(FCM 푸시) · `VITE_RECAPTCHA_V3_SITE_KEY`(App Check) · `VITE_SENTRY_DSN` · `VITE_TOSS_CLIENT_KEY`(결제) |
+| `VITE_FIREBASE_API_KEY` · `AUTH_DOMAIN` · `PROJECT_ID` · `STORAGE_BUCKET` · `MESSAGING_SENDER_ID` · `APP_ID` | **앱이 부팅되지 않는다** — 아래 참고 |
+| `VITE_FIREBASE_MEASUREMENT_ID`(Analytics) · `VITE_FIREBASE_VAPID_KEY`(FCM 푸시) · `VITE_RECAPTCHA_V3_SITE_KEY`(App Check) · `VITE_SENTRY_DSN` · `VITE_TOSS_CLIENT_KEY`(결제) | 해당 기능만 초기화되지 않는다 (앱은 정상 동작) |
 
+- **Firebase 핵심 6개가 비면 화면이 아예 안 뜬다.** `firebaseAuth.ts` 가 모듈 평가 시점에
+  `getAuth()` 를 동기 호출하는데 config 가 비면 `auth/invalid-api-key` 로 던진다.
+  `main.tsx` 는 config 를 먼저 확인해 이 경우 **"서비스를 시작할 수 없습니다" 안내 화면**을
+  띄우므로(흰 화면이 아니다), 그 화면이 보이면 코드 버그가 아니라 환경 설정 문제다.
+- **세션 훅이 자동으로 처리한다**: `.claude/hooks/session-start.sh` 가 `VITE_FIREBASE_API_KEY` 도
+  `.env`/`.env.local` 도 없을 때 **더미 `.env.local`** 을 만든다. mock E2E 가 다루는 비로그인
+  화면은 Firebase 와 통신하지 않으므로 형식만 맞으면 충분하다. 실제 값이 있으면 건드리지 않는다.
+- **더미를 실제 값으로 바꾸지 말 것.** 클라우드 세션이 프로덕션 Firestore 를 가리키게 되어
+  실서비스 데이터를 건드릴 위험이 생긴다. 실데이터 플로우는 에뮬레이터로 검증한다
+  (`npm run test:e2e:emulator`). 굳이 실 프로젝트가 필요하면 프로덕션이 아닌 별도 dev 프로젝트를 쓴다.
 - FCM 푸시·App Check·Sentry·결제 UI를 **클라우드 세션에서 실제로 동작시켜야 하면** 환경 설정에 해당 변수를 추가해야 한다. 없는 상태의 실패를 코드 버그로 오진하지 말 것.
-- `.env.local` 파일은 없어도 된다 — Vite 는 `VITE_` 접두사가 붙은 OS 환경변수를 그대로 읽는다.
+- Vite 는 `VITE_` 접두사가 붙은 OS 환경변수도 그대로 읽으므로, 환경 설정에 값을 넣었다면 `.env.local` 은 필요 없다.
 - **배포 산출물은 영향받지 않는다**: `ci.yml`·`deploy.yml`·`preview.yml` 은 `ENV_FILE` 시크릿으로 `.env` 를 만들어 빌드한다.
 
 ## 4. 앱 화면을 사용자 브라우저로 직접 볼 수 없다
