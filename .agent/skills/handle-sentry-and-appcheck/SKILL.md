@@ -62,6 +62,14 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 - **에뮬레이터 모드**(`VITE_USE_EMULATORS === 'true'`): App Check 초기화 자체를 건너뛴다.
 - **동기 초기화 필수**: App Check를 지연 로딩하면 Firestore WebChannel이 프로바이더를 영원히 기다려 무한 로딩이 발생한다. 초기화 위치를 옮기지 말 것.
 - 초기화는 `try-catch`로 감싸져 있어 실패해도 앱은 뜬다 (`console.warn`만).
+- **CSP 의존 — 세 directive 모두 필요**: reCAPTCHA v3 는 `https://www.google.com` 으로
+  스크립트를 받고(`script-src`), 위젯 iframe 을 띄우고(`frame-src`), **토큰 발급을 위해
+  `recaptcha/api2/clr` 로 통신한다(`connect-src`)**. `firebase.json` 의 CSP 에서 셋 중
+  하나라도 빠지면 App Check 토큰이 발급되지 않는다.
+  2026-08 까지 `connect-src` 에만 빠져 있어 콘솔에 `Refused to connect ... recaptcha/api2/clr`
+  이 반복되고 **App Check 가 사실상 무력화**돼 있었다. Firestore 에 enforce 가 꺼져 있어
+  데이터 접근은 정상이었던 탓에 오래 발견되지 않았다 — 즉 **"앱이 잘 돌아간다"는 App Check 가
+  동작한다는 증거가 아니다.** 확인은 Firebase Console → App Check 의 verified 요청 비율로 한다.
 
 ---
 
@@ -72,3 +80,4 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 3. [ ] `logger.error`와 `captureError`를 같은 에러에 중복 사용하지 않았는가?
 4. [ ] App Check 초기화 코드(위치·프로바이더 분기)를 건드렸다면 Firestore 무한 로딩 회귀를 실기기/에뮬레이터로 확인했는가?
 5. [ ] 필터 적용 후 Sentry Issues에서 노이즈 감소를 확인하되, 실제 버그 리포트가 사라지지 않았는지도 확인했는가?
+6. [ ] App Check 프로바이더나 `firebase.json` CSP를 건드렸다면, 배포본 콘솔에 `Refused to connect ... recaptcha` 가 없는지 확인했는가? (`script-src`·`frame-src`·`connect-src` 에 `https://www.google.com` 이 모두 있어야 한다)
