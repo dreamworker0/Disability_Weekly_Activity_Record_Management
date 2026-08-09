@@ -89,7 +89,7 @@ firebase functions:log --only ocrDocument
 
 | API | 영향 | 대응 |
 |-----|------|------|
-| 공휴일 API (공공데이터 포털) | 신규/임시 공휴일 미반영 — 클라이언트는 Firestore 캐시(`system/holidays`)만 읽으므로 기존 데이터는 유지 | `syncHolidaysScheduled`(매주 월 06:00 KST) 재시도를 기다리거나 `system/holidays` 문서에 수동 입력 |
+| 공휴일 API (공공데이터 포털) | 신규/임시 공휴일 미반영 — 클라이언트는 Firestore 캐시(`system/holidays`)만 읽으므로 기존 데이터는 유지 | **대응 불필요** — `syncHolidaysScheduled`(매일 06:00 KST)가 다음 날 자동 재시도한다. WARNING 알림은 "오늘 못 받았다"는 기록일 뿐이다. ERROR로 올라오면(올해 캐시가 비었거나 7일 이상 갱신 실패) 포털 장애 공지를 확인하고 `system/holidays` 문서에 수동 입력 |
 
 ### 3.3 서비스 전체 장애 시
 
@@ -110,7 +110,7 @@ firebase functions:log --only ocrDocument
 | `backupFirestore` | 매주 일요일 03:00 | Firestore **전체** 관리형 export (`collectionIds: []`) → 기본 버킷의 `backups/firestore/YYYY-MM-DD/` |
 | `autoPurgeOrgs` | 매주 일요일 04:00 | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제 |
 | `cleanupCertificateImages` | 매일 04:00 | 승인 30일 경과 기관의 고유번호증 사본 Storage 삭제 |
-| `syncHolidaysScheduled` | 매주 월요일 06:00 | 공공데이터 공휴일 → `system/holidays` 캐싱 |
+| `syncHolidaysScheduled` | 매일 06:00 | 공공데이터 공휴일 → `system/holidays` 캐싱 (실패한 날은 건너뛰고 다음 날 재시도) |
 | `sendInactiveOrgAlimtalkScheduled` | 평일 14:00 | 미활동 기관 리마인드 알림톡 |
 | `computeDashboardStats` | 6시간 간격 | 슈퍼관리자 대시보드 통계 사전 집계 (빈도 상향 금지 — [do-not-reintroduce R8](.agent/rules/do-not-reintroduce.md)) |
 
