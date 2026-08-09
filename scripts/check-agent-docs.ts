@@ -164,8 +164,12 @@ for (const ref of extractTableSkillRefs(AGENTS_SHARED_MD)) {
 }
 
 // ── 3. 문서 내 코드 파일 참조의 죽은 링크 탐지 (경고) ──────────────────────
-// 확장자 교체는 tsx? 형태로 — ts 가 tsx 보다 먼저 매치돼 .tsx 가 .ts 로 잘리는 걸 방지
-const PATH_RE = /(?:src|functions\/src|scripts|e2e|tests)\/[A-Za-z0-9_./-]+\.(?:tsx?|jsx?|json)/g;
+// 확장자는 부분 매치가 나지 않도록 두 겹으로 막는다:
+//   1) tsx? 형태 — ts 가 tsx 보다 먼저 매치돼 .tsx 가 .ts 로 잘리는 걸 방지
+//   2) 뒤에 영숫자가 오면 매치 실패 — jsx? 가 .json 의 앞 두 글자만 먹고 끝나
+//      `foo.manifest.js` 라는 없는 경로를 만들어 오탐(죽은 참조)을 내던 문제.
+//      실제로 scripts/brand-assets.manifest.json 이 이 오탐에 걸려 있었다.
+const PATH_RE = /(?:src|functions\/src|scripts|e2e|tests)\/[A-Za-z0-9_./-]+\.(?:tsx?|jsx?|json)(?![A-Za-z0-9])/g;
 // 예시·플레이스홀더로 보이는 토큰은 제외 (오탐 방지)
 const PLACEHOLDER_RE = /[{}<>$]|\.\.\.|example|your|mycomponent|placeholder|xxx|\bfoo\b|\bbar\b|domain\//i;
 
