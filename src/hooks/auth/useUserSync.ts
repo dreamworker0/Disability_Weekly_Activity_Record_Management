@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { doc, onSnapshot, Unsubscribe, clearIndexedDbPersistence } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { doc, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import { db, resetFirestoreCache } from '../../lib/firebase';
 import { refreshTokenSilently, refreshToken } from '../../lib/tokenRefresh';
 import { logout } from '../../lib/auth';
 import { setSentryUser } from '../../lib/sentry';
@@ -57,13 +57,17 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
             try {
                 if (unsubscribeUser) { unsubscribeUser(); unsubscribeUser = null; }
                 if (unsubscribeOrg) { unsubscribeOrg(); unsubscribeOrg = null; }
-                
-                await clearIndexedDbPersistence(db);
+
+                await resetFirestoreCache();
                 console.info('[Auth] Firestore 로컬 캐시(IndexedDB) 비우기 완료');
             } catch (clearErr) {
                 console.warn('[Auth] Firestore 캐시 비우기 실패:', clearErr);
             } finally {
-                logout();
+                await logout();
+                // resetFirestoreCache 가 Firestore 인스턴스를 종료했으므로 이 페이지에서는
+                // 더 이상 어떤 쿼리도 나가지 않는다. 새로고침해야 재초기화된다.
+                // 중간에 실패했더라도 terminate 까지는 끝났을 수 있어 성공/실패와 무관하게 새로고침한다.
+                if (typeof window !== 'undefined') window.location.reload();
             }
         };
 
