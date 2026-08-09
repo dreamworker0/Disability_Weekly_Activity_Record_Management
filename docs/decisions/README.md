@@ -22,3 +22,4 @@
 | [0005](0005-monthly-delta-cache-phased.md) | 월 데이터 델타 캐시 단계적 도입 (Phase 0-1 적용) | 진행 중 |
 | [0006](0006-personal-data-audit-logging.md) | 개인정보 접속기록·변경 로그 (법정 요건 미충족 — 단계적 도입 설계) | 부채 |
 | [0007](0007-dashboard-full-scan-cost.md) | 슈퍼관리자 대시보드 통계의 전체 기간 풀스캔 | 부채 |
+| [0008](0008-appcheck-auth-unknown-origin.md) | App Check — Authentication 미확인 요청 62% (원인 미규명) + enforce 보류 | 부채 |
