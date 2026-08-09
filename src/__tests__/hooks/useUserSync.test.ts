@@ -20,7 +20,10 @@ const mockUnsubscribeOrg = vi.fn();
 vi.mock('firebase/firestore', () => ({
     // userSchema → common.ts(timestampSchema) 가 z.instanceof(Timestamp) 를 참조하므로 mock 에 포함
     Timestamp: class Timestamp { toDate() { return new Date(); } },
-    clearIndexedDbPersistence: vi.fn().mockResolvedValue(undefined),
+    // ⚠️ clearIndexedDbPersistence 를 여기에 다시 넣지 말 것.
+    // 훅은 이제 lib/firebase 의 resetFirestoreCache(terminate → clear)를 쓴다.
+    // 예전에는 이 목이 clear 를 무조건 resolve 시켜, 살아 있는 인스턴스에서는 항상
+    // 실패한다는 사실을 테스트가 통째로 가리고 있었다.
     doc: vi.fn((_db, collection, _id) => ({ _collection: collection })),
     onSnapshot: vi.fn((docRef, callback, errCallback) => {
         onSnapshotCallCount++;
@@ -36,8 +39,10 @@ vi.mock('firebase/firestore', () => ({
     }),
 }));
 
+const mockResetFirestoreCache = vi.fn().mockResolvedValue(undefined);
 vi.mock('../../lib/firebase', () => ({
     db: {},
+    resetFirestoreCache: () => mockResetFirestoreCache(),
 }));
 
 const mockRefreshTokenSilently = vi.fn().mockResolvedValue(undefined);
@@ -361,6 +366,51 @@ describe('useUserSync', () => {
 
             expect(result.current.userData).toBeNull();
             expect(mockRefreshToken).not.toHaveBeenCalled();
+        });
+
+        it('재시도가 소진되면 캐시를 비우고 로그아웃한 뒤 새로고침한다', async () => {
+            // 프로덕션에서 이 경로가 조용히 죽어 있었다: 살아 있는 Firestore 인스턴스에
+            // clearIndexedDbPersistence 를 호출해 항상 failed-precondition 으로 실패했다.
+            // 이제 lib/firebase 의 resetFirestoreCache(terminate → clear)를 거쳐야 한다.
+            const reload = vi.fn();
+            const originalLocation = window.location;
+            Object.defineProperty(window, 'location', {
+                configurable: true,
+                value: { ...originalLocation, reload },
+            });
+            // 재시도는 1s → 2s 백오프로 스케줄된다. 실제 타이머로는 소진 분기에 닿지 못한다.
+            vi.useFakeTimers();
+
+            try {
+                const user = makeFirebaseUser('uid-exhausted');
+                renderHook(() => useUserSync(user as never));
+
+                // 1회차(retryCount=0) → 토큰 갱신 후 1s 뒤 재구독
+                await act(async () => {
+                    captureUserErrCallback({ code: 'permission-denied' });
+                    await vi.advanceTimersByTimeAsync(1000);
+                });
+                // 2회차(retryCount=1) → 2s 뒤 재구독
+                await act(async () => {
+                    captureUserErrCallback({ code: 'permission-denied' });
+                    await vi.advanceTimersByTimeAsync(2000);
+                });
+                // 3회차(retryCount=2) → 재시도 소진 → 자동 복구
+                await act(async () => {
+                    captureUserErrCallback({ code: 'permission-denied' });
+                    await vi.advanceTimersByTimeAsync(0);
+                });
+
+                expect(mockResetFirestoreCache).toHaveBeenCalled();
+                expect(mockLogout).toHaveBeenCalled();
+                expect(reload).toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+                Object.defineProperty(window, 'location', {
+                    configurable: true,
+                    value: originalLocation,
+                });
+            }
         });
     });
 });
