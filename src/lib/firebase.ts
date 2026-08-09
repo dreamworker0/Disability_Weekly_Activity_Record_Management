@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence, connectFirestoreEmulator, doc as fsDoc, getDoc as fsGetDoc } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence, terminate, connectFirestoreEmulator, doc as fsDoc, getDoc as fsGetDoc } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
 import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 import { initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'firebase/app-check';
@@ -147,6 +147,23 @@ function isCacheCorruptionError(msg: string) {
     );
 }
 
+/**
+ * Firestore 로컬 캐시(IndexedDB)를 비운다. 캐시 꼬임·권한 오류 자동 복구의 공용 경로다.
+ *
+ * ⚠️ `clearIndexedDbPersistence` 는 **살아 있는** 인스턴스에서 호출하면 SDK 가 항상
+ *    거부한다 — "Persistence can only be cleared before a Firestore instance is
+ *    initialized or after it is terminated". 반드시 `terminate` 를 먼저 호출해야 한다.
+ *    (2026-08 기준 두 곳의 자동 복구가 이 순서를 빠뜨려, 실제로는 아무것도 비우지 못한 채
+ *     조용히 실패하고 있었다. 유닛 테스트는 clear 를 resolve 목으로 대체해 놓아 못 잡았다.)
+ *
+ * ⚠️ 호출 후 `db` 인스턴스는 **다시 쓸 수 없다.** 호출자는 반드시 페이지를 새로고침해
+ *    Firestore 를 재초기화해야 한다.
+ */
+export async function resetFirestoreCache(): Promise<void> {
+    await terminate(db);
+    await clearIndexedDbPersistence(db);
+}
+
 let isRecoveringCache = false;
 async function attemptCacheRecovery() {
     if (isRecoveringCache || typeof window === 'undefined') return;
@@ -154,7 +171,7 @@ async function attemptCacheRecovery() {
     console.warn('[Firestore] 로컬 캐시 꼬임 감지. 자동 복구를 시작합니다.');
     try {
         if (typeof db !== 'undefined' && db) {
-            await clearIndexedDbPersistence(db);
+            await resetFirestoreCache();
         }
         console.warn('[Firestore] 복구 완료. 페이지를 새로고침합니다.');
         if (!sessionStorage.getItem('firestore_recovered')) {
