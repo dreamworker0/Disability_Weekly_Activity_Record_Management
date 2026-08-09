@@ -23,6 +23,10 @@ export const autoPurgeOrgs = onSchedule(
 
         try {
             // status === 'deleted'(운영자 삭제) + 'withdrawn'(자진 탈퇴) 모두 대상
+            //
+            // orderBy가 없으므로 Firestore가 부등호 필드(deletedAt) **오름차순**을 암묵 적용한다.
+            // 화면 목록용 내림차순 인덱스로는 커버되지 않아 firestore.indexes.json에
+            // status+deletedAt ASC를 별도로 둔다. 지우면 FAILED_PRECONDITION.
             const [deletedSnap, withdrawnSnap] = await Promise.all([
                 db
                     .collection("organizations")

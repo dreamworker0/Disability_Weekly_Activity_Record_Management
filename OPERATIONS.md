@@ -107,7 +107,7 @@ firebase functions:log --only ocrDocument
 
 | 함수 | 스케줄 (KST) | 하는 일 |
 |------|-------------|---------|
-| `backupFirestore` | 매주 일요일 03:00 | Firestore **전체** 관리형 export (`collectionIds: []`) → `gs://<프로젝트>.appspot.com/backups/firestore/YYYY-MM-DD/` |
+| `backupFirestore` | 매주 일요일 03:00 | Firestore **전체** 관리형 export (`collectionIds: []`) → 기본 버킷의 `backups/firestore/YYYY-MM-DD/` |
 | `autoPurgeOrgs` | 매주 일요일 04:00 | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제 |
 | `cleanupCertificateImages` | 매일 04:00 | 승인 30일 경과 기관의 고유번호증 사본 Storage 삭제 |
 | `syncHolidaysScheduled` | 매주 월요일 06:00 | 공공데이터 공휴일 → `system/holidays` 캐싱 |
@@ -117,8 +117,14 @@ firebase functions:log --only ocrDocument
 ### 4.2 백업 확인·복구
 
 - **자동 백업**: 위 `backupFirestore` — 매주 일요일 03:00 KST, 전체 컬렉션.
-- **확인**: Firebase Console → Storage → `backups/firestore/` 폴더에 최신 일요일 날짜 존재.
-- **복구**: 관리형 export 포맷이므로 `gcloud firestore import gs://<프로젝트>.appspot.com/backups/firestore/<날짜>/` 로 복원한다.
+- **확인**: Firebase Console → Storage → **기본 버킷** → `backups/firestore/` 폴더에 최신 일요일 날짜 존재.
+  - 대상 버킷은 코드에 하드코딩하지 않고 admin SDK 기본 버킷(`getStorage().bucket()`)에서 받아온다.
+    한때 `${projectId}.appspot.com`으로 박혀 있었는데, 기본 버킷이 `.firebasestorage.app`인
+    프로젝트에는 그 버킷이 없어서 export가 `PERMISSION_DENIED`로 실패한다.
+  - 폴더 날짜는 **KST 기준**이라 실행일(일요일)과 일치한다.
+    ⚠️ 이 교정 **이전에 만들어진 폴더는 UTC 기준**이라 토요일 날짜로 찍혀 있다 —
+    과거 백업을 찾을 때는 하루 앞도 함께 본다.
+- **복구**: 관리형 export 포맷이므로 `gcloud firestore import gs://<기본 버킷>/backups/firestore/<날짜>/` 로 복원한다.
   ⚠️ import는 기존 문서를 덮어쓴다 — 부분 복구가 필요하면 별도 프로젝트/에뮬레이터에 import 후 필요한 문서만 옮길 것.
 - **수동 JSON 내보내기**: `npm run db-export` (`scripts/db-export.ts`).
 

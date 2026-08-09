@@ -79,6 +79,10 @@ export const sendInactiveOrgAlimtalkScheduled = onSchedule(
 
         // 4. 발송 대상 추출 및 로직 구현
         // 승인된 기관 중 위 기간 내 가입 & 직원이 없는(미활성) 기관
+        //
+        // orderBy가 없으므로 Firestore가 부등호 필드(createdAt) **오름차순**을 암묵 적용한다.
+        // 화면 목록용 내림차순 인덱스로는 커버되지 않아 firestore.indexes.json에
+        // status+createdAt ASC를 별도로 둔다. 지우면 FAILED_PRECONDITION.
         const orgsSnap = await db.collection("organizations")
             .where("status", "==", "approved")
             .where("createdAt", ">=", lastMondayStartUtc)
