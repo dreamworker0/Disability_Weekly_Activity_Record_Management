@@ -11,6 +11,7 @@ import {
 import { db } from '../firebase';
 import { eachDayOfInterval, format, isWeekend, parseISO } from 'date-fns';
 import type { ActivityRecordFormData } from '../../types/activityRecord';
+import { AUDIT_BULK_FIELD, newAuditBulkId, type AuditBulkMarker } from '../auditBulk';
 
 const COL = 'activityRecords';
 
@@ -92,6 +93,13 @@ export async function bulkCreateAbsenceRecords(
   let opCount = 0;
   let batch = writeBatch(db);
 
+  // 대량 생성 감사 요약 — 각 문서에 배치 마커를 심어 트리거가 배치당 1건으로 접게 한다.
+  // 날짜마다 (템플릿 슬롯 수 + '기타' 슬롯 1) 개의 레코드를 만든다.
+  const auditBulk: AuditBulkMarker = {
+    id: newAuditBulkId(),
+    n: targetDates.length * (templateSlots.length + 1),
+  };
+
   for (const dateStr of targetDates) {
     // 각 템플릿 슬롯에 hidden 레코드 생성
     for (const slot of templateSlots) {
@@ -116,6 +124,7 @@ export async function bulkCreateAbsenceRecords(
         createdBy: userId,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
+        [AUDIT_BULK_FIELD]: auditBulk,
       });
       opCount++;
 
@@ -150,6 +159,7 @@ export async function bulkCreateAbsenceRecords(
       createdBy: userId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
+      [AUDIT_BULK_FIELD]: auditBulk,
     });
     opCount++;
 
