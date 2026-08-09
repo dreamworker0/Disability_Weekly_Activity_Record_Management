@@ -70,6 +70,28 @@ jobs:
       - name: Unit tests (+coverage gate)
         run: npx vitest run --coverage
 
+      # ── 변경분(patch) 커버리지 게이트 ──
+      # codecov.yml 의 "PR 변경 줄 70% 커버" 정책은 업로드가 있어야 작동한다. 이 스텝이 없으면
+      # 정책 파일만 있고 게이트는 죽은 상태가 된다(2026-08 평가에서 발견). private 저장소라
+      # CODECOV_TOKEN 시크릿이 필요하다 — 없으면 게이트를 조용히 죽이는 대신 경고를 남기고 스킵한다.
+      - name: Check Codecov token
+        id: codecov-token
+        run: |
+          if [ -n "${{ secrets.CODECOV_TOKEN }}" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CODECOV_TOKEN 시크릿이 없어 patch 커버리지 게이트(codecov.yml)가 실행되지 않습니다. Codecov에서 토큰을 발급해 저장소 시크릿에 추가하세요."
+          fi
+
+      - name: Upload coverage to Codecov (patch gate)
+        if: steps.codecov-token.outputs.present == 'true'
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
+        with:
+          files: ./coverage/lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
+
       - name: Functions unit tests
         run: cd functions && npm test -- --maxWorkers=2 --workerIdleMemoryLimit=512MB
         env:
