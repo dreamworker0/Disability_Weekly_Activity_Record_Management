@@ -5,15 +5,25 @@
  * 결제위젯(widgets)이 아닌 payment() 메서드로 직접 결제를 요청한다.
  * - 결제 성공 시 /payment/success 로 리다이렉트
  * - 결제 실패 시 /payment/fail 로 리다이렉트
+ *
+ * 무료 이용 기간(~2026-12-31)에는 결제 수단·결제 버튼 대신 안내 패널을 보여준다.
+ * 실제 차단은 서버(createOrder)가 하며, 여기 가드는 불필요한 호출을 줄이기 위한 것이다.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
-import { ArrowLeft, CreditCard, Building2, Smartphone, Users } from 'lucide-react';
+import { ArrowLeft, CreditCard, Building2, Smartphone, Users, Gift } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { httpsCallable } from 'firebase/functions';
 import { firebaseFunctions } from '../../lib/firebase';
 import { useToast } from '../../hooks/useToast';
+import {
+  UNIT_PRICE_PER_BENEFICIARY,
+  FREE_PERIOD_END_LABEL,
+  BILLING_START_LABEL,
+  isBillingActive,
+  monthlyFeeFor,
+} from '../../lib/billingPolicy';
 
 // ─── 타입 선언 ────────────────────────────────────────────────
 declare global {
@@ -71,11 +81,12 @@ export default function PaymentPage() {
 
   // 표시용 금액 — 실제 결제 금액은 서버(createOrder)가 확정한 값을 사용한다.
   const beneficiaryCount = beneficiaries.length;
-  const amount = beneficiaryCount * 5000;
+  const amount = monthlyFeeFor(beneficiaryCount);
+  const billingActive = isBillingActive();
 
-  // SDK 초기화
+  // SDK 초기화 — 무료 기간에는 결제를 시작할 수 없으므로 SDK 도 띄우지 않는다.
   useEffect(() => {
-    if (!user || !CLIENT_KEY) return;
+    if (!user || !CLIENT_KEY || !billingActive) return;
 
     const init = () => {
       if (!window.TossPayments) return;
@@ -99,10 +110,11 @@ export default function PaymentPage() {
       }, 200);
       return () => clearInterval(timer);
     }
-  }, [user]);
+  }, [user, billingActive]);
 
   // 결제 요청
   const handlePayment = async () => {
+    if (!billingActive) return; // 무료 기간 — 서버도 거부한다
     if (!paymentRef.current || loading) return;
     setLoading(true);
 
@@ -153,15 +165,33 @@ export default function PaymentPage() {
       </header>
 
       <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
+        {/* 무료 이용 기간 안내 */}
+        {!billingActive && (
+          <div
+            className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-2xl p-5"
+            role="status"
+          >
+            <h2 className="text-base font-bold text-primary-700 dark:text-primary-300 mb-2 flex items-center gap-2">
+              <Gift size={18} aria-hidden="true" /> {FREE_PERIOD_END_LABEL}까지 무료입니다
+            </h2>
+            <p className="text-sm text-primary-700/90 dark:text-primary-300/90 leading-relaxed">
+              지금은 모든 기능을 요금 없이 이용하실 수 있으며, 결제가 진행되지 않습니다.
+              유료 이용료는 {BILLING_START_LABEL}부터 당사자 1인당 월{' '}
+              {UNIT_PRICE_PER_BENEFICIARY.toLocaleString()}원으로 시작될 예정입니다.
+            </p>
+          </div>
+        )}
+
         {/* 주문 요약 */}
         <div className="bg-white dark:bg-surface-800 rounded-2xl p-5 shadow-sm border border-surface-200 dark:border-surface-700">
           <h2 className="text-base font-semibold text-surface-900 dark:text-surface-100 mb-3 flex items-center gap-2">
-            <Users size={18} className="text-surface-500" /> 주문 요약
+            <Users size={18} className="text-surface-500" />{' '}
+            {billingActive ? '주문 요약' : '예상 이용료 미리보기'}
           </h2>
           <div className="space-y-3 mb-4 text-sm">
             <div className="flex justify-between items-center text-surface-600 dark:text-surface-400">
-              <span>서비스 이용료 (1인당)</span>
-              <span>5,000원</span>
+              <span>서비스 이용료 (1인당 월)</span>
+              <span>{UNIT_PRICE_PER_BENEFICIARY.toLocaleString()}원</span>
             </div>
             <div className="flex justify-between items-center text-surface-600 dark:text-surface-400">
               <span>등록된 이용자 수</span>
@@ -169,55 +199,80 @@ export default function PaymentPage() {
             </div>
           </div>
           <div className="pt-4 border-t border-surface-100 dark:border-surface-700 flex justify-between items-center">
-            <span className="font-medium text-surface-900 dark:text-surface-100">총 결제 금액</span>
+            <span className="font-medium text-surface-900 dark:text-surface-100">
+              {billingActive ? '총 결제 금액' : `${BILLING_START_LABEL} 예상 월 이용료`}
+            </span>
             <span className="text-xl font-bold text-primary-600 dark:text-primary-400">
               {amount.toLocaleString()}원
             </span>
           </div>
+          {!billingActive && (
+            <p className="mt-3 text-xs text-surface-500 dark:text-surface-400">
+              현재 등록된 이용자 수 기준으로 계산한 참고 금액입니다. 지금은 청구되지 않습니다.
+            </p>
+          )}
         </div>
 
-        {/* 결제 수단 선택 */}
-        <div className="bg-white dark:bg-surface-800 rounded-2xl p-5 shadow-sm border border-surface-200 dark:border-surface-700">
-          <h2 className="text-base font-semibold text-surface-900 dark:text-surface-100 mb-4">
-            결제 수단
-          </h2>
-          <div className="grid grid-cols-3 gap-3">
-            {PAYMENT_METHODS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setSelectedMethod(id)}
-                className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                  selectedMethod === id
-                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
-                    : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 hover:border-surface-300 dark:hover:border-surface-500'
-                }`}
-              >
-                <Icon size={22} />
-                <span className="text-xs font-medium text-center leading-tight">{label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        {billingActive ? (
+          <>
+            {/* 결제 수단 선택 */}
+            <div className="bg-white dark:bg-surface-800 rounded-2xl p-5 shadow-sm border border-surface-200 dark:border-surface-700">
+              <h2 className="text-base font-semibold text-surface-900 dark:text-surface-100 mb-4">
+                결제 수단
+              </h2>
+              <div className="grid grid-cols-3 gap-3">
+                {PAYMENT_METHODS.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setSelectedMethod(id)}
+                    className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
+                      selectedMethod === id
+                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
+                        : 'border-surface-200 dark:border-surface-600 text-surface-500 dark:text-surface-400 hover:border-surface-300 dark:hover:border-surface-500'
+                    }`}
+                  >
+                    <Icon size={22} />
+                    <span className="text-xs font-medium text-center leading-tight">{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {/* 결제 버튼 */}
-        <button
-          onClick={handlePayment}
-          disabled={!sdkReady || loading}
-          className="w-full py-4 rounded-2xl text-white font-semibold text-lg transition-all
-            bg-blue-600 hover:bg-blue-700 active:scale-[0.98]
-            disabled:bg-surface-300 disabled:dark:bg-surface-600 disabled:cursor-not-allowed
-            dark:bg-blue-500 dark:hover:bg-blue-600"
-        >
-          {loading
-            ? '결제 처리 중...'
-            : !sdkReady || benLoading
-            ? '준비 중...'
-            : amount > 0 ? `${amount.toLocaleString()}원 결제하기` : '결제할 금액이 없습니다'}
-        </button>
+            {/* 결제 버튼 */}
+            <button
+              onClick={handlePayment}
+              disabled={!sdkReady || loading}
+              className="w-full py-4 rounded-2xl text-white font-semibold text-lg transition-all
+                bg-blue-600 hover:bg-blue-700 active:scale-[0.98]
+                disabled:bg-surface-300 disabled:dark:bg-surface-600 disabled:cursor-not-allowed
+                dark:bg-blue-500 dark:hover:bg-blue-600"
+            >
+              {loading
+                ? '결제 처리 중...'
+                : !sdkReady || benLoading
+                ? '준비 중...'
+                : amount > 0 ? `${amount.toLocaleString()}원 결제하기` : '결제할 금액이 없습니다'}
+            </button>
 
-        <p className="text-center text-xs text-surface-400 dark:text-surface-500">
-          테스트 모드에서는 실제 결제가 이루어지지 않습니다.
-        </p>
+            <p className="text-center text-xs text-surface-400 dark:text-surface-500">
+              테스트 모드에서는 실제 결제가 이루어지지 않습니다.
+            </p>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="w-full py-4 rounded-2xl font-semibold text-lg bg-surface-200 dark:bg-surface-700 text-surface-500 dark:text-surface-400 cursor-not-allowed"
+            >
+              {BILLING_START_LABEL} 결제 시작 예정
+            </button>
+            <p className="text-center text-xs text-surface-400 dark:text-surface-500">
+              무료 이용 기간에는 결제 수단을 등록하거나 결제를 진행할 수 없습니다.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
