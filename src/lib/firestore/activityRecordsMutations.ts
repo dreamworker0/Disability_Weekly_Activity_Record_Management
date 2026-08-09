@@ -7,6 +7,7 @@ import type { ActivityRecordFormData } from '../../types/activityRecord';
 import { ActivityRecordFormDataSchema } from '../../types/activityRecord';
 import { localCache } from '../localCache';
 import { replaceByKeyPairsBatch } from './batchReplace';
+import { newAuditBulkId } from '../auditBulk';
 import { removeIdEverywhere, dropMonths } from '../monthCache';
 import { COL } from './activityRecordsShared';
 
@@ -167,6 +168,7 @@ export async function uploadActivityRecordsBatch(
   // (날짜 + 이용자) 조합이 같은 기존 기록을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
   await replaceByKeyPairsBatch(COL, orgId, records, {
     keyFields: ['date', 'beneficiaryId'],
+    auditBulkId: newAuditBulkId(), // 대량 생성 감사 요약 (배치당 1건)
     keyOf: r => (r.date && r.beneficiaryId) ? [r.date, r.beneficiaryId] : null,
     buildDoc: r => {
       const parsedData = ActivityRecordFormDataSchema.parse(r);

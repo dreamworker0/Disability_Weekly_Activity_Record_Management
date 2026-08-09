@@ -11,6 +11,7 @@ import { createDocParser } from './parseDoc';
 import { syncMonth, peekMonthCache } from './monthlySync';
 import { removeIds, removeIdEverywhere, dropMonths } from '../monthCache';
 import { replaceByKeyPairsBatch } from './batchReplace';
+import { newAuditBulkId, stampAuditBulk } from '../auditBulk';
 
 const COL = 'activityPlans';
 
@@ -123,18 +124,19 @@ export async function replaceGroupActivityPlansBatch(
   const deletedIds = snap.docs.map(d => d.id);
   snap.docs.forEach(d => batch.delete(d.ref));
 
-  // 2. 신규 추가
-  plans.forEach(p => {
+  // 2. 신규 추가 — 먼저 데이터를 만들고 대량 생성 마커를 심은 뒤 set (트리거가 배치당 1건 요약)
+  const insertedDatas = plans.map(p => {
     const parsedData = ActivityPlanFormDataSchema.parse(p);
-    const newRef = doc(collection(db, COL));
-    batch.set(newRef, {
+    return {
       ...parsedData,
       orgId,
       createdBy: uid,
       createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
+      updatedAt: serverTimestamp(),
+    } as Record<string, unknown>;
   });
+  stampAuditBulk(insertedDatas, newAuditBulkId());
+  insertedDatas.forEach(data => batch.set(doc(collection(db, COL)), data));
 
   await batch.commit();
 
@@ -150,6 +152,7 @@ export async function uploadExcelActivityPlansBatch(
   // (날짜 + 반) 조합이 같은 기존 계획을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
   await replaceByKeyPairsBatch(COL, orgId, plans, {
     keyFields: ['date', 'group'],
+    auditBulkId: newAuditBulkId(), // 대량 생성 감사 요약 (배치당 1건)
     keyOf: p => (p.date && p.group) ? [p.date, p.group] : null,
     buildDoc: p => {
       if (!p.beneficiaryId) {
@@ -242,6 +245,10 @@ export async function upsertCommonSlotActivityPlansBatch(
       });
     });
   });
+
+  // 대량 생성 감사 요약 — set(생성) 문서에 배치 마커를 심어 트리거가 배치당 1건으로 접게 한다.
+  const insertedDatas = operations.filter(op => op.type === 'set' && op.data).map(op => op.data!);
+  stampAuditBulk(insertedDatas, newAuditBulkId());
 
   // 4. Batch Commit (ChunkSize=450)
   const CHUNK_SIZE = 450;

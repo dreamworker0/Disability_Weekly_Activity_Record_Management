@@ -6,6 +6,7 @@ import {
     expireAtFrom,
     isMeaningfulChange,
     isPermissionChange,
+    readBulkMarker,
     resolveLogOrgId,
     resolveSubjectIds,
     resolveWriteAction,
@@ -141,6 +142,29 @@ describe("auditLog — 접속기록 공통 로직", () => {
         it("연초에는 전년 12월로 넘어간다", () => {
             // KST 2027-01-02 03:10
             expect(previousYearMonthKst(new Date("2027-01-01T18:10:00.000Z"))).toBe("2026-12");
+        });
+    });
+
+    describe("readBulkMarker — 대량 생성 배치 마커", () => {
+        it("유효한 마커에서 id·n 을 읽는다", () => {
+            expect(readBulkMarker({ _auditBulk: { id: "b1", n: 120 } })).toEqual({ id: "b1", n: 120 });
+        });
+
+        it("마커가 없으면 null (일반 단건 생성)", () => {
+            expect(readBulkMarker({ beneficiaryId: "ben-1" })).toBeNull();
+            expect(readBulkMarker(undefined)).toBeNull();
+        });
+
+        it("id 가 없거나 빈 문자열이면 null — 요약으로 접지 않는다", () => {
+            expect(readBulkMarker({ _auditBulk: { n: 5 } })).toBeNull();
+            expect(readBulkMarker({ _auditBulk: { id: "", n: 5 } })).toBeNull();
+            expect(readBulkMarker({ _auditBulk: "bogus" })).toBeNull();
+        });
+
+        it("n 이 없거나 음수/비수치면 0 으로 방어한다", () => {
+            expect(readBulkMarker({ _auditBulk: { id: "b1" } })).toEqual({ id: "b1", n: 0 });
+            expect(readBulkMarker({ _auditBulk: { id: "b1", n: -3 } })).toEqual({ id: "b1", n: 0 });
+            expect(readBulkMarker({ _auditBulk: { id: "b1", n: "x" } })).toEqual({ id: "b1", n: 0 });
         });
     });
 
