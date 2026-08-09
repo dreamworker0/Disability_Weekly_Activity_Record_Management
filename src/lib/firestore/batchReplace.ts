@@ -3,6 +3,7 @@ import {
   type DocumentReference, type DocumentData,
 } from 'firebase/firestore';
 import { db } from '../firebase';
+import { stampAuditBulk } from '../auditBulk';
 
 /**
  * "2개 필드 조합이 같은 기존 문서를 삭제하고 새 문서로 교체"하는 공통 배치 로직.
@@ -26,6 +27,8 @@ export async function replaceByKeyPairsBatch<T>(
     keyFields: [string, string];
     keyOf: (item: T) => [string, string] | null;
     buildDoc: (item: T) => DocumentData | null;
+    /** 대량 생성 감사 요약용 배치 id — 주면 삽입 문서에 마커를 심어 트리거가 배치당 1건으로 접는다 */
+    auditBulkId?: string;
   },
 ): Promise<void> {
   const [field1, field2] = opts.keyFields;
@@ -58,10 +61,17 @@ export async function replaceByKeyPairsBatch<T>(
   // 3. 삭제 + 삽입 작업 목록 구성 (삭제 먼저)
   const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: DocumentData }[] = [];
   docsToDelete.forEach(ref => operations.push({ type: 'delete', ref }));
+  const insertedDatas: DocumentData[] = [];
   for (const item of items) {
     const data = opts.buildDoc(item);
-    if (data) operations.push({ type: 'set', ref: doc(collection(db, col)), data });
+    if (data) {
+      operations.push({ type: 'set', ref: doc(collection(db, col)), data });
+      insertedDatas.push(data);
+    }
   }
+
+  // 대량 생성 감사 요약 — 삽입 문서에 배치 마커를 심어, 문서 단위 트리거가 배치당 1건으로 접게 한다.
+  if (opts.auditBulkId) stampAuditBulk(insertedDatas, opts.auditBulkId);
 
   // 4. Firestore 배치 제한(500)을 고려하여 450개씩 커밋
   const CHUNK_SIZE = 450;

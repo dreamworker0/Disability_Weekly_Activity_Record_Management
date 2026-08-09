@@ -11,15 +11,18 @@
 import { onDocumentWrittenWithAuthContext } from "firebase-functions/v2/firestore";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import {
+    AUDIT_RETENTION_DAYS,
     diffChangedFields,
     expireAtFrom,
     isMeaningfulChange,
     isPermissionChange,
+    readBulkMarker,
     resolveLogOrgId,
     resolveSubjectIds,
     resolveWriteAction,
     retentionDaysFor,
     toYearMonthKst,
+    type AuditBulkMarker,
     type AuditLogEntry,
 } from "../utils/auditLog";
 
@@ -63,6 +66,17 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
     const action = resolveWriteAction(before, after);
     if (!action) return;
 
+    // 대량 생성 요약 — 배치 마커가 있는 create 는 문서마다 로그를 남기지 않고 배치당 1건으로 접는다.
+    // 같은 배치의 N개 create 트리거가 결정적 문서 하나에 create-first-wins 로 수렴하므로 정확히 1건만 남는다.
+    // (삭제는 이벤트에 배치 신호를 실을 수 없어 문서 단위로 남는다 — 최초 업로드는 삭제가 0건이라 완전 요약된다.)
+    if (action === "create") {
+        const bulk = readBulkMarker(after);
+        if (bulk) {
+            await writeBulkCreateSummary(resource, before, after, event, bulk);
+            return;
+        }
+    }
+
     const changedFields = diffChangedFields(before, after);
     if (action === "update" && !isMeaningfulChange(changedFields)) return;
 
@@ -96,6 +110,57 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
     } catch (err) {
         // 감사 로그 실패가 업무 기능을 막지 않게 한다. 대신 반드시 눈에 띄게 남긴다.
         console.error(`[auditDataWrite] 로그 기록 실패 (${resource}/${docId}):`, err);
+    }
+}
+
+/**
+ * 대량 생성을 배치당 1건으로 요약해 남긴다.
+ *
+ * 같은 배치의 모든 create 트리거가 결정적 문서(`accessLogs/bulk_<batchId>`)를 노리고,
+ * `create()`(문서가 이미 있으면 실패)로 **첫 트리거만 성공**한다. 나머지는 ALREADY_EXISTS 로
+ * 조용히 no-op 된다 — 카운터 증분 방식과 달리 한 문서에 몰리는 경합이 없다.
+ *
+ * 행위자(actorUid)·시각은 서버가 authId·서버시간으로 남기므로 위조 불가다. 다만 총건수(n)는
+ * 클라이언트가 마커에 심어 보낸 값이라, 개수 정밀도만 클라이언트 신뢰에 기댄다(읽기 감사의
+ * subjectCount 와 같은 수준). 개별 subjectIds 는 나열하지 않는다(대량이라 무의미·비대).
+ */
+async function writeBulkCreateSummary(
+    resource: AuditedCollection,
+    before: Record<string, unknown> | undefined,
+    after: Record<string, unknown> | undefined,
+    event: WrittenEvent,
+    bulk: AuditBulkMarker,
+): Promise<void> {
+    const docId = event.params.docId ?? Object.values(event.params)[0] ?? "";
+    const orgId = resource === "organizations" ? docId : resolveLogOrgId(before, after);
+    const now = new Date();
+
+    const entry: AuditLogEntry = {
+        actorUid: event.authId ?? `system:${event.authType ?? "unknown"}`,
+        actorRole: event.authId ? "unknown" : "system",
+        sessionId: null,
+        at: Timestamp.fromDate(now),
+        yearMonth: toYearMonthKst(now),
+        action: "create",
+        resource,
+        subjectIds: [],
+        subjectCount: bulk.n,
+        queryCond: `대량 생성 ${bulk.n}건`,
+        changedFields: [],
+        source: "trigger",
+        isBulk: true,
+        expireAt: expireAtFrom(now, AUDIT_RETENTION_DAYS),
+    };
+
+    const ref = getFirestore().doc(`organizations/${orgId}/accessLogs/bulk_${bulk.id}`);
+    try {
+        // create 는 문서가 이미 있으면 실패 → 배치의 첫 트리거만 요약을 남긴다.
+        await ref.create(entry);
+    } catch (err) {
+        // code 6 = ALREADY_EXISTS: 같은 배치의 다른 트리거가 이미 요약을 남김(정상 no-op).
+        if ((err as { code?: number }).code !== 6) {
+            console.error(`[auditDataWrite] 대량 생성 요약 실패 (${resource} batch ${bulk.id}):`, err);
+        }
     }
 }
 

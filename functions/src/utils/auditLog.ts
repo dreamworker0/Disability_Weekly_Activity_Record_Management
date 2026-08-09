@@ -74,6 +74,12 @@ export interface AuditLogEntry {
     source: "trigger" | "client";
     /** TTL 정책용 파기 예정 시각 */
     expireAt: Timestamp;
+    /** 대량 작업 요약에서 처리 건수 (개별 subjectIds 를 나열하지 않는 대신) */
+    subjectCount?: number;
+    /** 대량 작업의 대상 집합 설명 (예: '대량 생성 120건') */
+    queryCond?: string;
+    /** 대량 작업 요약 로그 표시 — 점검 화면에서 개별 건과 구분한다 */
+    isBulk?: boolean;
     /** 세션 로그에만 채운다 */
     ip?: string;
     userAgent?: string;
@@ -172,4 +178,26 @@ export function resolveWriteAction(before: DocData, after: DocData): AuditAction
     if (before && !after) return "delete";
     if (before && after) return "update";
     return null;
+}
+
+/**
+ * 대량 생성 배치 마커 필드명 — 클라이언트 `src/lib/auditBulk.ts` 의 AUDIT_BULK_FIELD 와 반드시 일치.
+ * 대량 생성 시 각 문서에 이 필드가 심겨 오면, 트리거는 문서마다 로그를 남기지 않고 배치당 1건으로 접는다.
+ */
+export const AUDIT_BULK_FIELD = "_auditBulk";
+
+export interface AuditBulkMarker {
+    /** 같은 대량 작업의 모든 문서가 공유하는 식별자 */
+    id: string;
+    /** 그 작업이 생성한 총 문서 수 */
+    n: number;
+}
+
+/** after-문서에서 배치 마커를 읽고 형태를 검증한다. 없거나 형식이 틀리면 null. */
+export function readBulkMarker(after: DocData): AuditBulkMarker | null {
+    const raw = after?.[AUDIT_BULK_FIELD];
+    if (!raw || typeof raw !== "object") return null;
+    const rec = raw as Record<string, unknown>;
+    if (typeof rec.id !== "string" || !rec.id) return null;
+    return { id: rec.id, n: typeof rec.n === "number" && rec.n >= 0 ? rec.n : 0 };
 }
