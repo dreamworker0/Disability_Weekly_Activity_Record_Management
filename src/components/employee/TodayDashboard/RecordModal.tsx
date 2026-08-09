@@ -27,6 +27,8 @@ interface RecordModalProps {
   onClose: () => void;
   onSave: (e: React.FormEvent) => void;
   isReadOnly: boolean;
+  /** 저장 진행 중이면 제출 버튼을 잠가 중복 기록 생성을 막는다. */
+  isSaving?: boolean;
   recordData: RecordFormData;
   setRecordData: React.Dispatch<React.SetStateAction<RecordFormData>>;
   beneficiaryName: string;
@@ -37,6 +39,7 @@ export default function RecordModal({
   onClose,
   onSave,
   isReadOnly,
+  isSaving = false,
   recordData,
   setRecordData,
   beneficiaryName,
@@ -212,10 +215,17 @@ export default function RecordModal({
               {isReadOnly ? '닫기' : '취소'}
             </button>
             {!isReadOnly && (
-              <button type="submit" className="btn btn-primary flex-1 sm:flex-none">
-                {recordData.attendance === 'absent'
-                  ? (activeModal.mode === 'edit' ? '결석 수정 저장' : '결석 등록 완료')
-                  : (activeModal.mode === 'edit' ? '수정 저장' : '일지 등록 완료')}
+              <button
+                type="submit"
+                className="btn btn-primary flex-1 sm:flex-none"
+                disabled={isSaving}
+                aria-busy={isSaving}
+              >
+                {isSaving
+                  ? '저장 중…'
+                  : recordData.attendance === 'absent'
+                    ? (activeModal.mode === 'edit' ? '결석 수정 저장' : '결석 등록 완료')
+                    : (activeModal.mode === 'edit' ? '수정 저장' : '일지 등록 완료')}
               </button>
             )}
           </div>
