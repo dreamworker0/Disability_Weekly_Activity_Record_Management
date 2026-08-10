@@ -100,7 +100,84 @@ describe("Integration Test: createOrder API", () => {
                 data: {},
                 auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
             })
-        ).rejects.toThrow("결제할 이용자가 없습니다. 이용자를 먼저 등록해 주세요.");
+        ).rejects.toThrow(/재적 중인 이용자가 없어/);
+    });
+
+    describe("과금 기준 — 청구월 1일 재적 인원", () => {
+        /** 기본 freezeNow(2027-02-01 UTC) → KST 청구월 2027-02, 기준일 2027-02-01. */
+        const seedWithDates = async (
+            docs: Array<{ registrationDate?: string; terminationDate?: string; isActive?: boolean }>
+        ) => {
+            const batch = db.batch();
+            docs.forEach((doc, i) => {
+                batch.set(db.collection("beneficiaries").doc(`${ORG}-d${i}`), {
+                    orgId: ORG,
+                    name: `이용자${i}`,
+                    ...doc,
+                });
+            });
+            await batch.commit();
+        };
+
+        const createAsAdmin = () =>
+            wrappedCreateOrder({
+                data: {},
+                auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
+            });
+
+        it("기준일 이후 등록자는 이번 달 청구에서 빠진다", async () => {
+            await seedWithDates([
+                { registrationDate: "2027-01-10", isActive: true }, // 기준일 전 등록 → 청구
+                { registrationDate: "2027-02-15", isActive: true }, // 기준일 후 등록 → 다음 달부터
+            ]);
+
+            const result = await createAsAdmin();
+
+            expect(result.basisDate).toBe("2027-02-01");
+            expect(result.beneficiaryCount).toBe(1);
+            expect(result.amount).toBe(UNIT_PRICE_PER_BENEFICIARY);
+        });
+
+        it("종결일이 청구월 안이면 그 달까지는 청구된다", async () => {
+            await seedWithDates([
+                { registrationDate: "2026-12-01", terminationDate: "2027-02-09", isActive: false },
+            ]);
+
+            const result = await createAsAdmin();
+
+            expect(result.beneficiaryCount).toBe(1);
+        });
+
+        it("기준일 전에 종결한 사람은 청구되지 않는다", async () => {
+            await seedWithDates([
+                { registrationDate: "2026-12-01", terminationDate: "2027-01-20", isActive: false },
+            ]);
+
+            await expect(createAsAdmin()).rejects.toThrow(/재적 중인 이용자가 없어/);
+        });
+
+        it("청구 근거 스냅샷이 남는다", async () => {
+            await seedWithDates([{ registrationDate: "2027-01-10", isActive: true }]);
+
+            const result = await createAsAdmin();
+
+            const snapshot = await db.collection("billingSnapshots").doc(`${ORG}_2027-02`).get();
+            expect(snapshot.exists).toBe(true);
+            expect(snapshot.data()?.basisDate).toBe("2027-02-01");
+            expect(snapshot.data()?.beneficiaryCount).toBe(1);
+            expect(result.billingMonth).toBe("2027-02");
+        });
+
+        it("같은 청구월에 이미 결제(PAID)된 주문이 있으면 거부한다", async () => {
+            await seedWithDates([{ registrationDate: "2027-01-10", isActive: true }]);
+            await db.collection("orders").doc("paid-order").set({
+                orgId: ORG,
+                billingMonth: "2027-02",
+                status: "PAID",
+            });
+
+            await expect(createAsAdmin()).rejects.toThrow(/이미 결제가 완료/);
+        });
     });
 
     describe("무료 이용 기간 게이트", () => {

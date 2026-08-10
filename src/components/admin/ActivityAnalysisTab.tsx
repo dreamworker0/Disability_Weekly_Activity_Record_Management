@@ -166,7 +166,7 @@ export default function ActivityAnalysisTab() {
                         </SectionTitle>
                         {beneficiarySettlement.length === 0 ? (
                             <p className="text-sm text-surface-400 py-8 text-center">
-                                해당 월의 바우처 결제 데이터가 없습니다. (바우처 결제 → 업로드 후 표시됩니다)
+                                해당 월의 바우처 결제 데이터가 없습니다. (바우처 결제 관리 → 업로드 후 표시됩니다)
                             </p>
                         ) : (
                             <div className="overflow-x-auto">

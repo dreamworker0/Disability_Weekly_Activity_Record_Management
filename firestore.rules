@@ -457,6 +457,14 @@ service cloud.firestore {
       allow write: if false; // Cloud Functions에서만 쓰기
     }
 
+    // === 청구 인원 스냅샷 (매월 1일 기준 재적 인원) ===
+    // 청구 근거라 기관 관리자는 읽어서 확인할 수 있어야 하지만, 금액의 근거이므로
+    // 쓰기는 스케줄러·createOrder(Admin SDK) 로만 한다.
+    match /billingSnapshots/{docId} {
+      allow read: if isOrgAdmin(resource.data.orgId) || isSuperAdmin();
+      allow write: if false; // Cloud Functions에서만 쓰기
+    }
+
     // === 결제 내역 ===
     match /payments/{docId} {
       allow read: if isSignedIn() && (request.auth.uid == resource.data.uid || isSuperAdmin());

@@ -23,6 +23,9 @@ import {
   BILLING_START_LABEL,
   isBillingActive,
   monthlyFeeFor,
+  countEnrolledOn,
+  billingBasisDate,
+  toKstYearMonth,
 } from '../../lib/billingPolicy';
 
 // ─── 타입 선언 ────────────────────────────────────────────────
@@ -63,6 +66,10 @@ interface CreateOrderResult {
   amount: number;
   orderName: string;
   beneficiaryCount: number;
+  /** 청구 대상 월 ('YYYY-MM') */
+  billingMonth: string;
+  /** 인원을 센 기준일 ('YYYY-MM-01') */
+  basisDate: string;
 }
 
 const CLIENT_KEY = import.meta.env.VITE_TOSS_CLIENT_KEY as string;
@@ -80,7 +87,11 @@ export default function PaymentPage() {
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>('CARD');
 
   // 표시용 금액 — 실제 결제 금액은 서버(createOrder)가 확정한 값을 사용한다.
-  const beneficiaryCount = beneficiaries.length;
+  // 과금 기준이 "청구월 1일 재적 인원"이라 전체 등록 인원이 아니라 기준일 재적 인원을 센다.
+  // (서버는 그 달 1일에 찍어 둔 스냅샷을 쓰므로, 월 중 등록·종결이 있으면 여기 미리보기와
+  //  실제 청구액이 다를 수 있다 — 기준일이 같으므로 스냅샷 이후 변동분만큼만 차이 난다.)
+  const basisDate = billingBasisDate(toKstYearMonth());
+  const beneficiaryCount = countEnrolledOn(beneficiaries, basisDate);
   const amount = monthlyFeeFor(beneficiaryCount);
   const billingActive = isBillingActive();
 
@@ -194,10 +205,14 @@ export default function PaymentPage() {
               <span>{UNIT_PRICE_PER_BENEFICIARY.toLocaleString()}원</span>
             </div>
             <div className="flex justify-between items-center text-surface-600 dark:text-surface-400">
-              <span>등록된 이용자 수</span>
+              <span>{basisDate} 기준 재적 인원</span>
               <span>{benLoading ? '조회 중...' : `${beneficiaryCount}명`}</span>
             </div>
           </div>
+          <p className="-mt-1 mb-4 text-xs text-surface-500 dark:text-surface-400">
+            요금은 매월 1일에 재적 중인 당사자 수로 계산합니다. 월 중간에 등록·종결하셔도
+            일할 계산은 하지 않습니다.
+          </p>
           <div className="pt-4 border-t border-surface-100 dark:border-surface-700 flex justify-between items-center">
             <span className="font-medium text-surface-900 dark:text-surface-100">
               {billingActive ? '총 결제 금액' : `${BILLING_START_LABEL} 예상 월 이용료`}
@@ -208,7 +223,7 @@ export default function PaymentPage() {
           </div>
           {!billingActive && (
             <p className="mt-3 text-xs text-surface-500 dark:text-surface-400">
-              현재 등록된 이용자 수 기준으로 계산한 참고 금액입니다. 지금은 청구되지 않습니다.
+              {basisDate} 기준 재적 인원으로 계산한 참고 금액입니다. 지금은 청구되지 않습니다.
             </p>
           )}
         </div>

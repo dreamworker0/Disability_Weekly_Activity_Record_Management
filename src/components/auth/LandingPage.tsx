@@ -128,9 +128,10 @@ const PRICING_PHASES: PricingPhase[] = [
         badge: '예정',
         period: `${BILLING_START_LABEL}부터`,
         price: `당사자 1인당 월 ${UNIT_PRICE_PER_BENEFICIARY.toLocaleString()}원`,
-        note: `예) 당사자 20명 기관 → 월 ${(UNIT_PRICE_PER_BENEFICIARY * 20).toLocaleString()}원`,
+        note: `예) 1일 현원 20명 기관 → 월 ${(UNIT_PRICE_PER_BENEFICIARY * 20).toLocaleString()}원`,
         points: [
-            '등록된 당사자 수만큼만 부과됩니다.',
+            '매월 1일 재적 인원만큼만 부과됩니다.',
+            '월 중간 등록·종결은 일할 계산하지 않습니다.',
             `결제 기능은 ${BILLING_START_LABEL}에 열립니다.`,
             '시행 전에 공지사항으로 다시 안내해 드립니다.',
         ],

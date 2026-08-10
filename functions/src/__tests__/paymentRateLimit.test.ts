@@ -14,15 +14,26 @@ jest.mock("../utils/rateLimit", () => ({
 }));
 
 // ── 목킹: Firestore ────────────────────────────────────────────────────
+// createOrder 는 orders(중복 결제 조회) → billingSnapshots(청구 인원) 순으로 읽는다.
 const mockRunTransaction = jest.fn();
 const mockSet = jest.fn().mockResolvedValue(undefined);
-const mockCountGet = jest.fn().mockResolvedValue({ data: () => ({ count: 1 }) });
+const mockPaidOrdersGet = jest.fn().mockResolvedValue({ empty: true });
+const mockSnapshotGet = jest.fn();
 jest.mock("firebase-admin/firestore", () => ({
     getFirestore: () => ({
-        collection: () => ({
-            where: () => ({ count: () => ({ get: mockCountGet }) }),
-            doc: () => ({ set: mockSet }),
-        }),
+        collection: (name: string) => {
+            if (name === "billingSnapshots") {
+                return { doc: () => ({ get: mockSnapshotGet, set: mockSet }) };
+            }
+            return {
+                where: () => ({
+                    where: () => ({
+                        where: () => ({ limit: () => ({ get: mockPaidOrdersGet }) }),
+                    }),
+                }),
+                doc: () => ({ set: mockSet }),
+            };
+        },
         runTransaction: mockRunTransaction,
     }),
     FieldValue: { serverTimestamp: () => ({ _t: true }) },
@@ -55,7 +66,19 @@ describe("결제 함수 레이트리밋 배선", () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockCheckRateLimitByUid.mockResolvedValue(undefined);
-        mockCountGet.mockResolvedValue({ data: () => ({ count: 1 }) });
+        mockPaidOrdersGet.mockResolvedValue({ empty: true });
+        // 청구월(2027-02) 스냅샷이 이미 있는 상태 — 레이트리밋 배선만 보기 위한 최소 설정.
+        mockSnapshotGet.mockResolvedValue({
+            exists: true,
+            data: () => ({
+                orgId: "org-1",
+                billingMonth: "2027-02",
+                basisDate: "2027-02-01",
+                beneficiaryCount: 1,
+                unitPrice: 5000,
+                amount: 5000,
+            }),
+        });
         nowSpy = jest.spyOn(Date, "now").mockReturnValue(AFTER_BILLING_START);
     });
 
@@ -75,8 +98,9 @@ describe("결제 함수 레이트리밋 배선", () => {
         await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow(
             /요청이 너무 많습니다/
         );
-        // 레이트리밋이 먼저 차단하므로 결제 금액 산정(count 쿼리)에 도달하지 않는다.
-        expect(mockCountGet).not.toHaveBeenCalled();
+        // 레이트리밋이 먼저 차단하므로 중복 결제 조회·청구 인원 조회에 도달하지 않는다.
+        expect(mockPaidOrdersGet).not.toHaveBeenCalled();
+        expect(mockSnapshotGet).not.toHaveBeenCalled();
     });
 
     it("confirmPayment는 한도 초과 시 트랜잭션(외부 결제 승인) 전에 중단한다", async () => {

@@ -67,6 +67,7 @@ export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
 export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
 export { computeDashboardStats } from "./scheduler/computeDashboardStatsScheduler";
+export { snapshotMonthlyBilling } from "./scheduler/snapshotMonthlyBilling";
 
 // =======================
 // 4. Utils (알림 및 공통 헬퍼)
