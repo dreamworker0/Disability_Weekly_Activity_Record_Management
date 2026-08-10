@@ -81,6 +81,33 @@ export async function saveVoucherRows(
   return count;
 }
 
+/**
+ * 지정한 결제 건들을 청크 배치로 삭제한다.
+ *
+ * 월 전체 삭제와 같은 경로를 쓰되, 삭제 대상을 호출자가 고른 id 로 좁힌다.
+ * 잘못 올라간 몇 건만 지우고 다시 올리는 정정 작업에서 그 달 전체를
+ * 재업로드하지 않아도 되게 하는 것이 목적이다.
+ *
+ * 대상 문서의 orgId 검증은 rules(`canWriteMenu(resource.data.orgId, 'vouchers')`)가
+ * 담당한다 — 타 기관 문서 id 를 섞어 보내면 그 배치가 통째로 거부된다.
+ */
+export async function deleteVoucherPaymentsByIds(ids: string[]): Promise<number> {
+  // 중복 id 가 섞이면 같은 배치에 같은 문서가 두 번 들어가 커밋이 거부되므로 미리 제거한다.
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+  if (uniqueIds.length === 0) return 0;
+
+  const totalChunks = Math.ceil(uniqueIds.length / UPLOAD_BATCH_SIZE);
+  for (let i = 0; i < uniqueIds.length; i += UPLOAD_BATCH_SIZE) {
+    const batch = writeBatch(db);
+    for (const id of uniqueIds.slice(i, i + UPLOAD_BATCH_SIZE)) {
+      batch.delete(doc(db, COL, id));
+    }
+    logger.info(`[voucherPayments] deleteVoucherPaymentsByIds: 청크 ${Math.floor(i / UPLOAD_BATCH_SIZE) + 1}/${totalChunks} 커밋`);
+    await batch.commit();
+  }
+  return uniqueIds.length;
+}
+
 /** 월별 바우처 결제 조회 (yearMonth 필드 기준) */
 export async function getVoucherPaymentsByYearMonth(orgId: string, yearMonth: string): Promise<VoucherPayment[]> {
   try {
