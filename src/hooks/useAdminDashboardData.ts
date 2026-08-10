@@ -19,6 +19,7 @@ import { logger } from '../lib/logger';
 interface UserData {
   organizationId?: string | null;
   uid?: string;
+  role?: string;
   [key: string]: unknown;
 }
 
@@ -74,12 +75,23 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
 
     const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
 
+    // 기관 관리자 본인 권한인지 — 위임받아 대시보드만 보는 직원과 구분한다.
+    const isPrivileged = userData?.role === 'admin' || userData?.role === 'superAdmin';
+
     const loadData = useCallback(async (retryCount = 0) => {
         if (!userData?.organizationId) return;
         const orgId = userData.organizationId;
         try {
+            // 멤버 목록(users)만 rules 상 **관리자 전용**이다(`isOrgAdmin`).
+            // 대시보드 메뉴는 직원에게 위임할 수 있으므로(adminMenuRegistry 의 'dashboard'
+            // 는 alwaysAdminOnly 가 아니다), 직원이 이 목록을 조회하면 permission-denied 가
+            // 난다. 예전엔 세 쿼리를 한 Promise.all 로 묶어 이 하나가 대시보드 전체를
+            // 무너뜨렸다 — 직원에게는 아예 요청하지 않는다.
+            // (memberCount 는 관리자 온보딩 위자드 판단에만 쓰여 직원에겐 필요 없다.)
+            const canReadMembers = isPrivileged;
+
             const [members, pending, today] = await Promise.all([
-                getOrganizationMembers(orgId),
+                canReadMembers ? getOrganizationMembers(orgId) : Promise.resolve(null),
                 getPendingReviewRecords(orgId),
                 getTodayActivities(orgId),
             ]);
@@ -103,7 +115,7 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
                 pendingCount: pending.length,
             });
 
-            setMemberCount(members.length);
+            if (members) setMemberCount(members.length);
         } catch (err) {
             const firebaseErr = err as { code?: string; message?: string };
             const isPermError = firebaseErr.code === 'permission-denied'
@@ -121,14 +133,17 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
             const errorMessage = err instanceof Error ? err.message : (firebaseErr.message || String(err) || '알 수 없는 오류');
             toast.error(`대시보드 로드 실패: ${errorMessage}`);
             
-            if (isPermError && retryCount >= 2 && !showOnboarding) {
+            // 온보딩 위자드는 **기관 개설 직후의 관리자**를 위한 설정 안내다.
+            // 위임받은 직원에게 띄우면 권한도 없는 "이용자 등록하러 가기"를 권하게 되므로
+            // 관리자에게만 띄운다.
+            if (isPermError && retryCount >= 2 && !showOnboarding && isPrivileged) {
                 setShowOnboarding(true);
             }
         } finally {
             setLoading(false);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userData?.organizationId]);
+    }, [userData?.organizationId, isPrivileged]);
 
     useEffect(() => {
         loadData();
@@ -141,7 +156,9 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
     }, [userData?.organizationId]);
 
     useEffect(() => {
-        if (!loading && !benLoading && userData?.organizationId) {
+        // 직원은 memberCount 를 조회하지 않아(0 고정) shouldShow 가 항상 참이 된다.
+        // 관리자 전용 설정 안내이므로 여기서도 관리자만 대상으로 한다.
+        if (!loading && !benLoading && userData?.organizationId && isPrivileged) {
             if (AdminOnboardingWizard.shouldShow(beneficiaries.length, memberCount)) {
                 setShowOnboarding(true);
                 getOrganization(userData.organizationId).then(org => {
@@ -149,7 +166,7 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
                 }).catch(() => {});
             }
         }
-    }, [loading, benLoading, beneficiaries.length, memberCount, userData?.organizationId]);
+    }, [loading, benLoading, beneficiaries.length, memberCount, userData?.organizationId, isPrivileged]);
 
     // 모달 닫힐 때 데이터 리프레시 (승인 처리 반영)
     const handleCloseModal = useCallback(() => {
