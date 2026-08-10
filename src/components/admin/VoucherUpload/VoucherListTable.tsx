@@ -9,6 +9,11 @@ interface VoucherListTableProps {
     selectedMonth: string;
     currentPage: number;
     setCurrentPage: React.Dispatch<React.SetStateAction<number>>;
+    selectedIds: Set<string>;
+    toggleSelect: (id: string) => void;
+    toggleSelectAllFiltered: () => void;
+    onDeleteOne: (voucher: SavedVoucher) => void;
+    deleting: boolean;
 }
 
 export default function VoucherListTable({
@@ -17,7 +22,12 @@ export default function VoucherListTable({
     searchName,
     selectedMonth,
     currentPage,
-    setCurrentPage
+    setCurrentPage,
+    selectedIds,
+    toggleSelect,
+    toggleSelectAllFiltered,
+    onDeleteOne,
+    deleting
 }: VoucherListTableProps) {
     const itemsPerPage = 20;
     const totalPages = Math.max(1, Math.ceil(filteredList.length / itemsPerPage));
@@ -34,10 +44,28 @@ export default function VoucherListTable({
     const endPage = Math.min(startPage + pageGroupSize - 1, totalPages);
     const pageNumbers = Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i);
 
+    const allFilteredSelected = filteredList.length > 0 && filteredList.every(v => selectedIds.has(v.id));
+
     return (
         <div className="glass-card overflow-hidden">
-            <div className="p-4 border-b border-surface-100 dark:border-surface-800 bg-surface-50/50 dark:bg-surface-800/50">
+            <div className="p-4 border-b border-surface-100 dark:border-surface-800 bg-surface-50/50 dark:bg-surface-800/50 flex items-center justify-between gap-3">
                 <h3 className="text-sm font-bold text-surface-700 dark:text-surface-300">결제 내역 목록</h3>
+                {!loadingSaved && filteredList.length > 0 && (
+                    <label className="flex items-center gap-2 text-xs font-medium text-surface-600 dark:text-surface-300 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={allFilteredSelected}
+                            onChange={toggleSelectAllFiltered}
+                            aria-label={
+                                searchName
+                                    ? `"${searchName}" 검색 결과 ${filteredList.length}건 전체 선택`
+                                    : `${formatYearMonth(selectedMonth)} 결제 내역 ${filteredList.length}건 전체 선택`
+                            }
+                            className="w-4 h-4 rounded border-surface-300 dark:border-surface-600 text-primary-600 focus:ring-2 focus:ring-primary-500"
+                        />
+                        {searchName ? `검색 결과 ${filteredList.length}건 전체 선택` : `${filteredList.length}건 전체 선택`}
+                    </label>
+                )}
             </div>
             <div className="p-4">
                 {loadingSaved && (
@@ -59,8 +87,19 @@ export default function VoucherListTable({
                     <div className="space-y-4">
                         <div className="space-y-2">
                             {paginatedList.map(v => (
-                                <div key={v.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors border border-transparent hover:border-surface-200 dark:hover:border-surface-700">
+                                <div key={v.id} className={`flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg transition-colors border ${
+                                    selectedIds.has(v.id)
+                                        ? 'bg-primary-50/60 dark:bg-primary-900/20 border-primary-200 dark:border-primary-800'
+                                        : 'border-transparent hover:bg-surface-50 dark:hover:bg-surface-800/50 hover:border-surface-200 dark:hover:border-surface-700'
+                                }`}>
                                     <div className="flex items-center gap-4 flex-1">
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedIds.has(v.id)}
+                                            onChange={() => toggleSelect(v.id)}
+                                            aria-label={`${v.beneficiaryName} ${resolveVoucherServiceDate(v.startTime, v.approvedAt) || v.approvedAt || ''} ${v.amount.toLocaleString()}원 결제 건 선택`}
+                                            className="w-4 h-4 shrink-0 rounded border-surface-300 dark:border-surface-600 text-primary-600 focus:ring-2 focus:ring-primary-500"
+                                        />
                                         <div className="text-center shrink-0 w-16 bg-surface-100 dark:bg-surface-800 rounded py-1">
                                             <p className="text-xs font-medium text-surface-500">
                                                 {resolveVoucherServiceDate(v.startTime, v.approvedAt).substring(5) || v.approvedAt?.substring(5) || ''}
@@ -83,10 +122,21 @@ export default function VoucherListTable({
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center pl-16 sm:pl-0 shrink-0">
+                                    <div className="flex items-center gap-3 justify-between sm:justify-end pl-24 sm:pl-0 shrink-0">
                                         <span className={`text-sm font-bold ${v.paymentType === '승인취소' ? 'text-red-500 line-through' : 'text-primary-600 dark:text-primary-400'}`}>
                                             {v.amount.toLocaleString()}원
                                         </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => onDeleteOne(v)}
+                                            disabled={deleting}
+                                            aria-label={`${v.beneficiaryName} ${resolveVoucherServiceDate(v.startTime, v.approvedAt) || v.approvedAt || ''} ${v.amount.toLocaleString()}원 결제 건 삭제`}
+                                            className="p-1.5 rounded-lg text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 disabled:opacity-30 transition-colors"
+                                        >
+                                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                            </svg>
+                                        </button>
                                     </div>
                                 </div>
                             ))}

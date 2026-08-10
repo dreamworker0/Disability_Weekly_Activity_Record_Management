@@ -6,6 +6,7 @@ import { toast } from '../lib/notify';
 import { useAuth } from './useAuth';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';
+import { deleteVoucherPaymentsByIds } from '../lib/firestore/voucherPayments';
 
 export interface SavedVoucher extends VoucherRow {
     id: string;
@@ -67,9 +68,14 @@ export function useVoucherUpload() {
     const [searchName, setSearchName] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
 
+    // 개별 삭제용 선택 상태 — 화면에 보이지 않는 행을 실수로 지우는 일이 없도록
+    // 조회 월/검색어가 바뀌면 선택을 비운다.
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
     // 필터 조건 변경 시 1페이지로 리셋
     useEffect(() => {
         setCurrentPage(1);
+        setSelectedIds(new Set());
     }, [searchName, selectedMonth]);
 
     // 대상자 총 수 가져오기
@@ -168,6 +174,56 @@ export function useVoucherUpload() {
         );
     }, [savedList, searchName]);
 
+    // 선택 토글 — 개별 행
+    const toggleSelect = useCallback((id: string) => {
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    }, []);
+
+    // 선택 토글 — 현재 검색 결과 전체(이용자명으로 걸러낸 뒤 한 번에 고르는 용도)
+    const toggleSelectAllFiltered = useCallback(() => {
+        setSelectedIds(prev => {
+            const allSelected = filteredList.length > 0 && filteredList.every(v => prev.has(v.id));
+            if (allSelected) return new Set();
+            return new Set(filteredList.map(v => v.id));
+        });
+    }, [filteredList]);
+
+    const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+
+    // 지정한 결제 건만 삭제 — 잘못 올라간 건만 지우고 다시 등록할 수 있게 한다.
+    // 목록의 개별 삭제(1건)와 선택 삭제(N건)가 같은 경로를 쓴다.
+    const executeDeleteIds = useCallback(async (ids: string[]) => {
+        if (!orgId || ids.length === 0) return;
+        setDeleting(true);
+        try {
+            const deleted = await deleteVoucherPaymentsByIds(ids);
+            toast.success(`결제 내역 ${deleted}건을 삭제했습니다. 필요하면 수정된 내역을 다시 업로드해주세요.`);
+            // 지운 건은 선택에서도 빼둔다 — 남은 선택은 그대로 유지한다.
+            setSelectedIds(prev => {
+                const next = new Set(prev);
+                ids.forEach(id => next.delete(id));
+                return next;
+            });
+            fetchSaved(selectedMonth);
+            refreshAllTimeStats();
+        } catch (err) {
+            logger.error('[VoucherUpload] 선택 삭제 실패:', err);
+            toast.error('삭제 중 오류가 발생했습니다.');
+        } finally {
+            setDeleting(false);
+        }
+    }, [orgId, fetchSaved, selectedMonth, refreshAllTimeStats]);
+
+    const executeDeleteSelected = useCallback(
+        () => executeDeleteIds(Array.from(selectedIds)),
+        [executeDeleteIds, selectedIds]
+    );
+
     // 해당 월 일괄 삭제
     const executeDeleteMonth = async () => {
         if (!orgId || savedList.length === 0) return;
@@ -215,6 +271,12 @@ export function useVoucherUpload() {
         uploading,
         setUploading,
         deleting,
+        selectedIds,
+        toggleSelect,
+        toggleSelectAllFiltered,
+        clearSelection,
+        executeDeleteIds,
+        executeDeleteSelected,
         executeDeleteMonth,
         fetchSaved,
         refreshAllTimeStats
