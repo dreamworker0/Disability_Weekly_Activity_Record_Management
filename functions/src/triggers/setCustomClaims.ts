@@ -4,9 +4,13 @@
  * users/{uid} 문서가 생성/수정/삭제될 때 Firebase Auth Custom Claims를 동기화.
  * Claims에 role과 orgId를 저장하여 Firestore 보안 규칙에서 get() 호출 없이
  * 역할/기관 검증이 가능하도록 함.
+ *
+ * 동기화 판단은 utils/customClaims.ts 가 맡는다 — 문서 before/after 가 아니라
+ * **실제 Auth 계정의 claims** 를 읽어 대조하므로, 어떤 이유로 어긋났든 users
+ * 문서에 쓰기가 일어나는 시점에 스스로 복구된다.
  */
 import { onDocumentWritten } from "firebase-functions/firestore";
-import { getAuth } from "firebase-admin/auth";
+import { syncCustomClaims } from "../utils/customClaims";
 
 export const setCustomClaims = onDocumentWritten(
     {
@@ -15,45 +19,30 @@ export const setCustomClaims = onDocumentWritten(
     },
     async (event) => {
         const uid = event.params.uid;
-        const after = event.data?.after?.data();
+        const after = event.data?.after?.data() ?? null;
 
         try {
-            if (!after) {
-                // 문서 삭제 → Claims 초기화
-                await getAuth().setCustomUserClaims(uid, {});
+            const result = await syncCustomClaims(uid, after);
+
+            switch (result) {
+            case "updated":
+                console.log(`[CustomClaims] Claims 설정 완료: ${uid}`);
+                break;
+            case "cleared":
                 console.log(`[CustomClaims] Claims 초기화: ${uid}`);
-                return;
+                break;
+            case "no-auth-user":
+                console.warn(`[CustomClaims] Auth 계정 없음, Claims 설정 스킵: ${uid}`);
+                break;
+            case "in-sync":
+                // 이미 일치 — 로그 소음을 만들지 않는다.
+                break;
             }
-
-            const newClaims = {
-                role: after.role || "employee",
-                orgId: after.organizationId || null,
-            };
-
-            // 변경 전 Claims와 비교하여 불필요한 업데이트 방지
-            const before = event.data?.before?.data();
-            if (before) {
-                const prevRole = before.role || "employee";
-                const prevOrgId = before.organizationId || null;
-                if (prevRole === newClaims.role && prevOrgId === newClaims.orgId) {
-                    // role, orgId 변경 없으면 스킵
-                    return;
-                }
-            }
-
-            await getAuth().setCustomUserClaims(uid, newClaims);
-            console.log(
-                `[CustomClaims] Claims 설정 완료: ${uid} → role=${newClaims.role}, orgId=${newClaims.orgId}`
-            );
         } catch (err: unknown) {
-            // Auth에 존재하지 않는 UID인 경우 (문서만 있고 Auth 계정이 없는 경우)
-            const authErr = err as { code?: string };
-            if (authErr.code === "auth/user-not-found") {
-                console.warn(
-                    `[CustomClaims] Auth 계정 없음, Claims 설정 스킵: ${uid}`
-                );
-                return;
-            }
+            // 트리거는 throw 하지 않는다(cloud-functions.md §4). 일시적 장애 재시도는
+            // syncCustomClaims 안에서 끝났고, 여기까지 온 것은 복구 불가 상태다.
+            // 어긋남은 다음 users 문서 쓰기 때 자동 복구되며, 즉시 복구가 필요하면
+            // scripts/migrateCustomClaims.ts 로 전체 재동기화한다.
             console.error(`[CustomClaims] Claims 설정 실패: ${uid}`, err);
         }
     }
