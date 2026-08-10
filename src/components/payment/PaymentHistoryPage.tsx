@@ -116,7 +116,8 @@ export default function PaymentHistoryPage() {
             <p className="text-sm text-primary-700/90 dark:text-primary-300/90 leading-relaxed">
               무료 기간에는 결제가 진행되지 않으며, 결제 수단을 등록하실 필요도 없습니다.
               {BILLING_START_LABEL}부터 당사자 1인당 월 {UNIT_PRICE_PER_BENEFICIARY.toLocaleString()}원으로
-              전환될 예정이며, 시행 전에 공지사항으로 다시 안내해 드립니다.
+              전환될 예정입니다. 요금은 매월 1일에 재적 중인 당사자 수로 계산하며, 시행 전에
+              공지사항으로 다시 안내해 드립니다.
             </p>
           </div>
         </div>

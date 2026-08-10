@@ -157,11 +157,11 @@
 | 항목 | 내용 |
 |------|------|
 | **타입** | `onCall` |
-| **설명** | 결제 주문 사전 생성 — 서버에서 이용자 수 기반 금액 확정, `orders` 문서에 `PENDING` 상태로 기록 |
-| **필수 파라미터** | (없음 — 서버에서 orgId 기반으로 자동 산정) |
-| **응답 형식** | `{ orderId, amount, orderName, beneficiaryCount }` |
+| **설명** | 결제 주문 사전 생성 — 청구월 1일 재적 인원 스냅샷으로 금액 확정, `orders` 문서에 `PENDING` 상태로 기록 |
+| **필수 파라미터** | (없음 — 서버에서 orgId·청구월 기준으로 자동 산정) |
+| **응답 형식** | `{ orderId, amount, orderName, beneficiaryCount, billingMonth, basisDate }` |
 | **권한 요구사항** | `admin` 또는 `superAdmin` (기관 관리자만 결제 가능) |
-| **비고** | `timeout: 30s`, `cors: true`. 금액은 서버에서만 산정 (클라이언트 입력 불신). orderId도 서버에서 생성 (위조 방지) |
+| **비고** | `timeout: 30s`, `cors: true`. 금액은 서버에서만 산정 (클라이언트 입력 불신). orderId도 서버에서 생성 (위조 방지). 금액 근거는 결제 시점 인원이 아니라 `snapshotMonthlyBilling` 이 남긴 `billingSnapshots/{orgId}_{YYYY-MM}` — 없으면 같은 기준일로 즉석 계산 후 저장. 같은 청구월에 `PAID` 주문이 있으면 `already-exists` 로 거부 (`orders` 의 orgId+billingMonth+status 복합 인덱스 필요) |
 
 ---
 
@@ -361,6 +361,19 @@
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
 | **비고** | `retryCount: 1`, `memory: 512MiB`, `timeout: 300s`. 실제 로직은 `caching/computeDashboardStats.ts`에 구현 |
+
+---
+
+### 3.7 `snapshotMonthlyBilling`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onSchedule` |
+| **스케줄** | `0 1 1 * *` — 매월 1일 01:00 KST |
+| **설명** | 승인 기관별 청구 인원 스냅샷 — 그 달 1일 재적 인원을 세어 `billingSnapshots/{orgId}_{YYYY-MM}` 에 기록. `createOrder` 는 이 값을 읽기만 하므로 결제 시점과 무관하게 청구액이 고정된다 |
+| **응답 형식** | (반환값 없음) |
+| **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
+| **비고** | `retryCount: 0`, `memory: 512MiB`, `timeout: 300s`. 문서 ID·판정 기준일이 모두 고정이라 재실행해도 같은 값으로 덮어쓰기만 된다(멱등). 기관 단위 실패는 건너뛰고 계속하며, 누락분은 `createOrder` 가 즉석 계산해 메운다. 유료 전환(2027-01) 전에도 스냅샷은 남긴다 |
 
 ---
 

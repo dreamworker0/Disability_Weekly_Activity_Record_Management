@@ -1,10 +1,14 @@
 /**
  * createOrder — 결제 주문 사전 생성 Cloud Function
  *
- * 결제를 요청하기 전에 서버가 인증 사용자의 orgId로 이용자 수를 세어
- * 결제 금액을 확정하고, orders/{orderId} 문서에 PENDING 상태로 기록한다.
- * 클라이언트는 반환된 orderId·amount 로만 토스 결제를 요청하므로,
- * 결제 요청~승인 사이에 이용자 수가 바뀌어도 주문 시점 금액이 유지된다.
+ * 결제를 요청하기 전에 서버가 청구월의 확정 인원·금액으로 orders/{orderId} 문서를
+ * PENDING 상태로 기록한다. 클라이언트는 반환된 orderId·amount 로만 토스 결제를 요청한다.
+ *
+ * 금액 산정:
+ * - 과금 기준은 **청구월 1일 재적 인원**이다. 결제 시점에 인원을 다시 세지 않고
+ *   `snapshotMonthlyBilling` 이 그 달 1일에 기록해 둔 스냅샷을 읽는다. 그래서 관리자가
+ *   1일에 결제하든 말일에 결제하든 같은 금액이 나오고, 월 중 등록·종결이 그 달 청구액을
+ *   흔들지 않는다. (스냅샷이 없으면 같은 기준일로 즉석 계산해 저장한다.)
  *
  * 보안 사항:
  * - 금액은 서버에서만 산정 (클라이언트 입력 신뢰하지 않음)
@@ -12,6 +16,7 @@
  * - Firebase Auth 인증 필수
  * - 유료 전환(2027-01-01 KST) 전에는 주문 생성을 거부한다. 결제의 유일한 진입점이라
  *   여기서 막으면 confirmPayment 로 넘어갈 orderId 자체가 발급되지 않는다.
+ * - 같은 청구월에 이미 결제(PAID)된 주문이 있으면 거부한다 — 이중 청구 방지.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -19,10 +24,11 @@ import { randomUUID } from "node:crypto";
 import { log } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { RATE_LIMITS } from "../utils/constants";
+import { getOrCreateBillingSnapshot } from "../utils/billingSnapshot";
 import {
-    UNIT_PRICE_PER_BENEFICIARY,
     ORDER_EXPIRY_MS,
     isBillingActive,
+    toKstYearMonth,
     type OrderDoc,
 } from "../utils/payment";
 
@@ -60,7 +66,7 @@ export const createOrder = onCall(
 
         // 무료 이용 기간에는 주문 자체를 만들지 않는다. UI 를 우회해 직접 호출해도
         // 여기서 막히므로, 화면의 안내 문구가 아니라 이 가드가 실제 차단 지점이다.
-        // (이용자 수 집계보다 앞에 두어 불필요한 Firestore 읽기를 피한다)
+        // (인원 조회보다 앞에 두어 불필요한 Firestore 읽기를 피한다)
         if (!isBillingActive()) {
             throw new HttpsError(
                 "failed-precondition",
@@ -68,24 +74,37 @@ export const createOrder = onCall(
             );
         }
 
-        // 2. 서버에서 이용자 수를 세어 결제 금액 확정
         const db = getFirestore();
-        const beneficiaryCountSnap = await db
-            .collection("beneficiaries")
+        const billingMonth = toKstYearMonth(Date.now());
+
+        // 2. 같은 청구월 중복 결제 차단 — 이미 낸 달을 다시 청구하지 않는다.
+        const paidSnap = await db
+            .collection("orders")
             .where("orgId", "==", orgId)
-            .count()
+            .where("billingMonth", "==", billingMonth)
+            .where("status", "==", "PAID")
+            .limit(1)
             .get();
-        const beneficiaryCount = beneficiaryCountSnap.data().count;
-        const amount = beneficiaryCount * UNIT_PRICE_PER_BENEFICIARY;
+        if (!paidSnap.empty) {
+            const [year, month] = billingMonth.split("-");
+            throw new HttpsError(
+                "already-exists",
+                `${year}년 ${Number(month)}월 이용료는 이미 결제가 완료되었습니다.`
+            );
+        }
+
+        // 3. 청구월 1일 기준 스냅샷으로 금액 확정 (없으면 같은 기준일로 계산 후 저장)
+        const snapshot = await getOrCreateBillingSnapshot(orgId, billingMonth);
+        const { beneficiaryCount, basisDate, amount, unitPrice } = snapshot;
 
         if (amount <= 0) {
             throw new HttpsError(
                 "failed-precondition",
-                "결제할 이용자가 없습니다. 이용자를 먼저 등록해 주세요."
+                `${basisDate} 기준으로 재적 중인 이용자가 없어 청구할 금액이 없습니다.`
             );
         }
 
-        // 3. orders/{orderId} 문서 생성 (PENDING)
+        // 4. orders/{orderId} 문서 생성 (PENDING)
         const orderId = `order_${randomUUID().replace(/-/g, "")}`;
         const expiresAt = Date.now() + ORDER_EXPIRY_MS;
 
@@ -93,9 +112,11 @@ export const createOrder = onCall(
             orderId,
             uid,
             orgId,
+            billingMonth,
+            basisDate,
             amount,
             beneficiaryCount,
-            unitPrice: UNIT_PRICE_PER_BENEFICIARY,
+            unitPrice,
             orderName: ORDER_NAME,
             status: "PENDING",
             expiresAt,
@@ -106,17 +127,21 @@ export const createOrder = onCall(
             createdAt: FieldValue.serverTimestamp(),
         });
 
-        log("INFO", "createOrder", `주문 생성: ${orderId} (${amount}원, ${beneficiaryCount}명)`, {
-            orgId,
-            uid,
-        });
+        log(
+            "INFO",
+            "createOrder",
+            `주문 생성: ${orderId} (${billingMonth}, ${amount}원, ${basisDate} 기준 ${beneficiaryCount}명)`,
+            { orgId, uid }
+        );
 
-        // 4. 클라이언트가 결제 요청에 사용할 값 반환
+        // 5. 클라이언트가 결제 요청에 사용할 값 반환
         return {
             orderId,
             amount,
             orderName: ORDER_NAME,
             beneficiaryCount,
+            billingMonth,
+            basisDate,
         };
     }
 );
