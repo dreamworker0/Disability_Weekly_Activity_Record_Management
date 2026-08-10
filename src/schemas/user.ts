@@ -22,6 +22,8 @@ export const userSchema = z.object({
     providerId: z.string().optional().catch(''),
     leaveReason: z.string().optional().catch(''),
     welcomeDismissed: z.boolean().optional().catch(undefined),
+    /** 마지막으로 확인한 업데이트 소식의 날짜(YYYY-MM-DD). 기기가 아니라 계정에 붙는다. */
+    lastSeenReleaseDate: z.string().optional().catch(undefined),
     createdAt: timestampSchema.optional().catch(undefined),
     disabledAt: timestampSchema.optional().catch(undefined),
     onLeaveAt: timestampSchema.optional().catch(undefined),

@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { logout } from '../../lib/auth';
 import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import NotificationBell from '../common/NotificationBell';
+import WhatsNewButton from '../common/WhatsNewButton';
 import AdminNotice from './AdminNotice';
 import { useTheme } from '../../hooks/useTheme';
 import useBackButton from '../../hooks/useBackButton';
@@ -223,6 +224,7 @@ export default function AdminLayout() {
             <button onClick={() => { if (isSuperAdmin) { localStorage.setItem(SA_TEST_ROLE_KEY, 'employee'); window.location.href = '/employee'; } else { startTransition(() => navigate('/employee')); } }} className="btn-icon text-surface-500 dark:text-surface-400" title="직원 화면 전환">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
             </button>
+            <WhatsNewButton />
             <AdminNotice />
             <NotificationBell />
           </div>

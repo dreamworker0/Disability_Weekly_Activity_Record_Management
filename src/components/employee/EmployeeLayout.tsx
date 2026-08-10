@@ -6,6 +6,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import NotificationBell from '../common/NotificationBell';
+import WhatsNewButton from '../common/WhatsNewButton';
 import AdminNotice from '../admin/AdminNotice';
 import IOSInstallPrompt from '../common/IOSInstallPrompt';
 import useBackButton from '../../hooks/useBackButton';
@@ -119,6 +120,7 @@ export default function EmployeeLayout() {
                             </svg>
                         </button>
                     )}
+                    <WhatsNewButton />
                     <AdminNotice />
                     <NotificationBell />
                 </div>
