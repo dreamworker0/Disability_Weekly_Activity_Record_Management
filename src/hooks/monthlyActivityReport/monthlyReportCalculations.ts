@@ -207,6 +207,17 @@ export interface CitySettlementGap {
    * 상태에서도 "빠진 사람이 있다"고 말할 수 있어야 정산 누락을 눈치챌 수 있다.
    */
   excludedNoGroupType: string[];
+  /**
+   * 그룹형태는 지정됐는데 **국비 초과분이 없어** 빠진 당사자와 그 수치.
+   *
+   * 그룹형태를 채워도 표에 안 나오면 남는 원인은 이 관문뿐인데, 화면은 활동시간을 당사자별로
+   * 보여주지 않아 "왜 초과가 아닌지"를 확인할 방법이 없었다(2026-06 김종호: 기록지 190.0h,
+   * 통계 집계는 176h 미만). 기록지는 활동기록이 없는 날 계획을 기록으로 간주해 가산하지만
+   * 통계는 실제 활동기록만 세기 때문에 두 수가 갈린다 — 그 차이를 숫자로 드러낸다.
+   *
+   * 그 달 활동기록이 아예 없는 당사자는 제외한다(목록만 길어지고 정보가 없다).
+   */
+  excludedNoExcess: Array<{ name: string; activityHours: number; allottedHours: number }>;
 }
 
 export function summarizeCitySettlementGap(
@@ -217,14 +228,23 @@ export function summarizeCitySettlementGap(
   let withGroupType = 0;
   let withExcess = 0;
   const excludedNoGroupType: string[] = [];
+  const excludedNoExcess: CitySettlementGap['excludedNoExcess'] = [];
   beneficiaries.forEach(b => {
     const info = getBeneficiaryHoursForMonth(b, yearMonth);
-    const hasExcess = (activityHoursById.get(b.id) ?? 0) - info.allottedHours > 0;
+    const activityHours = activityHoursById.get(b.id) ?? 0;
+    const hasExcess = activityHours - info.allottedHours > 0;
     if (info.cityGroupType) withGroupType++;
     if (hasExcess) withExcess++;
     if (hasExcess && !info.cityGroupType) excludedNoGroupType.push(b.name);
+    if (!hasExcess && info.cityGroupType && activityHours > 0) {
+      excludedNoExcess.push({
+        name: b.name,
+        activityHours: Math.round(activityHours * 10) / 10,
+        allottedHours: info.allottedHours,
+      });
+    }
   });
-  return { withGroupType, withExcess, excludedNoGroupType };
+  return { withGroupType, withExcess, excludedNoGroupType, excludedNoExcess };
 }
 
 export interface DiscrepancyContext {

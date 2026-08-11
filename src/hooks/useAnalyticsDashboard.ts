@@ -19,7 +19,12 @@ import { logger } from '../lib/logger';
 
 export type { BeneficiarySettlement, CityBeneficiarySettlement, CitySettlementGap };
 
-const EMPTY_CITY_GAP: CitySettlementGap = { withGroupType: 0, withExcess: 0, excludedNoGroupType: [] };
+const EMPTY_CITY_GAP: CitySettlementGap = {
+  withGroupType: 0,
+  withExcess: 0,
+  excludedNoGroupType: [],
+  excludedNoExcess: [],
+};
 
 // ─── 타입 정의 ────────────────────────────────────────────────────────────────
 

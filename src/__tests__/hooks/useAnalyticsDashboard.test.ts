@@ -35,7 +35,7 @@ vi.mock('../../lib/beneficiaryUtils', () => ({
 vi.mock('../../hooks/monthlyActivityReport/monthlyReportCalculations', () => ({
     aggregateBeneficiarySettlement: () => [],
     aggregateCitySettlement: () => [],
-    summarizeCitySettlementGap: () => ({ withGroupType: 0, withExcess: 0, excludedNoGroupType: [] }),
+    summarizeCitySettlementGap: () => ({ withGroupType: 0, withExcess: 0, excludedNoGroupType: [], excludedNoExcess: [] }),
 }));
 vi.mock('../../lib/logger', () => ({
     logger: { error: vi.fn() },

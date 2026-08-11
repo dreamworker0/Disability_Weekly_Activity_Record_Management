@@ -344,17 +344,39 @@ export default function ActivityAnalysisTab() {
                                         </tr>
                                     </tfoot>
                                 </table>
-                                {/* 표가 채워져도 누락은 알린다 — 한 명이라도 통과하면 위의 빈 표 안내가 사라져
-                                    남은 누락(그룹형태 미지정)이 조용히 감춰졌다(2026-08: 주중호는 떴고 김종호는 사라짐). */}
-                                {citySettlementGap.excludedNoGroupType.length > 0 && (
-                                    <p className="mt-3 text-xs text-orange-600 dark:text-orange-400 leading-relaxed" role="status">
-                                        국비 배정시간을 초과했는데 <strong>시비 그룹형태가 없어 이 표에서 빠진 당사자</strong>가 있습니다 —{' '}
-                                        <strong>{citySettlementGap.excludedNoGroupType.join(', ')}</strong>.
-                                        <br />
-                                        이용자 관리 → 추가 정보 수정에서 그룹형태를 지정하고 <strong>적용 연월을 {monthLabel}월</strong>로
-                                        맞춰 저장하면 이 표에 포함됩니다.
-                                    </p>
-                                )}
+                            </div>
+                        )}
+                        {/* 표가 비었든 채워졌든 '빠진 당사자'는 항상 알린다 — 한 명이라도 통과하면 위의 빈 표
+                            안내가 사라져 남은 누락이 조용히 감춰졌다(2026-08: 주중호는 떴고 김종호는 사라짐). */}
+                        {citySettlementGap.excludedNoGroupType.length > 0 && (
+                            <p className="mt-3 text-xs text-orange-600 dark:text-orange-400 leading-relaxed" role="status">
+                                국비 배정시간을 초과했는데 <strong>시비 그룹형태가 없어 이 표에서 빠진 당사자</strong>가 있습니다 —{' '}
+                                <strong>{citySettlementGap.excludedNoGroupType.join(', ')}</strong>.
+                                <br />
+                                이용자 관리 → 추가 정보 수정에서 그룹형태를 지정하고 <strong>적용 연월을 {monthLabel}월</strong>로
+                                맞춰 저장하면 이 표에 포함됩니다.
+                            </p>
+                        )}
+                        {/* 그룹형태는 채웠는데도 안 나오는 경우 — 남은 원인은 '초과분 없음'뿐이다. 활동시간을
+                            당사자별로 보여주지 않으면 확인할 방법이 없어 수치를 그대로 드러낸다. */}
+                        {citySettlementGap.excludedNoExcess.length > 0 && (
+                            <div className="mt-3 text-xs text-surface-500 dark:text-surface-400 leading-relaxed" role="status">
+                                <p>
+                                    <strong className="text-surface-600 dark:text-surface-300">그룹형태는 지정됐지만 국비 배정시간을 넘지 않아 시비가 0인 당사자</strong>
+                                </p>
+                                <ul className="mt-1 space-y-0.5">
+                                    {citySettlementGap.excludedNoExcess.map(x => (
+                                        <li key={x.name} className="tabular-nums">
+                                            · {x.name} — {monthLabel}월 활동기록 <strong>{x.activityHours}h</strong> / 국비 배정 {x.allottedHours}h
+                                            <span className="ml-1 text-surface-400">(초과 0)</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <p className="mt-1.5 text-surface-400">
+                                    월간 활동 기록지의 <strong>총 활동시간</strong>보다 작게 보인다면, 그 달에 <strong>계획만 있고 활동기록이
+                                    저장되지 않은 날</strong>이 있는 것입니다 — 기록지는 그런 날 계획을 기록으로 간주해 시간에 넣지만,
+                                    이 표는 실제 저장된 활동기록만 셉니다.
+                                </p>
                             </div>
                         )}
                     </div>
