@@ -45,6 +45,21 @@
 
 - **단가 미설정 그룹형태는 0원 처리** — `getGroupTypeRate`가 null을 반환하면 정산표는 단가 0으로
   표시한다. 정산표에 0원 행이 보이면 해당 월의 단가표 설정 누락을 의심할 것.
+- **이력의 `cityGroupType` 은 `undefined`(기록 안 됨)와 `null`(시비 미신청)이 다른 뜻** — 기본
+  이용자 폼(`useBeneficiaryManager.handleSave`)은 이력에 이 필드를 넣지 않으면서 **같은 적용 월의
+  이력을 덮어썼다**. 그래서 배정시간만 고쳐도 그 달 그룹형태가 이력에서 사라지고, 시비 정산표에서
+  당사자가 통째로 빠졌다(기록지는 그룹형태를 보지 않으므로 시비 시간만 정상 표시 → "기록지 시비
+  14h vs 통계 시비 표 비어 있음", 2026-06 김종호). 수정 후:
+  - 쓰기: `handleSave` 가 유효 그룹형태를 이력에 이어 붙인다(시비 미신청이면 `null`).
+  - 읽기: `getBeneficiaryHoursForMonth` 가 `undefined` 이력을 만나면 더 이전 이력 → 문서 필드
+    순으로 폴백한다(`resolveCityGroupType`). 명시적 `null` 은 미신청으로 존중해 폴백하지 않는다.
+    기존 문서를 마이그레이션 없이 살리기 위한 읽기 폴백이므로 제거하지 말 것.
+- **통계 시비 표는 월별 '이번 달 시비 적용' 토글을 보지 않는다** — 기록지의 시비 분리는
+  `beneficiaryMonthlyActivities.cityHoursEnabled` 가 켜져 있어야 생기지만(`computeCityReportData`),
+  정산표는 그룹형태·국비 초과분만 본다. 토글을 끈 달에도 정산표에는 행이 남을 수 있다(과다 포함
+  방향의 불일치). 기준을 통일하려면 `useAnalyticsDashboard` 에서
+  `getBeneficiaryMonthlyActivitiesByMonth` 를 함께 읽어 게이트를 추가해야 하며, 토글을 쓰지 않는
+  기관의 표가 통째로 비게 되므로 사용자 확인 후 결정한다.
 - **국비 정산표는 여전히 이름 기반 매칭** — 바우처 결제 데이터에 `beneficiaryId`가 없어
   `aggregateBeneficiarySettlement`는 공백 제거 이름으로 묶는다. id 매칭은 시비 쪽에만 적용된
   상태이며, 국비 쪽 동명이인 한계는 [ADR-0003](0003-voucherpayments-parallel-paths.md)의

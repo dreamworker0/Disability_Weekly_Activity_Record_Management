@@ -201,4 +201,80 @@ describe('getBeneficiaryHoursForMonth', () => {
     expect(result.cityGroupType).toBe('2인');
     expect(result.cityHours).toBe(44);
   });
+
+  // 기본 이용자 폼(handleSave)이 이력에 cityGroupType 을 넣지 않던 시기의 문서가 남아 있다.
+  // 그 이력을 "그룹형태 없음"으로 읽으면 통계 시비 표에서 당사자가 통째로 빠진다.
+  it('이력에 시비 그룹형태 키가 없으면(기록 안 됨) 문서 필드로 폴백해야 한다', () => {
+    const beneficiary: Beneficiary = {
+      ...mockBaseBeneficiary,
+      cityHours: 44,
+      cityGroupType: '2인',
+      history: [
+        {
+          // 배정시간만 고친 이력 — cityGroupType 키가 아예 없다
+          appliedYearMonth: '2026-06',
+          allottedHours: 176,
+          cityHours: 44,
+          isActive: true,
+          updatedAt: '2026-06-30T10:00:00Z',
+          reason: '배정시간 변경'
+        }
+      ]
+    };
+
+    const result = getBeneficiaryHoursForMonth(beneficiary, '2026-06');
+    expect(result.allottedHours).toBe(176);
+    expect(result.cityGroupType).toBe('2인');
+  });
+
+  it('그룹형태를 기록하지 않은 이력은 그 이전 이력의 그룹형태를 이어받아야 한다', () => {
+    const beneficiary: Beneficiary = {
+      ...mockBaseBeneficiary,
+      cityHours: 44,
+      cityGroupType: '3인', // 최신 캐시(예: 7월 변경) — 6월 조회에 끌어오면 안 된다
+      history: [
+        {
+          appliedYearMonth: '2026-01',
+          allottedHours: 132,
+          cityHours: 44,
+          cityGroupType: '2인',
+          isActive: true,
+          updatedAt: '2026-01-05T10:00:00Z',
+          reason: '시비 그룹형태 지정'
+        },
+        {
+          appliedYearMonth: '2026-06',
+          allottedHours: 176,
+          cityHours: 44,
+          isActive: true,
+          updatedAt: '2026-06-30T10:00:00Z',
+          reason: '배정시간 변경'
+        }
+      ]
+    };
+
+    const result = getBeneficiaryHoursForMonth(beneficiary, '2026-06');
+    expect(result.cityGroupType).toBe('2인');
+  });
+
+  it('이력이 시비 미신청(null)을 명시했으면 문서 필드로 폴백하지 않아야 한다', () => {
+    const beneficiary: Beneficiary = {
+      ...mockBaseBeneficiary,
+      cityHours: 44,
+      cityGroupType: '2인',
+      history: [
+        {
+          appliedYearMonth: '2026-06',
+          allottedHours: 176,
+          cityHours: null,
+          cityGroupType: null, // 시비 미신청으로 저장한 이력
+          isActive: true,
+          updatedAt: '2026-06-30T10:00:00Z',
+          reason: '시비 미신청 전환'
+        }
+      ]
+    };
+
+    expect(getBeneficiaryHoursForMonth(beneficiary, '2026-06').cityGroupType).toBeNull();
+  });
 });
