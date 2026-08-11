@@ -2,14 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 // 조회 실패(일시적 오류)를 '데이터 없음'으로 오표시하지 않고 error 로 구분하는지 검증한다.
-const mockGetActivityRecordsByMonth = vi.fn();
+const mockFetchMonthlyOrgData = vi.fn();
 const mockGetVoucherPaymentsByYearMonth = vi.fn();
 const mockGetPaymentThresholdSettings = vi.fn();
 const mockGetCityGroupTypeSettings = vi.fn();
-const mockGetBeneficiaries = vi.fn();
 
-vi.mock('../../lib/firestore/activityRecords', () => ({
-    getActivityRecordsByMonth: (...args: unknown[]) => mockGetActivityRecordsByMonth(...args),
+vi.mock('../../lib/firestore/monthlyOrgData', () => ({
+    fetchMonthlyOrgData: (...args: unknown[]) => mockFetchMonthlyOrgData(...args),
 }));
 vi.mock('../../lib/firestore/voucherPayments', () => ({
     getVoucherPaymentsByYearMonth: (...args: unknown[]) => mockGetVoucherPaymentsByYearMonth(...args),
@@ -20,37 +19,28 @@ vi.mock('../../lib/firestore/paymentThresholdSettings', () => ({
 vi.mock('../../lib/firestore/cityGroupTypeSettings', () => ({
     getCityGroupTypeSettings: (...args: unknown[]) => mockGetCityGroupTypeSettings(...args),
 }));
-vi.mock('../../lib/firestore/beneficiaries', () => ({
-    getBeneficiaries: (...args: unknown[]) => mockGetBeneficiaries(...args),
-}));
-
-// 순수 계산 함수는 결과에 영향 없도록 빈 값으로 고정한다.
-vi.mock('../../types/paymentThresholdSetting', () => ({
-    getApplicableTiers: () => [],
-    getEffectiveTiers: () => [],
-}));
-vi.mock('../../lib/beneficiaryUtils', () => ({
-    getBeneficiaryHoursForMonth: () => ({ allottedHours: 0 }),
-}));
-vi.mock('../../hooks/monthlyActivityReport/monthlyReportCalculations', () => ({
-    aggregateBeneficiarySettlement: () => [],
-    aggregateCitySettlement: () => [],
-    summarizeCitySettlementGap: () => ({ withGroupType: 0, withExcess: 0, excludedNoGroupType: [], excludedNoExcess: [] }),
-}));
 vi.mock('../../lib/logger', () => ({
     logger: { error: vi.fn() },
 }));
 
 import { useAnalyticsDashboard } from '../../hooks/useAnalyticsDashboard';
 
+/** 월 묶음 조회 응답 (요청한 블록만 정의된다) */
+function orgData(over: Record<string, unknown> = {}) {
+    return {
+        plans: [], records: [], beneficiaries: [], classMatchings: [], programs: [],
+        holidays: {}, organization: null, templates: [], monthlyActivities: [],
+        ...over,
+    };
+}
+
 describe('useAnalyticsDashboard — 오류/빈 상태 구분', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        mockGetActivityRecordsByMonth.mockResolvedValue([]);
+        mockFetchMonthlyOrgData.mockResolvedValue(orgData());
         mockGetVoucherPaymentsByYearMonth.mockResolvedValue([]);
         mockGetPaymentThresholdSettings.mockResolvedValue([]);
         mockGetCityGroupTypeSettings.mockResolvedValue([]);
-        mockGetBeneficiaries.mockResolvedValue([]);
     });
 
     it('바우처 조회가 실패하면 빈 상태가 아니라 error 를 노출한다', async () => {
@@ -74,7 +64,7 @@ describe('useAnalyticsDashboard — 오류/빈 상태 구분', () => {
     });
 
     it('월 통계 조회가 실패해도 error 를 노출한다', async () => {
-        mockGetActivityRecordsByMonth.mockRejectedValueOnce(new Error('unavailable'));
+        mockFetchMonthlyOrgData.mockRejectedValueOnce(new Error('unavailable'));
 
         const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-06'));
 
@@ -97,14 +87,23 @@ describe('useAnalyticsDashboard — 오류/빈 상태 구분', () => {
     });
 });
 
-describe('useAnalyticsDashboard — 활동시간 집계 대상 기록', () => {
-    // 월간 활동기록지(computeDailyRow)의 dailyTotal 은 status 'hidden' 조각과 timeSlot '기타'
-    // 행을 시간에서 빼고, 결석 기록은 완료 기록이 아니라 애초에 가산하지 않는다. 통계가 모든
-    // 기록을 단순 합산하면 기록지보다 시간이 부풀어, 같은 달·같은 사람인데 기록지의 시비
-    // 시간(국비 초과분)과 통계의 시비 시간이 어긋난다. 반대로 과하게 거르는 것도 회귀다.
-    const record = (over: Record<string, unknown>) => ({
-        beneficiaryId: 'b1', date: '2026-07-01', startTime: '09:30', endTime: '16:00',
-        timeSlot: '오전', programCategory: '미술', status: 'completed', ...over,
+/**
+ * 통계 활동시간은 **월간 활동 기록지와 같은 계산기**(computeMonthlyActivityTotals)를 쓴다.
+ *
+ * 예전에는 activityRecords 를 단순 합산해서, 활동기록 입력이 비어 있고 계획만 있는 달에
+ * 기록지와 크게 갈렸다 — 2026-06 김종호는 기록지 총 활동시간 190.0h 인데 통계는 19h 였고,
+ * 국비 배정 176h 를 넘지 못해 시비 정산표에서 통째로 빠졌다.
+ */
+describe('useAnalyticsDashboard — 기록지 기준 활동시간 집계', () => {
+    const beneficiary = { id: 'b1', name: '홍길동', allottedHours: 132, isActive: true };
+    // 계획틀(DEFAULT_TEMPLATE)에 없는 시간대 → 계획틀 밖 계획/기록으로 가산된다
+    const plan = (over: Record<string, unknown> = {}) => ({
+        id: `p-${Math.random()}`, beneficiaryId: 'b1', date: '2026-07-01', timeSlot: '자유활동',
+        startTime: '10:00', endTime: '12:00', program: '미술', ...over,
+    });
+    const record = (over: Record<string, unknown> = {}) => ({
+        id: `r-${Math.random()}`, beneficiaryId: 'b1', date: '2026-07-01', timeSlot: '자유활동',
+        startTime: '10:00', endTime: '12:00', programCategory: '미술', status: 'completed', ...over,
     });
 
     beforeEach(() => {
@@ -112,47 +111,69 @@ describe('useAnalyticsDashboard — 활동시간 집계 대상 기록', () => {
         mockGetVoucherPaymentsByYearMonth.mockResolvedValue([]);
         mockGetPaymentThresholdSettings.mockResolvedValue([]);
         mockGetCityGroupTypeSettings.mockResolvedValue([]);
-        mockGetBeneficiaries.mockResolvedValue([]);
     });
 
-    it("hidden 조각·'기타' 행·결석 기록은 활동시간에서 제외한다", async () => {
-        mockGetActivityRecordsByMonth.mockResolvedValue([
-            record({}),                                              // 6.5h — 집계 대상
-            record({ date: '2026-07-02', status: 'hidden' }),        // 감춰진 조각
-            record({ date: '2026-07-03', status: 'absent' }),        // 결석 기록 자체
-            record({ date: '2026-07-06', timeSlot: '기타' }),         // 일일 특이사항 행
-        ]);
+    it('활동기록이 있는 날은 기록 시간으로 집계한다', async () => {
+        mockFetchMonthlyOrgData.mockResolvedValue(orgData({
+            beneficiaries: [beneficiary],
+            plans: [plan()],
+            records: [record()], // 2h
+        }));
 
         const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
 
         await waitFor(() => expect(result.current.loading).toBe(false));
-        expect(result.current.monthStats.activityHours).toBe(6.5);
+        expect(result.current.monthStats.activityHours).toBe(2);
     });
 
-    it('결석이 등록된 날이라도 같은 날 완료 기록은 기록지처럼 그대로 집계한다', async () => {
-        // 한 슬롯만 결석인 날 — 기록지는 결석을 isAbsent 표시로만 쓰고 완료 기록은 가산한다.
-        mockGetActivityRecordsByMonth.mockResolvedValue([
-            record({ date: '2026-07-03', timeSlot: '오전', status: 'absent' }),
-            record({ date: '2026-07-03', timeSlot: '오후', startTime: '13:00', endTime: '16:00' }),
-        ]);
-
-        const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
-
-        await waitFor(() => expect(result.current.loading).toBe(false));
-        expect(result.current.monthStats.activityHours).toBe(3);
-    });
-
-    it('programCategory 가 비어 있어도 완료 기록이면 활동시간에 넣는다', async () => {
-        // 기록지는 프로그램명 유무로 활동시간을 거르지 않는다. programCategory 를 요구했다가
-        // 통계 활동시간이 통째로 0 이 됐다(2026-08-06 refactor-smoke E2E 실패).
-        mockGetActivityRecordsByMonth.mockResolvedValue([
-            record({ startTime: '10:00', endTime: '12:00', programCategory: '' }),
-            record({ date: '2026-07-02', startTime: '10:00', endTime: '12:00', programCategory: '' }),
-        ]);
+    it('활동기록이 없고 계획만 있는 날도 기록지처럼 가산한다 (김종호 190h vs 19h 회귀 방지)', async () => {
+        mockFetchMonthlyOrgData.mockResolvedValue(orgData({
+            beneficiaries: [beneficiary],
+            // 이틀치 계획(각 2h), 활동기록은 하나도 없다
+            plans: [plan(), plan({ date: '2026-07-02' })],
+            records: [],
+        }));
 
         const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
 
         await waitFor(() => expect(result.current.loading).toBe(false));
         expect(result.current.monthStats.activityHours).toBe(4);
+    });
+
+    it('결석이 등록된 날은 그 날 활동시간을 전부 0 으로 만든다 (기록지 규칙)', async () => {
+        mockFetchMonthlyOrgData.mockResolvedValue(orgData({
+            beneficiaries: [beneficiary],
+            plans: [plan(), plan({ date: '2026-07-02' })],
+            // 7/1 은 결석 → 그 날 0, 7/2 는 계획 대체로 2h
+            records: [record({ status: 'absent', specialNote: '개인사정' })],
+        }));
+
+        const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
+
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(result.current.monthStats.activityHours).toBe(2);
+    });
+
+    it('당사자별 시간을 고유 id 로 나눠 시비 정산에 넘긴다', async () => {
+        mockFetchMonthlyOrgData.mockResolvedValue(orgData({
+            beneficiaries: [
+                { ...beneficiary, allottedHours: 2, cityGroupType: '3인' },
+                { id: 'b2', name: '김철수', allottedHours: 132, isActive: true, cityGroupType: '3인' },
+            ],
+            plans: [plan(), plan({ date: '2026-07-02' }), plan({ id: 'p-b2', beneficiaryId: 'b2' })],
+            records: [],
+        }));
+        mockGetCityGroupTypeSettings.mockResolvedValue([
+            { id: 's1', effectiveFrom: '2026-01', groupTypes: [{ label: '3인', unitPrice: 10000 }] },
+        ]);
+
+        const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
+
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        // b1: 4h - 배정 2h = 2h 초과 → 표에 포함 / b2: 2h - 132h → 제외
+        expect(result.current.citySettlement).toHaveLength(1);
+        expect(result.current.citySettlement[0]).toMatchObject({
+            beneficiaryId: 'b1', cityHours: 2, unitPrice: 10000, amount: 20000,
+        });
     });
 });
