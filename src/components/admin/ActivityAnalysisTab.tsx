@@ -24,9 +24,11 @@ interface StatCardProps {
     accentClass: string;
     borderClass: string;
     icon: React.ReactNode;
+    /** E2E 가 값만 안정적으로 집어 읽을 수 있게 하는 훅 (라벨 문구 변경에 깨지지 않도록) */
+    testId?: string;
 }
 
-function StatCard({ label, value, sub, accentClass, borderClass, icon }: StatCardProps) {
+function StatCard({ label, value, sub, accentClass, borderClass, icon, testId }: StatCardProps) {
     return (
         <div className={`glass-card p-5 border-t-4 ${borderClass} flex flex-col gap-3`}>
             <div className="flex items-center justify-between">
@@ -36,7 +38,7 @@ function StatCard({ label, value, sub, accentClass, borderClass, icon }: StatCar
                 </span>
             </div>
             <div>
-                <p className={`text-3xl font-bold ${accentClass}`}>{value}</p>
+                <p className={`text-3xl font-bold ${accentClass}`} data-testid={testId}>{value}</p>
                 {sub && <p className="text-xs text-surface-400 mt-1">{sub}</p>}
             </div>
         </div>
@@ -125,6 +127,7 @@ export default function ActivityAnalysisTab() {
                             label="총 활동시간"
                             value={`${monthStats.activityHours.toLocaleString()}h`}
                             sub="월간 활동 기록지와 같은 기준"
+                            testId="stat-total-activity-hours"
                             borderClass="border-emerald-500"
                             accentClass="text-emerald-500 dark:text-emerald-400 bg-emerald-500/10"
                             icon={

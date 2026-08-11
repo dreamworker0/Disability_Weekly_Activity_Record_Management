@@ -70,13 +70,22 @@ test('superAdmin 서비스 대시보드가 재조회 루프 없이 1회 로드�
     expect(seedAttempts).toBe(settled);
 });
 
-test('통계분석 탭이 델타 캐시 경로로 월 활동시간을 집계한다 (2건×2h=4h)', async ({ page }) => {
+test('통계분석 탭이 월 활동시간을 기록지 기준으로 집계한다 (전용 시드 2건×2h)', async ({ page }) => {
     await signInAs(page, 'admin');
     await gotoWithRetry(page, '/admin/analytics');
 
-    await expect(page.getByText('총 기록된 활동 시간')).toBeVisible({ timeout: 20000 });
-    // 전용 시드: 스모크갑 10:00~12:00 × 2일 = 4h (다른 스펙은 활동기록을 만들지 않는다)
-    await expect(page.getByText('4h', { exact: true })).toBeVisible({ timeout: 20000 });
+    // 라벨 문구 대신 testId 로 값 요소를 집는다 — 문구는 바뀌고(2026-08 '총 기록된 활동 시간'
+    // → '총 활동시간'), 같은 문구가 아래 안내문에도 들어가 strict mode 충돌이 날 수 있다.
+    const valueEl = page.getByTestId('stat-total-activity-hours');
+    await expect(valueEl).toBeVisible({ timeout: 20000 });
+
+    // 2026-08: 통계 활동시간이 월간 활동 기록지와 같은 계산기를 쓰도록 통일됐다
+    // (활동기록이 없는 날은 계획으로 대체, 결석일은 0). 그래서 이 화면의 합계에는 전용 시드
+    // 4h 외에 **다른 스펙이 만든 계획**도 들어올 수 있어 정확히 4h 로 고정할 수 없다.
+    // 집계가 죽지 않았다는 신호로 '4h 이상'만 본다(0h 회귀는 그대로 잡힌다).
+    const valueText = await valueEl.textContent({ timeout: 20000 });
+    const hours = Number.parseFloat((valueText ?? '').replace(/[^\d.]/g, ''));
+    expect(hours).toBeGreaterThanOrEqual(4);
 });
 
 test('활동기록 달력: 셀 클릭 → 이용자 선택 팝오버 → 기록 모달이 열린다', async ({ page }) => {
