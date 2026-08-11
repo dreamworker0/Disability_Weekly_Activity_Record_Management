@@ -223,6 +223,11 @@ function BeneficiaryAdditionalInfo({
               {hasCityHours && effectiveGroupType && (
                 <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 border border-orange-200/50 dark:border-orange-800/30 align-middle">{effectiveGroupType}</span>
               )}
+              {/* 시비는 신청됐는데 그룹형태가 없으면 단가를 못 정해 통계 시비 정산표에서 빠진다.
+                  배지를 '있을 때만' 띄우던 탓에 이 상태가 화면에서 침묵했다(2026-06 김종호). */}
+              {hasCityHours && !effectiveGroupType && (
+                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-900/25 dark:text-amber-400 border border-amber-300/60 dark:border-amber-700/50 align-middle">⚠ 그룹형태 미지정</span>
+              )}
             </p>
             {!hasCityHours ? (
               <p className="text-surface-800 dark:text-surface-100 font-medium"><span className="text-surface-400">미신청</span></p>
@@ -235,6 +240,12 @@ function BeneficiaryAdditionalInfo({
               <p className="text-surface-800 dark:text-surface-100 font-medium">
                 <span className="text-surface-400">이번 달 미적용</span>
                 <span className="ml-1 text-[11px] text-surface-400">(등록값 {effectiveCityHours}시간/월)</span>
+              </p>
+            )}
+            {hasCityHours && !effectiveGroupType && (
+              <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400 leading-relaxed">
+                그룹형태가 없어 시간당 단가를 정할 수 없습니다 — 통계의 <strong>시비 정산표에서 제외</strong>됩니다.
+                아래 <strong>추가 정보 수정</strong>에서 그룹형태를 고르고, <strong>적용 시작 월</strong>을 정산할 달로 맞춰 저장하세요.
               </p>
             )}
           </div>

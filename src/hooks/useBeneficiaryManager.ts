@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { useAuditView } from './useAuditView';
-import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary } from '../lib/firestore/beneficiaries';
+import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary, deleteBeneficiaryHistoryEntry } from '../lib/firestore/beneficiaries';
 import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
@@ -111,6 +111,7 @@ export function useBeneficiaryManager() {
     birthDate: '',
     gender: '남',
     allottedHours: 132,
+    cityGroupType: null,
     disabilityType: '지적',
     group: '',
     emoji: undefined,
@@ -168,6 +169,8 @@ export function useBeneficiaryManager() {
       gender: b.gender,
       allottedHours: b.allottedHours,
       cityHours: b.cityHours,
+      // 조회 월 기준 유효 그룹형태를 폼에 실어 준다. 비워 두면 저장 시 이력·문서에서 지워진다.
+      cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
       disabilityType: b.disabilityType,
       group: b.group || '',
       emoji: b.emoji || undefined,
@@ -190,6 +193,7 @@ export function useBeneficiaryManager() {
       birthDate: '',
       gender: '남',
       allottedHours: 132,
+      cityGroupType: null,
       disabilityType: '지적',
       group: '',
       emoji: undefined,
@@ -288,6 +292,18 @@ export function useBeneficiaryManager() {
         ? (additionalFormData.cityGroupType || null)
         : null;
 
+      // 시비를 신청했는데 그룹형태가 없으면 저장을 막는다. select 에 required 를 걸어 두었지만
+      // 설정에 그룹형태 이력이 없으면 select 자체가 렌더되지 않아 그대로 저장되고, 그 당사자는
+      // 단가를 정할 수 없어 통계 시비 정산표에서 조용히 빠진다(2026-06 김종호).
+      if (additionalFormData.cityHours && !cityGroupType) {
+        toast.error(
+          cityGroupTypeOptions.length === 0
+            ? '설정 > 시비 그룹형태에서 단가를 먼저 등록해야 시비를 신청할 수 있습니다.'
+            : '시비를 신청하려면 그룹형태를 선택하세요. (시비 금액 계산에 필요합니다)',
+        );
+        return;
+      }
+
       // 항상 명시적으로 이력 추가
       const historyItem = {
         appliedYearMonth: additionalFormData.appliedYearMonth || currentYM,
@@ -335,6 +351,19 @@ export function useBeneficiaryManager() {
         toast.error(termination.error);
         return;
       }
+
+      // 시비 신청 + 그룹형태 없음 조합을 막는다. 이 폼에는 오랫동안 그룹형태 입력란이 없어
+      // '시비 44시간 신청'만 체크된 채 등록된 당사자가 생겼고, 단가를 정할 수 없어 통계 시비
+      // 정산표에서 통째로 빠졌다(2026-06 김종호의 '최초 시스템 등록' 이력).
+      const formGroupType = formData.cityHours ? (formData.cityGroupType || null) : null;
+      if (formData.cityHours && !formGroupType) {
+        toast.error(
+          cityGroupTypeOptions.length === 0
+            ? '설정 > 시비 그룹형태에서 단가를 먼저 등록해야 시비를 신청할 수 있습니다.'
+            : '시비를 신청하려면 그룹형태를 선택하세요. (시비 금액 계산에 필요합니다)',
+        );
+        return;
+      }
       // 종결일자·이용 상태는 항상 정합화된 값으로 저장한다 (폼 값 직접 저장 금지)
       const policyFields = {
         ...rawFormData,
@@ -349,25 +378,22 @@ export function useBeneficiaryManager() {
         const isPolicyChanged = !original ||
           original.allottedHours !== formData.allottedHours ||
           original.cityHours !== formData.cityHours ||
+          (original.cityGroupType ?? null) !== (formData.cityGroupType ?? null) ||
           original.isActive !== termination.isActive ||
           original.registrationDate !== formData.registrationDate ||
           (original.terminationDate || '') !== termination.terminationDate ||
           original.note !== formData.note;
 
         if (isPolicyChanged) {
-          // 이 폼에는 시비 그룹형태 입력란이 없다. 그래도 이력에 반드시 실어야 한다 —
-          // 아래에서 같은 적용 월의 기존 이력을 덮어쓰기 때문에, 빼먹으면 배정시간만 고쳐도
-          // 그 달 그룹형태가 이력에서 사라지고 통계 시비 표에서 당사자가 통째로 빠진다.
-          // 유효 값(이력 → 문서 필드)을 그대로 이어받고, 시비 미신청이면 null 로 맞춘다.
+          // 그룹형태를 이력에 반드시 싣는다 — 아래에서 같은 적용 월의 기존 이력을 덮어쓰기
+          // 때문에, 빼먹으면 배정시간만 고쳐도 그 달 그룹형태가 이력에서 사라지고 통계 시비
+          // 표에서 당사자가 통째로 빠진다. 시비 미신청이면 null 로 맞춘다.
           const appliedYM = formData.appliedYearMonth || currentYM;
-          const carriedGroupType = original
-            ? getBeneficiaryHoursForMonth(original, appliedYM).cityGroupType
-            : null;
           const historyItem = {
             appliedYearMonth: appliedYM,
             allottedHours: formData.allottedHours,
             cityHours: formData.cityHours || null,
-            cityGroupType: formData.cityHours ? carriedGroupType : null,
+            cityGroupType: formGroupType,
             isActive: termination.isActive,
             updatedAt: new Date().toISOString(),
             reason: formData.changeReason || '정책 정보 변경'
@@ -390,6 +416,9 @@ export function useBeneficiaryManager() {
           appliedYearMonth: firstYM,
           allottedHours: formData.allottedHours,
           cityHours: formData.cityHours || null,
+          // 최초 등록 이력에도 그룹형태를 남긴다. 예전에는 이 항목이 빠져 있어서, 시비를
+          // 신청한 채 등록된 당사자가 그룹형태 없는 이력 하나만 갖게 됐다(2026-06 김종호).
+          cityGroupType: formGroupType,
           isActive: termination.isActive,
           updatedAt: new Date().toISOString(),
           reason: '최초 시스템 등록'
@@ -428,6 +457,39 @@ export function useBeneficiaryManager() {
       }
     }
   }, [confirm, fetchData]);
+
+  /**
+   * 변경 이력 1건 삭제. 잘못된 적용 연월로 저장된 항목(예: 6월로 넣으려다 기본값 8월로 저장)을
+   * 정리하는 용도다. 이력은 배정시간·시비·그룹형태의 월별 근거이므로 삭제 영향을 문구로
+   * 알리고 확인을 받는다. 마지막 1건은 남긴다(이력이 비면 과거 달이 현재 값으로 계산된다).
+   */
+  const handleDeleteHistory = useCallback(async (b: Beneficiary, appliedYearMonth: string) => {
+    if (!userData?.organizationId) return;
+    if ((b.history?.length ?? 0) <= 1) {
+      toast.error('변경 이력은 최소 1건이 남아 있어야 합니다.');
+      return;
+    }
+
+    const isConfirmed = await confirm({
+      title: '변경 이력 삭제',
+      message:
+        `'${b.name}' 의 ${appliedYearMonth} 적용 이력을 삭제하시겠습니까?\n\n` +
+        `${appliedYearMonth} 이후 달의 배정시간·시비·그룹형태는 그 이전 이력 기준으로 다시 계산됩니다.\n` +
+        '이 작업은 되돌릴 수 없습니다.',
+      confirmText: '삭제',
+      confirmColor: 'danger',
+    });
+    if (!isConfirmed) return;
+
+    try {
+      await deleteBeneficiaryHistoryEntry(b.id, appliedYearMonth);
+      toast.success(`${appliedYearMonth} 적용 이력을 삭제했습니다.`);
+      fetchData();
+    } catch (error) {
+      logger.error('Error deleting beneficiary history:', error);
+      toast.error(error instanceof Error ? error.message : '변경 이력 삭제에 실패했습니다.');
+    }
+  }, [userData?.organizationId, confirm, fetchData]);
 
   const handleToggleActive = useCallback(async (b: Beneficiary, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -491,6 +553,7 @@ export function useBeneficiaryManager() {
     organization,
     currentCityHoursDefault,
     cityGroupTypeOptions,
+    handleDeleteHistory,
     loading,
     searchTerm,
     setSearchTerm,

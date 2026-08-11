@@ -28,6 +28,8 @@ interface Props {
   handleSaveAdditional: (e: FormEvent) => void;
   cityHoursDefault: number | null;
   cityGroupTypeOptions: string[];
+  /** 변경 이력 1건 삭제 (확인 모달 포함) */
+  handleDeleteHistory: (b: Beneficiary, appliedYearMonth: string) => void;
 }
 
 export default function BeneficiaryDetailPanel({
@@ -49,6 +51,7 @@ export default function BeneficiaryDetailPanel({
   handleSaveAdditional,
   cityHoursDefault,
   cityGroupTypeOptions,
+  handleDeleteHistory,
 }: Props) {
   const { monthlyActivities } = useBeneficiaryMonthlyActivities(orgId, selectedBeneficiaryId);
   const selectedB = useMemo(() => beneficiaries.find(b => b.id === selectedBeneficiaryId), [beneficiaries, selectedBeneficiaryId]);
@@ -120,7 +123,11 @@ export default function BeneficiaryDetailPanel({
 
         {/* 섹션 3: 시비 적용 타임라인 & 변경 이력 */}
         {editingAdditionalId !== selectedB.id && (
-          <BeneficiaryTimeline selectedB={selectedB} cityTimeline={cityTimeline} />
+          <BeneficiaryTimeline
+            selectedB={selectedB}
+            cityTimeline={cityTimeline}
+            onDeleteHistory={ym => handleDeleteHistory(selectedB, ym)}
+          />
         )}
       </div>
 

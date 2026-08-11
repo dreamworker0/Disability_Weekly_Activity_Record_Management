@@ -19,7 +19,7 @@ import { logger } from '../lib/logger';
 
 export type { BeneficiarySettlement, CityBeneficiarySettlement, CitySettlementGap };
 
-const EMPTY_CITY_GAP: CitySettlementGap = { withGroupType: 0, withExcess: 0 };
+const EMPTY_CITY_GAP: CitySettlementGap = { withGroupType: 0, withExcess: 0, excludedNoGroupType: [] };
 
 // ─── 타입 정의 ────────────────────────────────────────────────────────────────
 
@@ -46,10 +46,18 @@ function calcHours(startTime?: string | null, endTime?: string | null): number {
  * 합산하면 기록지보다 시간이 부풀어, 같은 달·같은 사람인데 기록지의 시비 시간(국비 초과분)과
  * 통계의 시비 시간이 어긋난다.
  *
- * 반대로 **과하게 걸러도** 안 된다 — 결석이 등록된 날이라도 그 날의 완료 기록은 기록지가
- * 그대로 가산하고(결석은 isAbsent 표시용 플래그일 뿐 그 날 전체를 0으로 만들지 않는다),
- * programCategory 가 비어 있는 완료 기록도 기록지는 시간에 넣는다. 이 둘을 제외했다가
- * 통계 활동시간이 통째로 0 으로 떨어졌다(2026-08-06 refactor-smoke E2E 실패).
+ * 반대로 **과하게 걸러도** 안 된다 — 결석·빈 programCategory 를 함께 제외했다가 통계
+ * 활동시간이 통째로 0 으로 떨어졌다(2026-08-06 refactor-smoke E2E 실패).
+ *
+ * ⚠️ 그래도 기록지와 **완전히 같지는 않다**. 남은 차이는 다음 세 가지이며, 통계 시비 시간이
+ * 기록지 시비 시간과 어긋나면 먼저 여기를 의심할 것(2026-08 주중호 21.8h vs 담당자 14h 문의):
+ *  1. 결석이 등록된 날 — 기록지는 그 날 활동시간을 **전부 0** 으로 만든다
+ *     (`computeDailyRow.ts` 의 `if (isAbsent)`). 통계는 결석 기록만 빼고 그 날의 다른 완료
+ *     기록은 가산하므로 **통계가 더 크다**.
+ *  2. 기록이 아예 없는 날 — 기록지는 계획을 기록으로 간주해 가산한다
+ *     (`computeDailyRow.ts` 의 `if (!hasNote && !hasCustomRecord)`). 통계는 0 → **기록지가 더 크다**.
+ *  3. 계획틀 밖 기록 조각에 프로그램명이 없으면 기록지는 제외, 통계는 포함 → **통계가 더 크다**.
+ * 기준 통일은 계획·계획틀·반 매칭까지 함께 읽어야 하므로 사용자 확인 후 별도로 진행한다.
  */
 function toCountableRecords(records: ActivityRecord[]): ActivityRecord[] {
   return records.filter(r =>

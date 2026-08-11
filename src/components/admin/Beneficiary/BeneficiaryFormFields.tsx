@@ -11,6 +11,8 @@ interface Props {
   emojiPool: string[];
   /** 기관의 시비 기본시간(설정된 경우에만 체크박스 표시) */
   cityHoursDefault: number | null;
+  /** 현재 월 기준 적용 중인 시비 그룹형태 이름 목록 (시비 신청 시 필수 선택) */
+  cityGroupTypeOptions: string[];
   onCancel: () => void;
 }
 
@@ -21,6 +23,7 @@ export default function BeneficiaryFormFields({
   editingId,
   emojiPool,
   cityHoursDefault,
+  cityGroupTypeOptions,
   onCancel,
 }: Props) {
   // 저장 검증(resolveTermination)과 같은 로컬 기준 오늘 — UTC 기준이면 자정 직후 오늘이 반려된다
@@ -140,6 +143,36 @@ export default function BeneficiaryFormFields({
           )}
         </div>
       </div>
+
+      {/* 시비 신청 시 그룹형태(단가 키) — 이 폼에 입력란이 없던 탓에 '시비 신청'만 켜진 채
+          등록된 당사자가 통계 시비 정산표에서 통째로 빠졌다(2026-06 김종호). 시비를 켜면
+          반드시 고르게 한다. */}
+      {formData.cityHours != null && (
+        <div className="space-y-1 p-2.5 bg-orange-50/40 dark:bg-orange-900/10 rounded-lg border border-orange-100 dark:border-orange-900/30">
+          <label htmlFor="beneficiary-grouptype" className="text-xs font-semibold text-orange-700 dark:text-orange-400">시비 그룹 형태 *</label>
+          {cityGroupTypeOptions.length > 0 ? (
+            <>
+              <select
+                id="beneficiary-grouptype"
+                required
+                className="input w-full py-1.5 text-sm bg-white dark:bg-surface-900"
+                value={formData.cityGroupType ?? ''}
+                onChange={e => setFormData({ ...formData, cityGroupType: e.target.value || null })}
+              >
+                <option value="">그룹 형태 선택</option>
+                {cityGroupTypeOptions.map(label => (
+                  <option key={label} value={label}>{label}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-surface-400">시비 금액(시간 × 단가) 계산에 쓰입니다. 고르지 않으면 통계 시비 정산표에서 빠집니다.</p>
+            </>
+          ) : (
+            <p className="text-[11px] text-orange-600 dark:text-orange-400">
+              설정 &gt; 시비 그룹형태에서 단가를 먼저 등록해주세요. 등록 전에는 시비를 신청할 수 없습니다.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-1">

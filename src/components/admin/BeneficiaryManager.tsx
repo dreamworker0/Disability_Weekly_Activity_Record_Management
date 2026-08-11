@@ -50,6 +50,7 @@ function BeneficiaryManager() {
     fetchData,
     currentCityHoursDefault,
     cityGroupTypeOptions,
+    handleDeleteHistory,
   } = useBeneficiaryManager();
 
   // 기관의 시비 기본시간 (설정된 경우에만 체크박스 표시)
@@ -172,6 +173,7 @@ function BeneficiaryManager() {
                   editingId={editingId}
                   emojiPool={emojiPool}
                   cityHoursDefault={cityHoursDefault}
+                  cityGroupTypeOptions={cityGroupTypeOptions}
                   onCancel={handleCancelEdit}
                 />
               </form>
@@ -196,6 +198,7 @@ function BeneficiaryManager() {
               handleSaveAdditional={handleSaveAdditional}
               cityHoursDefault={cityHoursDefault}
               cityGroupTypeOptions={cityGroupTypeOptions}
+              handleDeleteHistory={handleDeleteHistory}
             />
           ) : (
             <div className="glass-card p-12 flex flex-col items-center justify-center text-center h-full min-h-[300px] border-dashed border-2 border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/20">

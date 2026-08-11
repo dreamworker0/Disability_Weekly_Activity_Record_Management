@@ -199,6 +199,14 @@ export interface CitySettlementGap {
   withGroupType: number;
   /** 그룹형태와 무관하게 활동기록이 국비 배정시간을 초과한 당사자 수 */
   withExcess: number;
+  /**
+   * 국비 초과분은 있는데 **그룹형태가 없어 표에서 빠진** 당사자 이름.
+   *
+   * 표가 완전히 빌 때만 안내를 띄우면, 한 명이라도 통과하는 순간 나머지 누락이 조용히
+   * 감춰진다(2026-08: 주중호는 표에 떴지만 김종호 누락은 화면에서 사라졌다). 표가 채워진
+   * 상태에서도 "빠진 사람이 있다"고 말할 수 있어야 정산 누락을 눈치챌 수 있다.
+   */
+  excludedNoGroupType: string[];
 }
 
 export function summarizeCitySettlementGap(
@@ -208,12 +216,15 @@ export function summarizeCitySettlementGap(
 ): CitySettlementGap {
   let withGroupType = 0;
   let withExcess = 0;
+  const excludedNoGroupType: string[] = [];
   beneficiaries.forEach(b => {
     const info = getBeneficiaryHoursForMonth(b, yearMonth);
+    const hasExcess = (activityHoursById.get(b.id) ?? 0) - info.allottedHours > 0;
     if (info.cityGroupType) withGroupType++;
-    if ((activityHoursById.get(b.id) ?? 0) - info.allottedHours > 0) withExcess++;
+    if (hasExcess) withExcess++;
+    if (hasExcess && !info.cityGroupType) excludedNoGroupType.push(b.name);
   });
-  return { withGroupType, withExcess };
+  return { withGroupType, withExcess, excludedNoGroupType };
 }
 
 export interface DiscrepancyContext {
