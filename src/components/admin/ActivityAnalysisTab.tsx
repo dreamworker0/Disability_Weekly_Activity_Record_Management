@@ -344,6 +344,17 @@ export default function ActivityAnalysisTab() {
                                         </tr>
                                     </tfoot>
                                 </table>
+                                {/* 표가 채워져도 누락은 알린다 — 한 명이라도 통과하면 위의 빈 표 안내가 사라져
+                                    남은 누락(그룹형태 미지정)이 조용히 감춰졌다(2026-08: 주중호는 떴고 김종호는 사라짐). */}
+                                {citySettlementGap.excludedNoGroupType.length > 0 && (
+                                    <p className="mt-3 text-xs text-orange-600 dark:text-orange-400 leading-relaxed" role="status">
+                                        국비 배정시간을 초과했는데 <strong>시비 그룹형태가 없어 이 표에서 빠진 당사자</strong>가 있습니다 —{' '}
+                                        <strong>{citySettlementGap.excludedNoGroupType.join(', ')}</strong>.
+                                        <br />
+                                        이용자 관리 → 추가 정보 수정에서 그룹형태를 지정하고 <strong>적용 연월을 {monthLabel}월</strong>로
+                                        맞춰 저장하면 이 표에 포함됩니다.
+                                    </p>
+                                )}
                             </div>
                         )}
                     </div>

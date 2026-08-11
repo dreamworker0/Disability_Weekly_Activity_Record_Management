@@ -11,6 +11,27 @@ import { logger } from '../logger';
 
 const COL = 'beneficiaries';
 
+/**
+ * 문서 `history` 필드에 담을 이력을 정렬한다 — **자르지 않는다**.
+ *
+ * 예전에는 최신 5건만 캐싱하고 전체는 서브컬렉션 `hourHistories` 에만 두었다. 그런데 그
+ * 서브컬렉션을 읽는 코드가 어디에도 없어서(순수 보관용), 이력이 6건을 넘기면 가장 오래된
+ * 달이 문서에서 밀려나고 `getBeneficiaryHoursForMonth` 가 그 달을 "이력 없음"으로 취급해
+ * **문서의 현재 값으로 과거 달을 계산**했다(배정시간·시비·그룹형태 전부). 정산 근거가
+ * 조용히 틀어지는 문제라 5건 상한을 없앤다.
+ *
+ * 항목당 100~150바이트, 같은 적용 월은 교체되므로 최대 건수는 서비스 개월 수다.
+ * 10년을 써도 20KB 수준으로 Firestore 문서 1MB 한계와는 거리가 멀다. 서브컬렉션 동기화는
+ * 감사 추적용으로 그대로 유지한다.
+ */
+function sortHistoryDesc<T extends { appliedYearMonth: string; updatedAt?: string }>(history: T[]): T[] {
+  return [...history].sort((a, b) => {
+    const monthCompare = b.appliedYearMonth.localeCompare(a.appliedYearMonth);
+    if (monthCompare !== 0) return monthCompare;
+    return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+  });
+}
+
 // 모든 필드 변환·검증·폴백은 BeneficiarySchema 가 담당한다(Timestamp→ISO 변환,
 // 필드별 .catch 폴백 포함). 여기서는 raw 데이터를 그대로 스키마에 통과시킨다.
 const fromDoc = createDocParser(BeneficiarySchema, 'Beneficiary');
@@ -48,14 +69,8 @@ export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): 
     Object.entries(parsedData).filter(([, v]) => v !== undefined)
   );
 
-  const fullHistory = data.history || [];
-  const sortedHistory = [...fullHistory].sort((a, b) => {
-    const monthCompare = b.appliedYearMonth.localeCompare(a.appliedYearMonth);
-    if (monthCompare !== 0) return monthCompare;
-    return (b.updatedAt || '').localeCompare(a.updatedAt || '');
-  });
-  const cachedHistory = sortedHistory.slice(0, 5);
-  cleanData.history = cachedHistory;
+  const sortedHistory = sortHistoryDesc(data.history || []);
+  cleanData.history = sortedHistory;
 
   const ref = await addDoc(collection(db, COL), {
     ...cleanData,
@@ -91,15 +106,10 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
     cleanData[k] = v;
   }
 
-  // history 필드가 수정 사항에 있으면 최신 5개 캐싱 및 서브컬렉션 동기화
+  // history 필드가 수정 사항에 있으면 정렬 저장 + 서브컬렉션 동기화
   if (data.history) {
-    const sortedHistory = [...data.history].sort((a, b) => {
-      const monthCompare = b.appliedYearMonth.localeCompare(a.appliedYearMonth);
-      if (monthCompare !== 0) return monthCompare;
-      return (b.updatedAt || '').localeCompare(a.updatedAt || '');
-    });
-    const cachedHistory = sortedHistory.slice(0, 5);
-    cleanData.history = cachedHistory;
+    const sortedHistory = sortHistoryDesc(data.history);
+    cleanData.history = sortedHistory;
 
     // 서브컬렉션용 orgId 획득
     const benDoc = await getDoc(doc(db, COL, id));
@@ -120,6 +130,49 @@ export async function updateBeneficiary(id: string, data: Partial<BeneficiaryFor
     ...cleanData,
     updatedAt: serverTimestamp(),
   });
+  localCache.invalidatePrefix(`${COL}_`);
+}
+
+/**
+ * 변경 이력 1건을 삭제한다 (문서 배열 + `hourHistories` 서브컬렉션 문서를 함께).
+ *
+ * `updateBeneficiary` 는 넘겨받은 이력을 서브컬렉션에 `set` 만 하고 삭제는 하지 않는다.
+ * 그래서 배열에서 빼는 것만으로는 서브컬렉션에 원본이 남아, 나중에 그 서브컬렉션을 읽는
+ * 코드가 생기면 지운 이력이 되살아난다. 두 곳을 같은 배치로 묶어 원자적으로 지운다.
+ *
+ * 마지막 1건은 삭제하지 않는다 — 이력이 완전히 비면 월 기준 조회가 문서의 현재 값으로
+ * 폴백해 과거 달 배정시간이 통째로 바뀐다. 호출 측(UI)에서도 막지만 여기서도 막는다.
+ */
+export async function deleteBeneficiaryHistoryEntry(
+  id: string,
+  appliedYearMonth: string,
+): Promise<void> {
+  const benDoc = await getDoc(doc(db, COL, id));
+  if (!benDoc.exists()) throw new Error('당사자 문서를 찾을 수 없습니다.');
+
+  const parsed = BeneficiarySchema.safeParse({ id: benDoc.id, ...benDoc.data() });
+  const history = parsed.success ? (parsed.data.history ?? []) : [];
+  const remaining = history.filter(h => h.appliedYearMonth !== appliedYearMonth);
+
+  if (remaining.length === history.length) {
+    throw new Error('삭제할 변경 이력을 찾을 수 없습니다.');
+  }
+  if (remaining.length === 0) {
+    throw new Error('변경 이력은 최소 1건이 남아 있어야 합니다.');
+  }
+
+  const orgId = benDoc.data().orgId ?? '';
+  const { writeBatch } = await import('firebase/firestore');
+  const batch = writeBatch(db);
+  batch.update(doc(db, COL, id), {
+    history: sortHistoryDesc(remaining),
+    updatedAt: serverTimestamp(),
+  });
+  if (orgId) {
+    batch.delete(doc(db, `${COL}/${id}/hourHistories`, appliedYearMonth));
+  }
+  await batch.commit();
+
   localCache.invalidatePrefix(`${COL}_`);
 }
 
