@@ -1,7 +1,8 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo } from 'react';
 import { startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
 import { DEFAULT_TEMPLATE } from './utils';
 import { computeDiscrepancies, computeReportData } from './monthlyReportCalculations';
+import { makeGetSlotCategory } from '../../lib/slotCategory';
 import type { ActivityPlan } from '../../types/activityPlan';
 import type { ActivityRecord } from '../../types/activityRecord';
 import type { Beneficiary } from '../../types/beneficiary';
@@ -112,23 +113,9 @@ export function useMonthlyCalculations({
     vouchers,
   }), [activeClients, plansByDate, recordsByDate, daysInMonth, holidays, matchingsByClient, clientMapByName, activeTemplate, dailyPlanTemplatesData, monthlyActivities, vouchers]);
 
-  const getSlotCategory = useCallback((programName: string) => {
-    if (!programName) return '내부';
-    const cleanName = programName.trim();
-    if (cleanName.includes('송영')) return '송영';
-    if (cleanName.includes('(협)')) return '협력';
-    if (cleanName.includes('(외부)') || cleanName.includes('(외)')) return '외부';
-    if (cleanName.includes('(내부)') || cleanName.includes('(내)')) return '내부';
-    
-    const matchedProgram = programs.find(p => p.subCategory.trim() === cleanName);
-    if (matchedProgram) {
-      if (matchedProgram.mainCategory === '외부' || matchedProgram.mainCategory === '직접제공_외부') return '외부';
-      if (matchedProgram.mainCategory === '협력' || matchedProgram.mainCategory === '타기관(협력)') return '협력';
-      if (matchedProgram.mainCategory === '송영') return '송영';
-      return '내부'; // '내부', '기타' 등은 내부로 취급
-    }
-    return '내부';
-  }, [programs]);
+  // 분류 규칙은 lib/slotCategory 한 곳에만 둔다 — 통계 화면과 규칙이 갈리면
+  // 같은 달·같은 사람의 내부/외부/협력 시간이 두 화면에서 달라진다.
+  const getSlotCategory = useMemo(() => makeGetSlotCategory(programs), [programs]);
 
   const reportData = useMemo(() => computeReportData({
     daysInMonth, selectedClient, plansByDate, recordsByDate, holidays, activeTemplate,

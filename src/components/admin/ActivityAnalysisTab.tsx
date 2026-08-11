@@ -7,6 +7,7 @@
 import { useState, useMemo } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useAnalyticsDashboard } from '../../hooks/useAnalyticsDashboard';
+import ActivityCompositionSection from './ActivityCompositionSection';
 
 // ─── 유틸리티 ─────────────────────────────────────────────────────────────────
 
@@ -64,7 +65,7 @@ export default function ActivityAnalysisTab() {
     const orgId = userData?.organizationId ?? '';
     const [yearMonth, setYearMonth] = useState(getYearMonth());
 
-    const { loading, error, monthStats, beneficiarySettlement, citySettlement, citySettlementGap, paymentTiers, paymentTiersDefaulted, refetch } =
+    const { loading, error, monthStats, monthComposition, beneficiarySettlement, citySettlement, citySettlementGap, paymentTiers, paymentTiersDefaulted, refetch } =
         useAnalyticsDashboard(orgId, yearMonth);
 
     // 당사자별 누적 결제의 월 합계 (요약 카드용)
@@ -96,6 +97,16 @@ export default function ActivityAnalysisTab() {
                     aria-label="분석 기준 월 선택"
                 />
             </div>
+
+            {/* ── 활동 구성비 (내부·외부·협력기관) ─────────────────────────────
+                아래 로딩/오류 게이트 **밖**에 둔다 — 게이트 안에 넣으면 기준 월을 바꿀 때마다
+                이 섹션이 언마운트되어 '기간' 모드와 고른 기간이 월별로 되돌아간다. */}
+            <ActivityCompositionSection
+                orgId={orgId}
+                yearMonth={yearMonth}
+                monthResult={monthComposition}
+                monthLoading={loading}
+            />
 
             {loading ? (
                 <div className="flex justify-center py-32">

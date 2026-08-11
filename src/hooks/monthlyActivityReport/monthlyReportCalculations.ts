@@ -19,6 +19,7 @@ import { getGroupTypeRate } from '../../types/cityGroupTypeSetting';
 import { getSlotsForDate, type DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import { getBeneficiaryHoursForMonth } from '../../lib/beneficiaryUtils';
+import type { ActivityCompositionHours } from '../../lib/activityComposition';
 import { isLegacyGroupPlanOf, isPlanForBeneficiary, isPlanOwnedBy } from '../../lib/activityPlanOwnership';
 import { resolveVoucherServiceDate } from '../../utils/voucherParserUtils';
 import { computeDailyRow, type DailyRow } from './computeDailyRow';
@@ -616,25 +617,52 @@ export function computeMonthlyActivityTotals(ctx: MonthlyActivityTotalsContext):
   };
 }
 
-/**
- * 여러 당사자의 한 달 활동시간을 한 번에 집계한다 (통계의 시비 정산용).
- * 당사자 고유 id → 총 활동시간(시간). 기록지와 같은 함수를 쓰므로 두 화면 수치가 일치한다.
- */
-export function computeActivityHoursByBeneficiary(
-  ctx: Omit<MonthlyActivityTotalsContext, 'selectedClient' | 'matching' | 'providerName'> & {
+export type MultiBeneficiaryTotalsContext =
+  Omit<MonthlyActivityTotalsContext, 'selectedClient' | 'matching' | 'providerName'> & {
     beneficiaries: Beneficiary[];
     classMatchings: ClassMatching[];
-  },
-): Map<string, number> {
+  };
+
+/**
+ * 여러 당사자의 한 달 활동시간을 **카테고리별로** 한 번에 집계한다.
+ * 당사자 고유 id → 내부/외부/협력/송영 + 총합. 기록지와 같은 함수를 쓰므로 두 화면 수치가 일치한다.
+ *
+ * 통계의 활동 구성비(내부·외부·협력기관 비율)와 시비 정산이 이 한 번의 집계를 함께 쓴다 —
+ * 총합만 따로 구하고 카테고리를 또 구하면 같은 계산을 두 번 돌리게 된다.
+ */
+export function computeActivityBreakdownByBeneficiary(
+  ctx: MultiBeneficiaryTotalsContext,
+): Map<string, ActivityCompositionHours> {
   const { beneficiaries, classMatchings, ...rest } = ctx;
-  const result = new Map<string, number>();
+  const result = new Map<string, ActivityCompositionHours>();
   beneficiaries.forEach(b => {
     const totals = computeMonthlyActivityTotals({
       ...rest,
       selectedClient: b.id,
       matching: classMatchings.find(m => m.beneficiaryId === b.id),
     });
-    result.set(b.id, totals.tActivity);
+    result.set(b.id, {
+      internal: totals.tInternal,
+      external: totals.tExternal,
+      coop: totals.tCoop,
+      trans: totals.tTrans,
+      total: totals.tActivity,
+    });
+  });
+  return result;
+}
+
+/**
+ * 여러 당사자의 한 달 총 활동시간을 집계한다 (통계의 시비 정산용).
+ * 당사자 고유 id → 총 활동시간(시간). 카테고리별 값까지 필요하면
+ * `computeActivityBreakdownByBeneficiary` 를 쓰고 여기 다시 오지 말 것(계산이 두 번 돈다).
+ */
+export function computeActivityHoursByBeneficiary(
+  ctx: MultiBeneficiaryTotalsContext,
+): Map<string, number> {
+  const result = new Map<string, number>();
+  computeActivityBreakdownByBeneficiary(ctx).forEach((hours, id) => {
+    result.set(id, hours.total);
   });
   return result;
 }

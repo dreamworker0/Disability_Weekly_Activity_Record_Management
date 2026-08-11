@@ -4,7 +4,6 @@ import { fetchMonthlyOrgData, type MonthlyOrgDataOptions } from '../lib/firestor
 import type { ActivityPlan } from '../types/activityPlan';
 import type { ActivityRecord } from '../types/activityRecord';
 import type { Beneficiary } from '../types/beneficiary';
-import type { Program } from '../types/program';
 import { getVoucherPaymentsByYearMonth } from '../lib/firestore/voucherPayments';
 import { getPaymentThresholdSettings } from '../lib/firestore/paymentThresholdSettings';
 import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
@@ -14,12 +13,21 @@ import {
   aggregateBeneficiarySettlement,
   aggregateCitySettlement,
   summarizeCitySettlementGap,
-  computeActivityHoursByBeneficiary,
+  computeActivityBreakdownByBeneficiary,
   type BeneficiarySettlement,
   type CityBeneficiarySettlement,
   type CitySettlementGap,
 } from './monthlyActivityReport/monthlyReportCalculations';
 import { DEFAULT_TEMPLATE } from './monthlyActivityReport/utils';
+import { makeGetSlotCategory } from '../lib/slotCategory';
+import {
+  buildActivityCompositionResult,
+  emptyActivityCompositionHours,
+  emptyActivityCompositionResult,
+  sumActivityCompositionHours,
+  type ActivityCompositionHours,
+  type ActivityCompositionResult,
+} from '../lib/activityComposition';
 import { logger } from '../lib/logger';
 
 export type { BeneficiarySettlement, CityBeneficiarySettlement, CitySettlementGap };
@@ -64,30 +72,11 @@ const STATS_FETCH_OPTIONS: MonthlyOrgDataOptions = {
   monthlyActivities: true,
 };
 
-/** 프로그램명 → 카테고리. useMonthlyCalculations 의 getSlotCategory 와 같은 규칙이어야 한다. */
-function makeGetSlotCategory(programs: Program[]) {
-  return (programName: string): string => {
-    if (!programName) return '내부';
-    const cleanName = programName.trim();
-    if (cleanName.includes('송영')) return '송영';
-    if (cleanName.includes('(협)')) return '협력';
-    if (cleanName.includes('(외부)') || cleanName.includes('(외)')) return '외부';
-    if (cleanName.includes('(내부)') || cleanName.includes('(내)')) return '내부';
-
-    const matchedProgram = programs.find(p => p.subCategory.trim() === cleanName);
-    if (matchedProgram) {
-      if (matchedProgram.mainCategory === '외부' || matchedProgram.mainCategory === '직접제공_외부') return '외부';
-      if (matchedProgram.mainCategory === '협력' || matchedProgram.mainCategory === '타기관(협력)') return '협력';
-      if (matchedProgram.mainCategory === '송영') return '송영';
-      return '내부';
-    }
-    return '내부';
-  };
-}
-
 interface MonthActivityResult {
   /** 당사자 id → 기록지 기준 총 활동시간 */
   hoursById: Map<string, number>;
+  /** 당사자 id → 기록지 기준 카테고리별(내부/외부/협력/송영) 활동시간 */
+  breakdownById: Map<string, ActivityCompositionHours>;
   beneficiaries: Beneficiary[];
   /** 요약 카드용 전체 합계 */
   totalHours: number;
@@ -116,7 +105,8 @@ async function fetchMonthActivityHours(orgId: string, ym: string): Promise<Month
     : DEFAULT_TEMPLATE;
 
   const beneficiaries = data.beneficiaries ?? [];
-  const hoursById = computeActivityHoursByBeneficiary({
+  // 카테고리별로 한 번만 집계한다 — 총합(시비 정산용)은 여기서 파생시킨다.
+  const breakdownById = computeActivityBreakdownByBeneficiary({
     beneficiaries,
     classMatchings: data.classMatchings ?? [],
     daysInMonth,
@@ -129,10 +119,14 @@ async function fetchMonthActivityHours(orgId: string, ym: string): Promise<Month
     monthlyActivities: data.monthlyActivities ?? [],
   });
 
+  const hoursById = new Map<string, number>();
   let totalHours = 0;
-  hoursById.forEach(h => { totalHours += h; });
+  breakdownById.forEach((hours, id) => {
+    hoursById.set(id, hours.total);
+    totalHours += hours.total;
+  });
 
-  return { hoursById, beneficiaries, totalHours };
+  return { hoursById, breakdownById, beneficiaries, totalHours };
 }
 
 // ─── 메인 훅 ──────────────────────────────────────────────────────────────────
@@ -146,6 +140,9 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
   const [monthStats, setMonthStats] = useState<MonthStats>({
     activityHours: 0,
   });
+  // 선택한 달의 활동 구성비(내부/외부/협력/송영). 위 활동시간 집계가 이미 카테고리별로
+  // 계산하므로 Firestore 추가 조회 없이 얻는다 — 기간 조회는 별도 훅이 담당한다.
+  const [monthComposition, setMonthComposition] = useState<ActivityCompositionResult>(emptyActivityCompositionResult);
   const [beneficiarySettlement, setBeneficiarySettlement] = useState<BeneficiarySettlement[]>([]);
   const [citySettlement, setCitySettlement] = useState<CityBeneficiarySettlement[]>([]);
   // 시비 표가 비었을 때 두 관문(그룹형태 지정 / 국비 초과) 중 어느 쪽이 걸렸는지 화면에 알리기 위한 집계
@@ -167,13 +164,22 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
       let activityHoursById = new Map<string, number>();
       let monthBeneficiaries: Beneficiary[] = [];
       try {
-        const { hoursById, beneficiaries, totalHours } = await fetchMonthActivityHours(orgId, yearMonth);
+        const { hoursById, breakdownById, beneficiaries, totalHours } = await fetchMonthActivityHours(orgId, yearMonth);
         activityHoursById = hoursById;
         monthBeneficiaries = beneficiaries;
         setMonthStats({ activityHours: Math.round(totalHours * 10) / 10 });
+        setMonthComposition(buildActivityCompositionResult(
+          [{ yearMonth, hours: sumActivityCompositionHours(breakdownById.values()) }],
+          beneficiaries.map(b => ({
+            beneficiaryId: b.id,
+            beneficiaryName: b.name,
+            hours: breakdownById.get(b.id) ?? emptyActivityCompositionHours(),
+          })),
+        ));
       } catch (e) {
         logger.error('[useAnalyticsDashboard] 월 통계 로드 실패:', e, { orgId, yearMonth });
         setMonthStats({ activityHours: 0 });
+        setMonthComposition(emptyActivityCompositionResult());
         sectionFailed = true;
       }
 
@@ -237,6 +243,7 @@ export function useAnalyticsDashboard(orgId: string, yearMonth: string) {
     loading,
     error,
     monthStats,
+    monthComposition,
     beneficiarySettlement,
     citySettlement,
     citySettlementGap,
