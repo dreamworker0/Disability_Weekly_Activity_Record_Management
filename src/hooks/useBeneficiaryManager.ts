@@ -355,10 +355,19 @@ export function useBeneficiaryManager() {
           original.note !== formData.note;
 
         if (isPolicyChanged) {
+          // 이 폼에는 시비 그룹형태 입력란이 없다. 그래도 이력에 반드시 실어야 한다 —
+          // 아래에서 같은 적용 월의 기존 이력을 덮어쓰기 때문에, 빼먹으면 배정시간만 고쳐도
+          // 그 달 그룹형태가 이력에서 사라지고 통계 시비 표에서 당사자가 통째로 빠진다.
+          // 유효 값(이력 → 문서 필드)을 그대로 이어받고, 시비 미신청이면 null 로 맞춘다.
+          const appliedYM = formData.appliedYearMonth || currentYM;
+          const carriedGroupType = original
+            ? getBeneficiaryHoursForMonth(original, appliedYM).cityGroupType
+            : null;
           const historyItem = {
-            appliedYearMonth: formData.appliedYearMonth || currentYM,
+            appliedYearMonth: appliedYM,
             allottedHours: formData.allottedHours,
             cityHours: formData.cityHours || null,
+            cityGroupType: formData.cityHours ? carriedGroupType : null,
             isActive: termination.isActive,
             updatedAt: new Date().toISOString(),
             reason: formData.changeReason || '정책 정보 변경'

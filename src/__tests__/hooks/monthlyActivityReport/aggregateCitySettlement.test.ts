@@ -146,6 +146,30 @@ describe('aggregateCitySettlement', () => {
     expect(result[0].cityHours).toBe(24);
     expect(result[0].unitPrice).toBe(13820);
   });
+
+  // 기본 이용자 폼이 이력에 그룹형태를 넣지 않던 시기의 문서(키 자체가 없음)는
+  // "미지정"이 아니라 "기록 안 됨"이다. 이걸 제외해 버려 기록지에는 시비 14h 가 찍히는데
+  // 통계 시비 표는 비는 불일치가 났다(2026-06 김종호).
+  it('이력이 그룹형태를 기록하지 않았으면(키 없음) 문서 필드 값으로 포함한다', () => {
+    const beneficiaries = [
+      ben({
+        name: '김종호',
+        allottedHours: 176,
+        cityHours: 44,
+        cityGroupType: '2인', // 이용자 관리 상세에 배지로 보이는 값
+        history: [
+          // 배정시간만 고친 6월 이력 — cityGroupType 키가 없다
+          { appliedYearMonth: '2026-06', allottedHours: 176, cityHours: 44, isActive: true, updatedAt: '2026-06-30', reason: '배정시간 변경' },
+        ],
+      }),
+    ];
+    const activity = new Map([['김종호', 190]]); // 176 초과 → 14h
+
+    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 1, withExcess: 1 });
+    const result = aggregateCitySettlement(beneficiaries, activity, groupTypeSettings, YM);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ groupType: '2인', cityHours: 14, unitPrice: 17270, amount: 14 * 17270 });
+  });
 });
 
 /**

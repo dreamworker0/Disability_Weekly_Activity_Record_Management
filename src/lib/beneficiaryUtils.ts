@@ -1,4 +1,4 @@
-import type { Beneficiary } from '../types/beneficiary';
+import type { Beneficiary, BeneficiaryHistory } from '../types/beneficiary';
 import { toLocalDateStr } from './dateUtils';
 
 export interface BeneficiaryHoursInfo {
@@ -7,6 +7,30 @@ export interface BeneficiaryHoursInfo {
   /** 시비 그룹형태 이름 (이력 우선). 없으면 null. */
   cityGroupType: string | null;
   isActive: boolean;
+}
+
+/**
+ * 시비 그룹형태를 이력에서 해석한다 — **키가 없는 이력**은 "지정 없음"이 아니라 "기록되지 않음"이다.
+ *
+ * 이력 항목의 `cityGroupType` 은 두 가지로 비어 있을 수 있고, 뜻이 다르다.
+ *  - `null`  → 시비 미신청(추가 정보 저장이 명시적으로 남긴 값) = 그룹형태 없음이 사실이다.
+ *  - `undefined`(키 자체가 없음) → 이 이력을 쓴 경로가 그룹형태를 기록하지 않았을 뿐이다.
+ *    기본 이용자 폼(BeneficiaryManager 의 handleSave)은 오랫동안 이력에 이 필드를 넣지 않았고,
+ *    같은 적용 월의 이력을 덮어쓰기까지 하므로 배정시간만 고쳐도 그 달 그룹형태가 사라졌다.
+ *
+ * `undefined` 를 그대로 null 로 접으면 그룹형태를 지정한 당사자가 통계 > 당사자별 누적 현황(시비)
+ * 에서 통째로 빠진다. 기록지는 그룹형태를 보지 않고 국비 초과분만 쪼개므로 "기록지에는 시비
+ * 14시간인데 통계 시비 표는 비어 있다"는 불일치로 나타났다(2026-08, 6월 김종호). 그래서
+ * 기록되지 않은 값은 더 이전 이력 → 문서 필드(최신 캐시) 순으로 이어받는다.
+ */
+function resolveCityGroupType(
+  beneficiary: Beneficiary,
+  sortedApplicableHistory: BeneficiaryHistory[],
+): string | null {
+  for (const h of sortedApplicableHistory) {
+    if (h.cityGroupType !== undefined) return h.cityGroupType ?? null;
+  }
+  return beneficiary.cityGroupType ?? null;
 }
 
 /**
@@ -55,7 +79,7 @@ export function getBeneficiaryHoursForMonth(
   return {
     allottedHours: activeHistory.allottedHours,
     cityHours: activeHistory.cityHours ?? null,
-    cityGroupType: activeHistory.cityGroupType ?? null,
+    cityGroupType: resolveCityGroupType(beneficiary, applicableHistory),
     isActive: activeHistory.isActive,
   };
 }
