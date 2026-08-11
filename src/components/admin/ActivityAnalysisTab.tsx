@@ -122,9 +122,9 @@ export default function ActivityAnalysisTab() {
                     {/* ── 요약 카드 ────────────────────────────────────── */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <StatCard
-                            label="총 기록된 활동 시간"
+                            label="총 활동시간"
                             value={`${monthStats.activityHours.toLocaleString()}h`}
-                            sub="일지 기록 기준"
+                            sub="월간 활동 기록지와 같은 기준"
                             borderClass="border-emerald-500"
                             accentClass="text-emerald-500 dark:text-emerald-400 bg-emerald-500/10"
                             icon={
@@ -274,7 +274,7 @@ export default function ActivityAnalysisTab() {
 
                     {/* ── 당사자별 누적 현황 (시비 · 활동기록 국비 초과분 기준) ─────── */}
                     <div className="glass-card p-6">
-                        <SectionTitle sub={`${monthLabel}월 활동기록 기준 · 국비 배정시간 초과분 × 그룹형태 단가`}>
+                        <SectionTitle sub={`${monthLabel}월 기록지 기준 활동시간 · 국비 배정시간 초과분 × 그룹형태 단가`}>
                             👤 당사자별 누적 현황 (시비)
                         </SectionTitle>
                         {citySettlement.length === 0 ? (
@@ -367,15 +367,14 @@ export default function ActivityAnalysisTab() {
                                 <ul className="mt-1 space-y-0.5">
                                     {citySettlementGap.excludedNoExcess.map(x => (
                                         <li key={x.name} className="tabular-nums">
-                                            · {x.name} — {monthLabel}월 활동기록 <strong>{x.activityHours}h</strong> / 국비 배정 {x.allottedHours}h
+                                            · {x.name} — {monthLabel}월 활동시간 <strong>{x.activityHours}h</strong> / 국비 배정 {x.allottedHours}h
                                             <span className="ml-1 text-surface-400">(초과 0)</span>
                                         </li>
                                     ))}
                                 </ul>
                                 <p className="mt-1.5 text-surface-400">
-                                    월간 활동 기록지의 <strong>총 활동시간</strong>보다 작게 보인다면, 그 달에 <strong>계획만 있고 활동기록이
-                                    저장되지 않은 날</strong>이 있는 것입니다 — 기록지는 그런 날 계획을 기록으로 간주해 시간에 넣지만,
-                                    이 표는 실제 저장된 활동기록만 셉니다.
+                                    이 활동시간은 월간 활동 기록지의 <strong>총 활동시간</strong>과 같은 기준으로 계산합니다
+                                    (활동기록이 없는 날은 계획으로 대체, 결석일은 0). 기록지와 값이 다르면 알려주세요.
                                 </p>
                             </div>
                         )}

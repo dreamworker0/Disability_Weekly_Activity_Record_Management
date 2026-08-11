@@ -23,9 +23,22 @@
      부모 `organizations/{orgId}` match 블록 안에 중첩)
 2. **당사자별 그룹형태 지정** — `beneficiary.cityGroupType`(+월별 이력). 월 기준 유효값은
    [src/lib/beneficiaryUtils.ts](../../src/lib/beneficiaryUtils.ts) `getBeneficiaryHoursForMonth`가 반환한다.
-3. **시비시간 = 활동기록의 국비 초과분** — `max(0, 해당 월 실제 활동기록 총시간 − 국비 배정시간)`.
-   국비 정산표는 바우처 결제에서, **시비 정산표는 활동기록(activityRecords)에서** 산정한다.
+3. **시비시간 = 활동시간의 국비 초과분** — `max(0, 해당 월 활동시간 − 국비 배정시간)`.
+   국비 정산표는 바우처 결제에서, **시비 정산표는 활동시간에서** 산정한다.
    초과분이 없거나 그룹형태 미지정이면 표에서 제외. 시비 금액 = 시비시간 × 해당 월 단가.
+   - **활동시간의 정의는 기록지와 동일하다** (2026-08 변경) — `computeMonthlyActivityTotals`
+     ([monthlyReportCalculations.ts](../../src/hooks/monthlyActivityReport/monthlyReportCalculations.ts))를
+     기록지와 통계가 **같이** 쓴다. 예전에는 통계가 `activityRecords` 의 시작~종료를 단순
+     합산해서, 활동기록 입력이 비어 있고 계획만 있는 달에 기록지와 크게 갈렸다 — 2026-06
+     김종호는 기록지 총 활동시간 **190.0h** 인데 통계는 **19h** 였고, 국비 배정 176h 를 넘지
+     못해 시비 정산표에서 통째로 빠졌다(바우처 결제는 176h 발생 = 서비스는 제공됨). 기록지가
+     관에 내는 공식 서류이므로 통계가 기록지를 따른다. 규칙 차이의 핵심은 ① 활동기록이 없는
+     날은 계획을 기록으로 간주해 가산, ② 결석이 등록된 날은 그 날 전부 0, ③ 프로그램명 없는
+     계획틀 밖 기록 조각 제외.
+   - 그 때문에 통계는 활동기록만 읽던 조회를 **월 묶음 조회**(`fetchMonthlyOrgData` — plans·
+     records·beneficiaries·classMatchings·programs·publicHolidays·organization·templates·
+     monthlyActivities)로 바꿨다. 대시보드 프리페치·기록지가 이미 쓰는 블록이라 같은 달을 보는
+     동안 캐시를 공유한다. `getBeneficiaries` 별도 호출은 제거했다(묶음에 포함).
 4. **집계는 당사자 고유 id로 매칭** — 이름 매칭은 동명이인이 있으면 활동시간이 합산되어
    오정산되므로 `beneficiaryId` 기준으로 집계한다.
    집계 함수: [src/hooks/monthlyActivityReport/monthlyReportCalculations.ts](../../src/hooks/monthlyActivityReport/monthlyReportCalculations.ts)
