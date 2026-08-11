@@ -154,6 +154,42 @@ describe('useAnalyticsDashboard — 기록지 기준 활동시간 집계', () =>
         expect(result.current.monthStats.activityHours).toBe(2);
     });
 
+    it('선택한 달의 활동 구성비를 추가 조회 없이 함께 낸다', async () => {
+        // 활동시간을 집계할 때 카테고리별 값까지 이미 구하므로, 구성비 때문에 Firestore 를
+        // 한 번 더 읽어서는 안 된다 — 읽기 비용이 두 배가 된다.
+        mockFetchMonthlyOrgData.mockResolvedValue(orgData({
+            beneficiaries: [beneficiary],
+            plans: [
+                plan(),                                                            // 내부 2h
+                plan({ date: '2026-07-02', program: '나들이 (협)행복센터' }),        // 협력 2h
+            ],
+            records: [],
+        }));
+
+        const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
+
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        expect(mockFetchMonthlyOrgData).toHaveBeenCalledTimes(1);
+
+        const { hours, ratios, byBeneficiary, monthly } = result.current.monthComposition;
+        expect(hours).toMatchObject({ internal: 2, external: 0, coop: 2, trans: 0, total: 4 });
+        expect(ratios).toMatchObject({ internal: 50, coop: 50, outside: 50 });
+        expect(monthly).toEqual([expect.objectContaining({ yearMonth: '2026-07' })]);
+        expect(byBeneficiary).toHaveLength(1);
+        expect(byBeneficiary[0]).toMatchObject({ beneficiaryId: 'b1', beneficiaryName: '홍길동' });
+    });
+
+    it('월 통계 조회가 실패하면 구성비도 빈 값으로 되돌린다', async () => {
+        mockFetchMonthlyOrgData.mockRejectedValueOnce(new Error('unavailable'));
+
+        const { result } = renderHook(() => useAnalyticsDashboard('org1', '2026-07'));
+
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        // 옛 달의 구성비가 남아 새 달의 값처럼 보이면 안 된다.
+        expect(result.current.monthComposition.hours.total).toBe(0);
+        expect(result.current.monthComposition.byBeneficiary).toEqual([]);
+    });
+
     it('당사자별 시간을 고유 id 로 나눠 시비 정산에 넘긴다', async () => {
         mockFetchMonthlyOrgData.mockResolvedValue(orgData({
             beneficiaries: [
