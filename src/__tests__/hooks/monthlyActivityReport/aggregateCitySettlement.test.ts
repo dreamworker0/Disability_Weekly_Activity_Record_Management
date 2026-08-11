@@ -165,7 +165,7 @@ describe('aggregateCitySettlement', () => {
     ];
     const activity = new Map([['김종호', 190]]); // 176 초과 → 14h
 
-    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 1, withExcess: 1, excludedNoGroupType: [] });
+    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 1, withExcess: 1, excludedNoGroupType: [], excludedNoExcess: [] });
     const result = aggregateCitySettlement(beneficiaries, activity, groupTypeSettings, YM);
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ groupType: '2인', cityHours: 14, unitPrice: 17270, amount: 14 * 17270 });
@@ -195,7 +195,7 @@ describe('summarizeCitySettlementGap', () => {
     const activity = new Map([['김종호', 190]]); // 176 초과 → 14h
 
     expect(aggregateCitySettlement(beneficiaries, activity, groupTypeSettings, YM)).toHaveLength(0);
-    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 0, withExcess: 1, excludedNoGroupType: ['김종호'] });
+    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 0, withExcess: 1, excludedNoGroupType: ['김종호'], excludedNoExcess: [] });
   });
 
   it('적용 연월을 조회 월로 맞추면 그룹형태가 잡힌다', () => {
@@ -210,7 +210,7 @@ describe('summarizeCitySettlementGap', () => {
     ];
     const activity = new Map([['김종호', 190]]);
 
-    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 1, withExcess: 1, excludedNoGroupType: [] });
+    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 1, withExcess: 1, excludedNoGroupType: [], excludedNoExcess: [] });
     const result = aggregateCitySettlement(beneficiaries, activity, groupTypeSettings, YM);
     expect(result).toHaveLength(1);
     expect(result[0].cityHours).toBe(14);
@@ -233,12 +233,41 @@ describe('summarizeCitySettlementGap', () => {
       withGroupType: 1,
       withExcess: 2,
       excludedNoGroupType: ['김종호'],
+      excludedNoExcess: [],
     });
   });
 
-  it('초과분이 아예 없으면 withExcess 가 0 이다', () => {
+  it('초과분이 아예 없으면 withExcess 가 0 이고, 수치와 함께 제외 사유를 남긴다', () => {
     const beneficiaries = [ben({ name: '주중호', allottedHours: 132, cityGroupType: '2인' })];
     const activity = new Map([['주중호', 132]]);
-    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({ withGroupType: 1, withExcess: 0, excludedNoGroupType: [] });
+    expect(summarizeCitySettlementGap(beneficiaries, activity, YM)).toEqual({
+      withGroupType: 1,
+      withExcess: 0,
+      excludedNoGroupType: [],
+      excludedNoExcess: [{ name: '주중호', activityHours: 132, allottedHours: 132 }],
+    });
+  });
+
+  // 그룹형태를 채워도 표에 안 나오면 남는 원인은 '초과분 없음'뿐인데, 화면이 당사자별
+  // 활동시간을 보여주지 않아 확인할 방법이 없었다(2026-06 김종호: 기록지 190.0h,
+  // 통계 집계는 176h 미만 → 초과 0).
+  it('그룹형태는 있는데 초과분이 없는 당사자를 활동시간·배정시간과 함께 보고한다', () => {
+    const beneficiaries = [
+      ben({ id: 'id-주중호', name: '주중호', allottedHours: 132, cityGroupType: '3인' }),
+      ben({ id: 'id-김종호', name: '김종호', allottedHours: 176, cityGroupType: '3인' }),
+      ben({ id: 'id-기록없음', name: '기록없음', allottedHours: 132, cityGroupType: '3인' }),
+    ];
+    const activity = new Map([
+      ['id-주중호', 153.8], // 초과 21.8h → 표에 포함
+      ['id-김종호', 170.55], // 176 미달 → 제외(소수 1자리로 반올림해 보고)
+      // '기록없음' 은 그 달 활동기록이 없다 → 목록에 넣지 않는다
+    ]);
+
+    const gap = summarizeCitySettlementGap(beneficiaries, activity, YM);
+    expect(gap.withExcess).toBe(1);
+    expect(gap.excludedNoGroupType).toEqual([]);
+    expect(gap.excludedNoExcess).toEqual([
+      { name: '김종호', activityHours: 170.6, allottedHours: 176 },
+    ]);
   });
 });
