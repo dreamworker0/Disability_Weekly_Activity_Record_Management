@@ -198,7 +198,7 @@ export default function ScheduleExclusionSection({ settings, saving, onAdd, onUp
                 )}
             </div>
             <p className="text-xs text-surface-400 mb-3">
-                활동계획 일괄 생성 시 적용될 주말·공휴일 제외 설정의 이력입니다.
+                활동계획·활동기록 달력과 일괄 생성에 적용될 주말·공휴일 제외 설정의 이력입니다.
             </p>
 
             {showScheduleForm && (

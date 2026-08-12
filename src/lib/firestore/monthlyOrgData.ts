@@ -21,6 +21,7 @@ import { getOrganization } from './organizations';
 import { getDailyPlanTemplates } from './dailyPlanTemplates';
 import { getBeneficiaryMonthlyActivitiesByMonth } from './beneficiaryMonthlyActivities';
 import { getCityHoursSettings } from './cityHoursSettings';
+import { getScheduleSettings } from './scheduleSettings';
 import { getVoucherPaymentsByYearMonth } from './voucherPayments';
 import { getCustomHolidays } from './holidays';
 import { fetchPublicHolidays } from '../holidayApi';
@@ -35,6 +36,7 @@ import type { Organization } from '../../types/organization';
 import type { DailyPlanTemplate } from '../../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import type { CityHoursSetting } from '../../types/cityHoursSetting';
+import type { ScheduleSetting } from '../../types/scheduleSetting';
 import type { VoucherPayment } from '../../types/voucherPayment';
 
 /** 가져올 데이터 블록 선택 옵션 (요청한 블록만 페칭/반환된다) */
@@ -53,6 +55,8 @@ export interface MonthlyOrgDataOptions {
   templates?: boolean;
   monthlyActivities?: boolean;
   cityHours?: boolean;
+  /** 주말·공휴일 제외 설정 이력 (월별 유효 설정 판단용) */
+  scheduleSettings?: boolean;
   /** 바우처 결제 내역 (활동 기록지 대조용) */
   vouchers?: boolean;
 }
@@ -71,6 +75,7 @@ export interface MonthlyOrgData {
   templates?: DailyPlanTemplate[];
   monthlyActivities?: BeneficiaryMonthlyActivity[];
   cityHoursSettings?: CityHoursSetting[];
+  scheduleSettings?: ScheduleSetting[];
   vouchers?: VoucherPayment[];
 }
 
@@ -105,6 +110,7 @@ function requestedBlockKeys(options: MonthlyOrgDataOptions): string[] {
   if (options.templates) keys.push('templates');
   if (options.monthlyActivities) keys.push('monthlyActivities');
   if (options.cityHours) keys.push('cityHoursSettings');
+  if (options.scheduleSettings) keys.push('scheduleSettings');
   if (options.vouchers) keys.push('vouchers');
   // 휴일 맵은 커스텀 병합 여부에 따라 내용이 달라지므로 별도 키로 구분한다.
   if (options.customHolidays) keys.push('holidays:custom');
@@ -207,6 +213,7 @@ export async function fetchMonthlyOrgData(
     templates,
     monthlyActivities,
     cityHoursSettings,
+    scheduleSettings,
     vouchers,
     publicHolidays,
     customHolidays,
@@ -221,6 +228,7 @@ export async function fetchMonthlyOrgData(
     options.templates ? getDailyPlanTemplates(orgId) : undefined,
     options.monthlyActivities ? getBeneficiaryMonthlyActivitiesByMonth(orgId, yearMonth) : undefined,
     options.cityHours ? getCityHoursSettings(orgId) : undefined,
+    options.scheduleSettings ? getScheduleSettings(orgId) : undefined,
     options.vouchers ? getVoucherPaymentsByYearMonth(orgId, yearMonth) : undefined,
     wantHolidays ? fetchPublicHolidays(year) : undefined,
     options.customHolidays ? getCustomHolidays(orgId) : undefined,
@@ -237,6 +245,7 @@ export async function fetchMonthlyOrgData(
   if (options.templates) result.templates = templates;
   if (options.monthlyActivities) result.monthlyActivities = monthlyActivities;
   if (options.cityHours) result.cityHoursSettings = cityHoursSettings;
+  if (options.scheduleSettings) result.scheduleSettings = scheduleSettings;
   if (options.vouchers) result.vouchers = vouchers;
 
   if (wantHolidays) {

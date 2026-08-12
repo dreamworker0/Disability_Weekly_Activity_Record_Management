@@ -25,3 +25,4 @@
 | [0008](0008-appcheck-auth-unknown-origin.md) | App Check — Authentication 미확인 요청 62% (원인 미규명) + enforce 보류 | 부채 |
 | [0009](0009-billing-basis-first-of-month.md) | 서비스 이용료 과금 기준 — 매월 1일 재적 인원 | Accepted |
 | [0010](0010-activity-composition-ratio-denominator.md) | 활동 구성비(내부·외부·협력기관)의 분모 — 총 활동시간 | Accepted |
+| [0011](0011-weekend-exclusion-single-source.md) | 주말·공휴일 제외 설정의 단일 진실 — scheduleSettings 이력 | Accepted |

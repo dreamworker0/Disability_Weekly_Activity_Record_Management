@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { format, parseISO } from 'date-fns';
 import { useAuth } from './useAuth';
 import { addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch, getActivityPlansByDate } from '../lib/firestore/activityPlans';
@@ -6,6 +6,8 @@ import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { fetchMonthlyOrgData, peekMonthlyOrgData, invalidateMonthlyOrgDataSnapshot } from '../lib/firestore/monthlyOrgData';
 import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../lib/firestore/monthlyOrgData';
 import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
+import { resolveExclusionSettings } from '../lib/utils/workingDayUtils';
+import type { ScheduleSetting } from '../types/scheduleSetting';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
 import { useConfirmStore } from '../store/useConfirmStore';
 import { toast } from '../lib/notify';
@@ -35,6 +37,8 @@ const STATIC_OPTIONS: MonthlyOrgDataOptions = {
   templates: true,
   members: true,
   programs: true,
+  // 주말·공휴일 제외 설정 이력 — 월별 유효 설정은 currentMonth 로 매번 다시 계산한다.
+  scheduleSettings: true,
 };
 
 /** 월 종속 — 월이 바뀌면 다시 가져옴 */
@@ -64,18 +68,29 @@ export function useActivityPlanManager() {
   const [beneficiaryActivities, setBeneficiaryActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
   const [loading, setLoading] = useState(false);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
-  const [orgSettings, setOrgSettings] = useState<{
-    excludeWeekends: boolean;
-    excludeHolidays: boolean;
-    dailyPlanTemplate?: DailyPlanTemplateItem[];
-  }>({ excludeWeekends: true, excludeHolidays: true });
+  const [scheduleSettings, setScheduleSettings] = useState<ScheduleSetting[]>([]);
+  // 이력이 없는 기관을 위한 폴백 — 기관 문서의 레거시 평면 필드
+  const [legacyExclusion, setLegacyExclusion] = useState<{ excludeWeekends?: boolean; excludeHolidays?: boolean }>({});
+  const [orgDailyPlanTemplate, setOrgDailyPlanTemplate] = useState<DailyPlanTemplateItem[] | undefined>(undefined);
 
   const [filterTypes, setFilterTypes] = useState<string[]>(['all']);
 
+  // 주말·공휴일 제외 설정은 월별 이력(scheduleSettings)이 우선, 없으면 기관 문서 폴백.
+  const resolveExclusion = useCallback(
+    (yearMonth: string) => resolveExclusionSettings(scheduleSettings, yearMonth, legacyExclusion),
+    [scheduleSettings, legacyExclusion]
+  );
+
   // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — 공용 훅 재사용 (이 화면은 focusMonth 없음 → null)
   const {
+    excludeWeekends, excludeHolidays,
     currentMonth, setCurrentMonth, viewType, setViewType, displayDays,
-  } = useActivityCalendarView(null, orgSettings.excludeWeekends);
+  } = useActivityCalendarView(null, resolveExclusion);
+
+  const orgSettings = useMemo(
+    () => ({ excludeWeekends, excludeHolidays, dailyPlanTemplate: orgDailyPlanTemplate }),
+    [excludeWeekends, excludeHolidays, orgDailyPlanTemplate]
+  );
 
   const dailyPlanTemplate = orgSettings.dailyPlanTemplate || [];
   const REQUIRED_SLOTS = dailyPlanTemplate.map(t => t.name);
@@ -157,11 +172,12 @@ export function useActivityPlanManager() {
       const orgData = data.organization;
       const currentGroups = getGroupsForYearMonth(orgData, yearMonth);
       setAllGroups(currentGroups);
-      setOrgSettings({
-        excludeWeekends: orgData?.excludeWeekends ?? true,
-        excludeHolidays: orgData?.excludeHolidays ?? true,
-        dailyPlanTemplate: orgData?.dailyPlanTemplate,
+      setScheduleSettings(data.scheduleSettings ?? []);
+      setLegacyExclusion({
+        excludeWeekends: orgData?.excludeWeekends,
+        excludeHolidays: orgData?.excludeHolidays,
       });
+      setOrgDailyPlanTemplate(orgData?.dailyPlanTemplate);
       setDailyPlanTemplatesData(data.templates ?? []);
       setEmployees((data.members ?? []).filter(e => !e.disabledAt));
       setAllProgramObjects(data.programs ?? []);
