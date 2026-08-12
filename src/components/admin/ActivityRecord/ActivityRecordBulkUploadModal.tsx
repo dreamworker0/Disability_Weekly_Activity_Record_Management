@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { format, startOfYear } from 'date-fns';
 import { Download, Loader2 } from 'lucide-react';
 import { uploadActivityRecordsBatch } from '../../../lib/firestore/activityRecords';
@@ -6,6 +6,7 @@ import { getPrograms } from '../../../lib/firestore/programs';
 import { fetchMonthlyOrgData } from '../../../lib/firestore/monthlyOrgData';
 import { resolveNewProgramDefaults } from '../../../lib/activityPlanProgramCategory';
 import { getGroupsForYearMonth } from '../../../lib/groupHistory';
+import { resolveExclusionSettings } from '../../../lib/utils/workingDayUtils';
 import {
   buildActivityRecordsFromBulkRows,
   BULK_STATUS_ABSENT,
@@ -80,6 +81,9 @@ export default function ActivityRecordBulkUploadModal({
   const [excelEndDate, setExcelEndDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [excludeWeekends, setExcludeWeekends] = useState(true);
   const [excludeHolidays, setExcludeHolidays] = useState(true);
+  // 기관 설정(주말·공휴일 설정 이력)을 기본값으로 한 번만 반영한다. 사용자가 직접 바꾼
+  // 뒤에는 다시 덮지 않는다 — 체크박스는 이 모달에서 직접 조정할 수 있는 값이다.
+  const exclusionDefaultsAppliedRef = useRef(false);
 
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [employees, setEmployees] = useState<User[]>([]);
@@ -111,8 +115,22 @@ export default function ActivityRecordBulkUploadModal({
           publicHolidays: true,
           // 반 목록(월별 반 이력)을 얻기 위해 기관 문서도 함께 읽는다
           organization: true,
+          // 주말·공휴일 제외 체크박스 기본값을 기관 설정에서 가져온다
+          scheduleSettings: true,
         });
         if (cancelled) return;
+        if (!exclusionDefaultsAppliedRef.current) {
+          // 기간 기본값(연초~오늘)의 시작 월 기준. 월별 이력이 갈리는 기간이면 사용자가
+          // 체크박스로 조정한다.
+          const resolved = resolveExclusionSettings(
+            data.scheduleSettings ?? [],
+            `${thisYear}-01`,
+            data.organization ?? undefined,
+          );
+          setExcludeWeekends(resolved.excludeWeekends);
+          setExcludeHolidays(resolved.excludeHolidays);
+          exclusionDefaultsAppliedRef.current = true;
+        }
         setBeneficiaries(data.beneficiaries ?? []);
         setOrganization(data.organization ?? null);
         setEmployees((data.members ?? []).filter(e => e.role !== 'superAdmin'));

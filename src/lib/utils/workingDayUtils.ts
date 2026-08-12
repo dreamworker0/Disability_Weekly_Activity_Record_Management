@@ -31,6 +31,38 @@ export function getCurrentEffectiveSetting(settings: ScheduleSetting[]): Schedul
 }
 
 /**
+ * 특정 월에 적용될 주말·공휴일 제외 여부를 확정합니다.
+ *
+ * 설정 화면(주말·공휴일 설정 이력)은 `organizations/{orgId}/scheduleSettings` 서브컬렉션에
+ * 쓰지만, 활동기록/활동계획 달력은 기관 문서의 레거시 평면 필드(`excludeWeekends`
+ * ·`excludeHolidays`)를 읽어 왔다. 그 평면 필드를 바꾸는 UI 는 더 이상 없어서 이력을
+ * "주말 포함" 으로 바꿔도 달력에 토·일이 나오지 않았다. 두 경로를 여기서 합친다.
+ *
+ * 우선순위: 해당 월에 유효한 이력 → 기관 문서 레거시 필드 → 기본값(둘 다 제외).
+ *
+ * @param settings 기관 일정 설정 이력
+ * @param yearMonth "YYYY-MM"
+ * @param fallback 기관 문서의 레거시 평면 필드 (이력이 없는 기관용)
+ */
+export function resolveExclusionSettings(
+    settings: ScheduleSetting[],
+    yearMonth: string,
+    fallback?: { excludeWeekends?: boolean; excludeHolidays?: boolean } | null
+): { excludeWeekends: boolean; excludeHolidays: boolean } {
+    const setting = getEffectiveScheduleSetting(settings, yearMonth);
+    if (setting) {
+        return {
+            excludeWeekends: setting.excludeWeekends,
+            excludeHolidays: setting.excludeHolidays,
+        };
+    }
+    return {
+        excludeWeekends: fallback?.excludeWeekends ?? true,
+        excludeHolidays: fallback?.excludeHolidays ?? true,
+    };
+}
+
+/**
  * 특정 날짜(YYYY-MM-DD)가 설정 이력 기준으로 작업일인지 판단합니다.
  * @param dateStr - "YYYY-MM-DD" 형식의 날짜 문자열
  * @param settings - 기관 일정 설정 이력 (내림차순 정렬)

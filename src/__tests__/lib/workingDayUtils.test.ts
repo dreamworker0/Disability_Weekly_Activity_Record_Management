@@ -4,6 +4,7 @@ import {
     getCurrentEffectiveSetting,
     isWorkingDay,
     getWorkingDaysInMonth,
+    resolveExclusionSettings,
 } from '../../lib/utils/workingDayUtils';
 import type { ScheduleSetting } from '../../types/scheduleSetting';
 
@@ -214,5 +215,69 @@ describe('getWorkingDaysInMonth', () => {
             const sorted = [...days].sort();
             expect(days).toEqual(sorted);
         });
+    });
+});
+
+// ─────────────────────────────────────────────
+// resolveExclusionSettings
+//
+// 설정 화면은 scheduleSettings 이력에, 달력은 기관 문서 평면 필드에 의존해 있어서
+// "주말 포함" 으로 바꿔도 달력에 토·일이 나오지 않던 회귀를 막는다.
+// ─────────────────────────────────────────────
+
+describe('resolveExclusionSettings', () => {
+    it('해당 월에 유효한 이력이 있으면 이력 값을 쓴다 (기관 문서 폴백보다 우선)', () => {
+        const result = resolveExclusionSettings([allDays], '2025-03', {
+            excludeWeekends: true,
+            excludeHolidays: true,
+        });
+        expect(result).toEqual({ excludeWeekends: false, excludeHolidays: false });
+    });
+
+    it('설정 화면에서 주말 포함으로 바꾸면 달력도 주말을 포함한다', () => {
+        // 기관 문서 평면 필드는 옛 값(주말 제외) 그대로여도 이력이 이긴다.
+        const result = resolveExclusionSettings([weekendAllowed], '2024-07', {
+            excludeWeekends: true,
+        });
+        expect(result.excludeWeekends).toBe(false);
+        expect(result.excludeHolidays).toBe(true);
+    });
+
+    it('이력이 비어 있으면 기관 문서 평면 필드로 폴백한다', () => {
+        const result = resolveExclusionSettings([], '2025-03', {
+            excludeWeekends: false,
+            excludeHolidays: false,
+        });
+        expect(result).toEqual({ excludeWeekends: false, excludeHolidays: false });
+    });
+
+    it('해당 월보다 이른 이력이 없으면 기관 문서 평면 필드로 폴백한다', () => {
+        const result = resolveExclusionSettings([allDays], '2024-12', {
+            excludeWeekends: false,
+        });
+        expect(result.excludeWeekends).toBe(false);
+        expect(result.excludeHolidays).toBe(true); // 폴백에 없으면 기본값(제외)
+    });
+
+    it('이력도 폴백도 없으면 기본값(주말·공휴일 모두 제외)이다', () => {
+        expect(resolveExclusionSettings([], '2025-03')).toEqual({
+            excludeWeekends: true,
+            excludeHolidays: true,
+        });
+        expect(resolveExclusionSettings([], '2025-03', null)).toEqual({
+            excludeWeekends: true,
+            excludeHolidays: true,
+        });
+        expect(resolveExclusionSettings([], '2025-03', {})).toEqual({
+            excludeWeekends: true,
+            excludeHolidays: true,
+        });
+    });
+
+    it('이력이 여러 개면 해당 월에 가장 가까운(최신) 이력이 적용된다', () => {
+        const settings = [weekdayOnly, weekendAllowed, allDays];
+        expect(resolveExclusionSettings(settings, '2024-03').excludeWeekends).toBe(true);   // weekdayOnly
+        expect(resolveExclusionSettings(settings, '2024-08').excludeWeekends).toBe(false);  // weekendAllowed
+        expect(resolveExclusionSettings(settings, '2025-06').excludeHolidays).toBe(false);  // allDays
     });
 });

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDebouncedMonthEffect } from './useDebouncedMonthEffect';
 import { format } from 'date-fns';
@@ -9,6 +9,8 @@ import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../lib/firestore/mon
 import { useMonthlyActivityRecords } from './firestore/useActivityRecords';
 import { useBeneficiaries } from './firestore/useBeneficiaries';
 import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
+import { resolveExclusionSettings } from '../lib/utils/workingDayUtils';
+import type { ScheduleSetting } from '../types/scheduleSetting';
 import { useActivityRecordPopovers } from './activityRecord/useActivityRecordPopovers';
 import { confirmActivityRecord, unconfirmActivityRecord, addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../lib/firestore/activityRecords';
 import { addProgramChangeLog } from '../lib/firestore/programChangeLogs';
@@ -38,6 +40,8 @@ const FETCH_OPTIONS: MonthlyOrgDataOptions = {
   organization: true,
   members: true,
   customHolidays: true,
+  // 주말·공휴일 제외 설정은 월별 이력이 우선한다 (설정 화면이 쓰는 곳)
+  scheduleSettings: true,
   // 공통 프로그램 변경 시 분류표 미등록 여부 판별에 사용 (getPrograms 캐시 공유)
   programs: true,
 };
@@ -73,7 +77,10 @@ export function useActivityRecordManager() {
   const [classMatchings, setClassMatchings] = useState<ClassMatching[]>([]);
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const [holidays, setHolidays] = useState<Record<string, string>>({});
-  const [orgSettings, setOrgSettings] = useState<{ excludeWeekends: boolean; excludeHolidays: boolean; dailyPlanTemplate?: { id: string; name: string; startTime: string; endTime: string; }[] }>({ excludeWeekends: true, excludeHolidays: true });
+  const [scheduleSettings, setScheduleSettings] = useState<ScheduleSetting[]>([]);
+  // 이력이 없는 기관을 위한 폴백 — 기관 문서의 레거시 평면 필드
+  const [legacyExclusion, setLegacyExclusion] = useState<{ excludeWeekends?: boolean; excludeHolidays?: boolean }>({});
+  const [dailyPlanTemplate, setDailyPlanTemplate] = useState<{ id: string; name: string; startTime: string; endTime: string; }[] | undefined>(undefined);
 
   const [dailyPlanTemplatesData, setDailyPlanTemplatesData] = useState<import('../types/dailyPlanTemplate').DailyPlanTemplate[]>([]);
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
@@ -87,11 +94,23 @@ export function useActivityRecordManager() {
     [programObjects]
   );
 
-  // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — orgSettings.excludeWeekends 에 의존
+  // 주말·공휴일 제외 설정은 월별 이력(scheduleSettings)이 우선, 없으면 기관 문서 폴백.
+  const resolveExclusion = useCallback(
+    (yearMonth: string) => resolveExclusionSettings(scheduleSettings, yearMonth, legacyExclusion),
+    [scheduleSettings, legacyExclusion]
+  );
+
+  // 달력 뷰(현재 월·뷰 타입·표시 날짜·이동) — 표시 월에 유효한 제외 설정을 함께 확정한다.
   const {
+    excludeWeekends, excludeHolidays,
     currentMonth, setCurrentMonth, viewType, setViewType, displayDays, WEEKDAYS,
     gridColsClass, colsCount, commonProgramDateBounds, handlePrevMonth, handleNextMonth,
-  } = useActivityCalendarView(focusMonth, orgSettings.excludeWeekends);
+  } = useActivityCalendarView(focusMonth, resolveExclusion);
+
+  const orgSettings = useMemo(
+    () => ({ excludeWeekends, excludeHolidays, dailyPlanTemplate }),
+    [excludeWeekends, excludeHolidays, dailyPlanTemplate]
+  );
 
   const yearMonth = format(currentMonth, 'yyyy-MM');
   const { records, setRecords } = useMonthlyActivityRecords(userData?.organizationId || undefined, yearMonth);
@@ -166,11 +185,12 @@ export function useActivityRecordManager() {
       setProgramObjects(data.programs ?? []);
 
       const orgData = data.organization;
-      setOrgSettings({
-        excludeWeekends: orgData?.excludeWeekends ?? true,
-        excludeHolidays: orgData?.excludeHolidays ?? true,
-        dailyPlanTemplate: orgData?.dailyPlanTemplate,
+      setScheduleSettings(data.scheduleSettings ?? []);
+      setLegacyExclusion({
+        excludeWeekends: orgData?.excludeWeekends,
+        excludeHolidays: orgData?.excludeHolidays,
       });
+      setDailyPlanTemplate(orgData?.dailyPlanTemplate);
 
       setEmployees((data.members ?? []).filter(e => !e.disabledAt));
       setHolidays(data.holidays ?? {});
