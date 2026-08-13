@@ -11,6 +11,7 @@ import {
   getTerminationYearMonth,
   isTerminatedBeforeMonth,
   isTerminatedAsOf,
+  isTerminatedOnDate,
 } from '@/lib/beneficiaryUtils';
 
 describe('getTerminationYearMonth', () => {
@@ -58,6 +59,50 @@ describe('isTerminatedBeforeMonth (월 경계 — 반별 매칭·월간활동기
   it('종결일자가 없으면 어떤 달도 제외하지 않는다 (기존 문서 동작 유지)', () => {
     expect(isTerminatedBeforeMonth({ terminationDate: '' }, '2026-07')).toBe(false);
     expect(isTerminatedBeforeMonth({ terminationDate: undefined }, '2026-07')).toBe(false);
+  });
+});
+
+describe('isTerminatedOnDate (일 단위 — 활동기록·활동계획 입력 차단)', () => {
+  const terminatedAug31 = { terminationDate: '2026-08-31' };
+
+  it('종결일 당일은 입력할 수 있다 (그날까지 이용했다)', () => {
+    expect(isTerminatedOnDate(terminatedAug31, '2026-08-31')).toBe(false);
+  });
+
+  it('종결일 이전 날짜는 입력할 수 있다', () => {
+    expect(isTerminatedOnDate(terminatedAug31, '2026-08-01')).toBe(false);
+    expect(isTerminatedOnDate(terminatedAug31, '2025-12-31')).toBe(false);
+  });
+
+  it('종결일 다음 날부터 막는다', () => {
+    expect(isTerminatedOnDate(terminatedAug31, '2026-09-01')).toBe(true);
+    expect(isTerminatedOnDate(terminatedAug31, '2027-01-02')).toBe(true);
+  });
+
+  it('같은 달 안에서도 일(日) 단위로 갈린다 — 월 판정과 달라지는 지점', () => {
+    const terminatedAug15 = { terminationDate: '2026-08-15' };
+    // 8월 목록에는 남지만(월 판정), 8/16 자 기록은 막힌다(일 판정)
+    expect(isTerminatedBeforeMonth(terminatedAug15, '2026-08')).toBe(false);
+    expect(isTerminatedOnDate(terminatedAug15, '2026-08-16')).toBe(true);
+  });
+
+  it('종결일자가 없으면 어떤 날짜도 막지 않는다 (기존 문서 동작 유지)', () => {
+    expect(isTerminatedOnDate({ terminationDate: '' }, '2026-09-01')).toBe(false);
+    expect(isTerminatedOnDate({ terminationDate: undefined }, '2026-09-01')).toBe(false);
+  });
+
+  it('형식이 깨진 종결일자는 막지 않는다 — 값 하나로 입력이 잠기면 안 된다', () => {
+    expect(isTerminatedOnDate({ terminationDate: '알 수 없음' }, '2026-09-01')).toBe(false);
+    expect(isTerminatedOnDate({ terminationDate: '2026/08/31' }, '2026-09-01')).toBe(false);
+  });
+
+  it('날짜가 비어 있으면 막지 않는다', () => {
+    expect(isTerminatedOnDate(terminatedAug31, '')).toBe(false);
+  });
+
+  it('ISO 타임스탬프 형태의 종결일자·날짜도 앞 10자리로 비교한다', () => {
+    expect(isTerminatedOnDate({ terminationDate: '2026-08-31T00:00:00.000Z' }, '2026-09-01')).toBe(true);
+    expect(isTerminatedOnDate({ terminationDate: '2026-08-31T00:00:00.000Z' }, '2026-08-31T09:00:00.000Z')).toBe(false);
   });
 });
 

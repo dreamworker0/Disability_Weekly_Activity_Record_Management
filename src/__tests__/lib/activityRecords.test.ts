@@ -48,10 +48,19 @@ vi.mock('../../lib/firebase', () => ({
 
 
 const mockLoggerError = vi.fn();
+const mockLoggerWarn = vi.fn();
 vi.mock('../../lib/logger', () => ({
     logger: {
-        error: (...args: any[]) => mockLoggerError(...args)
+        error: (...args: any[]) => mockLoggerError(...args),
+        warn: (...args: any[]) => mockLoggerWarn(...args)
     }
+}));
+
+// 저장 경로가 종결일 가드를 타면서 이용자 명단을 읽는다. 이 파일의 관심사는 배치·트랜잭션
+// 동작이므로 명단은 빈 배열로 고정한다 — 명단이 비면 가드는 아무것도 막지 않는다.
+// (가드 자체의 판정은 __tests__/lib/firestore/terminationGuard.test.ts 에서 검증한다.)
+vi.mock('../../lib/firestore/beneficiaries', () => ({
+    getBeneficiaries: vi.fn().mockResolvedValue([]),
 }));
 
 // 테스트 대상 임포트

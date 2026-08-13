@@ -10,11 +10,13 @@ import { replaceByKeyPairsBatch } from './batchReplace';
 import { newAuditBulkId } from '../auditBulk';
 import { removeIdEverywhere, dropMonths } from '../monthCache';
 import { COL } from './activityRecordsShared';
+import { assertNotTerminated } from './terminationGuard';
 
 export async function addActivityRecord(
   orgId: string, uid: string, data: ActivityRecordFormData
 ): Promise<string> {
   const parsedData = ActivityRecordFormDataSchema.parse(data);
+  await assertNotTerminated(orgId, [{ beneficiaryId: parsedData.beneficiaryId, date: parsedData.date }]);
   const ref = await addDoc(collection(db, COL), {
     ...parsedData,
     orgId,
@@ -47,6 +49,30 @@ function toIsoOrEmpty(v: unknown): string {
 }
 
 /**
+ * 수정 **결과**의 (이용자, 날짜)가 종결일자를 지났으면 막는다.
+ *
+ * `updateActivityRecord` 는 시그니처에 orgId 가 없고 부분 데이터만 받으므로, 기존 문서를 한 번
+ * 읽어 빠진 값을 채운 뒤 판정한다. 날짜나 이용자를 **바꾸는** 수정도 걸러야 하므로 판정 대상은
+ * 수정 전이 아니라 수정 후 상태다.
+ *
+ * 기존 문서를 못 읽으면(오프라인 캐시 미스 등) 검사를 건너뛴다 — 가드 전반의 fail-open 원칙.
+ */
+async function assertRecordEditable(id: string, patch: Partial<ActivityRecordFormData>): Promise<void> {
+  let prev: Record<string, unknown> | undefined;
+  try {
+    const snap = await getDoc(doc(db, COL, id));
+    if (!snap.exists()) return;
+    prev = snap.data();
+  } catch {
+    return; // 근거를 못 읽었으므로 막지 않는다
+  }
+  await assertNotTerminated(String(prev.orgId ?? ''), [{
+    beneficiaryId: patch.beneficiaryId ?? (prev.beneficiaryId as string | undefined),
+    date: patch.date ?? (prev.date as string | undefined),
+  }]);
+}
+
+/**
  * 활동기록 수정.
  *
  * `expectedUpdatedAt` 를 넘기고 **온라인**이면, 트랜잭션으로 서버 문서를 재읽기해 updatedAt 이
@@ -61,6 +87,7 @@ export async function updateActivityRecord(
   id: string, data: Partial<ActivityRecordFormData>, expectedUpdatedAt?: string
 ): Promise<string | void> {
   const parsedData = ActivityRecordFormDataSchema.partial().parse(data);
+  await assertRecordEditable(id, parsedData);
   const online = typeof navigator === 'undefined' || navigator.onLine;
 
   if (expectedUpdatedAt === undefined || !online) {
@@ -165,6 +192,10 @@ export async function uploadActivityRecordsBatch(
   uid: string,
   records: ActivityRecordFormData[]
 ): Promise<number> {
+  // 한 건이라도 종결일자를 지났으면 배치 전체를 거부한다 — 일부만 반영되면 어디까지 들어갔는지
+  // 사용자가 알 수 없고, 엑셀을 고쳐 다시 올리는 편이 언제나 안전하다.
+  await assertNotTerminated(orgId, records.map(r => ({ beneficiaryId: r.beneficiaryId, date: r.date })));
+
   // (날짜 + 이용자) 조합이 같은 기존 기록을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
   await replaceByKeyPairsBatch(COL, orgId, records, {
     keyFields: ['date', 'beneficiaryId'],

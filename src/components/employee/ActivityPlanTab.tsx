@@ -16,6 +16,7 @@ import type { Beneficiary } from '../../types/beneficiary';
 import { useConfirmStore } from '../../store/useConfirmStore';
 import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
+import { terminationErrorMessage } from '../../lib/firestore/terminationGuard';
 
 export default function ActivityPlanTab() {
   const { userData } = useAuth();
@@ -194,7 +195,7 @@ export default function ActivityPlanTab() {
       fetchPlans();
     } catch (err) {
       logger.error(err);
-        toast.error('일정 저장에 실패했습니다.');
+        toast.error(terminationErrorMessage(err) ?? '일정 저장에 실패했습니다.');
     }
   };
 

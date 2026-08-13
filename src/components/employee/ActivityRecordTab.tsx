@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { getBeneficiaries, getPrograms, getTodayActivities, addActivityRecord } from '../../lib/firestore';
+import { terminationErrorMessage } from '../../lib/firestore/terminationGuard';
 
 interface Beneficiary { id: string; name: string; }
 interface Program { id: string; subCategory: string; midCategory: string; }
@@ -96,7 +97,10 @@ export default function ActivityRecordTab() {
             setBeneficiaryId(''); setBeneficiaryName(''); setTimeSlot('오전'); setProgramName(''); setNote('');
             setTimeout(() => setSuccessMsg(''), 3000);
             fetchRecent();
-        } catch { setErrorMsg('저장 실패. 다시 시도해주세요.'); }
+        } catch (err) {
+            // 종결일 차단은 재시도해도 성공하지 않으므로 이유를 그대로 보여준다.
+            setErrorMsg(terminationErrorMessage(err) ?? '저장 실패. 다시 시도해주세요.');
+        }
         finally { setSubmitting(false); }
     };
 

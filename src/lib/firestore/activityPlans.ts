@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDocs, getDocsFromCache, addDoc, updateDoc, deleteDoc,
+  collection, doc, getDoc, getDocs, getDocsFromCache, addDoc, updateDoc, deleteDoc,
   query, where, orderBy, serverTimestamp,
   type DocumentReference
 } from 'firebase/firestore';
@@ -12,6 +12,7 @@ import { syncMonth, peekMonthCache } from './monthlySync';
 import { removeIds, removeIdEverywhere, dropMonths } from '../monthCache';
 import { replaceByKeyPairsBatch } from './batchReplace';
 import { newAuditBulkId, stampAuditBulk } from '../auditBulk';
+import { assertNotTerminated } from './terminationGuard';
 
 const COL = 'activityPlans';
 
@@ -60,6 +61,7 @@ import { ActivityPlanFormDataSchema } from '../../types/activityPlan';
 
 export async function addActivityPlan(orgId: string, uid: string, data: ActivityPlanFormData): Promise<string> {
   const parsedData = ActivityPlanFormDataSchema.parse(data);
+  await assertNotTerminated(orgId, [{ beneficiaryId: parsedData.beneficiaryId, date: parsedData.date }]);
   const ref = await addDoc(collection(db, COL), {
     ...parsedData,
     orgId,
@@ -70,8 +72,28 @@ export async function addActivityPlan(orgId: string, uid: string, data: Activity
   return ref.id;
 }
 
+/**
+ * 활동계획 수정 — 수정 **결과**의 (이용자, 날짜)로 종결일 가드를 태운다.
+ * 시그니처에 orgId 가 없어 기존 문서를 한 번 읽는다. 못 읽으면 검사를 건너뛴다(fail-open).
+ */
+async function assertPlanEditable(id: string, patch: Partial<ActivityPlanFormData>): Promise<void> {
+  let prev: Record<string, unknown> | undefined;
+  try {
+    const snap = await getDoc(doc(db, COL, id));
+    if (!snap.exists()) return;
+    prev = snap.data();
+  } catch {
+    return;
+  }
+  await assertNotTerminated(String(prev.orgId ?? ''), [{
+    beneficiaryId: patch.beneficiaryId ?? (prev.beneficiaryId as string | undefined),
+    date: patch.date ?? (prev.date as string | undefined),
+  }]);
+}
+
 export async function updateActivityPlan(id: string, data: Partial<ActivityPlanFormData>): Promise<void> {
   const parsedData = ActivityPlanFormDataSchema.partial().parse(data);
+  await assertPlanEditable(id, parsedData);
   await updateDoc(doc(db, COL, id), {
     ...parsedData,
     updatedAt: serverTimestamp(),
@@ -111,8 +133,11 @@ export async function replaceGroupActivityPlansBatch(
   plans: ActivityPlanFormData[],
   uid: string
 ): Promise<void> {
+  // 반 단위 덮어쓰기라도 종결자 문서까지 새로 만들면 안 된다. 계획에 날짜가 없으면 배치 날짜로 본다.
+  await assertNotTerminated(orgId, plans.map(p => ({ beneficiaryId: p.beneficiaryId, date: p.date || date })));
+
   const batch = writeBatch(db);
-  
+
   // 1. 기존 삭제
   const q = query(
     collection(db, COL),
@@ -149,6 +174,9 @@ export async function uploadExcelActivityPlansBatch(
   uid: string,
   plans: ActivityPlanFormData[]
 ): Promise<void> {
+  // 한 건이라도 종결일자를 지났으면 배치 전체를 거부한다 (활동기록 일괄 업로드와 같은 방침).
+  await assertNotTerminated(orgId, plans.map(p => ({ beneficiaryId: p.beneficiaryId, date: p.date })));
+
   // (날짜 + 반) 조합이 같은 기존 계획을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
   await replaceByKeyPairsBatch(COL, orgId, plans, {
     keyFields: ['date', 'group'],
@@ -192,6 +220,9 @@ export async function upsertCommonSlotActivityPlansBatch(
   category?: { programMainCategory?: string | null; programMidCategory?: string | null }
 ): Promise<void> {
   if (!timeSlots || timeSlots.length === 0) return;
+
+  // 공통 프로그램 적용도 대상 당사자별 문서를 만드므로 종결자가 섞이면 막는다.
+  await assertNotTerminated(orgId, classMatchings.map(m => ({ beneficiaryId: m.beneficiaryId, date })));
 
   const operations: { type: 'delete' | 'set'; ref: DocumentReference; data?: Record<string, unknown> }[] = [];
 

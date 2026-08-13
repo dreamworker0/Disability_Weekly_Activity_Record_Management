@@ -116,6 +116,26 @@ export function isTerminatedBeforeMonth(beneficiary: TerminationFields, yearMont
 }
 
 /**
+ * 그 **날짜**가 종결일자를 지났는지 — 일(日) 단위 판정. 활동기록·활동계획 입력 차단에 쓴다.
+ *
+ * 화면 노출 판정({@link isTerminatedBeforeMonth})은 월 단위지만, 입력 차단은 그보다 촘촘해야 한다.
+ * 8/31 종결자가 8월 목록에 남는 것은 맞지만(그 달에 이용했으므로), 9/1 자 기록까지 넣을 수 있으면
+ * 안 되기 때문이다.
+ *
+ * 종결일 **당일은 이용한 날**이므로 통과시킨다 — `billingPolicy` 의 "끝 경계 포함" 규칙과 같다.
+ * 종결일자가 없거나 형식이 깨졌으면 항상 `false`(기존 문서 동작 유지).
+ *
+ * @param dateStr 판정할 날짜 (YYYY-MM-DD)
+ */
+export function isTerminatedOnDate(beneficiary: TerminationFields, dateStr: string): boolean {
+  // 형식 검증은 종결월 파싱으로 대신한다 — 깨진 값 하나로 입력이 막히면 안 된다.
+  if (!getTerminationYearMonth(beneficiary)) return false;
+  if (!dateStr) return false;
+  const end = (beneficiary.terminationDate ?? '').substring(0, 10);
+  return dateStr.substring(0, 10) > end;
+}
+
+/**
  * 이용자 목록/뱃지에서 쓰는 "지금 종결 상태인가" 판정.
  *
  * 종결일자가 **미래**면 아직 이용 중입니다(예정 종결 입력을 허용하기 때문).

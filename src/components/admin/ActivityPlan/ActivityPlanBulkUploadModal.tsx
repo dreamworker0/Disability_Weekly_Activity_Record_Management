@@ -11,6 +11,7 @@ import type { ClassMatching } from '../../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 import { toast } from '../../../lib/notify';
 import { logger } from '../../../lib/logger';
+import { terminationErrorMessage } from '../../../lib/firestore/terminationGuard';
 import { logAuditExport } from '../../../lib/auditLog';
 import { DEFAULT_TIME_SLOTS } from '../../../lib/constants';
 import BulkUploadShell, {
@@ -194,7 +195,7 @@ export default function ActivityPlanBulkUploadModal({
       onSuccess();
     } catch (err) {
       logger.error(err);
-        toast.error('엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
+        toast.error(terminationErrorMessage(err) ?? '엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
     } finally {
       setLoading(false);
     }

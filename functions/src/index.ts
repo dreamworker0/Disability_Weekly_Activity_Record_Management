@@ -68,6 +68,8 @@ export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
 export { computeDashboardStats } from "./scheduler/computeDashboardStatsScheduler";
 export { snapshotMonthlyBilling } from "./scheduler/snapshotMonthlyBilling";
+// 예정 종결일이 지난 이용자의 isActive 를 매일 자정에 내린다
+export { syncTerminatedBeneficiaries } from "./scheduler/syncTerminatedBeneficiaries";
 
 // =======================
 // 4. Utils (알림 및 공통 헬퍼)
