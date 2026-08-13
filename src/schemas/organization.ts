@@ -33,6 +33,12 @@ export const organizationSchema = z.object({
     inviteCode: z.string().optional().catch(undefined),
     uniqueNumber: z.string().optional().catch(undefined),
     uniqueNumberImageUrl: z.string().optional().catch(undefined),
+    /**
+     * 증빙서류 사본이 보존기간 경과로 파기된 시각(cleanupCertificateImages).
+     * 이게 있으면 화면에서 "서류를 안 낸 신청"과 "보존기간이 지나 지운 신청"을
+     * 구분할 수 있다 — 없으면 운영자가 파기된 건을 미제출로 오해한다.
+     */
+    certificateImageDeletedAt: timestampSchema.optional().catch(undefined),
     aiVerified: z.boolean().optional().catch(undefined),
     aiVerifyDetail: z.object({
         documentType: z.string().optional().catch(undefined),

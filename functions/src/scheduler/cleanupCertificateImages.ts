@@ -1,12 +1,42 @@
 /**
  * cleanupCertificateImages — 매일 KST 새벽 4시 실행
- * 승인 후 30일 경과한 기관의 고유번호증 사본을 Storage에서 삭제하고
- * Firestore uniqueNumberImageUrl 필드를 초기화한다.
+ *
+ * 기관 증빙서류(고유번호증 등) 사본을 보존기간이 지나면 Storage 에서 삭제하고
+ * Firestore `uniqueNumberImageUrl` 을 비운다.
+ *
+ * **처리 대상은 신청의 세 가지 상태 전부다.** 예전에는 승인 건만 지웠는데, 그러면
+ * 부적합해서 거절한 서류일수록 영구히 남는 거꾸로 된 구조가 된다. 실제로 증빙서류
+ * 자리에 상담일지(내담자 실명·상담 내용)가 올라온 사례가 있었고, 그 건은 거절돼서
+ * 정리 대상이 아니었다. 보유 목적이 끝난 서류는 결과와 무관하게 지운다.
+ *
+ * | 상태 | 기준 시각 | 보존기간 | 근거 |
+ * |---|---|---|---|
+ * | approved | approvedAt | 30일 | 승인 후에는 사본을 들고 있을 목적이 없다 |
+ * | rejected | rejectedAt | 30일 | 목적 종료. '대기중으로' 되돌리는 기능이 있어 유예를 둔다 |
+ * | pending  | createdAt  | 90일 | 검토 중이라 더 길게 둔다. 이 기간을 넘긴 신청은 사실상 방치된 건이다 |
+ *
+ * pending 을 지워도 검토 근거는 남는다 — `aiVerifyDetail`(문서유형·기관명·고유번호·
+ * 주소)은 그대로다. 민감한 것은 이미지 원본이고, 운영자 판단에 필요한 요약은 보존된다.
+ * 삭제한 사실은 `certificateImageDeletedAt` 에 남겨, 화면에서 "원래 없었다"와
+ * "보존기간이 지나 지웠다"가 구분되게 한다.
  */
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, FieldValue, Timestamp, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { log } from "../utils/helpers";
+
+/** 상태별 (기준 필드, 보존일수). 새 상태를 추가하면 여기만 늘리면 된다. */
+const RETENTION_RULES = [
+    { status: "approved", dateField: "approvedAt", days: 30 },
+    { status: "rejected", dateField: "rejectedAt", days: 30 },
+    { status: "pending", dateField: "createdAt", days: 90 },
+] as const;
+
+function daysAgo(days: number): Date {
+    const date = new Date();
+    date.setDate(date.getDate() - days);
+    return date;
+}
 
 export const cleanupCertificateImages = onSchedule(
     {
@@ -19,32 +49,40 @@ export const cleanupCertificateImages = onSchedule(
     async function () {
         const db = getFirestore();
         const bucket = getStorage().bucket();
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
         try {
-            // 승인된 기관 중 approvedAt이 30일 이전이고 uniqueNumberImageUrl이 존재하는 기관
+            // 상태별로 따로 조회한다 — 기준 필드와 보존기간이 달라 한 쿼리로 묶을 수 없다.
             //
-            // orderBy가 없으므로 Firestore가 부등호 필드(approvedAt) **오름차순**을 암묵 적용한다.
+            // orderBy가 없으므로 Firestore가 부등호 필드(approvedAt 등) **오름차순**을 암묵 적용한다.
             // 화면 목록용 내림차순 인덱스로는 커버되지 않아 firestore.indexes.json에
-            // status+approvedAt ASC를 별도로 둔다. 지우면 매일 04:00 FAILED_PRECONDITION.
-            const orgsSnap = await db
-                .collection("organizations")
-                .where("status", "==", "approved")
-                .where("approvedAt", "<=", thirtyDaysAgo)
-                .get();
+            // status+<기준필드> ASC를 별도로 둔다. 지우면 매일 04:00 FAILED_PRECONDITION.
+            const snapshots = await Promise.all(
+                RETENTION_RULES.map(rule =>
+                    db
+                        .collection("organizations")
+                        .where("status", "==", rule.status)
+                        .where(rule.dateField, "<=", Timestamp.fromDate(daysAgo(rule.days)))
+                        .get(),
+                ),
+            );
 
-            if (orgsSnap.empty) {
+            const targets: { doc: QueryDocumentSnapshot; status: string }[] = [];
+            snapshots.forEach((snap, index) => {
+                snap.docs.forEach(doc => targets.push({ doc, status: RETENTION_RULES[index].status }));
+            });
+
+            if (targets.length === 0) {
                 console.log("No certificate images to clean up.");
                 return;
             }
 
             let totalCleaned = 0;
+            const cleanedByStatus: Record<string, number> = {};
 
-            for (const orgDoc of orgsSnap.docs) {
+            for (const { doc: orgDoc, status } of targets) {
                 const orgId = orgDoc.id;
                 const data = orgDoc.data();
-                const imageUrl = data.uniqueNumberImageUrl as string;
+                const imageUrl = data.uniqueNumberImageUrl as string | undefined;
 
                 // 이미 삭제되었거나 비어있으면 스킵
                 if (!imageUrl) continue;
@@ -64,21 +102,29 @@ export const cleanupCertificateImages = onSchedule(
                         }
                     }
 
-                    // Firestore URL 필드 초기화
-                    await orgDoc.ref.update({ uniqueNumberImageUrl: "" });
+                    // Firestore URL 필드 초기화 + 삭제 사실 기록
+                    await orgDoc.ref.update({
+                        uniqueNumberImageUrl: "",
+                        certificateImageDeletedAt: FieldValue.serverTimestamp(),
+                    });
                     totalCleaned++;
-                    console.log(`Cleaned certificate for "${orgName}" (${orgId})`);
+                    cleanedByStatus[status] = (cleanedByStatus[status] ?? 0) + 1;
+                    console.log(`Cleaned certificate for "${orgName}" (${orgId}, ${status})`);
                 } catch (err: unknown) {
-                    // 고유번호증 사본은 승인 30일 후 파기가 원칙 — 실패가 방치되면 개인정보(증빙서류)가
+                    // 증빙서류 사본은 보존기간 경과 후 파기가 원칙 — 실패가 방치되면 개인정보가
                     // 무기한 잔존하므로 Sentry·Discord 로 드러낸다. (orgName 은 기관명이라 PII 아님)
                     log("ERROR", "cleanupCertificateImages", `Failed to clean certificate for "${orgName}" (${orgId}): ${(err as Error).message}`, {
                         orgId,
+                        status,
                         stack: (err as Error).stack,
                     });
                 }
             }
 
-            console.log(`Certificate cleanup complete: ${totalCleaned} images deleted.`);
+            console.log(
+                `Certificate cleanup complete: ${totalCleaned} images deleted. ` +
+                `(${RETENTION_RULES.map(r => `${r.status}=${cleanedByStatus[r.status] ?? 0}`).join(", ")})`,
+            );
         } catch (err: unknown) {
             log("ERROR", "cleanupCertificateImages", `Certificate cleanup failed: ${(err as Error).message}`, {
                 stack: (err as Error).stack,
