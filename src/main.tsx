@@ -21,13 +21,13 @@ z.config({ jitless: true });
 // 아래 렌더링 코드가 한 줄도 실행되지 못한다(흰 화면). config 를 먼저 확인한 뒤
 // 동적으로 불러온다.
 import { getMissingFirebaseConfigKeys } from './lib/firebaseConfig';
+import { initInstallPromptCapture } from './lib/pwaInstall';
 import './index.css';
 
-// PWA beforeinstallprompt 이벤트 전역 캡처
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  window.deferredPrompt = e;
-});
+// PWA 설치 이벤트 전역 캡처. beforeinstallprompt 는 페이지당 한 번뿐이고 아래의
+// Auth 확인이 끝나야 React 가 뜨므로, 화면이 아니라 여기서 붙잡아 둔다.
+// 화면은 usePwaInstall() 로 구독한다 — 늦게 마운트돼도 값을 그대로 받는다.
+initInstallPromptCapture();
 
 // --- 앱 진입점: 초대 코드 등 중요 URL 파라미터 우선 캡처 ---
 // React Router나 기타 로직이 실행되어 URL이 변경되기 전에 가장 먼저 가로채어 보관함

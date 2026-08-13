@@ -50,7 +50,9 @@ grep -oE '"?url"?:"[^"]*"' dist/sw.js | sort | uniq -d
 
 ## 4. 설치·업데이트 프롬프트
 
-- **설치**: `beforeinstallprompt`는 `src/main.tsx`가 전역 캡처하고, `src/components/common/InstallPrompt.tsx`가 커스텀 설치 UI를 띄운다. 매니페스트는 `public/manifest.json`을 직접 관리한다 (플러그인 생성 아님).
+- **설치**: 캡처는 **`src/lib/pwaInstall.ts` 한 곳**이 맡는다. `src/main.tsx`가 진입 즉시 `initInstallPromptCapture()`를 부르고, 화면(`InstallPrompt.tsx` 배너 / `InstallGuideModal.tsx` 설치 안내)은 `usePwaInstall()`로 **구독**한다. 매니페스트는 `public/manifest.json`을 직접 관리한다 (플러그인 생성 아님).
+
+  ⚠️ **컴포넌트에서 `beforeinstallprompt`를 직접 듣지 말 것.** 이 이벤트는 페이지당 한 번뿐인데 `main.tsx`는 Auth 확인(동적 import + `authReady` + `onAuthStateChanged`)이 끝나야 React를 마운트한다. 그 사이에 이벤트가 지나가면 나중에 붙는 리스너는 영영 못 받아 **배너가 뜨다 말다 한다.** 저장소를 구독하면 늦게 마운트돼도 보관된 값을 그대로 받는다. `window.deferredPrompt` 전역도 같은 이유로 제거됐다 — 되살리지 말 것.
 - **업데이트**: `src/components/common/UpdatePrompt.tsx`가 `virtual:pwa-register`의 `registerSW`를 사용 — `onNeedRefresh`에서 `updateSW(true)`로 자동 적용(iOS Safari 실패 시 `location.reload()` 폴백), 10분 간격 + 탭 복귀 시 `registration.update()`로 새 버전 체크. 업데이트 UX를 바꿀 때 이 컴포넌트를 수정하면 되고, 등록 로직을 다른 곳에 중복 작성하지 않는다.
 
 ## 5. 체크리스트

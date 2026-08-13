@@ -18,6 +18,5 @@ interface WindowEventMap {
     beforeinstallprompt: BeforeInstallPromptEvent;
 }
 
-interface Window {
-    deferredPrompt?: BeforeInstallPromptEvent | null;
-}
+// window.deferredPrompt 전역은 제거됐다 — 설치 프롬프트는 src/lib/pwaInstall.ts 가
+// 단독으로 보관하고 usePwaInstall() 로 구독한다. 전역에 다시 얹지 말 것.

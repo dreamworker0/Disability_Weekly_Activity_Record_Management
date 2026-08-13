@@ -1,19 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
 import { getAnalyticsInstance } from '../../lib/firebase';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
 
-declare global {
-  interface Navigator {
-    standalone?: boolean;
-  }
-  interface WindowEventMap {
-    beforeinstallprompt: BeforeInstallPromptEvent;
-  }
-}
-
+// BeforeInstallPromptEvent·Navigator.standalone 타입은 src/vite-env.d.ts 에 있다.
 
 /**
  * PWA 설치 유도 배너 (안드로이드 Chrome 전용).
- * beforeinstallprompt 이벤트를 캡처하여 커스텀 설치 UI를 표시한다.
+ *
+ * beforeinstallprompt 캡처는 진입점(`src/lib/pwaInstall.ts`)이 맡고 이 컴포넌트는
+ * 그 상태를 구독만 한다 — 여기서 직접 리스너를 걸면 마운트가 이벤트보다 늦은 경우
+ * (main.tsx 가 Auth 확인 후에야 React 를 띄우므로 흔하다) 배너가 영영 뜨지 않는다.
+ *
  * standalone 모드이거나 이미 설치된 경우 표시하지 않는다.
  *
  * Firebase Analytics 이벤트:
@@ -37,60 +34,57 @@ function logPwaEvent(name: string) {
     } catch { /* Analytics 미사용 환경 무시 */ }
 }
 
+/** 이미 설치돼 앱처럼 실행 중이면 배너를 띄울 이유가 없다. */
+function isStandalone(): boolean {
+    if (window.matchMedia?.('(display-mode: standalone)')?.matches) return true;
+    return Boolean(navigator.standalone); // iOS standalone
+}
+
+/** 2주 이내에 닫기를 누른 적이 있으면 다시 띄우지 않는다. */
+function isRecentlyDismissed(): boolean {
+    const dismissedAt = localStorage.getItem(DISMISS_KEY);
+    return Boolean(dismissedAt && Date.now() - Number(dismissedAt) < TWO_WEEKS_MS);
+}
+
 export default function InstallPrompt() {
-    const [show, setShow] = useState(false);
-    const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
+    const { canInstall, installed, promptInstall } = usePwaInstall();
+    // 마운트 시점에 한 번만 판정한다 — 렌더마다 localStorage 를 읽지 않기 위해서다.
+    const [dismissed, setDismissed] = useState(isRecentlyDismissed);
+    const shownLoggedRef = useRef(false);
+    const installedLoggedRef = useRef(false);
+
+    const show = canInstall && !dismissed && !isStandalone();
+
+    // 배너가 실제로 보인 순간에 한 번만 기록한다(토글될 때마다 중복 전송 방지).
+    useEffect(() => {
+        if (show && !shownLoggedRef.current) {
+            shownLoggedRef.current = true;
+            logPwaEvent('pwa_install_prompt_shown');
+        }
+    }, [show]);
 
     useEffect(() => {
-        // 이미 standalone 모드(설치됨)이면 표시 안 함
-        if (window.matchMedia?.('(display-mode: standalone)')?.matches) return;
-        if (navigator.standalone) return; // iOS standalone
-
-        // 2주 이내에 닫기를 누른 적이 있으면 표시하지 않음
-        const dismissedAt = localStorage.getItem(DISMISS_KEY);
-        if (dismissedAt && Date.now() - Number(dismissedAt) < TWO_WEEKS_MS) return;
-
-        const handleBeforeInstall = (e: BeforeInstallPromptEvent) => {
-            e.preventDefault();
-            deferredPromptRef.current = e;
-            setShow(true);
-            logPwaEvent('pwa_install_prompt_shown');
-        };
-
-        const handleAppInstalled = () => {
-            deferredPromptRef.current = null;
-            setShow(false);
+        if (installed && !installedLoggedRef.current) {
+            installedLoggedRef.current = true;
             logPwaEvent('pwa_installed');
-        };
-
-        window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-        window.addEventListener('appinstalled', handleAppInstalled);
-
-        return () => {
-            window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-            window.removeEventListener('appinstalled', handleAppInstalled);
-        };
-    }, []);
+        }
+    }, [installed]);
 
     const handleInstall = async () => {
-        const prompt = deferredPromptRef.current;
-        if (!prompt) return;
-
-        prompt.prompt();
-        const { outcome } = await prompt.userChoice;
+        const outcome = await promptInstall();
         if (outcome === 'accepted') {
             logPwaEvent('pwa_install_accepted');
-            deferredPromptRef.current = null;
-            setShow(false);
-        } else {
+        } else if (outcome === 'dismissed') {
             logPwaEvent('pwa_install_dismissed');
         }
+        // 'unavailable' 은 기록하지 않는다 — 사용자의 선택이 아니라 프롬프트 부재다.
+        // 어느 경우든 프롬프트는 소비돼 canInstall 이 false 가 되므로 배너는 닫힌다.
     };
 
     const handleDismiss = () => {
         logPwaEvent('pwa_install_banner_closed');
         localStorage.setItem(DISMISS_KEY, String(Date.now()));
-        setShow(false);
+        setDismissed(true);
     };
 
     if (!show) return null;

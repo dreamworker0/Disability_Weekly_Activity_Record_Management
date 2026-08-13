@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
 
 interface InstallGuideModalProps {
     isOpen: boolean;
@@ -7,14 +8,10 @@ interface InstallGuideModalProps {
 
 export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModalProps) {
     const [activeTab, setActiveTab] = useState<'android' | 'ios' | 'pc'>('android');
-    const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-
-    // 마운트되거나 모달이 열릴 때 전역 PWA 설치 프로프트를 동기화
-    useEffect(() => {
-        if (isOpen) {
-            setPrompt(window.deferredPrompt || null);
-        }
-    }, [isOpen]);
+    // 설치 프롬프트는 진입점이 캡처해 둔 것을 구독한다(src/lib/pwaInstall.ts).
+    // 모달이 열릴 때 전역 변수를 복사하던 방식은 이벤트가 모달보다 늦게 오면
+    // 갱신되지 않았다 — 구독이면 늦게 와도 그대로 반영된다.
+    const { canInstall, promptInstall } = usePwaInstall();
 
     // 사용자 기기 자동 감지하여 기본 탭 결정
     useEffect(() => {
@@ -32,14 +29,7 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
     if (!isOpen) return null;
 
     const handleInstallClick = async () => {
-        const deferredPrompt = prompt || window.deferredPrompt;
-        if (!deferredPrompt) return;
-
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') {
-            window.deferredPrompt = null;
-            setPrompt(null);
+        if (await promptInstall() === 'accepted') {
             onClose();
         }
     };
@@ -113,7 +103,7 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
                     <div className="space-y-4">
                         {activeTab === 'android' && (
                             <div className="space-y-3.5 text-sm text-slate-300 leading-relaxed">
-                                {prompt ? (
+                                {canInstall ? (
                                     <div className="bg-indigo-950/40 border border-indigo-500/20 rounded-2xl p-4 text-center animate-fade-in">
                                         <p className="text-xs text-indigo-300 font-medium mb-3">설치할 준비가 되었습니다!</p>
                                         <button
@@ -157,7 +147,7 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
 
                         {activeTab === 'pc' && (
                             <div className="space-y-3.5 text-sm text-slate-300 leading-relaxed">
-                                {prompt ? (
+                                {canInstall ? (
                                     <div className="bg-indigo-950/40 border border-indigo-500/20 rounded-2xl p-4 text-center animate-fade-in">
                                         <p className="text-xs text-indigo-300 font-medium mb-3">설치할 준비가 되었습니다!</p>
                                         <button
