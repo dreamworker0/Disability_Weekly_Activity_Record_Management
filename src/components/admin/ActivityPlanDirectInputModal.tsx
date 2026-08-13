@@ -52,7 +52,8 @@ export default function ActivityPlanDirectInputModal({
   const [endDate, setEndDate] = useState('');
   const [excludeWeekends, setExcludeWeekends] = useState(true);
   const [excludeHolidays, setExcludeHolidays] = useState(true);
-  const [selectedGroups, setSelectedGroups] = useState<string[]>(allGroups);
+  // 대상 반은 기본 미선택 — 사용자가 필요한 반만 명시적으로 고르게 한다
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
 
   const createNewRow = (): InputRow => ({ id: crypto.randomUUID(), date: '', group: '', timeSlot: '', program: '' });
   // rows 상태 + Ctrl+Z 실행취소 히스토리는 공통 훅으로 위임 (당사자/프로그램 일괄입력 모달과 동일 로직)
@@ -66,15 +67,19 @@ export default function ActivityPlanDirectInputModal({
     if (isOpen) {
       setStartDate(format(startOfMonth(currentMonth), 'yyyy-MM-dd'));
       setEndDate(format(endOfMonth(currentMonth), 'yyyy-MM-dd'));
-      setSelectedGroups(allGroups);
+      setSelectedGroups([]);
       setExcludeWeekends(defaultExcludeWeekends ?? true);
       setExcludeHolidays(defaultExcludeHolidays ?? true);
     }
-  }, [isOpen, allGroups, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays]);
+  }, [isOpen, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays]);
 
   const handleGenerateRows = () => {
     if (!startDate || !endDate) {
       toast.error('시작일과 종료일을 입력해주세요.');
+      return;
+    }
+    if (selectedGroups.length === 0) {
+      toast.error('대상 반을 1개 이상 선택해주세요.');
       return;
     }
     const start = new Date(startDate);
