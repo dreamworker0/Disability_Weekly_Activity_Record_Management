@@ -13,6 +13,7 @@ import type { User } from '../../types/user';
 import { createZodConverter, userSchema, orgMemberSummarySchema } from '../../schemas';
 import { captureError } from '../sentry';
 import { localCache } from '../localCache';
+import { logger } from '../logger';
 
 const userConverter = createZodConverter(userSchema);
 
@@ -150,8 +151,17 @@ export const getOrgMemberDirectory = async (orgId: string): Promise<User[]> => {
             });
         }, 60000);
     } catch (error) {
-        captureError(error, { context: 'getOrgMemberDirectory', orgId });
-        throw error;
+        // **던지지 않는다.** 멤버 이름은 부가 정보이고, 이 조회가 실패했다고 화면 전체를
+        // 죽이면 애초에 고치려던 장애(빈 화면 + 토스트 더미)를 그대로 재현하게 된다.
+        // 소비처는 빈 목록을 이미 안전하게 다룬다 — 오늘 대시보드는 '나'/'타 직원' 으로
+        // 폴백하고, 담당자 선택은 목록만 비는 대신 나머지 화면은 그대로 뜬다.
+        //
+        // 사용자 토스트(captureError) 대신 logger.error 로 Sentry 에만 남긴다 —
+        // 함수 콜드스타트·네트워크 순단마다 '오류가 발생했습니다.' 를 띄우면 소음이 된다.
+        // 실패는 캐시되지 않으므로(getOrFetch 는 거부된 fetch 를 저장하지 않는다)
+        // 다음 진입에서 자연히 재시도된다.
+        logger.error('[getOrgMemberDirectory] 기관 멤버 로스터 조회 실패 — 이름 없이 계속합니다.', error);
+        return [];
     }
 };
 

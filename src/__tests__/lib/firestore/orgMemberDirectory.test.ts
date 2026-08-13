@@ -40,9 +40,14 @@ vi.mock('firebase/functions', () => ({
 }));
 
 vi.mock('@/lib/sentry', () => ({ captureError: vi.fn() }));
+vi.mock('@/lib/logger', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+}));
 
 import { getOrgMemberDirectory } from '@/lib/firestore/users';
 import { localCache } from '@/lib/localCache';
+import { captureError } from '@/lib/sentry';
+import { logger } from '@/lib/logger';
 
 const ORG = 'org-1';
 
@@ -125,5 +130,30 @@ describe('getOrgMemberDirectory', () => {
     callable.mockResolvedValue({ data: {} });
 
     await expect(getOrgMemberDirectory(ORG)).resolves.toEqual([]);
+  });
+
+  // ⭐ 회귀 방지: 이 조회가 던지면 소비처의 Promise.all 이 무너져 화면 전체가 빈 채로 뜬다
+  //    — 애초에 고치려던 장애가 그대로 재현된다. 실제로 함수 에뮬레이터가 없는 E2E 에서
+  //    직원 '오늘' 화면이 통째로 죽어 CI 가 잡아냈다.
+  it('callable 이 실패해도 던지지 않고 빈 목록으로 계속한다', async () => {
+    signedInAs('employee');
+    callable.mockRejectedValue(new Error('functions/unavailable'));
+
+    await expect(getOrgMemberDirectory(ORG)).resolves.toEqual([]);
+    // 사용자에게 토스트를 띄우는 captureError 는 쓰지 않는다(콜드스타트마다 소음이 된다)
+    expect(vi.mocked(captureError)).not.toHaveBeenCalled();
+    expect(vi.mocked(logger.error)).toHaveBeenCalled();
+  });
+
+  it('실패는 캐시하지 않는다 — 다음 진입에서 다시 시도한다', async () => {
+    signedInAs('employee');
+    callable.mockRejectedValueOnce(new Error('functions/unavailable'));
+    await getOrgMemberDirectory(ORG);
+
+    callable.mockResolvedValue({ data: { members: [{ id: 'u5', name: '복구', role: 'employee' }] } });
+    const members = await getOrgMemberDirectory(ORG);
+
+    expect(members).toHaveLength(1);
+    expect(callable).toHaveBeenCalledTimes(2);
   });
 });

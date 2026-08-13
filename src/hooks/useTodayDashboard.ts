@@ -28,7 +28,12 @@ async function getCachedMembers(orgId: string, ownerUid: string) {
     return membersCache[orgId].data;
   }
   const members = await getOrgMemberDirectory(orgId);
-  membersCache[orgId] = { data: members, timestamp: nowMs };
+  // 기관에는 최소 한 명(관리자)이 있으므로 빈 목록은 조회 실패다(디렉터리는 실패해도
+  // 던지지 않고 빈 배열을 준다). 그것을 5분간 캐시하면 순간 장애가 5분짜리 이름 실종이
+  // 되므로 캐시하지 않고 다음 진입에서 다시 시도하게 둔다.
+  if (members.length > 0) {
+    membersCache[orgId] = { data: members, timestamp: nowMs };
+  }
   return members;
 }
 
