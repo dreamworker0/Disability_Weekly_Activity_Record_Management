@@ -75,9 +75,8 @@ interface Row {
  *   80        다단계판매원
  *   01~79     개인 과세사업자 / 90~99 개인 면세사업자
  *
- * 프로덕션의 `isNonProfitDocument` 는 82/81/80 만 점수에 반영한다 — 83·89 가
- * 빠져 있어 지자체 직영 시설이나 법인격 없는 단체가 감점 없이 통과하지도,
- * 가점을 받지도 못한다. 차단 정책을 넣을 거라면 여기부터 손봐야 한다.
+ * 프로덕션의 `isNonProfitDocument` 는 82·83·89 를 가점, 81·85~88 을 감점한다.
+ * (예전에는 82/81/80 만 다뤄 83·89 가 사각지대였다 — 2026-08 보완.)
  */
 function midCode(uniqueNumber: string | undefined): string | null {
   return uniqueNumber?.match(/\d{3}-(\d{2})-\d{5}/)?.[1] ?? null;
