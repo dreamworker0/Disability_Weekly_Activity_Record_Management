@@ -8,13 +8,28 @@ import {
     type DocumentData,
     getCountFromServer,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth, firebaseFunctions } from '../firebase';
 import type { User } from '../../types/user';
-import { createZodConverter, userSchema } from '../../schemas';
+import { createZodConverter, userSchema, orgMemberSummarySchema } from '../../schemas';
 import { captureError } from '../sentry';
 import { localCache } from '../localCache';
 
 const userConverter = createZodConverter(userSchema);
+
+/**
+ * 토큰 claims 의 role. 규칙(`firestore.rules`)이 판정에 쓰는 바로 그 값이라,
+ * "무엇을 읽을 수 있는가"를 정하는 데는 users 문서의 role 보다 이쪽이 정확하다.
+ * 토큰을 못 읽으면 가장 좁은 권한(직원)으로 가정한다 — fail-closed.
+ */
+async function getClaimRole(): Promise<string | undefined> {
+    try {
+        const result = await auth.currentUser?.getIdTokenResult();
+        const role = result?.claims?.role;
+        return typeof role === 'string' ? role : undefined;
+    } catch {
+        return undefined;
+    }
+}
 
 // 사용자 조회
 export const getUser = async (uid: string) => {
@@ -78,6 +93,64 @@ export const getOrganizationMembers = async (orgId: string) => {
         }, 60000);
     } catch (error) {
         captureError(error, { context: 'getOrganizationMembers', orgId });
+        throw error;
+    }
+};
+
+/**
+ * 현재 사용자가 **읽을 수 있는 방식으로** 기관 멤버 목록을 가져온다.
+ *
+ * - admin / superAdmin → `getOrganizationMembers`(users 직접 조회, 전체 필드)
+ * - 그 외(관리자 메뉴를 위임받은 직원 등) → `listOrgMembers` callable 로 연락처를 뺀 로스터
+ *
+ * users 읽기는 규칙상 본인·기관 admin·superAdmin 뿐이라(2026-06-26 보안 조치),
+ * 위임받은 직원이 관리자 화면을 열면 목록 조회 하나가 permission-denied 로 터지고
+ * 그것이 화면 전체 페칭(Promise.all)을 무너뜨렸다. 담당자 이름·선택 목록이 없으면
+ * 그 화면들은 애초에 쓸 수 없으므로, 규칙을 넓히는 대신 필드를 줄인 경로를 쓴다.
+ *
+ * 판정 근거는 users 문서가 아니라 **토큰 claims** 다 — 규칙이 보는 값과 같아야
+ * "화면은 admin 인데 조회는 거부" 같은 어긋남이 생기지 않는다.
+ */
+export const getOrgMemberDirectory = async (orgId: string): Promise<User[]> => {
+    const claimRole = await getClaimRole();
+    if (claimRole === 'admin' || claimRole === 'superAdmin') {
+        return await getOrganizationMembers(orgId);
+    }
+
+    try {
+        // 접두사를 getOrganizationMembers 와 맞춰 둔다 — updateUser/leaveOrganization 의
+        // invalidatePrefix('organizationMembers_') 한 줄이 두 경로를 모두 비우게 하기 위해서다.
+        const cacheKey = `organizationMembers_directory_${orgId}`;
+        return await localCache.getOrFetch(cacheKey, async () => {
+            const { httpsCallable } = await import('firebase/functions');
+            const call = httpsCallable(firebaseFunctions, 'listOrgMembers');
+            const res = await call({ orgId });
+
+            const payload: unknown = res.data;
+            const raw = payload && typeof payload === 'object' && 'members' in payload
+                ? payload.members
+                : undefined;
+            const list = Array.isArray(raw) ? raw : [];
+            // 서버 응답도 외부 데이터 — safeParse 로 받고 깨진 항목은 버린다(렌더는 계속된다).
+            return list.flatMap((item): User[] => {
+                const parsed = orgMemberSummarySchema.safeParse(item);
+                if (!parsed.success) return [];
+                const m = parsed.data;
+                return [{
+                    id: m.id,
+                    uid: m.uid,
+                    name: m.name,
+                    // 이 경로는 연락처를 싣지 않는다 — 표시하는 쪽이 빈 값을 다루도록 되어 있다.
+                    email: '',
+                    role: m.role,
+                    organizationId: orgId,
+                    status: m.status,
+                    disabledAt: m.disabledAtMs ? new Date(m.disabledAtMs) : null,
+                }];
+            });
+        }, 60000);
+    } catch (error) {
+        captureError(error, { context: 'getOrgMemberDirectory', orgId });
         throw error;
     }
 };

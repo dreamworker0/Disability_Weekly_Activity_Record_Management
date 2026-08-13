@@ -16,7 +16,9 @@ import { getActivityRecordsByMonth } from './activityRecords';
 import { getBeneficiaries } from './beneficiaries';
 import { getClassMatchings } from './classMatchings';
 import { getPrograms } from './programs';
-import { getOrganizationMembers } from './users';
+// 관리자 메뉴를 위임받은 직원도 이 헬퍼로 화면을 그리므로, users 직접 조회가 아니라
+// 권한에 맞는 경로를 고르는 디렉터리를 쓴다(직원은 연락처 없는 로스터를 받는다).
+import { getOrgMemberDirectory } from './users';
 import { getOrganization } from './organizations';
 import { getDailyPlanTemplates } from './dailyPlanTemplates';
 import { getBeneficiaryMonthlyActivitiesByMonth } from './beneficiaryMonthlyActivities';
@@ -223,7 +225,7 @@ export async function fetchMonthlyOrgData(
     options.beneficiaries ? getBeneficiaries(orgId) : undefined,
     options.classMatchings ? getClassMatchings(orgId, yearMonth) : undefined,
     options.programs ? getPrograms(orgId) : undefined,
-    options.members ? getOrganizationMembers(orgId) : undefined,
+    options.members ? getOrgMemberDirectory(orgId) : undefined,
     options.organization ? getOrganization(orgId) : undefined,
     options.templates ? getDailyPlanTemplates(orgId) : undefined,
     options.monthlyActivities ? getBeneficiaryMonthlyActivitiesByMonth(orgId, yearMonth) : undefined,
@@ -240,7 +242,7 @@ export async function fetchMonthlyOrgData(
   if (options.beneficiaries) result.beneficiaries = beneficiaries;
   if (options.classMatchings) result.classMatchings = classMatchings;
   if (options.programs) result.programs = programs;
-  if (options.members) result.members = members as unknown as User[];
+  if (options.members) result.members = members;
   if (options.organization) result.organization = organization ?? null;
   if (options.templates) result.templates = templates;
   if (options.monthlyActivities) result.monthlyActivities = monthlyActivities;

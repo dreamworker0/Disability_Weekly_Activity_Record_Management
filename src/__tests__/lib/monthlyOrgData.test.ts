@@ -6,7 +6,7 @@ vi.mock('../../lib/firestore/activityRecords', () => ({ getActivityRecordsByMont
 vi.mock('../../lib/firestore/beneficiaries', () => ({ getBeneficiaries: vi.fn() }));
 vi.mock('../../lib/firestore/classMatchings', () => ({ getClassMatchings: vi.fn() }));
 vi.mock('../../lib/firestore/programs', () => ({ getPrograms: vi.fn() }));
-vi.mock('../../lib/firestore/users', () => ({ getOrganizationMembers: vi.fn() }));
+vi.mock('../../lib/firestore/users', () => ({ getOrgMemberDirectory: vi.fn() }));
 vi.mock('../../lib/firestore/organizations', () => ({ getOrganization: vi.fn() }));
 vi.mock('../../lib/firestore/dailyPlanTemplates', () => ({ getDailyPlanTemplates: vi.fn() }));
 vi.mock('../../lib/firestore/beneficiaryMonthlyActivities', () => ({ getBeneficiaryMonthlyActivitiesByMonth: vi.fn() }));
@@ -20,7 +20,7 @@ import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
 import { getBeneficiaries } from '../../lib/firestore/beneficiaries';
 import { getClassMatchings } from '../../lib/firestore/classMatchings';
 import { getPrograms } from '../../lib/firestore/programs';
-import { getOrganizationMembers } from '../../lib/firestore/users';
+import { getOrgMemberDirectory } from '../../lib/firestore/users';
 import { getOrganization } from '../../lib/firestore/organizations';
 import { getDailyPlanTemplates } from '../../lib/firestore/dailyPlanTemplates';
 import { getBeneficiaryMonthlyActivitiesByMonth } from '../../lib/firestore/beneficiaryMonthlyActivities';
@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.mocked(getBeneficiaries).mockResolvedValue([]);
   vi.mocked(getClassMatchings).mockResolvedValue([]);
   vi.mocked(getPrograms).mockResolvedValue([]);
-  vi.mocked(getOrganizationMembers).mockResolvedValue([] as never);
+  vi.mocked(getOrgMemberDirectory).mockResolvedValue([] as never);
   vi.mocked(getOrganization).mockResolvedValue(null as never);
   vi.mocked(getDailyPlanTemplates).mockResolvedValue([]);
   vi.mocked(getBeneficiaryMonthlyActivitiesByMonth).mockResolvedValue([]);

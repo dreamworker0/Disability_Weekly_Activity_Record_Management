@@ -3,7 +3,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 
 // 외부 의존성 Mock 설정
 const mockGetBeneficiaries = vi.fn();
-const mockGetOrganizationMembers = vi.fn();
+const mockGetOrgMemberDirectory = vi.fn();
 const mockGetOrganization = vi.fn();
 const mockGetClassMatchings = vi.fn();
 const mockGetDailyPlanTemplates = vi.fn();
@@ -17,7 +17,7 @@ vi.mock('../../lib/firestore/beneficiaries', () => ({
 }));
 
 vi.mock('../../lib/firestore', () => ({
-    getOrganizationMembers: (...args: any[]) => mockGetOrganizationMembers(...args),
+    getOrgMemberDirectory: (...args: any[]) => mockGetOrgMemberDirectory(...args),
     getOrganization: (...args: any[]) => mockGetOrganization(...args),
     updateOrganization: vi.fn(),
 }));
@@ -75,7 +75,7 @@ describe('useClassMatchingManager', () => {
             { id: 'b1', name: '홍길동', isActive: true, registrationDate: '2023-01-01' },
             { id: 'b2', name: '김철수', isActive: true, registrationDate: '2023-01-01' },
         ]);
-        mockGetOrganizationMembers.mockResolvedValue([
+        mockGetOrgMemberDirectory.mockResolvedValue([
             { id: 's1', name: '선생님1', role: 'staff' },
             { id: 's2', name: '선생님2', role: 'staff' },
         ]);

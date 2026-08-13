@@ -79,8 +79,10 @@ export default function ActivityPlanSingleModal({
             onChange={e => setFormData({...formData, staffUid: e.target.value})}
           >
             <option value="" disabled>직원을 선택하세요</option>
+            {/* 이메일은 동명이인 구분용 보조 정보다. 관리자 메뉴를 위임받은 직원이 열면
+                서버가 연락처를 빼고 내려주므로(getOrgMemberDirectory) 빈 괄호가 남지 않게 한다. */}
             {employees.map(e => (
-              <option key={e.id || e.uid} value={e.id || e.uid}>{e.name} ({e.email})</option>
+              <option key={e.id || e.uid} value={e.id || e.uid}>{e.email ? `${e.name} (${e.email})` : e.name}</option>
             ))}
           </select>
         </div>

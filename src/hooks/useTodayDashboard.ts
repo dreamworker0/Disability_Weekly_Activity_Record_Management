@@ -9,11 +9,11 @@ import type { ActivityRecord } from '../types/activityRecord';
 import type { DailyPlanTemplate } from '../types/dailyPlanTemplate';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import { getActivityRecordsByBeneficiariesAndDate } from '../lib/firestore/activityRecords';
-import { getOrganizationMembers } from '../lib/firestore/users';
+import { getOrgMemberDirectory } from '../lib/firestore/users';
 import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 
-const membersCache: Record<string, { data: Awaited<ReturnType<typeof getOrganizationMembers>>, timestamp: number }> = {};
+const membersCache: Record<string, { data: Awaited<ReturnType<typeof getOrgMemberDirectory>>, timestamp: number }> = {};
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 let cacheOwnerUid: string | undefined; // 캐시를 채운 세션(uid) — 계정 전환 시 이전 세션 데이터 폐기용
 
@@ -27,7 +27,7 @@ async function getCachedMembers(orgId: string, ownerUid: string) {
   if (membersCache[orgId] && (nowMs - membersCache[orgId].timestamp) < CACHE_TTL_MS) {
     return membersCache[orgId].data;
   }
-  const members = await getOrganizationMembers(orgId);
+  const members = await getOrgMemberDirectory(orgId);
   membersCache[orgId] = { data: members, timestamp: nowMs };
   return members;
 }
@@ -60,10 +60,9 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
       const yearMonthStr = targetDateStr.substring(0, 7);
       
       // members 는 대시보드 전용 5분 캐시(getCachedMembers)를 유지하기 위해 헬퍼와 분리해 병렬 실행한다.
-      // 단, users 컬렉션 전체 조회는 admin/superAdmin만 가능(firestore.rules) — employee는
-      // 본인 문서만 읽을 수 있으므로 멤버 조회를 건너뛴다. 작성자명 표시는 빈 맵이어도
-      // BeneficiaryList 가 '나'/'타 직원' 으로 안전하게 폴백한다.
-      const canReadMembers = userData.role === 'admin' || userData.role === 'superAdmin';
+      // users 직접 조회는 admin/superAdmin 전용이라(firestore.rules) 직원은
+      // getOrgMemberDirectory 가 연락처 없는 로스터로 대신 받아온다 — 작성자명이 실제 이름으로 뜬다.
+      // (맵이 비어도 BeneficiaryList 는 '나'/'타 직원' 으로 안전하게 폴백한다.)
       const [data, members] = await Promise.all([
         fetchMonthlyOrgData(userData.organizationId, yearMonthStr, {
           plans: true,
@@ -73,7 +72,7 @@ export function useTodayDashboard(targetDate: Date = new Date()) {
           templates: true,
           monthlyActivities: true,
         }),
-        canReadMembers ? getCachedMembers(userData.organizationId, userId) : Promise.resolve([]),
+        getCachedMembers(userData.organizationId, userId),
       ]);
       const allPlans = data.plans ?? [];
       const benList = data.beneficiaries ?? [];

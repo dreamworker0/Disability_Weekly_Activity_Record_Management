@@ -3,7 +3,7 @@ import { useAuth } from './useAuth';
 import { useAuditView } from './useAuditView';
 import { useToast } from './useToast';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
-import { getOrganizationMembers, getOrganization } from '../lib/firestore';
+import { getOrgMemberDirectory, getOrganization } from '../lib/firestore';
 import { getClassMatchings, saveClassMatchingsAndGroups } from '../lib/firestore/classMatchings';
 import {
   getBeneficiaryMonthlyActivitiesByMonth,
@@ -90,7 +90,9 @@ export function useClassMatchingManager() {
 
       const [benData, staffData, orgData, matchingData, prevMatchingData, monthlyActs] = await Promise.all([
         getBeneficiaries(userData.organizationId),
-        getOrganizationMembers(userData.organizationId),
+        // '반별 매칭'은 직원에게 위임 가능한 메뉴다 — users 직접 조회는 규칙상 거부되므로
+        // 권한에 맞는 경로를 고르는 디렉터리를 쓴다.
+        getOrgMemberDirectory(userData.organizationId),
         getOrganization(userData.organizationId),
         getClassMatchings(userData.organizationId, yearMonth),
         getClassMatchings(userData.organizationId, prevYearMonth),
