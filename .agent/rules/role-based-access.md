@@ -30,6 +30,26 @@
   예: `ClassMatchingManager` → 상세 패널의 수정(연필) 버튼을 `getPermission('beneficiaries') === 'write'`
   로 게이팅(그 문서의 쓰기 권한 기준이 rules 와 동일해야 한다).
 
+#### 1.2 `users` 컬렉션은 직원이 못 읽는다 — 멤버 목록은 `getOrgMemberDirectory`
+
+`firestore.rules` 의 `match /users/{userId}` 읽기는 **본인 · 같은 기관 admin · superAdmin** 뿐이다
+(2026-06-26 보안 조치 — 활동지원사가 동료 전원의 이메일·전화를 SDK 로 열람할 수 있었다).
+
+그런데 위 1.1처럼 **직원도 위임을 받아 `/admin/*` 화면에 들어온다**. 그 화면들은 담당자 이름·선택
+목록이 있어야 동작하므로, users 전체 조회(`getOrganizationMembers`)를 그대로 호출하면 직원 세션에서
+`permission-denied` 가 나고 — 그 하나가 화면 전체 페칭(`Promise.all`)을 무너뜨려 **빈 화면 + 토스트**가
+된다. 실제로 활동계획·활동기록·반별 매칭 화면이 이 상태로 기관에 나갔다(2026-08 제보).
+
+- **멤버 목록이 필요하면 `getOrgMemberDirectory(orgId)` 를 쓴다** (`src/lib/firestore/users.ts`).
+  토큰 claims 의 role 을 보고 admin/superAdmin 은 users 직접 조회, 그 외는 `listOrgMembers`
+  callable 로 **연락처를 뺀 로스터**(id·uid·name·role·status·disabledAt)를 받는다.
+  `fetchMonthlyOrgData({ members: true })` 는 이미 이 경로를 탄다.
+- **`getOrganizationMembers` 직접 호출은 `alwaysAdminOnly` 화면에서만** — 직원 관리·접속기록 등
+  위임 불가 메뉴다(`adminMenuRegistry`). 위임 가능한 메뉴에서 쓰면 위 장애가 재현된다.
+- `listOrgMembers` 응답에 **email·phone·fcmToken 을 추가하지 않는다** — 그 필드를 빼는 것이
+  이 함수의 존재 이유다. 회귀 방지 테스트: `functions/src/__tests__/listOrgMembers.test.ts`.
+- 규칙을 넓히는 방향(직원에게 users read 허용)은 위 보안 조치를 되돌리는 것이므로 택하지 않는다.
+
 ### 2. 백엔드(Firestore / Functions) 상 권한 검증 필수
 - **프론트에서 버튼을 가렸다고 안전한 것이 아닙니다.** 누군가 API나 브라우저 콘솔에서 우회 요청할 수 있으므로, **Firebase Security Rules**와 **Cloud Functions** 내부 로직에서는 요청자의 Role과 `organizationId`를 반드시 재확인해야 합니다.
 - Cloud Function 코드 예시 (2nd gen `onCall` — `request.auth` 사용, v1의 `context.auth` 아님):

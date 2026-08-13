@@ -12,6 +12,7 @@ export {
     leaveOrganization,
     updateUser,
     getOrganizationMembers,
+    getOrgMemberDirectory,
     getOrgMemberCounts,
     getOrganizationMembersByRole,
 } from './users';

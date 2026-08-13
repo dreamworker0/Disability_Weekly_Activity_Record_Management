@@ -33,3 +33,21 @@ export const userSchema = z.object({
 });
 
 export type UserSchemaType = z.infer<typeof userSchema>;
+
+/**
+ * listOrgMembers callable 응답의 멤버 1건.
+ *
+ * users 문서 전체가 아니라 **연락처를 뺀 로스터**다 — 규칙상 users 를 읽지 못하는
+ * 직원(위임받아 관리자 화면을 쓰는 경우)에게 담당자 이름을 주기 위한 경로다.
+ * 서버 응답도 외부 데이터이므로 여기서 safeParse 로 받는다(AI_RULES).
+ */
+export const orgMemberSummarySchema = z.object({
+    id: z.string().catch(''),
+    uid: z.string().optional().catch(''),
+    name: z.string().catch('-'),
+    role: userRoleSchema.catch('employee'),
+    status: z.enum(['active', 'disabled', 'on_leave', 'resigned']).optional().catch('active'),
+    disabledAtMs: z.number().nullable().optional().catch(null),
+});
+
+export type OrgMemberSummary = z.infer<typeof orgMemberSummarySchema>;
