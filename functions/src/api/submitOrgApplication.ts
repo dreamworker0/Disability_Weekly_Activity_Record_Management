@@ -4,6 +4,8 @@ import { getStorage } from "firebase-admin/storage";
 import { v4 as uuidv4 } from "uuid";
 import { log, wrapHandler } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
+import { analyzeOrgDocument, isRegistrationDocument } from "../utils/orgDocumentOcr";
+import { GEMINI_API_KEY } from "../utils/secretParams";
 
 interface SubmitApplicationPayload {
     orgName: string;
@@ -25,9 +27,11 @@ export const submitOrgApplication = onCall(
     {
         region: "asia-northeast3",
         memory: "512MiB",
-        timeoutSeconds: 60,
+        // 저장 전에 OCR 로 서류를 한 번 본다(§4-1) — Gemini 왕복 몫으로 120s.
+        timeoutSeconds: 120,
         // 로그인 전 공개 엔드포인트 — App Check 로 봇 차단 (디버그 토큰 등록 완료 2026-06-11)
         enforceAppCheck: true,
+        secrets: [GEMINI_API_KEY],
     },
     wrapHandler("submitOrgApplication", async (request: CallableRequest<Partial<SubmitApplicationPayload>>) => {
         const payload = request.data;
@@ -69,6 +73,54 @@ export const submitOrgApplication = onCall(
             // 파일 용량 초과 검증 (5MB 제한)
             if (fileBuffer.byteLength > 5 * 1024 * 1024) {
                 throw new HttpsError("out-of-range", "파일 크기는 5MB를 초과할 수 없습니다.");
+            }
+
+            // 4-1. **저장 전** 서류 확인 — 증빙서류가 아닌 파일은 여기서 돌려보낸다.
+            //
+            // 증빙서류 자리에 상담일지(내담자 실명·상담 내용)가 올라와 서버에 그대로
+            // 저장된 사례가 있었다. 수집 근거가 없는 제3자의 민감정보를 받아 두는 것이
+            // 문제의 본질이므로, 받은 뒤 지우는 게 아니라 **애초에 저장하지 않는다.**
+            // OCR 은 base64 를 그대로 먹으므로 Storage 에 올리기 전에 판단할 수 있다.
+            //
+            // 막는 기준은 좁다 — "증서로 안 읽히는 파일"만이다. 비영리인지 아닌지는
+            // 여기서 따지지 않는다(그 판정은 기존대로 트리거가 하고, 미달이면 pending
+            // 으로 남겨 사람이 본다). 판별이 흔들리는 축으로 접수를 막으면 정상 복지관이
+            // 가입을 못 한다.
+            const decodedBase64 = fileBuffer.toString("base64");
+            try {
+                const ocr = await analyzeOrgDocument(
+                    decodedBase64,
+                    payload.imageMimeType,
+                    payload.orgName,
+                    GEMINI_API_KEY.value(),
+                );
+                const looksLikeRegistration = isRegistrationDocument(ocr.documentType);
+
+                // null(유형을 못 읽음)은 통과시킨다 — 스캔 품질 탓에 못 읽히는 정상
+                // 서류가 실제로 있었다. 확실히 아닐 때만 막는다.
+                if (looksLikeRegistration === false) {
+                    log("INFO", "submitOrgApplication", "증빙서류 아님 — 접수 거부(미저장)", {
+                        email,
+                        documentType: ocr.documentType,
+                    });
+                    throw new HttpsError(
+                        "failed-precondition",
+                        `제출하신 파일이 기관 증빙서류로 확인되지 않았습니다(인식된 유형: ${ocr.documentType}). ` +
+                        "고유번호증·사업자등록증·법인등기부등본 등 기관 등록 서류를 올려주세요. " +
+                        "상담일지·이용자 명단처럼 개인정보가 담긴 내부 문서는 제출하지 마세요. " +
+                        "제출하신 파일은 저장하지 않았습니다.",
+                    );
+                }
+            } catch (ocrErr) {
+                // 게이트가 내린 판단은 그대로 올려보낸다.
+                if (ocrErr instanceof HttpsError) throw ocrErr;
+                // OCR 자체가 실패한 것(키 문제·타임아웃·API 장애)은 신청자 잘못이 아니다.
+                // 여기서 막으면 Gemini 장애가 곧 신규 가입 중단이 된다 — 통과시키고
+                // 기존 흐름(트리거 분석 → pending → 수동 검토)에 맡긴다.
+                log("WARNING", "submitOrgApplication", "서류 사전 확인 실패 — 검사 없이 접수 진행", {
+                    email,
+                    error: (ocrErr as Error).message,
+                });
             }
 
             const isPdf = payload.imageMimeType === "application/pdf";
@@ -117,6 +169,11 @@ export const submitOrgApplication = onCall(
                 uniqueNumberImageUrl,
             };
         } catch (err: unknown) {
+            // 우리가 의도적으로 던진 사용자 안내(파일 크기 초과·형식 오류·증빙서류 아님)는
+            // 그대로 내보낸다. 이게 없으면 전부 "시스템 오류" 로 뭉개져서, 신청자는
+            // 무엇을 고쳐야 하는지 알 수 없고 같은 파일로 재시도만 반복하게 된다.
+            if (err instanceof HttpsError) throw err;
+
             log("ERROR", "submitOrgApplication", "업로드 또는 저장 처리 중 시스템 오류", {
                 email,
                 error: (err as Error).message,

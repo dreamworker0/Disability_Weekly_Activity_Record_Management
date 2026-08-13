@@ -183,8 +183,14 @@ export default function useOrgApplication() {
         } catch (err: unknown) {
             if (err instanceof Error) {
                 const errorMsg = err.message;
+                const code = (err as { code?: string }).code;
                 if (errorMsg.includes('resource-exhausted') || errorMsg.includes('요청이 너무 많습니다')) {
                     setError('요청 횟수를 초과했습니다. 나중에 다시 시도해주세요.');
+                } else if (code === 'functions/failed-precondition') {
+                    // 서버가 "무엇을 고쳐야 하는지" 를 담아 보낸 안내다(예: 증빙서류가
+                    // 아닌 파일). 일반 문구로 덮으면 신청자는 같은 파일로 재시도만
+                    // 반복하게 되고, 정작 서류를 바꿔야 한다는 걸 알 수 없다.
+                    setError(errorMsg);
                 } else {
                     setError('신청 중 오류가 발생했습니다. 다시 시도해주세요.');
                 }
