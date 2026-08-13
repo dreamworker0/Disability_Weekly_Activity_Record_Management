@@ -39,11 +39,12 @@ function resolveTermination(
   if (terminationDate && registrationDate && terminationDate < registrationDate) {
     return { terminationDate, isActive: input.isActive, error: '종결일자는 등록일자보다 앞설 수 없습니다.' };
   }
-  if (terminationDate && terminationDate > todayStr) {
-    return { terminationDate, isActive: input.isActive, error: '종결일자는 오늘 이후로 지정할 수 없습니다.' };
-  }
+  // 미래 종결일자(예정 종결)는 허용한다. 종결이 확정된 시점에 미리 걸어두면 그 날짜가 지난 뒤의
+  // 기록·계획 입력이 자동으로 막히고(activityRecords/activityPlans 저장 가드), 상태 전환은
+  // syncTerminatedBeneficiaries 스케줄러가 매일 자정에 맡는다.
 
   // 종결일자가 있으면 그것이 진실 — 이용 상태는 파생값이다.
+  // 아직 오지 않은 종결일자는 "이용 중"으로 남는다(isTerminatedAsOf 가 오늘과 비교).
   // 종결일자가 없으면 기존 문서처럼 체크박스 값을 그대로 존중한다(하위 호환).
   return { terminationDate, isActive: !isTerminatedAsOf({ terminationDate, isActive: input.isActive }, todayStr) };
 }

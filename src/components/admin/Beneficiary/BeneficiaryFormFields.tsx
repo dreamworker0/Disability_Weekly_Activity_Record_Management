@@ -198,7 +198,6 @@ export default function BeneficiaryFormFields({
             value={formData.terminationDate || ''}
             onChange={e => setFormData({...formData, terminationDate: e.target.value})}
             min={formData.registrationDate || undefined}
-            max={today}
           />
         </div>
       </div>
@@ -206,8 +205,18 @@ export default function BeneficiaryFormFields({
       {/* 이용 상태 — 종결일자가 있으면 그것이 진실이므로 체크박스를 열지 않는다 */}
       {formData.terminationDate ? (
         <p className="text-[11px] text-surface-500 dark:text-surface-400 p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 leading-relaxed">
-          종결일자가 입력되어 <span className="font-semibold">종결 상태</span>로 등록됩니다.
-          이미 종결된 과거 이용자를 소급 등록할 때만 사용하세요.
+          {(formData.terminationDate || '').substring(0, 10) > today ? (
+            <>
+              <span className="font-semibold">종결 예정</span>으로 등록됩니다. 그 날짜까지는 이용 중으로 유지되고,
+              다음 날부터 이용 상태가 자동으로 종결로 바뀝니다.
+              종결일자 이후 날짜의 활동기록·활동계획은 저장할 수 없습니다.
+            </>
+          ) : (
+            <>
+              종결일자가 입력되어 <span className="font-semibold">종결 상태</span>로 등록됩니다.
+              종결일자 이후 날짜의 활동기록·활동계획은 저장할 수 없습니다.
+            </>
+          )}
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-4">

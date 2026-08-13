@@ -12,6 +12,7 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
+import { terminationErrorMessage } from '../../lib/firestore/terminationGuard';
 import ModalShell from '../common/ModalShell';
 import { useBulkRows } from '../../hooks/useBulkRows';
 import { DEFAULT_TIME_SLOTS } from '../../lib/constants';
@@ -274,7 +275,7 @@ export default function ActivityPlanDirectInputModal({
       onClose();
     } catch (err) {
       logger.error(err);
-        toast.error('일괄 저장 중 오류가 발생했습니다.');
+        toast.error(terminationErrorMessage(err) ?? '일괄 저장 중 오류가 발생했습니다.');
     } finally {
       setLoading(false);
     }

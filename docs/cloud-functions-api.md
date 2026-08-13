@@ -377,6 +377,19 @@
 
 ---
 
+### 3.8 `syncTerminatedBeneficiaries`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onSchedule` |
+| **스케줄** | `5 0 * * *` — 매일 00:05 KST |
+| **설명** | 예정 종결일이 지난 이용자의 `isActive` 를 `false` 로 내린다. 종결일자를 미래로 미리 걸어둘 수 있게 되면서(예정 종결) 생기는 "종결일은 지났는데 문서는 아직 이용 중" 구간을 하루 한 번 정리한다 |
+| **응답 형식** | (반환값 없음) |
+| **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
+| **비고** | `retryCount: 0`, `timeout: 300s`. 조직을 가리지 않는 전역 쿼리. 쿼리는 `isActive == true` + `terminationDate > ''` + `terminationDate <= 오늘(KST)` — **`> ''` 하한이 핵심**으로, 없으면 종결일자가 빈 문자열인 기존 문서가 문자열 비교상 조건을 만족해 재적 이용자 전원이 비활성화된다. 부등호가 `terminationDate` 한 필드에만 걸려 Firestore 제약을 넘지 않는다. 복합 인덱스 `beneficiaries(isActive, terminationDate)` 필요. 이미 비활성인 문서는 쿼리에서 빠지므로 재실행해도 결과가 같다(멱등) |
+
+---
+
 ## 4. Utils (알림 및 공통 헬퍼)
 
 ### 4.1 `sendAdminNotice`

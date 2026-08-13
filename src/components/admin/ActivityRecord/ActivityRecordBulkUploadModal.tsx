@@ -19,6 +19,7 @@ import type { User } from '../../../types/user';
 import type { Organization } from '../../../types/organization';
 import { toast } from '../../../lib/notify';
 import { logger } from '../../../lib/logger';
+import { terminationErrorMessage } from '../../../lib/firestore/terminationGuard';
 import { logAuditExport } from '../../../lib/auditLog';
 import { toHHmm } from '../../../lib/excelTime';
 import { DEFAULT_TIME_SLOTS } from '../../../lib/constants';
@@ -440,7 +441,7 @@ export default function ActivityRecordBulkUploadModal({
           onSuccess?.();
         } catch (err) {
           logger.error(err);
-          toast.error('엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
+          toast.error(terminationErrorMessage(err) ?? '엑셀 업로드에 실패했습니다. 양식을 확인해주세요.');
         }
       };
 

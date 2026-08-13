@@ -39,6 +39,11 @@ function epochToKstDateKey(epochMs: number): string {
     return new Date(epochMs + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** epoch ms → KST 기준 'YYYY-MM-DD'. 스케줄러가 "오늘"을 KST 로 잡을 때 쓴다. */
+export function toKstDateKey(epochMs: number = Date.now()): string {
+    return epochToKstDateKey(epochMs);
+}
+
 /** epoch ms → KST 기준 청구월 'YYYY-MM'. */
 export function toKstYearMonth(epochMs: number = Date.now()): string {
     return epochToKstDateKey(epochMs).slice(0, 7);

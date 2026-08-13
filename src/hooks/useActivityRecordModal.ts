@@ -13,6 +13,7 @@ import { isCompleteTime } from '../lib/activityRecordTime';
 import { isLegacyGroupPlanOf, isPlanOwnedBy } from '../lib/activityPlanOwnership';
 
 import { logger } from '../lib/logger';
+import { terminationErrorMessage } from '../lib/firestore/terminationGuard';
 
 const DEFAULT_TIMES: Record<string, { start: string, end: string }> = {
   '오전송영': { start: '09:00', end: '09:30' },
@@ -231,7 +232,7 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       }
     } catch (err) {
       logger.error(err);
-        toast.error('저장에 실패했습니다.');
+        toast.error(terminationErrorMessage(err) ?? '저장에 실패했습니다.');
     }
   };
 

@@ -6,6 +6,7 @@ import { toast } from '../../lib/notify';
 import type { ClassMatching } from '../../types/classMatching';
 import type { ActivityRecord } from '../../types/activityRecord';
 import { addActivityRecord, updateActivityRecord, deleteActivityRecord } from '../../lib/firestore/activityRecords';
+import { terminationErrorMessage } from '../../lib/firestore/terminationGuard';
 import ConfirmModal from '../../components/common/ConfirmModal';
 
 import TodayHeader from './TodayDashboard/TodayHeader';
@@ -173,8 +174,9 @@ export default function TodayDashboard() {
       
       refresh();
       setActiveModal(null);
-    } catch {
-      toast.error('일지 저장에 실패했습니다.');
+    } catch (err) {
+      // 종결일 차단은 재시도해도 성공하지 않으므로 이유를 그대로 보여준다.
+      toast.error(terminationErrorMessage(err) ?? '일지 저장에 실패했습니다.');
     } finally {
       setIsSaving(false);
     }
