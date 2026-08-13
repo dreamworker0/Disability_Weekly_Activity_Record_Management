@@ -154,6 +154,17 @@ export default memo(function OrgAppCard({
                         </div>
                     )}
 
+                    {/* 보존기간 경과로 파기된 경우 — 이 안내가 없으면 운영자가 '서류를 안 낸 신청'으로 오해한다.
+                        아래 AI 검증 결과(문서유형·기관명·고유번호)는 그대로 남아 있어 판단 근거는 유지된다. */}
+                    {!app.uniqueNumberImageUrl && app.certificateImageDeletedAt && (
+                        <p
+                            role="status"
+                            className="text-xs text-slate-500 dark:text-slate-400"
+                        >
+                            증빙서류 사본은 보존기간이 지나 파기되었습니다. 아래 분석 결과로 확인해 주세요.
+                        </p>
+                    )}
+
                     {/* AI 분석 실패 사유 — 자동 분석이 돌았지만 실패한 경우에만 (아래 재실행 버튼은 그대로 노출) */}
                     {app.aiVerifyError && !app.aiVerifyDetail && (
                         <div
