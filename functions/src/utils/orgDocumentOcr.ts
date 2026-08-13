@@ -60,6 +60,45 @@ export function isNonProfitDocument(
 }
 
 /**
+ * 공적 등록 서류로 보이는 문서 유형인지.
+ *
+ * 접수 게이트(submitOrgApplication)가 **잘못 올라온 파일을 저장 전에 돌려보내기 위해**
+ * 쓴다. 실제로 상담일지(내담자 실명·상담 내용이 담긴 민감정보)가 증빙서류 자리에
+ * 올라와 서버에 저장된 사례가 있었다. 그때도 AI 는 문서 유형을 "기타" 로 정확히
+ * 짚었는데, 그 판정이 저장 **후** 에 나와서 막지 못했다.
+ *
+ * 판정은 **한쪽으로만 단호하다** — 유형을 읽었는데 어떤 증서와도 안 맞을 때만
+ * false 다. 유형을 못 읽었으면(null) 여기서 판단하지 않는다. 서류는 멀쩡한데
+ * 스캔 품질 때문에 못 읽는 정상 기관이 실제로 있었고(화성시아르딤복지관 사례),
+ * 그런 신청까지 막으면 복지관이 가입 자체를 못 하고 이탈한다.
+ *
+ * 키워드는 넉넉하게 잡는다. 고유번호증·사업자등록증 외에도 기관이 낼 수 있는
+ * 증서(법인등기부등본, 설립허가증, 시설신고증, 비영리민간단체등록증 …)를
+ * 덮어야 오차단이 안 난다. 걸러내려는 건 '증서가 아닌 파일'이지 '드문 증서'가 아니다.
+ */
+const REGISTRATION_DOCUMENT_KEYWORDS = [
+    "고유번호",
+    "사업자등록",
+    "등기",       // 법인등기부등본, 등기사항전부증명서
+    "법인",       // 법인설립허가증 등
+    "설립",
+    "허가",
+    "인가",
+    "신고증",     // 사회복지시설 신고증
+    "등록증",     // 비영리민간단체등록증 등
+    "증명서",
+] as const;
+
+export function isRegistrationDocument(documentType: string | null): boolean | null {
+    if (!documentType) return null; // 못 읽음 — 여기서 판단하지 않는다
+
+    const docType = documentType.replace(/\s+/g, "");
+    if (!docType) return null;
+
+    return REGISTRATION_DOCUMENT_KEYWORDS.some(keyword => docType.includes(keyword));
+}
+
+/**
  * Storage 파일을 base64로 다운로드 (확장자 → MIME 추론)
  */
 export async function downloadFileAsBase64(filePath: string): Promise<{ base64: string; mimeType: string }> {
