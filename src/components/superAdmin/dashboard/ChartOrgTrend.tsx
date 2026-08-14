@@ -35,7 +35,7 @@ function ChartOrgTrend({ dailyActiveOrgStats }: Props) {
                     신청일 기준 누적 기관 수 (활성/미활성/반려/삭제)
                 </p>
                 <div>
-                    <ResponsiveContainer minWidth={1} minHeight={1}>
+                    <ResponsiveContainer width="100%" height={280} minWidth={1}>
                         <AreaChart data={dailyActiveOrgStats} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
                             <defs>
                                 <linearGradient id="colorOrgActive" x1="0" y1="0" x2="0" y2="1">

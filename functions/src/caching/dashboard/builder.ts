@@ -22,6 +22,12 @@ export interface DashboardSourceDocument {
     timestamp?: unknown;
     startTime?: unknown;
     endTime?: unknown;
+    /** organizations — 자진 탈퇴 사유 카테고리 (탈퇴 사유 분포) */
+    withdrawalReason?: unknown;
+    /** billingSnapshots — 청구월('YYYY-MM')·재적 인원·청구액 (청구 추세) */
+    billingMonth?: unknown;
+    beneficiaryCount?: unknown;
+    amount?: unknown;
 }
 
 export interface ParsedData {
@@ -29,8 +35,25 @@ export interface ParsedData {
     users: DashboardSourceDocument[];
     records: DashboardSourceDocument[];
     beneficiaries: DashboardSourceDocument[];
+    /** 청구 추세용. 기관×청구월 1건씩이라 규모가 작다(ADR-0007 의 풀스캔 대상과 다르다). */
+    billingSnapshots?: DashboardSourceDocument[];
     pendingAppsCount: number;
     totalRecordsCount?: number;
+}
+
+/** 'YYYY-MM' — 코호트·청구월 키. billingSnapshots.billingMonth 와 같은 형식이다. */
+function monthKey(date: Date): string {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** 연·월을 하나의 정수로 — 월 차이 계산과 '아직 도달하지 않은 달' 판정에 쓴다. */
+function monthIndex(date: Date): number {
+    return date.getFullYear() * 12 + date.getMonth();
+}
+
+/** monthIndex 의 역변환 */
+function monthKeyFromIndex(index: number): string {
+    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
 interface OrgInfo {
@@ -44,6 +67,8 @@ interface OrgInfo {
     createdAt: Date | null;
     approvedAt: Date | null;
     timeToFirstEmployeeDays: number | null;
+    /** 자진 탈퇴 사유 카테고리 (withdrawOrganization 이 기록). 탈퇴가 아니면 null */
+    withdrawalReason: string | null;
 }
 
 interface OrgStats {
@@ -103,6 +128,9 @@ export function buildDashboardStats(
             createdAt,
             approvedAt,
             timeToFirstEmployeeDays: data.timeToFirstEmployeeDays ?? null,
+            withdrawalReason: typeof data.withdrawalReason === "string"
+                ? data.withdrawalReason
+                : null,
         });
 
         if (data.deletedAt || data.status !== "approved") return;
@@ -197,12 +225,23 @@ export function buildDashboardStats(
         hourDurationMap[key] = [];
     }
 
+    // 기관별 '기록을 남긴 달' 집합 — 코호트 리텐션의 분자. 기록 순회에 얹어 계산한다
+    // (별도 조회 없음 — ADR-0007 의 풀스캔을 더 늘리지 않는다).
+    const orgActiveMonths = new Map<string, Set<string>>();
+
     parsed.records.forEach((data) => {
         const orgId = data.organizationId || data.orgId;
         if (orgFilterId && orgId !== orgFilterId) return;
 
         const uid = data.createdBy;
         const recordDate = toDate(data.timestamp || data.createdAt || data.date);
+
+        if (orgId && recordDate) {
+            const set = orgActiveMonths.get(orgId);
+            const key = monthKey(recordDate);
+            if (set) set.add(key); else orgActiveMonths.set(orgId, new Set([key]));
+        }
+
         const duration = computeDuration(data.startTime, data.endTime);
         totalActivityMinutes += duration;
 
@@ -498,6 +537,87 @@ export function buildDashboardStats(
     ).length;
     const totalRecords = parsed.totalRecordsCount ?? parsed.records.length;
 
+    // === 기관 코호트 리텐션 ===
+    // 승인 월 코호트가 N개월 뒤에도 활동기록을 남기는 비율.
+    // 누적 기관 수는 한 번 오르면 내려가지 않아 "가입은 했는데 안 쓴다"를 못 잡는다.
+    // 미도달 구간(아직 그 달이 오지 않은 코호트)은 분모에서 제외한다 —
+    // 포함하면 최근 코호트가 항상 0% 로 보여 추세를 거꾸로 읽게 된다.
+    const RETENTION_MONTHS = 6;
+    const RETENTION_COHORT_LIMIT = 12; // 페이로드 상한 (최근 12개 승인월)
+    const currentMonthIndex = monthIndex(now);
+    const cohortMap = new Map<string, { size: number; active: number[]; reached: number[] }>();
+
+    allOrgList.forEach((org) => {
+        if (!org.approvedAt || org.status !== "approved") return;
+        const key = monthKey(org.approvedAt);
+        let bucket = cohortMap.get(key);
+        if (!bucket) {
+            bucket = {
+                size: 0,
+                active: new Array(RETENTION_MONTHS).fill(0),
+                reached: new Array(RETENTION_MONTHS).fill(0),
+            };
+            cohortMap.set(key, bucket);
+        }
+        bucket.size++;
+
+        const base = monthIndex(org.approvedAt);
+        const months = orgActiveMonths.get(org.id);
+        for (let offset = 0; offset < RETENTION_MONTHS; offset++) {
+            const target = base + offset;
+            if (target > currentMonthIndex) break; // 아직 오지 않은 달
+            bucket.reached[offset]++;
+            if (months?.has(monthKeyFromIndex(target))) bucket.active[offset]++;
+        }
+    });
+
+    const cohortRetention = {
+        months: RETENTION_MONTHS,
+        cohorts: [...cohortMap.entries()]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .slice(-RETENTION_COHORT_LIMIT)
+            .map(([cohort, bucket]) => ({
+                cohort,
+                size: bucket.size,
+                // null = 아직 도달하지 않은 구간 (0% 와 구분해야 한다)
+                rates: bucket.reached.map((reached, i) => (
+                    reached > 0 ? Math.round((bucket.active[i] / reached) * 100) : null
+                )),
+            })),
+    };
+
+    // === 탈퇴 사유 분포 ===
+    // withdrawOrganization 이 카테고리를 저장하는데 지금까지 기관 카드에서 한 건씩만 볼 수 있었다.
+    const withdrawalReasonMap: Record<string, number> = {};
+    allOrgList
+        .filter((org) => org.status === "withdrawn")
+        .forEach((org) => {
+            const key = org.withdrawalReason || "unknown";
+            withdrawalReasonMap[key] = (withdrawalReasonMap[key] || 0) + 1;
+        });
+    const withdrawalReasons = Object.entries(withdrawalReasonMap)
+        .map(([reason, count]) => ({ reason, count }))
+        .sort((a, b) => b.count - a.count);
+
+    // === 청구 예정 인원·금액 추세 ===
+    // 2027-01 유료 전환 전까지는 '만약 과금했다면' 값이다(무료 기간에도 스냅샷은 쌓인다).
+    // 전환 시점의 매출·이탈 충격을 미리 보기 위한 지표.
+    const billingMonthMap = new Map<string, { orgs: number; beneficiaries: number; amount: number }>();
+    (parsed.billingSnapshots ?? []).forEach((data) => {
+        const month = typeof data.billingMonth === "string" ? data.billingMonth : null;
+        if (!month) return;
+        if (orgFilterId && data.orgId !== orgFilterId) return;
+        const bucket = billingMonthMap.get(month) ?? { orgs: 0, beneficiaries: 0, amount: 0 };
+        bucket.orgs++;
+        bucket.beneficiaries += typeof data.beneficiaryCount === "number" ? data.beneficiaryCount : 0;
+        bucket.amount += typeof data.amount === "number" ? data.amount : 0;
+        billingMonthMap.set(month, bucket);
+    });
+    const billingTrend = [...billingMonthMap.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-12)
+        .map(([month, bucket]) => ({ month, ...bucket }));
+
     return {
         dashboardStats: {
             schemaVersion: 2,
@@ -546,6 +666,7 @@ export function buildDashboardStats(
                     : 0,
             },
             orgSizeDistribution,
+            withdrawalReasons,
             lastUpdatedAt: new Date().toISOString(),
             computeDurationMs: Date.now() - startTime,
         },
@@ -554,6 +675,8 @@ export function buildDashboardStats(
             dailyRecordStats,
             dailyActiveUserStats,
             dailyActiveOrgStats: dailyOrgData,
+            cohortRetention,
+            billingTrend,
             dailyAvgDuration,
             hourlyStats,
             hourlyAvgDuration,

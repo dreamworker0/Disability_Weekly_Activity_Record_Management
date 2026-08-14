@@ -80,6 +80,11 @@ export const CachedDashboardStatsSchema = z.object({
         count: num,
         color: str,
     })).catch([]),
+    // 탈퇴 사유 분포 — 배포 직후에는 캐시에 없으므로 .catch([]) 로 빈 값 폴백
+    withdrawalReasons: z.array(z.object({
+        reason: str,
+        count: num,
+    })).catch([]),
     lastUpdatedAt: str,
     computeDurationMs: num,
 });
@@ -104,6 +109,22 @@ export const CachedDashboardTimeSeriesSchema = z.object({
         dayInactive: num,
         dayRejected: num,
         dayDeleted: num,
+    })).catch([]),
+    // 기관 코호트 리텐션 — rates 의 null 은 '아직 도달하지 않은 달'(0% 와 구분)
+    cohortRetention: z.object({
+        months: num,
+        cohorts: z.array(z.object({
+            cohort: str,
+            size: num,
+            rates: z.array(z.number().nullable().catch(null)).catch([]),
+        })).catch([]),
+    }).catch({ months: 0, cohorts: [] }),
+    // 청구 예정 인원·금액 추세 (billingSnapshots 집계)
+    billingTrend: z.array(z.object({
+        month: str,
+        orgs: num,
+        beneficiaries: num,
+        amount: num,
     })).catch([]),
     dailyAvgDuration: z.array(z.object({
         date: str,
