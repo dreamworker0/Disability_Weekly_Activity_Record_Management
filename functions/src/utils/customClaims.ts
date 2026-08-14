@@ -27,6 +27,14 @@ export interface UserDocClaimsSource {
 const REVOKED_STATUSES = new Set(["disabled", "resigned"]);
 
 /**
+ * 이 상태의 사용자는 접근이 회수돼 있어야 한다 —
+ * claims 초기화(이 모듈) + refresh token 폐기 + Auth 계정 disable(authRevocation).
+ */
+export function isRevokedStatus(status: unknown): boolean {
+    return typeof status === "string" && REVOKED_STATUSES.has(status);
+}
+
+/**
  * Claims 로 쓰는 값.
  * setCustomUserClaims 와 키 비교에 그대로 넘기므로 인덱스 시그니처를 둔다.
  */
@@ -69,7 +77,7 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export function desiredClaims(doc: UserDocClaimsSource | null | undefined): ManagedClaims | Record<string, never> {
     if (!doc) return {};
-    if (typeof doc.status === "string" && REVOKED_STATUSES.has(doc.status)) return {};
+    if (isRevokedStatus(doc.status)) return {};
     return {
         role: typeof doc.role === "string" && doc.role ? doc.role : "employee",
         orgId: typeof doc.organizationId === "string" && doc.organizationId ? doc.organizationId : null,
