@@ -131,7 +131,7 @@ export const notifyNewApplication = onDocumentWritten(
             try {
                 const transporter = createTransporter();
                 await transporter.sendMail(mailOptions);
-                console.log(`신청 알림 이메일 전송 완료: org=${orgId}, name=${orgName}, to=${adminEmail}`);
+                console.log(`신청 알림 이메일 전송 완료: org=${orgId}, name=${orgName}, to=${maskEmail(adminEmail)}`);
             } catch (err: unknown) {
                 console.error("신청 알림 이메일 전송 실패:", (err as Error).message);
             }

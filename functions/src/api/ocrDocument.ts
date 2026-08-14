@@ -6,7 +6,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { RATE_LIMITS, MAX_BASE64_SIZE } from "../utils/constants";
-import { analyzeOrgDocument, downloadFileAsBase64 } from "../utils/orgDocumentOcr";
+import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath } from "../utils/orgDocumentOcr";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
@@ -23,15 +23,11 @@ async function assertStoragePathAuthorized(
     role: unknown,
     orgId: unknown,
 ): Promise<void> {
-    // 경로 탈출/절대경로 차단
-    if (storagePath.includes("..") || storagePath.startsWith("/")) {
+    // 경로 탈출/절대경로/형식 불일치 차단
+    const pathOrgId = parseOrgStoragePath(storagePath);
+    if (!pathOrgId) {
         throw new HttpsError("permission-denied", "허용되지 않은 파일 경로입니다.");
     }
-    const match = storagePath.match(/^organizations\/([^/]+)\//);
-    if (!match) {
-        throw new HttpsError("permission-denied", "허용되지 않은 파일 경로입니다.");
-    }
-    const pathOrgId = match[1];
 
     // superAdmin: 플랫폼 승인 심사용 — 모든 기관 증빙 열람 허용
     if (role === "superAdmin") return;
@@ -108,7 +104,7 @@ export const ocrDocument = onCall(
                 const downloaded = await downloadFileAsBase64(storagePath);
                 base64Data = downloaded.base64;
                 fileMimeType = downloaded.mimeType;
-                selfOrgId = (storagePath as string).match(/^organizations\/([^/]+)\//)?.[1] ?? null;
+                selfOrgId = parseOrgStoragePath(storagePath as string);
             }
 
             const result = await analyzeOrgDocument(base64Data, fileMimeType, orgName, geminiApiKey.value());

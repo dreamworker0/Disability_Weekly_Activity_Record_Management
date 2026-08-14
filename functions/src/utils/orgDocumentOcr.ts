@@ -130,6 +130,19 @@ export function isRegistrationDocument(documentType: string | null): boolean | n
 }
 
 /**
+ * `organizations/{orgId}/...` 형태의 Storage 경로에서 orgId 를 뽑는다.
+ * 경로 탈출(`..`)·절대경로·형식 불일치면 null.
+ *
+ * **Admin SDK 다운로드는 Storage 보안 규칙을 우회한다.** 그래서 경로를 요청자·문서가
+ * 정하는 모든 지점(콜러블의 storagePath, 기관 문서의 uniqueNumberImageUrl)은 이 값으로
+ * 인가를 재검증해야 한다. 검증이 없으면 임의 사용자가 타 기관 증빙서류를 OCR 로 읽어낸다.
+ */
+export function parseOrgStoragePath(storagePath: string): string | null {
+    if (!storagePath || storagePath.includes("..") || storagePath.startsWith("/")) return null;
+    return storagePath.match(/^organizations\/([^/]+)\//)?.[1] ?? null;
+}
+
+/**
  * Storage 파일을 base64로 다운로드 (확장자 → MIME 추론)
  */
 export async function downloadFileAsBase64(filePath: string): Promise<{ base64: string; mimeType: string }> {

@@ -23,7 +23,7 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { analyzeOrgDocument, downloadFileAsBase64 } from "../utils/orgDocumentOcr";
+import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath } from "../utils/orgDocumentOcr";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
@@ -96,7 +96,21 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 return;
             }
 
+            // 증빙 경로는 **반드시 이 기관 폴더 안**이어야 한다.
+            //
+            // 아래 다운로드는 Admin SDK 라 Storage 규칙을 우회하고, imageUrl 은 문서 필드다.
+            // 로그인 사용자가 organizations 문서를 직접 만들 수 있는 이상(rules 의 create 경로),
+            // 검증 없이 받으면 타 기관 증빙서류를 지목해 OCR 결과(기관명·고유번호·주소)를
+            // 자기 문서의 aiVerifyDetail 로 되돌려 받을 수 있다 — ocrDocument 의
+            // assertStoragePathAuthorized 가 막는 것과 같은 IDOR 이다.
             const storagePath = extractStoragePath(imageUrl);
+            if (parseOrgStoragePath(storagePath) !== orgId) {
+                console.warn(
+                    `[AutoApprove] 기관 폴더 밖 증빙 경로 → OCR 중단, pending 유지: ${orgId}`,
+                );
+                return;
+            }
+
             const { base64, mimeType } = await downloadFileAsBase64(storagePath);
             const ocr = await analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
 

@@ -6,6 +6,7 @@ import { log, wrapHandler } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { analyzeOrgDocument, isRegistrationDocument } from "../utils/orgDocumentOcr";
 import { GEMINI_API_KEY } from "../utils/secretParams";
+import { maskEmail } from "../utils/maskPii";
 
 interface SubmitApplicationPayload {
     orgName: string;
@@ -66,7 +67,7 @@ export const submitOrgApplication = onCall(
                 const base64Data = payload.imageBase64.replace(/^data:([A-Za-z-+/]+);base64,/, '');
                 fileBuffer = Buffer.from(base64Data, "base64");
             } catch (bufferErr) {
-                log("ERROR", "submitOrgApplication", "이미지 디코딩 실패", { email, error: (bufferErr as Error).message });
+                log("ERROR", "submitOrgApplication", "이미지 디코딩 실패", { email: maskEmail(email), error: (bufferErr as Error).message });
                 throw new HttpsError("invalid-argument", "잘못된 이미지 형식입니다.");
             }
 
@@ -100,7 +101,7 @@ export const submitOrgApplication = onCall(
                 // 서류가 실제로 있었다. 확실히 아닐 때만 막는다.
                 if (looksLikeRegistration === false) {
                     log("INFO", "submitOrgApplication", "증빙서류 아님 — 접수 거부(미저장)", {
-                        email,
+                        email: maskEmail(email),
                         documentType: ocr.documentType,
                     });
                     throw new HttpsError(
@@ -118,7 +119,7 @@ export const submitOrgApplication = onCall(
                 // 여기서 막으면 Gemini 장애가 곧 신규 가입 중단이 된다 — 통과시키고
                 // 기존 흐름(트리거 분석 → pending → 수동 검토)에 맡긴다.
                 log("WARNING", "submitOrgApplication", "서류 사전 확인 실패 — 검사 없이 접수 진행", {
-                    email,
+                    email: maskEmail(email),
                     error: (ocrErr as Error).message,
                 });
             }
@@ -128,7 +129,7 @@ export const submitOrgApplication = onCall(
             const filePath = `organizations/${orgId}/uniqueNumberImage.${ext}`;
             const file = bucket.file(filePath);
 
-            log("INFO", "submitOrgApplication", "Uploading image", { email, orgId, size: fileBuffer.byteLength });
+            log("INFO", "submitOrgApplication", "Uploading image", { email: maskEmail(email), orgId, size: fileBuffer.byteLength });
 
             // Firebase Storage Read를 위한 임시 다운로드 토큰 생성 (Client SDK URL과 동일한 형식)
             const token = uuidv4();
@@ -161,7 +162,7 @@ export const submitOrgApplication = onCall(
                 updatedAt: now,
             });
 
-            log("INFO", "submitOrgApplication", "신청 완료", { orgId, email });
+            log("INFO", "submitOrgApplication", "신청 완료", { orgId, email: maskEmail(email) });
 
             return {
                 success: true,
@@ -175,7 +176,7 @@ export const submitOrgApplication = onCall(
             if (err instanceof HttpsError) throw err;
 
             log("ERROR", "submitOrgApplication", "업로드 또는 저장 처리 중 시스템 오류", {
-                email,
+                email: maskEmail(email),
                 error: (err as Error).message,
                 stack: (err as Error).stack,
             });

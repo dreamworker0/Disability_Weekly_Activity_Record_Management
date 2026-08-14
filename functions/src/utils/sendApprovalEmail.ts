@@ -10,6 +10,7 @@ import { checkRateLimitByUid } from "./rateLimit";
 import { RATE_LIMITS } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { cleanSecret } from "./cleanSecret";
+import { maskEmail } from "./maskPii";
 
 const SERVICE_URL = "https://disability-record-app.web.app";
 
@@ -73,7 +74,7 @@ export async function sendApprovalEmailHelper(
     try {
         const transporter = createTransporter();
         await transporter.sendMail(mailOptions);
-        console.log(`승인 이메일 전송 완료: to=${recipientEmail}, org=${orgName}`);
+        console.log(`승인 이메일 전송 완료: to=${maskEmail(recipientEmail)}, org=${orgName}`);
         return { success: true };
     } catch (err: unknown) {
         console.error("승인 이메일 전송 실패:", (err as Error).message);
