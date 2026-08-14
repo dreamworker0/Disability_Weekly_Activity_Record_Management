@@ -26,12 +26,16 @@ export async function computeAllDashboardStats(): Promise<void> {
         recordSnap,
         beneficiarySnap,
         pendingAppSnap,
+        billingSnap,
     ] = await Promise.all([
         db.collection("organizations").get(),
         db.collection("users").get(),
         db.collection("activityRecords").get(),
         db.collection("beneficiaries").get(),
         db.collection("orgApplications").where("status", "==", "pending").count().get(),
+        // 청구 추세용. 기관×청구월 1건이라 활동기록과 달리 총량이 선형으로 작다
+        // (기관 100곳 × 24개월 = 2,400건). ADR-0007 의 이행 조건에 실질적 영향이 없다.
+        db.collection("billingSnapshots").get(),
     ]);
 
     // 2. 메모리 상으로 1회 파싱하여 O(N) 순회 준비 (역직렬화 비용 최소화)
@@ -41,6 +45,7 @@ export async function computeAllDashboardStats(): Promise<void> {
         records: recordSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         totalRecordsCount: recordSnap.docs.length,
         beneficiaries: beneficiarySnap.docs.map(d => ({ id: d.id, ...d.data() })),
+        billingSnapshots: billingSnap.docs.map(d => ({ id: d.id, ...d.data() })),
         pendingAppsCount: pendingAppSnap.data().count
     };
 

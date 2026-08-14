@@ -35,6 +35,16 @@ export function useDashboardCacheState() {
         dayRejected: number;
         dayDeleted: number;
     }[]>([]);
+    const [cohortRetention, setCohortRetention] = useState<{
+        months: number;
+        cohorts: { cohort: string; size: number; rates: (number | null)[] }[];
+    }>({ months: 0, cohorts: [] });
+    const [billingTrend, setBillingTrend] = useState<
+        { month: string; orgs: number; beneficiaries: number; amount: number }[]
+    >([]);
+    const [withdrawalReasons, setWithdrawalReasons] = useState<
+        { reason: string; count: number }[]
+    >([]);
     const [hourlyStats, setHourlyStats] = useState<
         { hour: string; count: number }[]
     >([]);
@@ -131,6 +141,7 @@ export function useDashboardCacheState() {
                 setFirstEmployeeTrend(data.firstEmployeeTrend);
                 setOnboardingStats(data.onboardingStats);
                 setOrgSizeDistribution(data.orgSizeDistribution);
+                setWithdrawalReasons(data.withdrawalReasons);
                 setLastCacheUpdated(data.lastUpdatedAt);
             }
         }
@@ -149,6 +160,8 @@ export function useDashboardCacheState() {
                 setDailyRecordStats(data.dailyRecordStats);
                 setDailyActiveUserStats(data.dailyActiveUserStats);
                 setDailyActiveOrgStats(data.dailyActiveOrgStats);
+                setCohortRetention(data.cohortRetention);
+                setBillingTrend(data.billingTrend);
                 setHourlyStats(data.hourlyStats);
                 setDailyAvgDuration(data.dailyAvgDuration);
                 setHourlyAvgDuration(data.hourlyAvgDuration);
@@ -206,6 +219,9 @@ export function useDashboardCacheState() {
         dailyRecordStats,
         dailyActiveUserStats,
         dailyActiveOrgStats,
+        cohortRetention,
+        billingTrend,
+        withdrawalReasons,
         hourlyStats,
         weeklyActiveRate,
         monthlyGrowth,

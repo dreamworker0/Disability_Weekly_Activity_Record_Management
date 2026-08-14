@@ -32,6 +32,9 @@ export default function ServiceDashboard() {
         funnelData,
         dailyActiveOrgStats,
         dailyActiveUserStats,
+        cohortRetention,
+        billingTrend,
+        withdrawalReasons,
         firstEmployeeStats,
         firstEmployeeDist,
         firstEmployeeTrend,
@@ -177,9 +180,9 @@ export default function ServiceDashboard() {
                         <DashboardChartSection
                             dailyActiveOrgStats={dailyActiveOrgStats}
                             dailyActiveUserStats={dailyActiveUserStats}
-                            firstEmployeeStats={firstEmployeeStats}
-                            firstEmployeeDist={firstEmployeeDist}
-                            firstEmployeeTrend={firstEmployeeTrend}
+                            cohortRetention={cohortRetention}
+                            billingTrend={billingTrend}
+                            withdrawalReasons={withdrawalReasons}
                         />
                     </Suspense>
                 </div>
