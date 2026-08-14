@@ -99,6 +99,8 @@ describe("cleanupCertificateImages — 보존기간 파기", () => {
             };
             // 보존기간이 길수록 기준 시각(컷오프)이 과거다.
             expect(cutoffOf("createdAt")).toBeLessThan(cutoffOf("rejectedAt"));
+            // 보존기간이 같으면 컷오프도 **정확히** 같다 — 한 실행은 하나의 기준 시각을 쓴다.
+            // 규칙마다 new Date() 를 부르면 여기가 느린 러너에서 몇 ms 차이로 깨진다(실제 발생).
             expect(cutoffOf("approvedAt")).toEqual(cutoffOf("rejectedAt"));
         });
     });
