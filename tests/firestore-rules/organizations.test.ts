@@ -195,6 +195,43 @@ describe('organizations — create field guard', () => {
     );
   });
 
+  // 자동승인 트리거(autoApproveOrgApplication)는 create 시점의 uniqueNumberImageUrl 을
+  // Admin SDK 로 내려받아 OCR 하고, 조건을 만족하면 사람 심사 없이 승인 + 초대코드 발급 +
+  // 알림톡 발송까지 간다. 클라이언트가 이 필드를 넣을 수 있으면 submitOrgApplication 의
+  // App Check·레이트리밋·서류 사전확인을 전부 건너뛴 자동승인 경로가 열리고, 타 기관 폴더를
+  // 지목해 그 기관 증빙서류의 OCR 결과를 자기 문서로 되돌려 받을 수 있다.
+  it('CANNOT inject uniqueNumberImageUrl at create (auto-approval / OCR IDOR path)', async () => {
+    const ctx = authed(env, 'attacker', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '기관',
+        applicantUid: 'attacker',
+        status: 'pending',
+        uniqueNumberImageUrl: 'organizations/org-a/uniqueNumberImage.jpg',
+      }),
+    );
+  });
+
+  it('CANNOT pre-seed OCR output fields (uniqueNumber/address) at create', async () => {
+    const ctx = authed(env, 'attacker', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '기관',
+        applicantUid: 'attacker',
+        status: 'pending',
+        uniqueNumber: '123-82-45678',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '기관',
+        applicantUid: 'attacker',
+        status: 'pending',
+        address: '서울시 어딘가',
+      }),
+    );
+  });
+
   it('CANNOT create an org owned by someone else (applicantUid mismatch)', async () => {
     const ctx = authed(env, 'attacker', {});
     await assertFails(

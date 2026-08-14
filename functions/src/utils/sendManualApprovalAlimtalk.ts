@@ -10,6 +10,7 @@ import { sendApprovalAlimtalk } from "./sendAlimtalk";
 import { sendApprovalEmailHelper } from "./sendApprovalEmail";
 import { captureError, captureWarning } from "./sentry";
 import { ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD } from "./secretParams";
+import { maskEmail } from "./maskPii";
 
 export const sendManualApprovalAlimtalk = onCall(
     // 알림톡 실패 시 이메일 폴백까지 가므로 두 시크릿 모두 필요
@@ -68,7 +69,7 @@ export const sendManualApprovalAlimtalk = onCall(
 
             // 이메일 Fallback
             if (org.applicantEmail) {
-                console.log(`[ManualApproval] 알림톡 실패 -> 백업 이메일 발송: ${org.applicantEmail}`);
+                console.log(`[ManualApproval] 알림톡 실패 -> 백업 이메일 발송: ${maskEmail(org.applicantEmail)}`);
                 const emailResult = await sendApprovalEmailHelper(
                     org.applicantEmail,
                     centerName,

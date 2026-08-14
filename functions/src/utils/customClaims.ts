@@ -17,7 +17,14 @@ import { getAuth } from "firebase-admin/auth";
 export interface UserDocClaimsSource {
     role?: unknown;
     organizationId?: unknown;
+    status?: unknown;
 }
+
+/**
+ * 접근이 회수된 재직 상태 — claims 를 갖지 않는다.
+ * 'on_leave'(휴직)는 로그인·조회가 열려 있는 상태라 포함하지 않는다.
+ */
+const REVOKED_STATUSES = new Set(["disabled", "resigned"]);
 
 /**
  * Claims 로 쓰는 값.
@@ -51,9 +58,18 @@ function isTransientAuthError(err: unknown): boolean {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** users 문서에서 목표 claims 를 도출한다. 문서가 없으면 빈 claims(초기화). */
+/**
+ * users 문서에서 목표 claims 를 도출한다. 문서가 없으면 빈 claims(초기화).
+ *
+ * **비활성·퇴사 상태도 빈 claims 다.** 이게 없으면 회수가 스스로 되돌아온다:
+ * disableUser 는 claims 를 비운 직후 같은 문서에 status:'disabled' 를 쓰는데, 그 쓰기가
+ * 이 트리거를 깨우고, 문서의 role/organizationId 는 그대로이므로 방금 비운 claims 가
+ * 그대로 복원됐다. Auth 계정 disable 이 남아 실제 접근은 막혔지만, 회수 3중(claims·
+ * refresh token·계정) 중 2중이 즉시 무효화되는 구조였다.
+ */
 export function desiredClaims(doc: UserDocClaimsSource | null | undefined): ManagedClaims | Record<string, never> {
     if (!doc) return {};
+    if (typeof doc.status === "string" && REVOKED_STATUSES.has(doc.status)) return {};
     return {
         role: typeof doc.role === "string" && doc.role ? doc.role : "employee",
         orgId: typeof doc.organizationId === "string" && doc.organizationId ? doc.organizationId : null,

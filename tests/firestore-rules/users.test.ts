@@ -63,6 +63,55 @@ describe('users — role/orgId immutability for self-edit', () => {
     );
   });
 
+  // 차단 상태를 스스로 되돌리는 경로 차단. rules 는 claims 만 보므로 status 자체가 권한은
+  // 아니지만, AuthGuard 차단 화면과 관리자 화면의 재직 목록이 이 값을 근거로 삼는다.
+  it('user CANNOT reactivate themselves (status self-write while in org)', async () => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'disabled',
+    });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { status: 'active' }),
+    );
+  });
+
+  it('user CANNOT clear their own lifecycle timestamps (disabledAt/resignedAt)', async () => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'resigned',
+      resignedAt: new Date(),
+    });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { resignedAt: null }),
+    );
+  });
+
+  // 차단 화면의 '다른 기관으로 가입' — 소속을 끊으면서 상태를 초기화하는 정상 경로다.
+  it('user CAN reset status while leaving the org (BlockedScreen transfer flow)', async () => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'disabled',
+    });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), {
+        status: 'active',
+        organizationId: null,
+        role: 'employee',
+        disabledAt: null,
+      }),
+    );
+  });
+
+  it('orgAdmin CAN still change a member status (server/admin path)', async () => {
+    await seedUser(EMP_A.uid, {
+      email: 'e@x.com', role: 'employee', organizationId: ORG_A, status: 'active',
+    });
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { status: 'on_leave' }),
+    );
+  });
+
   it('orgAdmin can update user within their org', async () => {
     await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
     const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);

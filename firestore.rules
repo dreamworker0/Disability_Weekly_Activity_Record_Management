@@ -89,6 +89,15 @@ service cloud.firestore {
 
     // === 사용자 ===
     match /users/{userId} {
+      // 재직 상태는 기관이 정한다 — 본인이 되돌릴 수 없다.
+      // 비활성·퇴사 처리된 사용자가 자기 문서의 status 를 'active' 로 되돌리면 차단 화면
+      // (AuthGuard)이 사라지고 직원 목록에도 재직 중으로 다시 잡힌다. 재직상태 감사 로그
+      // (employeeStatusLogs)는 관리자 화면 경로에서만 남으므로 흔적도 남지 않는다.
+      // 상태 전환의 정식 경로는 서버(disableUser/reactivateUser)다.
+      function statusFieldsUnchanged() {
+        return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['status', 'disabledAt', 'resignedAt', 'onLeaveAt', 'leaveReason']);
+      }
       // 자기 자신 + superAdmin + 같은 기관 admin만 읽기 가능.
       // employee는 본인 문서만 — 동료 연락처(이메일·전화) 무차별 열람 차단(최소권한).
       // 직원 관리/반편성/대시보드 등 멤버 목록이 필요한 화면은 모두 admin 권한 경로다.
@@ -102,9 +111,15 @@ service cloud.firestore {
                     && !request.resource.data.keys().hasAny(['role', 'organizationId']);
       allow update: if (isOwner(userId)
                         && (
-                            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'organizationId'])
+                            (
+                              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'organizationId'])
+                              && statusFieldsUnchanged()
+                            )
                             || (
-                                // 사용자가 스스로 기관을 탈퇴/초기화하여 '다른 기관으로 가입'하는 행위 허용
+                                // 사용자가 스스로 기관을 탈퇴/초기화하여 '다른 기관으로 가입'하는 행위 허용.
+                                // 소속을 끊는 행위이므로 status 초기화를 함께 허용한다 — 차단 화면의
+                                // '다른 기관으로 가입'(AuthGuard.BlockedScreen)이 이 경로다. 기관을
+                                // 떠나는 대가를 치르므로 차단 우회가 되지 않는다.
                                 request.resource.data.organizationId == null
                                 && request.resource.data.role == 'employee'
                             )
@@ -134,12 +149,20 @@ service cloud.firestore {
       // status:'approved' + inviteCode + aiVerified 로 기관을 만들어 superAdmin 승인·OCR·결제를
       // 전면 우회하고 스스로 admin 이 될 수 있다(joinOrganization 은 approved + 코드만 검증).
       // 정식 신청은 Admin SDK(submitOrgApplication)로 rules 를 우회해 생성되므로 영향 없다.
+      //
+      // uniqueNumberImageUrl 은 **검증 결과가 아니라 검증 입력**이지만 같은 이유로 막는다:
+      // 이 필드가 있는 문서가 생기면 autoApproveOrgApplication 트리거가 그 경로를 Admin SDK 로
+      // 내려받아 OCR 하고, 조건을 만족하면 사람 심사 없이 승인 + 초대코드 발급 + 알림톡 발송까지
+      // 간다. 즉 클라이언트가 이 필드를 넣을 수 있으면 submitOrgApplication 의 App Check·
+      // 레이트리밋·서류 사전확인을 전부 건너뛴 자동승인 경로가 열린다.
+      // uniqueNumber/address 는 그 OCR 이 채우는 출력 필드다(선주입 시 중복검사 교란).
       allow create: if isSignedIn()
                     && request.resource.data.keys().hasAll(['name', 'applicantUid'])
                     && request.resource.data.applicantUid == request.auth.uid
                     && request.resource.data.status == 'pending'
                     && !request.resource.data.keys().hasAny([
                           'aiVerified', 'aiVerifyDetail', 'aiVerifyError',
+                          'uniqueNumberImageUrl', 'uniqueNumber', 'address',
                           'approvedAt', 'rejectedAt', 'rejectionReason', 'deletedAt',
                           'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
                           'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy',

@@ -38,6 +38,29 @@ describe("desiredClaims", () => {
         expect(desiredClaims({ role: "admin", organizationId: "org-1" }))
             .toEqual({ role: "admin", orgId: "org-1" });
     });
+
+    // ⭐ 회수가 스스로 되돌아오던 구멍. disableUser 는 claims 를 비운 직후 같은 문서에
+    //    status 를 쓰는데, 그 쓰기가 트리거를 깨워 role/organizationId 기준으로 claims 를
+    //    복원해 버렸다.
+    it("비활성 상태면 claims 를 갖지 않는다", () => {
+        expect(desiredClaims({ role: "admin", organizationId: "org-1", status: "disabled" }))
+            .toEqual({});
+    });
+
+    it("퇴사 상태면 claims 를 갖지 않는다", () => {
+        expect(desiredClaims({ role: "employee", organizationId: "org-1", status: "resigned" }))
+            .toEqual({});
+    });
+
+    it("휴직은 접근이 열린 상태이므로 claims 를 유지한다", () => {
+        expect(desiredClaims({ role: "employee", organizationId: "org-1", status: "on_leave" }))
+            .toEqual({ role: "employee", orgId: "org-1" });
+    });
+
+    it("정상 재직 상태는 그대로 부여한다", () => {
+        expect(desiredClaims({ role: "admin", organizationId: "org-1", status: "active" }))
+            .toEqual({ role: "admin", orgId: "org-1" });
+    });
 });
 
 describe("syncCustomClaims", () => {
@@ -83,6 +106,33 @@ describe("syncCustomClaims", () => {
 
         expect(result).toBe("updated");
         expect(mockSetCustomUserClaims).toHaveBeenCalledWith("u1", { role: "admin", orgId: "org-1" });
+    });
+
+    it("비활성 처리 직후의 status 쓰기가 claims 를 되살리지 않는다", async () => {
+        // disableUser 가 회수(claims={})한 뒤 status:'disabled' 를 쓰는 시점의 상태 그대로.
+        mockGetUser.mockResolvedValue({ customClaims: {} });
+
+        const result = await syncCustomClaims("u1", {
+            role: "employee",
+            organizationId: "org-1",
+            status: "disabled",
+        });
+
+        expect(result).toBe("in-sync");
+        expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+    });
+
+    it("퇴사 처리되면 남아 있던 claims 를 걷어낸다", async () => {
+        mockGetUser.mockResolvedValue({ customClaims: { role: "employee", orgId: "org-1" } });
+
+        const result = await syncCustomClaims("u1", {
+            role: "employee",
+            organizationId: "org-1",
+            status: "resigned",
+        });
+
+        expect(result).toBe("updated");
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith("u1", {});
     });
 
     it("문서가 삭제되면 claims 를 비운다", async () => {
