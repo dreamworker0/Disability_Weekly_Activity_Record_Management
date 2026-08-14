@@ -201,17 +201,15 @@ export default function useEmployeeManager() {
         let revokeIncomplete = false;
 
         if (blocked(editForm.status) && emp.status !== editForm.status) {
-            // 차단 방향: 실패해도 상태는 기록한다.
-            // status:'disabled'|'resigned' 쓰기 자체가 setCustomClaims 트리거를 통해 claims 를
-            // 회수하므로(utils/customClaims.desiredClaims), 기록하는 편이 아무것도 못 하는 것보다
-            // 실제로 더 안전하다 — rules 가 보는 것이 claims 다. 다만 refresh token 폐기와 계정
-            // disable 은 콜러블만 할 수 있으니, 빠졌다는 사실을 관리자에게 분명히 알린다.
-            // (막아버리면 콜러블이 닿지 않는 상황에서 퇴사 처리 자체를 못 한다.)
+            // 차단 방향: 실패해도 상태는 기록한다. 콜러블은 **빠른 경로**일 뿐이고, 회수의 정본은
+            // users.status 다 — 상태 쓰기가 setCustomClaims 트리거를 깨워 claims 초기화·refresh
+            // token 폐기·계정 disable 을 서버가 마저 수행한다. 그마저 실패해도 매일 03:20 의
+            // reconcileRevokedAccess 가 대조해 메운다. 그래서 관리자가 다시 처리할 필요는 없다.
             try {
                 await callAccountFn('disableUser', empId);
             } catch (err) {
                 revokeIncomplete = true;
-                logger.error("Auth 비활성화 실패:", err);
+                logger.error("Auth 비활성화 실패 — 서버 경로로 이어서 처리됨:", err);
                 captureError(err, { context: 'useEmployeeManager:disableUser', empId });
             }
         } else if (editForm.status === 'active' && blocked(emp.status as MemberStatus)) {
@@ -266,11 +264,12 @@ export default function useEmployeeManager() {
 
             setEditingId(null);
             await fetchData();
-            // 회수가 반쪽만 됐으면 성공 토스트로 덮지 않는다 — 관리자는 '차단됐다'고 믿으면 안 된다.
+            // 빠른 경로가 실패했으면 잠금이 몇 초 늦어질 수 있다는 것만 알린다.
+            // 재처리를 요구하지 않는다 — 서버(트리거·일일 대조)가 회수를 마무리한다.
             if (revokeIncomplete) {
                 showToast(
-                    '재직 상태는 저장했지만 계정 잠금에 실패했습니다. 로그인이 차단되지 않았을 수 있으니 목록에서 다시 처리해 주세요.',
-                    'warning',
+                    '재직 상태를 저장했습니다. 계정 잠금은 서버에서 이어서 처리됩니다.',
+                    'info',
                 );
             } else {
                 showToast('직원 정보가 수정되었습니다.', 'success');

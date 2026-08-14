@@ -72,6 +72,8 @@ export { computeDashboardStats } from "./scheduler/computeDashboardStatsSchedule
 export { snapshotMonthlyBilling } from "./scheduler/snapshotMonthlyBilling";
 // 예정 종결일이 지난 이용자의 isActive 를 매일 자정에 내린다
 export { syncTerminatedBeneficiaries } from "./scheduler/syncTerminatedBeneficiaries";
+// '차단됨'으로 표시된 계정이 실제로 잠겨 있는지 매일 대조 — 회수 누락은 눈에 띄지 않는다
+export { reconcileRevokedAccess } from "./scheduler/reconcileRevokedAccess";
 
 // =======================
 // 4. Utils (알림 및 공통 헬퍼)

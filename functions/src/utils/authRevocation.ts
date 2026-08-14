@@ -45,6 +45,41 @@ export async function revokeUserAccess(
     }
 }
 
+/** ensureAccessRevoked 의 처리 결과 */
+export type EnsureRevokedResult =
+    /** 이미 잠겨 있어 아무것도 하지 않았다 */
+    | "already-revoked"
+    /** 살아 있어서 회수했다 */
+    | "revoked"
+    /** Auth 계정이 없어 할 일이 없다 */
+    | "no-auth-user";
+
+/**
+ * 회수돼 있어야 할 사용자의 실제 Auth 상태를 확인하고, 살아 있으면 회수한다(멱등).
+ *
+ * **회수의 정본은 users 문서의 status 다.** 클라이언트가 disableUser 콜러블을 부르는 것은
+ * 빠른 경로일 뿐이고, 그 호출은 실패할 수 있다(오프라인·App Check·함수 장애). 그래서
+ * status 가 disabled/resigned 인데 계정이 살아 있는 상태를 서버가 스스로 발견해 메운다.
+ *
+ * 이미 잠긴 계정에는 Auth 호출을 하지 않는다 — users 문서는 테마·FCM 토큰 등으로 자주
+ * 쓰이므로, 매 쓰기마다 회수 API 를 부르면 불필요한 호출이 쌓인다.
+ */
+export async function ensureAccessRevoked(uid: string): Promise<EnsureRevokedResult> {
+    const auth = getAuth();
+    try {
+        const user = await auth.getUser(uid);
+        if (user.disabled) return "already-revoked";
+        await revokeUserAccess(uid, { disable: true });
+        return "revoked";
+    } catch (err: unknown) {
+        if ((err as { code?: string }).code === "auth/user-not-found") {
+            log("WARNING", "ensureAccessRevoked", "Auth 계정 없음 — 회수 스킵", { uid });
+            return "no-auth-user";
+        }
+        throw err;
+    }
+}
+
 /**
  * 여러 사용자의 접근 권한을 병렬로 회수한다 (기관 탈퇴/영구삭제 등 일괄 처리용).
  * 일부 uid 회수가 실패해도 나머지는 계속 진행하고, 실패 건만 로깅한다

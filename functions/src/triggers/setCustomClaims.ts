@@ -10,7 +10,8 @@
  * 문서에 쓰기가 일어나는 시점에 스스로 복구된다.
  */
 import { onDocumentWritten } from "firebase-functions/firestore";
-import { syncCustomClaims } from "../utils/customClaims";
+import { isRevokedStatus, syncCustomClaims } from "../utils/customClaims";
+import { ensureAccessRevoked } from "../utils/authRevocation";
 
 export const setCustomClaims = onDocumentWritten(
     {
@@ -37,6 +38,22 @@ export const setCustomClaims = onDocumentWritten(
             case "in-sync":
                 // 이미 일치 — 로그 소음을 만들지 않는다.
                 break;
+            }
+
+            // 회수 상태면 계정 잠금까지 서버가 책임진다.
+            //
+            // claims 초기화는 위 syncCustomClaims 가 이미 했지만, refresh token 폐기와 Auth 계정
+            // disable 은 disableUser 콜러블만 하고 있었다. 그 호출이 실패하면(오프라인·App Check·
+            // 함수 장애) 화면에는 '퇴사·차단됨'인데 계정은 살아 있는 상태가 남고, 관리자가
+            // 눈치채고 다시 처리해 주기를 기다려야 했다. 상태 쓰기가 곧 회수가 되게 해서
+            // 그 수동 복구 단계를 없앤다. (이미 잠긴 계정은 Auth 호출 없이 건너뛴다.)
+            if (isRevokedStatus(after?.status)) {
+                const revoked = await ensureAccessRevoked(uid);
+                if (revoked === "revoked") {
+                    console.warn(
+                        `[CustomClaims] 회수 상태인데 계정이 살아 있어 잠갔다: ${uid}`,
+                    );
+                }
             }
         } catch (err: unknown) {
             // 트리거는 throw 하지 않는다(cloud-functions.md §4). 일시적 장애 재시도는
