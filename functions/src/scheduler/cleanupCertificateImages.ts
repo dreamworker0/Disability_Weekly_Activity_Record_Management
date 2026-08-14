@@ -32,8 +32,17 @@ const RETENTION_RULES = [
     { status: "pending", dateField: "createdAt", days: 90 },
 ] as const;
 
-function daysAgo(days: number): Date {
-    const date = new Date();
+/**
+ * 기준 시각(now)에서 days 일 전.
+ *
+ * now 를 **인자로 받는다** — 함수 안에서 new Date() 를 부르면 규칙마다 기준 시각이 달라져,
+ * 보존기간이 같은 상태(approved·rejected, 둘 다 30일)의 컷오프가 실행 중 흐른 시간만큼
+ * 어긋난다. 실무 영향은 밀리초 단위라 미미하지만, 한 번의 실행은 하나의 기준 시각을 쓰는
+ * 것이 맞고 "같은 보존기간이면 같은 컷오프"라는 불변식도 그래야 성립한다.
+ * (이 불변식을 검증하는 테스트가 느린 CI 러너에서 2ms 차이로 깨졌다 — 2026-08-14)
+ */
+function daysAgo(days: number, now: Date): Date {
+    const date = new Date(now);
     date.setDate(date.getDate() - days);
     return date;
 }
@@ -56,12 +65,14 @@ export const cleanupCertificateImages = onSchedule(
             // orderBy가 없으므로 Firestore가 부등호 필드(approvedAt 등) **오름차순**을 암묵 적용한다.
             // 화면 목록용 내림차순 인덱스로는 커버되지 않아 firestore.indexes.json에
             // status+<기준필드> ASC를 별도로 둔다. 지우면 매일 04:00 FAILED_PRECONDITION.
+            // 이번 실행의 기준 시각 — 세 쿼리가 같은 '지금'을 쓴다.
+            const now = new Date();
             const snapshots = await Promise.all(
                 RETENTION_RULES.map(rule =>
                     db
                         .collection("organizations")
                         .where("status", "==", rule.status)
-                        .where(rule.dateField, "<=", Timestamp.fromDate(daysAgo(rule.days)))
+                        .where(rule.dateField, "<=", Timestamp.fromDate(daysAgo(rule.days, now)))
                         .get(),
                 ),
             );

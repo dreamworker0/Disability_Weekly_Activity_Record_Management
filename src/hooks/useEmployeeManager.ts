@@ -193,19 +193,26 @@ export default function useEmployeeManager() {
 
         const isNewlyResigned = editForm.status === 'resigned' && emp.status !== 'resigned';
 
-        // 재직 상태 전환의 본체는 Auth 회수/복구다 — 서버 호출이 성공한 뒤에만 상태를 기록한다.
-        // 실패를 삼키면 화면과 실제 접근 권한이 어긋난 채로 남는다: 차단 방향에서는 '퇴사·차단됨'
-        // 으로 보이는데 claims 가 살아 있고, 복구 방향에서는 '재직 중'인데 Auth 계정이 잠겨 있어
-        // 로그인이 계속 막힌다.
+        // 재직 상태 전환의 본체는 Auth 회수/복구(claims·refresh token·계정 disable)다.
+        // 서버 호출 실패를 예전처럼 조용히 삼키면 화면과 실제 권한이 어긋난 채 남는다.
+        //
+        // 두 방향의 처리가 다르다 — 실패했을 때 '상태를 그래도 기록하는 것'의 안전성이 반대다.
         const blocked = (s?: MemberStatus) => s === 'resigned' || s === 'disabled';
+        let revokeIncomplete = false;
+
         if (blocked(editForm.status) && emp.status !== editForm.status) {
+            // 차단 방향: 실패해도 상태는 기록한다.
+            // status:'disabled'|'resigned' 쓰기 자체가 setCustomClaims 트리거를 통해 claims 를
+            // 회수하므로(utils/customClaims.desiredClaims), 기록하는 편이 아무것도 못 하는 것보다
+            // 실제로 더 안전하다 — rules 가 보는 것이 claims 다. 다만 refresh token 폐기와 계정
+            // disable 은 콜러블만 할 수 있으니, 빠졌다는 사실을 관리자에게 분명히 알린다.
+            // (막아버리면 콜러블이 닿지 않는 상황에서 퇴사 처리 자체를 못 한다.)
             try {
                 await callAccountFn('disableUser', empId);
             } catch (err) {
+                revokeIncomplete = true;
                 logger.error("Auth 비활성화 실패:", err);
                 captureError(err, { context: 'useEmployeeManager:disableUser', empId });
-                showToast('계정 차단에 실패해 재직 상태를 변경하지 않았습니다. 잠시 후 다시 시도해 주세요.', 'error');
-                return;
             }
         } else if (editForm.status === 'active' && blocked(emp.status as MemberStatus)) {
             // 목록의 '재활성화' 버튼과 같은 서버 경로를 탄다. 편집 폼에서 '재직 중'으로 되돌리는
@@ -259,7 +266,15 @@ export default function useEmployeeManager() {
 
             setEditingId(null);
             await fetchData();
-            showToast('직원 정보가 수정되었습니다.', 'success');
+            // 회수가 반쪽만 됐으면 성공 토스트로 덮지 않는다 — 관리자는 '차단됐다'고 믿으면 안 된다.
+            if (revokeIncomplete) {
+                showToast(
+                    '재직 상태는 저장했지만 계정 잠금에 실패했습니다. 로그인이 차단되지 않았을 수 있으니 목록에서 다시 처리해 주세요.',
+                    'warning',
+                );
+            } else {
+                showToast('직원 정보가 수정되었습니다.', 'success');
+            }
         }, { errorMessage: '수정에 실패했습니다.' });
 
         // 퇴사로 전환된 직원이 담당하던 이번 달 반이 있으면 재배정 모달을 띄운다.
