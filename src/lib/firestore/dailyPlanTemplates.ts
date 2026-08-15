@@ -12,6 +12,7 @@ import type { DailyPlanTemplate, DailyPlanTemplateFormData, SlotsByWeekday } fro
 import { WEEKDAY_ORDER, DailyPlanTemplateSlotSchema } from '../../types/dailyPlanTemplate';
 import { dateStringOrTimestamp } from '../../schemas/common';
 import { localCache } from '../localCache';
+import { clearDailyPlanTemplateLinks } from './beneficiaryMonthlyActivities';
 
 function subCol(orgId: string) {
   return collection(db, 'organizations', orgId, 'dailyPlanTemplates');
@@ -111,11 +112,26 @@ export async function updateDailyPlanTemplate(
   localCache.invalidatePrefix(`dailyPlanTemplates_${orgId}`);
 }
 
-/** 하루 계획틀 삭제 */
+/**
+ * 하루 계획틀 삭제. 이 계획틀을 가리키던 월별활동 링크를 **먼저 끊고** 지운다.
+ * 끊은 링크 수를 돌려준다(호출 측이 사용자에게 알릴 수 있게).
+ *
+ * ## 순서가 중요하다 — 링크 해제가 먼저다
+ * 계획틀부터 지우고 링크 해제가 실패하면, 없는 계획틀을 가리키는 참조가 남는다(고아).
+ * 반대로 링크를 먼저 끊고 삭제가 실패하면 계획틀은 그대로 남아 다시 연결하면 된다.
+ * 되돌릴 수 있는 쪽으로 실패하게 만든다.
+ *
+ * ## 왜 여기서 하나
+ * 예전에는 화면의 확인 문구만 "연결이 해제됩니다" 라고 약속하고 실제 해제는 아무도 하지
+ * 않았다. 문구를 고치는 대신 **저장 계층이 약속을 지키게** 한다 — 화면에만 두면 다른 삭제
+ * 경로가 생겼을 때 같은 구멍이 다시 열린다(ADR-0013 과 같은 이유).
+ */
 export async function deleteDailyPlanTemplate(
   orgId: string,
   templateId: string,
-): Promise<void> {
+): Promise<number> {
+  const clearedLinks = await clearDailyPlanTemplateLinks(orgId, templateId);
   await deleteDoc(doc(subCol(orgId), templateId));
   localCache.invalidatePrefix(`dailyPlanTemplates_${orgId}`);
+  return clearedLinks;
 }

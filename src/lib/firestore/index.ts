@@ -90,7 +90,6 @@ export { addEmployeeStatusLog } from './employeeStatusLogs';
 
 // 장애인주간활동 도메인 Firestore 함수
 export * from './beneficiaries';
-export * from './groups';
 export * from './programs';
 export * from './activityPlans';
 export * from './activityRecords';

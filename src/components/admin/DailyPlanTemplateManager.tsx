@@ -229,10 +229,12 @@ export default function DailyPlanTemplateManager() {
 
   // 삭제
   const handleDelete = async (tmpl: DailyPlanTemplate) => {
+    // usageMap 은 이번 달만 센다. 지난달에만 쓰인 계획틀은 여기서 0명으로 보이므로
+    // "연결 없음" 이라고 단정하지 않는다 — 실제 해제는 저장 계층이 전 기간에 대해 한다.
     const usageCount = (usageMap[tmpl.id] ?? []).length;
     const confirmMsg = usageCount > 0
-      ? `'${tmpl.label}' 계획틀은 현재 ${usageCount}명의 이용자에게 연결되어 있습니다.\n삭제하면 해당 이용자의 연결이 해제됩니다. 계속할까요?`
-      : `'${tmpl.label}' 계획틀을 삭제할까요?`;
+      ? `'${tmpl.label}' 계획틀은 이번 달 ${usageCount}명의 이용자에게 연결되어 있습니다.\n삭제하면 지난 달을 포함한 모든 연결이 해제됩니다. 계속할까요?`
+      : `'${tmpl.label}' 계획틀을 삭제할까요?\n지난 달에 연결된 이용자가 있다면 그 연결도 함께 해제됩니다.`;
     const ok = await confirm({
       title: '계획틀 삭제',
       message: confirmMsg,
@@ -241,8 +243,12 @@ export default function DailyPlanTemplateManager() {
     });
     if (!ok) return;
     try {
-      await deleteDailyPlanTemplate(orgId, tmpl.id);
-      toast.success('삭제되었습니다.');
+      const clearedLinks = await deleteDailyPlanTemplate(orgId, tmpl.id);
+      toast.success(
+        clearedLinks > 0
+          ? `삭제되었습니다. 연결된 이용자 ${clearedLinks}건의 계획틀 연결도 해제했습니다.`
+          : '삭제되었습니다.'
+      );
       await load();
     } catch {
       toast.error('삭제에 실패했습니다.');

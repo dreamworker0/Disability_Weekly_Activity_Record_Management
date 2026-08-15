@@ -164,3 +164,35 @@ export async function saveDailyPlanTemplateAssignments(
     await batch.commit();
   }
 }
+
+/**
+ * 특정 계획틀을 가리키는 월별활동 문서의 링크를 **전 기간** 끊는다. 끊은 건수를 돌려준다.
+ *
+ * 계획틀 삭제 전에 부른다. 예전에는 삭제 확인 문구가 "삭제하면 해당 이용자의 연결이
+ * 해제됩니다" 라고 약속해 놓고 실제로는 아무것도 끊지 않아서, `dailyPlanTemplateId` 가
+ * 사라진 계획틀을 계속 가리켰다. 문구가 사실이 되게 만든다.
+ *
+ * **전 기간**인 점이 중요하다. 화면의 사용 현황(usageMap)은 이번 달만 세므로 지난달에만
+ * 쓰인 계획틀은 "0명"으로 보인다. 그 상태로 지우면 경고 한 번 없이 지난달 문서에 끊어진
+ * 참조가 남는다. 그래서 집계는 화면이 하더라도, 실제 정리는 월 조건 없이 한다.
+ *
+ * 문서를 지우지 않고 **필드만** 비운다 — 월별활동에는 계획틀 외의 정보도 들어 있다.
+ * `deleteField()` 로 필드를 떨구는 이 방식은 rules 가 상정한 경로다
+ * (`templateOnlyUpdate()` 가 `dailyPlanTemplateId`·`updatedAt` 만 허용한다).
+ */
+export async function clearDailyPlanTemplateLinks(orgId: string, templateId: string): Promise<number> {
+  const snap = await getDocs(
+    query(collection(db, COL), where('orgId', '==', orgId), where('dailyPlanTemplateId', '==', templateId))
+  );
+  if (snap.empty) return 0;
+
+  for (let i = 0; i < snap.docs.length; i += TEMPLATE_BATCH_CHUNK) {
+    const batch = writeBatch(db);
+    snap.docs.slice(i, i + TEMPLATE_BATCH_CHUNK).forEach(d => {
+      batch.update(d.ref, { dailyPlanTemplateId: deleteField(), updatedAt: serverTimestamp() });
+    });
+    await batch.commit();
+  }
+
+  return snap.size;
+}

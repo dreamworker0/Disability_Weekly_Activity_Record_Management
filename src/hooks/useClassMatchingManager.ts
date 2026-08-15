@@ -272,7 +272,19 @@ export function useClassMatchingManager() {
 
   // 검색 키 입력마다 전체가 재렌더되므로 파생값들은 원본이 바뀔 때만 재계산한다.
   const beneficiaryNameMap = useMemo(() => new Map(beneficiaries.map(b => [b.id, b.name])), [beneficiaries]);
-  const getBeneficiaryName = useCallback((id: string) => beneficiaryNameMap.get(id) || id, [beneficiaryNameMap]);
+  /**
+   * 이름을 못 찾으면 **문서 ID 를 그대로 내보내지 않는다.**
+   *
+   * 예전에는 `|| id` 라서 이용자가 삭제되면 `wqo3FTbwQSi6BI9RPX0h` 같은 내부 ID 가 이름 자리에
+   * 그대로 찍혔다. 읽는 사람은 그게 누구인지도, 왜 거기 있는지도 알 수 없었다. 매칭 문서는
+   * 이용자 삭제 때 함께 지워지지 않으므로(ADR-0013) 이 상태는 실제로 발생한다.
+   *
+   * 이름이 없다는 사실 자체가 정보다 — "삭제된 이용자" 라고 말해 주고, 정리 대상임을 알린다.
+   */
+  const getBeneficiaryName = useCallback(
+    (id: string) => beneficiaryNameMap.get(id) || '(삭제된 이용자)',
+    [beneficiaryNameMap]
+  );
 
   // === 하루 계획틀 배정 ===
 

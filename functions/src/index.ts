@@ -74,6 +74,7 @@ export { snapshotMonthlyBilling } from "./scheduler/snapshotMonthlyBilling";
 export { syncTerminatedBeneficiaries } from "./scheduler/syncTerminatedBeneficiaries";
 // '차단됨'으로 표시된 계정이 실제로 잠겨 있는지 매일 대조 — 회수 누락은 눈에 띄지 않는다
 export { reconcileRevokedAccess } from "./scheduler/reconcileRevokedAccess";
+export { auditOrphanReferences } from "./scheduler/auditOrphanReferences";
 
 // =======================
 // 4. Utils (알림 및 공통 헬퍼)
