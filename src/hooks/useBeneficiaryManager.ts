@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { useAuditView } from './useAuditView';
 import { getBeneficiaries, addBeneficiary, updateBeneficiary, deleteBeneficiary, deleteBeneficiaryHistoryEntry } from '../lib/firestore/beneficiaries';
+import { BeneficiaryHasReferencesError, BeneficiaryDeletionCheckFailedError } from '../lib/firestore/beneficiaryDeletionGuard';
 import { getOrganization } from '../lib/firestore';
 import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
@@ -440,24 +441,34 @@ export function useBeneficiaryManager() {
   };
 
   const handleDelete = useCallback(async (b: Beneficiary) => {
+    const orgId = userData?.organizationId;
+    if (!orgId) return;
+
     const isConfirmed = await confirm({
       title: '삭제 확인',
-      message: `'${b.name}' 이용자를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`,
+      message: `'${b.name}' 이용자를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.\n활동기록이 있는 이용자는 삭제되지 않습니다 — 서비스를 마쳤다면 종결 처리를 사용하세요.`,
       confirmText: '삭제',
       confirmColor: 'danger'
     });
 
     if (isConfirmed) {
       try {
-        await deleteBeneficiary(b.id);
+        await deleteBeneficiary(orgId, b.id, b.name);
         toast.success('삭제되었습니다.');
         fetchData();
       } catch (error) {
         logger.error('Error deleting:', error);
-        toast.error('삭제에 실패했습니다.');
+        // 가드가 던진 에러는 무엇이 몇 건 걸렸는지와 대안이 문구에 이미 들어 있으므로
+        // 그대로 보여준다. 그 외 실패만 일반 문구로 덮는다.
+        toast.error(
+          error instanceof BeneficiaryHasReferencesError ||
+            error instanceof BeneficiaryDeletionCheckFailedError
+            ? error.message
+            : '삭제에 실패했습니다.'
+        );
       }
     }
-  }, [confirm, fetchData]);
+  }, [userData?.organizationId, confirm, fetchData]);
 
   /**
    * 변경 이력 1건 삭제. 잘못된 적용 연월로 저장된 항목(예: 6월로 넣으려다 기본값 8월로 저장)을

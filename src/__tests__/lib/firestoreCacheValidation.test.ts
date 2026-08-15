@@ -12,6 +12,7 @@ const mockRunTransaction = vi.fn();
 const mockWriteBatch = vi.fn();
 const mockOnSnapshot = vi.fn();
 const mockGetDocsFromCache = vi.fn();
+const mockGetCountFromServer = vi.fn();
 
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
@@ -19,6 +20,8 @@ vi.mock('firebase/firestore', () => ({
   getDocs: (...args: any[]) => mockGetDocs(...args),
   getDoc: (...args: any[]) => mockGetDoc(...args),
   getDocsFromCache: (...args: any[]) => mockGetDocsFromCache(...args),
+  // deleteBeneficiary 가 삭제 전 참조 확인(beneficiaryDeletionGuard)에 쓴다
+  getCountFromServer: (...args: any[]) => mockGetCountFromServer(...args),
   addDoc: (...args: any[]) => mockAddDoc(...args),
   updateDoc: (...args: any[]) => mockUpdateDoc(...args),
   deleteDoc: (...args: any[]) => mockDeleteDoc(...args),
@@ -134,8 +137,10 @@ describe('Firestore Read Cache & Invalidation Validation (R1)', () => {
         delete: vi.fn(),
         commit: vi.fn().mockResolvedValue(undefined),
       });
+      // 삭제 가드: 남은 참조 0건이어야 실제 삭제까지 진행된다
+      mockGetCountFromServer.mockResolvedValue({ data: () => ({ count: 0 }) });
 
-      await deleteBeneficiary('b1');
+      await deleteBeneficiary('org1', 'b1', '홍길동');
       expect(cacheCb).toHaveBeenCalledTimes(2);
     });
   });

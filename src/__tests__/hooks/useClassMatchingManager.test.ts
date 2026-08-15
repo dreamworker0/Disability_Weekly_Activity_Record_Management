@@ -137,6 +137,33 @@ describe('useClassMatchingManager', () => {
         });
     });
 
+    describe('삭제된 이용자 이름 표시 (getBeneficiaryName)', () => {
+        it('명단에 없는 id 는 문서 ID 대신 "(삭제된 이용자)" 로 표시한다', async () => {
+            // 이용자를 지워도 classMatchings 는 남는다(ADR-0013). 예전에는 `|| id` 폴백 때문에
+            // 이름 자리에 wqo3FTbwQSi6BI9RPX0h 같은 내부 문서 ID 가 그대로 찍혔다.
+            mockGetClassMatchings
+                .mockResolvedValueOnce([
+                    { id: 'orphan1', beneficiaryId: 'wqo3FTbwQSi6BI9RPX0h', group: 'A반', staffId: '', staffIds: [], organizationId: 'org1', yearMonth: '2023-05' }
+                ])
+                .mockResolvedValueOnce([]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.getBeneficiaryName('wqo3FTbwQSi6BI9RPX0h')).toBe('(삭제된 이용자)');
+            expect(result.current.getBeneficiaryName('wqo3FTbwQSi6BI9RPX0h')).not.toContain('wqo3');
+        });
+
+        it('명단에 있는 id 는 이름을 그대로 돌려준다', async () => {
+            mockGetClassMatchings.mockResolvedValue([]);
+
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.getBeneficiaryName('b1')).not.toBe('(삭제된 이용자)');
+        });
+    });
+
     describe('종결일자 기준 편성 대상 (월 경계)', () => {
         /** 훅은 항상 '이번 달'을 조회하므로, 종결일자를 이번 달/지난 달 기준으로 만들어 쓴다 */
         const ymOffset = (months: number) => {

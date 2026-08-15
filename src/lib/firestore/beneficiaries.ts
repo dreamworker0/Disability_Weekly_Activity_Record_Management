@@ -7,6 +7,7 @@ import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
 import { BeneficiarySchema, BeneficiaryFormDataSchema } from '../../types/beneficiary';
 import { localCache } from '../localCache';
 import { createDocParser } from './parseDoc';
+import { assertBeneficiaryDeletable } from './beneficiaryDeletionGuard';
 import { logger } from '../logger';
 
 const COL = 'beneficiaries';
@@ -176,7 +177,19 @@ export async function deleteBeneficiaryHistoryEntry(
   localCache.invalidatePrefix(`${COL}_`);
 }
 
-export async function deleteBeneficiary(id: string): Promise<void> {
+/**
+ * 이용자 하드 삭제.
+ *
+ * 활동기록 등 참조가 남아 있으면 삭제하지 않고 던진다 — 이 함수는 이용자 문서와
+ * `hourHistories` 만 지우므로, 참조가 있는 상태로 지우면 주인 없는 문서가 남는다.
+ * 판정과 사유 문구는 {@link assertBeneficiaryDeletable} 에 있다.
+ *
+ * 검사를 화면이 아니라 **저장 계층**에 두는 이유는 `terminationGuard` 와 같다 — 화면마다
+ * 흩뿌리면 일괄 처리 같은 우회로가 반드시 남는다.
+ */
+export async function deleteBeneficiary(orgId: string, id: string, name: string): Promise<void> {
+  await assertBeneficiaryDeletable(orgId, id, name);
+
   // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제
   const subColRef = collection(db, `${COL}/${id}/hourHistories`);
   const snapshot = await getDocs(subColRef);

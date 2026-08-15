@@ -171,7 +171,9 @@ export interface AdminMenuGroup {
 
 export const ADMIN_MENU_GROUPS: AdminMenuGroup[] = [
   { label: '현황', keys: ['dashboard', 'analytics'] },
-  { label: '기초 설정', keys: ['beneficiaries', 'classMatching', 'dailyPlanTemplates', 'programs', 'employees'] },
+  // 하루 계획틀은 이용자 관리 바로 아래 — 이용자를 등록한 뒤 그 이용자에게 연결할
+  // 시간표를 만드는 순서라, 반별 매칭보다 이용자 관리에 붙는 편이 실제 작업 흐름에 맞다.
+  { label: '기초 설정', keys: ['beneficiaries', 'dailyPlanTemplates', 'classMatching', 'programs', 'employees'] },
   { label: '활동 기록', keys: ['activityPlans', 'activityRecords', 'monthlyActivityReport'] },
   { label: '바우처·정산', keys: ['vouchers'] },
   { label: '설정', keys: ['settings', 'logs', 'payment'] },
