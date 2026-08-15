@@ -56,6 +56,12 @@ vi.mock('../../hooks/useToast', () => ({
     useToast: () => ({ showToast: (...args: any[]) => mockShowToast(...args) }),
 }));
 
+// 반 삭제 확인 모달 — 기본은 '확인'. 취소 케이스는 각 테스트에서 mockResolvedValueOnce(false)로 덮는다.
+const mockConfirm = vi.fn();
+vi.mock('../../hooks/useConfirm', () => ({
+    useConfirm: () => ({ confirm: (...args: any[]) => mockConfirm(...args) }),
+}));
+
 vi.mock('../../lib/logger', () => ({
     logger: {
         error: vi.fn(),
@@ -83,6 +89,9 @@ describe('useClassMatchingManager', () => {
         mockGetGroupsForYearMonth.mockReturnValue(['A반', 'B반']);
         mockGetDailyPlanTemplates.mockResolvedValue([]);
         mockGetBeneficiaryMonthlyActivitiesByMonth.mockResolvedValue([]);
+        mockConfirm.mockResolvedValue(true);
+        mockSaveClassMatchingsAndGroups.mockResolvedValue(undefined);
+        mockSaveDailyPlanTemplateAssignments.mockResolvedValue(undefined);
     });
 
     describe('초기 데이터 로딩 및 이전 달 이월 로직', () => {
@@ -575,6 +584,93 @@ describe('useClassMatchingManager', () => {
             expect(mockShowToast).not.toHaveBeenCalledWith(expect.anything(), 'error');
             expect(result.current.isTemplateDraft('b2')).toBe(false);
             expect(result.current.isDirty).toBe(false);
+        });
+    });
+    describe('반 관리 모달 저장 (handleSaveGroups) — 즉시 커밋', () => {
+        /** 반 목록 A/B/C, b1은 C반 배정 상태로 로드 */
+        const renderWithGroups = async () => {
+            mockGetOrganization.mockResolvedValue({ id: 'org1', name: '테스트 기관', beneficiaryGroups: ['A반', 'B반', 'C반'] });
+            mockGetGroupsForYearMonth.mockReturnValue(['A반', 'B반', 'C반']);
+            mockGetClassMatchings.mockResolvedValue([
+                { id: 'c1', beneficiaryId: 'b1', group: 'C반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-05' },
+            ]);
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            return result;
+        };
+
+        it('반을 지우고 모달에서 저장하면 상단 저장을 누르지 않아도 Firestore에 반영된다', async () => {
+            // 회귀 방지: 예전에는 로컬 상태만 바꿔서, 사용자가 상단 저장을 누르지 않고 화면을 떠나면
+            // 지운 반이 그대로 되살아났다("반 관리에서 반을 지워도 적용이 안 된다" 제보).
+            const result = await renderWithGroups();
+
+            act(() => { result.current.setLocalGroups(['A반', 'B반']); });
+            await act(async () => { await result.current.handleSaveGroups(); });
+
+            expect(mockSaveClassMatchingsAndGroups).toHaveBeenCalledTimes(1);
+            const [, , , savedGroups, savedHistory] = mockSaveClassMatchingsAndGroups.mock.calls[0];
+            expect(savedGroups).toEqual(['A반', 'B반']);
+            // 이번 달 이력에 새 목록이 남고, 이전 달에는 옛 목록이 보존된다
+            expect(savedHistory[0].groups).toEqual(['A반', 'B반']);
+            expect(savedHistory[savedHistory.length - 1].groups).toEqual(['A반', 'B반', 'C반']);
+            expect(result.current.isGroupManagerOpen).toBe(false);
+        });
+
+        it('반을 모두 지워도 빈 목록이 그대로 저장된다', async () => {
+            const result = await renderWithGroups();
+
+            act(() => { result.current.setLocalGroups([]); });
+            await act(async () => { await result.current.handleSaveGroups(); });
+
+            expect(mockSaveClassMatchingsAndGroups.mock.calls[0][3]).toEqual([]);
+        });
+
+        it('삭제된 반의 이용자는 미배정으로 바뀐 채 같은 트랜잭션으로 저장된다', async () => {
+            // 반 목록과 매칭이 따로 저장되면 없는 반을 가리키는 매칭이 남아 이용자가 화면에서 사라진다.
+            const result = await renderWithGroups();
+
+            act(() => { result.current.setLocalGroups(['A반', 'B반']); });
+            await act(async () => { await result.current.handleSaveGroups(); });
+
+            const savedMatchings = mockSaveClassMatchingsAndGroups.mock.calls[0][1];
+            const b1 = savedMatchings.find((m: any) => m.beneficiaryId === 'b1');
+            expect(b1.group).toBe('');
+            expect(b1.staffId).toBe('');
+            expect(b1.staffIds).toEqual([]);
+        });
+
+        it('배정 인원이 있는 반을 지울 때는 확인을 거치고, 취소하면 저장하지 않는다', async () => {
+            const result = await renderWithGroups();
+            mockConfirm.mockResolvedValueOnce(false);
+
+            act(() => { result.current.setLocalGroups(['A반', 'B반']); });
+            await act(async () => { await result.current.handleSaveGroups(); });
+
+            expect(mockConfirm).toHaveBeenCalledTimes(1);
+            expect(mockSaveClassMatchingsAndGroups).not.toHaveBeenCalled();
+            expect(result.current.groups).toEqual(['A반', 'B반', 'C반']);
+        });
+
+        it('배정 인원이 없는 반만 지울 때는 확인 없이 저장한다', async () => {
+            const result = await renderWithGroups();
+
+            act(() => { result.current.setLocalGroups(['A반', 'C반']); }); // 인원 없는 B반만 삭제
+            await act(async () => { await result.current.handleSaveGroups(); });
+
+            expect(mockConfirm).not.toHaveBeenCalled();
+            expect(mockSaveClassMatchingsAndGroups.mock.calls[0][3]).toEqual(['A반', 'C반']);
+        });
+
+        it('저장에 실패하면 모달을 열어 둔 채 알린다 (입력한 목록을 잃지 않도록)', async () => {
+            const result = await renderWithGroups();
+            mockSaveClassMatchingsAndGroups.mockRejectedValueOnce(new Error('permission-denied'));
+
+            act(() => { result.current.setIsGroupManagerOpen(true); });
+            act(() => { result.current.setLocalGroups(['A반']); });
+            await act(async () => { await result.current.handleSaveGroups(); });
+
+            expect(mockShowToast).toHaveBeenCalledWith('저장에 실패했습니다.', 'error');
+            expect(result.current.isGroupManagerOpen).toBe(true);
         });
     });
 });
