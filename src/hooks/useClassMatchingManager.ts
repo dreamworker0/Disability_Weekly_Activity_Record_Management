@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from './useAuth';
 import { useAuditView } from './useAuditView';
 import { useToast } from './useToast';
+import { useConfirm } from './useConfirm';
 import { getBeneficiaries } from '../lib/firestore/beneficiaries';
 import { getOrgMemberDirectory, getOrganization } from '../lib/firestore';
 import { getClassMatchings, saveClassMatchingsAndGroups } from '../lib/firestore/classMatchings';
@@ -25,6 +26,7 @@ export function useClassMatchingManager() {
   const { userData } = useAuth();
   // react-hot-toast는 <Toaster/>가 앱에 없어 아무것도 렌더되지 않는다 → 프로젝트 공용 토스트 사용
   const { showToast } = useToast();
+  const { confirm } = useConfirm();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -158,59 +160,30 @@ export function useClassMatchingManager() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchData(); }, [userData?.organizationId, yearMonth]);
 
-  const handleSaveGroups = () => {
-    if (!userData?.organizationId) return;
-
-    const newGroups = localGroups.map(g => g.trim()).filter(Boolean);
-    const history = [...groupHistory];
-    const existingIdx = history.findIndex(h => h.yearMonth === yearMonth);
-    const newHistory = [...history];
-    
-    // 최초 저장 시, 기존 반 설정값을 이전 달력의 이력으로 보존
-    if (history.length === 0 && organization?.beneficiaryGroups) {
-      const [y, m] = yearMonth.split('-');
-      let prevY = parseInt(y);
-      let prevM = parseInt(m) - 1;
-      if (prevM === 0) { prevY -= 1; prevM = 12; }
-      const prevYearMonth = `${prevY}-${String(prevM).padStart(2, '0')}`;
-      
-      newHistory.push({ yearMonth: prevYearMonth, groups: organization.beneficiaryGroups });
-    }
-
-    if (existingIdx >= 0) {
-      newHistory[existingIdx] = { yearMonth, groups: newGroups };
-    } else {
-      newHistory.push({ yearMonth, groups: newGroups });
-    }
-
-    // 내림차순 정렬
-    newHistory.sort((a, b) => b.yearMonth.localeCompare(a.yearMonth));
-
-    // 삭제된 반에 속한 이용자를 미배정으로 전환 (로컬 상태만)
-    const removedGroups = groups.filter(g => !newGroups.includes(g));
-    if (removedGroups.length > 0) {
-      setMatchings(prev => prev.map(m =>
-        removedGroups.includes(m.group) ? { ...m, group: '', staffId: '', staffIds: [] } : m
-      ));
-    }
-    
-    setGroups(newGroups);
-    setGroupHistory(newHistory);
-    setIsGroupManagerOpen(false);
-    showToast('반 목록이 변경되었습니다 (저장 버튼을 누르면 적용됩니다).', 'success');
-  };
-
-  const handleSaveAll = async () => {
-    if (!userData?.organizationId) return;
+  /**
+   * 화면의 변경사항을 한 번에 커밋한다(반 목록 + 매칭 + 하루 계획틀 배정).
+   * @param overrides setState 직후처럼 **상태에 아직 반영되지 않은 값**으로 저장해야 할 때 넘긴다.
+   * @returns Firestore 쓰기 성공 여부(재조회 실패는 성공으로 본다 — 데이터는 이미 저장됐다)
+   */
+  const commitAll = async (overrides?: {
+    groups?: string[];
+    groupHistory?: { yearMonth: string; groups: string[] }[];
+    matchings?: ClassMatching[];
+    successMessage?: string;
+  }): Promise<boolean> => {
+    if (!userData?.organizationId) return false;
+    const nextGroups = overrides?.groups ?? groups;
+    const nextGroupHistory = overrides?.groupHistory ?? groupHistory;
+    const nextMatchings = overrides?.matchings ?? matchings;
     setSaving(true);
     try {
-      const toSave = matchings.map(m => m.id.startsWith('temp-') ? { ...m, id: '' } : m);
+      const toSave = nextMatchings.map(m => m.id.startsWith('temp-') ? { ...m, id: '' } : m);
       await saveClassMatchingsAndGroups(
         userData.organizationId,
         toSave,
         deletedMatchingIds,
-        groups,
-        groupHistory
+        nextGroups,
+        nextGroupHistory
       );
       // 계획틀 배정은 별도 컬렉션(beneficiaryMonthlyActivities)이라 트랜잭션에 넣을 수 없다.
       // 반 배정이 성공한 뒤에만 이어서 쓴다(둘 다 멱등이므로 실패 시 재시도 안전).
@@ -224,16 +197,87 @@ export function useClassMatchingManager() {
       // 화면과 말이 어긋난다. 반대로 저장 성공 사실을 아예 알리지 않는 것도 정확하지 않다.
       const reloaded = await fetchData({ silentError: true });
       if (reloaded) {
-        showToast('모든 변경사항이 저장되었습니다.', 'success');
+        showToast(overrides?.successMessage ?? '모든 변경사항이 저장되었습니다.', 'success');
       } else {
         showToast('저장은 완료됐지만 화면을 새로 불러오지 못했습니다. 새로고침해 주세요.', 'warning');
       }
+      return true;
     } catch (err) {
-      logger.error('Error in handleSaveAll transaction', err);
+      logger.error('Error in ClassMatching commitAll transaction', err);
       showToast('저장에 실패했습니다.', 'error');
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSaveAll = () => commitAll();
+
+  /**
+   * '반 관리' 모달의 저장 — **누르는 즉시 Firestore 에 반영한다.**
+   *
+   * 예전에는 로컬 상태만 바꾸고 상단 '저장'을 눌러야 커밋됐다. 그런데 모달 안내문은
+   * "여기서 저장한 반 목록은 N월부터 적용됩니다" 라고 말하고 버튼 이름도 '저장'이라,
+   * 사용자는 이미 저장된 것으로 본다. 게다가 isDirty 는 반 목록 변경을 보지 않으므로
+   * '미저장' 배지도 뜨지 않는다 → 반을 지우고 화면을 떠나면 조용히 원복됐다.
+   * ("반 관리에서 반을 지워도 적용이 안 된다" 제보)
+   *
+   * 반 목록(organizations)과 그 반에 속했던 매칭 정리는 한 트랜잭션으로 함께 나간다.
+   * 둘을 쪼개면 없는 반을 가리키는 매칭이 남아 다른 화면에서 이용자가 사라진다.
+   * 저장 성공 후 fetchData 로 다시 읽으므로 로컬 상태를 따로 갈아끼우지 않는다.
+   */
+  const handleSaveGroups = async () => {
+    if (!userData?.organizationId) return;
+
+    const newGroups = localGroups.map(g => g.trim()).filter(Boolean);
+    const history = [...groupHistory];
+    const existingIdx = history.findIndex(h => h.yearMonth === yearMonth);
+    const newHistory = [...history];
+
+    // 최초 저장 시, 기존 반 설정값을 이전 달력의 이력으로 보존
+    if (history.length === 0 && organization?.beneficiaryGroups) {
+      const prevYearMonth = getPrevYearMonth(yearMonth);
+      newHistory.push({ yearMonth: prevYearMonth, groups: organization.beneficiaryGroups });
+    }
+
+    if (existingIdx >= 0) {
+      newHistory[existingIdx] = { yearMonth, groups: newGroups };
+    } else {
+      newHistory.push({ yearMonth, groups: newGroups });
+    }
+
+    // 내림차순 정렬
+    newHistory.sort((a, b) => b.yearMonth.localeCompare(a.yearMonth));
+
+    // 삭제된 반에 속한 이용자는 미배정으로 되돌린다. 되돌릴 인원이 있으면 되묻는다 —
+    // 이제 즉시 저장이라 되돌리기가 쉽지 않다(담당 인력 지정도 함께 지워진다).
+    const removedGroups = groups.filter(g => !newGroups.includes(g));
+    const affected = removedGroups.length > 0
+      ? matchings.filter(m => removedGroups.includes(m.group))
+      : [];
+    if (affected.length > 0) {
+      const ok = await confirm({
+        title: '반 삭제',
+        message: `${removedGroups.join(', ')} 을(를) 삭제하면 배정된 ${affected.length}명이 미배정으로 바뀌고 담당 인력 지정도 사라집니다. 계속할까요?`,
+        confirmColor: 'danger',
+      });
+      if (!ok) return;
+    }
+
+    const nextMatchings = removedGroups.length > 0
+      ? matchings.map(m =>
+          removedGroups.includes(m.group) ? { ...m, group: '', staffId: '', staffIds: [] } : m
+        )
+      : matchings;
+
+    const saved = await commitAll({
+      groups: newGroups,
+      groupHistory: newHistory,
+      matchings: nextMatchings,
+      successMessage: '반 목록이 저장되었습니다.',
+    });
+    // 실패하면 모달을 열어 둔다 — 여기서 닫으면 방금 편집한 목록이 사라져 처음부터 다시 입력해야 한다.
+    if (saved) setIsGroupManagerOpen(false);
   };
 
   const getGroupStaffIds = (group: string): string[] => {

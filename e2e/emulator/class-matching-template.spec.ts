@@ -133,4 +133,31 @@ test('반별 매칭 — 칩 셀렉트·반 일괄 적용으로 하루 계획틀�
 
         await save(page);
     });
+
+    await test.step('반 관리 모달의 저장은 그 자리에서 반영된다 — 추가도, 삭제도 새로고침 후 유지', async () => {
+        // 회귀 방지: 예전에는 모달 저장이 로컬 상태만 바꿔서, 상단 '저장'을 누르지 않고 화면을
+        // 떠나면 지운 반이 되살아났다("반 관리에서 반을 지워도 적용이 안 된다" 제보).
+        const TEMP_GROUP = '임시검증반';
+
+        await page.getByRole('button', { name: '반 관리' }).click();
+        await page.getByRole('button', { name: '+ 반 추가' }).click();
+        // 시드 반(A반) 다음 줄이 새로 추가된 빈 입력칸이다
+        await page.getByLabel('반 이름 2').fill(TEMP_GROUP);
+        await page.getByLabel('반 목록 저장').click();
+        await expect(page.getByText('반 목록이 저장되었습니다.')).toBeVisible({ timeout: 15000 });
+
+        await gotoClassMatching(page);
+        await expect(page.getByRole('button', { name: `${TEMP_GROUP} 일정 입력` })).toBeVisible({ timeout: 15000 });
+
+        // 상단 '저장'을 누르지 않고 삭제 → 새로고침해도 지워진 상태여야 한다
+        await page.getByRole('button', { name: '반 관리' }).click();
+        await page.getByLabel(`${TEMP_GROUP} 삭제`).click();
+        await page.getByLabel('반 목록 저장').click();
+        await expect(page.getByText('반 목록이 저장되었습니다.')).toBeVisible({ timeout: 15000 });
+
+        await gotoClassMatching(page);
+        await expect(page.getByRole('button', { name: `${TEMP_GROUP} 일정 입력` })).toBeHidden({ timeout: 15000 });
+        // 다른 스펙이 함께 쓰는 시드 반은 그대로 남아 있어야 한다
+        await expect(page.getByRole('button', { name: `${GROUP_NAME} 일정 입력` })).toBeVisible();
+    });
 });

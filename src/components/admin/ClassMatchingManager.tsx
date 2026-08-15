@@ -444,6 +444,7 @@ function ClassMatchingManager() {
               <p className="text-sm text-surface-500 mt-1">이용자를 분류할 반 목록을 관리합니다.</p>
               <div className="mt-2 text-xs bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 p-2 rounded-lg">
                 ℹ️ 여기서 저장한 반 목록은 <strong>{yearMonth.split('-')[0]}년 {Number(yearMonth.split('-')[1])}월</strong>부터 적용됩니다.
+                저장을 누르면 바로 반영되며, 화면에 남아 있던 다른 변경사항도 함께 저장됩니다.
               </div>
             </div>
             <div className="p-6 overflow-y-auto">
@@ -456,8 +457,13 @@ function ClassMatchingManager() {
                       onChange={e => { const next = [...localGroups]; next[idx] = e.target.value; setLocalGroups(next); }}
                       className="input text-sm flex-1"
                       placeholder="반 이름 (예: 햇살반, 청소년부)"
+                      aria-label={`반 이름 ${idx + 1}`}
                     />
-                    <button onClick={() => setLocalGroups(localGroups.filter((_, i) => i !== idx))} className="btn-icon btn-sm text-surface-400 hover:text-red-500">
+                    <button
+                      onClick={() => setLocalGroups(localGroups.filter((_, i) => i !== idx))}
+                      aria-label={group.trim() ? `${group.trim()} 삭제` : `반 ${idx + 1} 삭제`}
+                      className="btn-icon btn-sm text-surface-400 hover:text-red-500"
+                    >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>
@@ -470,8 +476,11 @@ function ClassMatchingManager() {
               </button>
             </div>
             <div className="p-6 border-t border-surface-100 dark:border-surface-800 flex justify-end gap-2 bg-surface-50 dark:bg-surface-800/30">
-              <button onClick={() => setIsGroupManagerOpen(false)} className="btn btn-ghost">취소</button>
-              <button onClick={handleSaveGroups} className="btn btn-primary">저장</button>
+              <button onClick={() => setIsGroupManagerOpen(false)} disabled={saving} className="btn btn-ghost">취소</button>
+              <button onClick={handleSaveGroups} disabled={saving} aria-label="반 목록 저장" className="btn btn-primary">
+                {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                저장
+              </button>
             </div>
           </div>
         </div>
