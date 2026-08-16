@@ -25,8 +25,11 @@ async function main() {
     const app = getApps()[0] ?? initializeApp({ projectId: E2E_PROJECT_ID });
     const db = getFirestore(app);
 
-    const nowIso = new Date('2026-07-01T00:00:00+09:00').toISOString();
-    const yearMonth = '2026-07';
+    const nowIso = new Date('2026-01-01T00:00:00+09:00').toISOString();
+    // 매칭 연월은 **이번 달도 지난달도 아닌** 과거로 둔다.
+    // 지난달로 두면 반별 매칭 화면이 그 배정을 이번 달로 이월해 A반 카드에 끼워 넣고,
+    // 같은 시드를 공유하는 class-matching-template 스펙의 인원 수 기대치(2명)가 깨진다.
+    const yearMonth = '2026-01';
 
     for (const ben of [EMPTY_MATCHING_BEN, ASSIGNED_BEN]) {
         await db.doc(`beneficiaries/${ben.id}`).set({
@@ -37,7 +40,7 @@ async function main() {
             disabilityType: '지적장애',
             monthlyHours: 132,
             isActive: true,
-            registrationDate: '2026-07-01',
+            registrationDate: '2026-01-01',
             createdAt: nowIso,
             updatedAt: nowIso,
         });
@@ -51,7 +54,7 @@ async function main() {
         group: '',
         staffId: '',
         staffIds: [],
-        createdAt: '2026-07-01',
+        createdAt: '2026-01-01',
     });
 
     // 실제 배정 — 이쪽은 삭제를 막아야 한다.
@@ -62,7 +65,7 @@ async function main() {
         group: GROUP_NAME,
         staffId: 'e2e-employee',
         staffIds: ['e2e-employee'],
-        createdAt: '2026-07-01',
+        createdAt: '2026-01-01',
     });
 
     console.log('[seed:delete-empty-matching] 완료');
