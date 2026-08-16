@@ -35,6 +35,30 @@ export function getKSTDateString(date: Date): string {
     return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, "0")}-${String(kst.getUTCDate()).padStart(2, "0")}`;
 }
 
+/**
+ * 이 함수가 어떤 서비스 계정으로 도는지 메타데이터 서버에서 읽는다 — **실패 알림 전용**.
+ *
+ * export 는 두 주체가 나눠 한다. 함수 SA 가 `exportDocuments` 를 호출하고, 파일은
+ * Firestore 서비스 에이전트가 버킷에 쓴다. 그런데 실패 문구는 어느 쪽이 막혔든 늘
+ * `The caller does not have permission` 이라, 알림만 보고는 어느 계정 권한을 봐야 할지
+ * 알 수 없었다(2026-08 실제 장애에서 원인 지목에 시간이 걸렸다). 호출자 계정을 알림에
+ * 실어 두면 IAM 확인을 그 자리에서 시작할 수 있다.
+ *
+ * 진단 정보일 뿐이므로 **절대 던지지 않는다** — 조회 실패·지연이 백업 알림 자체를 막으면 안 된다.
+ */
+export async function getRuntimeServiceAccount(): Promise<string | undefined> {
+    try {
+        const res = await fetch(
+            "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email",
+            { headers: { "Metadata-Flavor": "Google" }, signal: AbortSignal.timeout(1000) },
+        );
+        if (!res.ok) return undefined;
+        return (await res.text()).trim() || undefined;
+    } catch {
+        return undefined;   // 로컬·에뮬레이터에는 메타데이터 서버가 없다
+    }
+}
+
 export const backupFirestore = onSchedule(
     {
         // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적으면 안 된다.
@@ -67,6 +91,11 @@ export const backupFirestore = onSchedule(
             // rethrow 해 retryCount 재시도를 태운다.
             log("ERROR", "backupFirestore", `Firestore backup failed: ${(err as Error).message}`, {
                 outputUri,
+                // 권한 오류일 때 어느 계정을 봐야 하는지 — 알림만 보고 IAM 확인을 시작할 수 있게 한다.
+                // 다른 한쪽(파일을 쓰는 주체)은 service-<프로젝트번호>@gcp-sa-firestore… 로 고정이라
+                // 계산해서 함께 싣는다. 조치 절차는 OPERATIONS.md §4.2.
+                callerServiceAccount: await getRuntimeServiceAccount(),
+                writerServiceAgentHint: `service-<프로젝트번호>@gcp-sa-firestore.iam.gserviceaccount.com (버킷 ${getStorage().bucket().name} 쓰기 권한 필요)`,
                 stack: (err as Error).stack,
             });
             throw err;

@@ -13,7 +13,7 @@ jest.mock('firebase-functions/v2/scheduler', () => ({
 }));
 jest.mock('../utils/helpers', () => ({ log: jest.fn() }));
 
-import { buildBackupUri, getKSTDateString } from '../scheduler/backupFirestore';
+import { buildBackupUri, getKSTDateString, getRuntimeServiceAccount } from '../scheduler/backupFirestore';
 
 describe('buildBackupUri — 백업 대상 GCS 경로', () => {
     it('전달받은 버킷 이름을 그대로 쓴다', () => {
@@ -71,5 +71,55 @@ describe('getKSTDateString — 백업 폴더 날짜(KST)', () => {
         } finally {
             process.env.TZ = original;
         }
+    });
+});
+
+/**
+ * 실패 알림에 실을 진단 정보.
+ *
+ * export 는 함수 SA 가 호출하고 Firestore 서비스 에이전트가 파일을 쓰는데, 어느 쪽이 막혀도
+ * 오류 문구는 늘 `The caller does not have permission` 이다. 호출자 계정을 알림에 실어
+ * IAM 확인을 그 자리에서 시작할 수 있게 한다 — 다만 **진단이 백업 알림을 막으면 안 된다.**
+ */
+describe('getRuntimeServiceAccount — 실패 알림용 실행 계정', () => {
+    const realFetch = global.fetch;
+    afterEach(() => { global.fetch = realFetch; });
+
+    it('메타데이터 서버가 준 이메일을 그대로 돌려준다', async () => {
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            text: async () => '530851143280-compute@developer.gserviceaccount.com\n',
+        }) as unknown as typeof fetch;
+
+        await expect(getRuntimeServiceAccount())
+            .resolves.toBe('530851143280-compute@developer.gserviceaccount.com');
+    });
+
+    it('메타데이터 서버 호출에는 Metadata-Flavor 헤더가 필요하다', async () => {
+        const fetchMock = jest.fn().mockResolvedValue({ ok: true, text: async () => 'sa@x' });
+        global.fetch = fetchMock as unknown as typeof fetch;
+
+        await getRuntimeServiceAccount();
+
+        const [, init] = fetchMock.mock.calls[0];
+        expect(init.headers['Metadata-Flavor']).toBe('Google');
+    });
+
+    it('메타데이터 서버가 없으면(로컬·에뮬레이터) 조용히 undefined 다', async () => {
+        global.fetch = jest.fn().mockRejectedValue(new Error('ENOTFOUND')) as unknown as typeof fetch;
+
+        await expect(getRuntimeServiceAccount()).resolves.toBeUndefined();
+    });
+
+    it('응답이 실패 상태면 undefined 다 — 던지지 않는다', async () => {
+        global.fetch = jest.fn().mockResolvedValue({ ok: false, text: async () => 'nope' }) as unknown as typeof fetch;
+
+        await expect(getRuntimeServiceAccount()).resolves.toBeUndefined();
+    });
+
+    it('빈 본문도 undefined 로 본다 (빈 문자열을 알림에 싣지 않는다)', async () => {
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, text: async () => '   ' }) as unknown as typeof fetch;
+
+        await expect(getRuntimeServiceAccount()).resolves.toBeUndefined();
     });
 });
