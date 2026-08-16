@@ -14,7 +14,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const getIdTokenResult = vi.fn();
-const currentUser: { getIdTokenResult: typeof getIdTokenResult } | null = { getIdTokenResult };
+// 로그아웃 상황(currentUser === null)을 흉내내야 하므로 let 으로 둔다
+let currentUser: { getIdTokenResult: typeof getIdTokenResult } | null = { getIdTokenResult };
 const getDocs = vi.fn();
 const callable = vi.fn();
 
@@ -58,9 +59,16 @@ function signedInAs(role: string | undefined) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  currentUser = { getIdTokenResult };
   // 모듈 캐시가 케이스 간에 새지 않게 한다 (두 경로가 같은 접두사를 공유한다).
   localCache.invalidatePrefix('organizationMembers_');
 });
+
+/** 화면을 보다가 로그아웃한 상태 — 이미 날아간 요청이 뒤늦게 거절된다 */
+function signedOutWith(code: string) {
+  const err = Object.assign(new Error('로그인이 필요합니다.'), { code });
+  callable.mockImplementation(async () => { currentUser = null; throw err; });
+}
 
 describe('getOrgMemberDirectory', () => {
   it('admin claims 면 users 를 직접 읽는다 (전체 필드 유지)', async () => {
@@ -155,5 +163,40 @@ describe('getOrgMemberDirectory', () => {
 
     expect(members).toHaveLength(1);
     expect(callable).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * 로그아웃과 겹쳐 끊긴 조회는 오류가 아니라 예상된 취소다. logger.error 로 남기면
+   * Sentry 에 'FirebaseError: 로그인이 필요합니다.' 가 쌓여 진짜 실패가 묻힌다.
+   */
+  describe('로그아웃과 겹쳐 끊긴 조회', () => {
+    it('unauthenticated 로 끊기면 Sentry 로 올리지 않는다', async () => {
+      signedInAs('employee');
+      signedOutWith('functions/unauthenticated');
+
+      await expect(getOrgMemberDirectory(ORG)).resolves.toEqual([]);
+
+      expect(vi.mocked(logger.error)).not.toHaveBeenCalled();
+      expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();   // warn 도 Sentry 로 간다
+      expect(vi.mocked(logger.info)).toHaveBeenCalled();
+    });
+
+    it('permission-denied 로 끊겨도 마찬가지다', async () => {
+      signedInAs('employee');
+      signedOutWith('permission-denied');
+
+      await expect(getOrgMemberDirectory(ORG)).resolves.toEqual([]);
+
+      expect(vi.mocked(logger.error)).not.toHaveBeenCalled();
+    });
+
+    it('로그인 상태에서 같은 코드로 실패하면 종전대로 Sentry 에 남긴다', async () => {
+      signedInAs('employee');   // currentUser 유지
+      callable.mockRejectedValue(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+
+      await expect(getOrgMemberDirectory(ORG)).resolves.toEqual([]);
+
+      expect(vi.mocked(logger.error)).toHaveBeenCalled();
+    });
   });
 });
