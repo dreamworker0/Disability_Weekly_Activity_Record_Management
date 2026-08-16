@@ -9,6 +9,7 @@
 import { format } from 'date-fns';
 import { fetchMonthlyOrgData, peekMonthlyOrgData } from './firestore/monthlyOrgData';
 import type { MonthlyOrgDataOptions } from './firestore/monthlyOrgData';
+import { auth } from './firebase';
 import { logger } from './logger';
 
 /** 활동기록지 페칭 블록 구성 — useMonthlyDataFetch 가 이 상수를 그대로 사용한다(어긋나면 peek 미스로 프리페치가 무효) */
@@ -47,18 +48,35 @@ export function schedulePrefetchMonthlyData(orgId: string): void {
   if (attempted.has(key)) return;
   attempted.add(key);
 
+  /**
+   * 예약해 둔 프리페치는 **로그인 세션보다 오래 산다.**
+   *
+   * 대시보드에서 2.5초 뒤 유휴 시점으로 미뤄 두는데, 그 사이 로그아웃하거나 로그인
+   * 화면으로 나가면 인증 없이 실행돼 Firestore 가 전부 거부한다. 실제로 /login 콘솔에
+   * `Missing or insufficient permissions` 6건 + listOrgMembers 401 이 무더기로 찍혔다.
+   * 기능에는 지장이 없지만(다음 진입에서 재시도) Sentry 에 permission-denied 잡음이
+   * 쌓여 진짜 권한 문제를 가린다.
+   */
+  const signedIn = () => !!auth.currentUser;
+
   const run = async () => {
+    // 로그아웃 상태면 조용히 접는다 — 다음 로그인 세션에서 다시 예약된다
+    if (!signedIn()) { attempted.delete(key); return; }
     try {
       // 이미 해당 메뉴를 다녀와 스냅샷이 차 있으면 네트워크를 쓰지 않는다
       if (!peekMonthlyOrgData(orgId, yearMonth, MONTHLY_REPORT_FETCH_OPTIONS)) {
         await fetchMonthlyOrgData(orgId, yearMonth, MONTHLY_REPORT_FETCH_OPTIONS);
       }
+      // 첫 블록을 받는 동안 로그아웃했을 수 있다
+      if (!signedIn()) { attempted.delete(key); return; }
       if (!peekMonthlyOrgData(orgId, yearMonth, PLAN_EXTRA_OPTIONS)) {
         await fetchMonthlyOrgData(orgId, yearMonth, PLAN_EXTRA_OPTIONS);
       }
     } catch (err) {
       // 프리페치 실패는 치명적이지 않다 — 다음 대시보드 진입에서 재시도할 수 있게 되돌린다
       attempted.delete(key);
+      // 로그아웃하며 끊긴 조회는 오류가 아니라 예상된 취소다 — 로그를 남기지 않는다
+      if (!signedIn()) return;
       logger.warn('[prefetch] 월 데이터 프리페치 실패:', err);
     }
   };
