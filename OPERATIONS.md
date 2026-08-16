@@ -128,6 +128,32 @@ firebase functions:log --only ocrDocument
   ⚠️ import는 기존 문서를 덮어쓴다 — 부분 복구가 필요하면 별도 프로젝트/에뮬레이터에 import 후 필요한 문서만 옮길 것.
 - **수동 JSON 내보내기**: `npm run db-export` (`scripts/db-export.ts`).
 
+#### 백업 실패 `PERMISSION_DENIED: The caller does not have permission` (2026-08-16)
+
+**export 는 두 주체가 나눠 한다** — 함수 SA 가 `exportDocuments` 를 **호출**하고, 파일은
+**Firestore 서비스 에이전트**가 버킷에 **쓴다.** 둘 중 하나만 권한이 없어도 위 오류가 뜨고,
+문구는 늘 "caller" 라 원인을 호출자 쪽으로 오해하기 쉽다.
+
+실제 원인은 **쓰는 쪽**이었다. `.firebasestorage.app` 기본 버킷은 예전 `.appspot.com` 과 달리
+서비스 에이전트에게 스토리지 권한이 자동으로 붙지 않는다. 함수 SA
+(`<번호>-compute@developer.gserviceaccount.com`)는 `roles/editor` 를 이미 갖고 있어
+호출 권한은 처음부터 문제가 없었다.
+
+```powershell
+# 파일을 쓰는 주체 — 이것이 빠져 있었다
+gcloud storage buckets add-iam-policy-binding gs://<기본 버킷> --member="serviceAccount:service-<프로젝트번호>@gcp-sa-firestore.iam.gserviceaccount.com" --role="roles/storage.admin"
+
+# 호출 주체 — Editor 에 포함돼 있지만, Editor 회수에 대비해 명시적으로 부여해 둔다
+gcloud projects add-iam-policy-binding <프로젝트ID> --member="serviceAccount:<번호>-compute@developer.gserviceaccount.com" --role="roles/datastore.importExportAdmin"
+
+# 검증: 스케줄러 잡을 즉시 실행하고 backups/firestore/<오늘 KST 날짜>/ 생성 확인
+gcloud scheduler jobs list --location=asia-northeast3 --project=<프로젝트ID>
+gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프로젝트ID>
+```
+
+`retryCount: 1` 이라 실패 알림은 **한 번의 실행에 두 건** 온다 — 두 건이라고 두 주가 실패한
+것이 아니다. 며칠째 실패했는지는 알림 개수가 아니라 `backups/firestore/` 폴더 목록으로 본다.
+
 ---
 
 ## 5. 보안 관리
