@@ -194,9 +194,9 @@ function ProgramBulkInputModal({
       onPaste={handlePaste}
       loading={loading}
       maxWidthClass="max-w-5xl"
+      guideStorageKey="program"
       guideContent={
         <>
-          <p className="font-bold mb-1">엑셀(스프레드시트) 복사/붙여넣기 가이드</p>
           <p>1. 엑셀에서 아래 열 순서에 맞춰 데이터를 작성하고 복사하세요.</p>
           <p className="font-mono bg-white dark:bg-surface-800 px-2 py-1 rounded my-1 font-semibold text-xs border border-blue-100 dark:border-blue-700 inline-block">
             대분류 | 중분류 | 소분류 | 활성여부(Y/N)

@@ -186,9 +186,12 @@ export async function deleteBeneficiaryHistoryEntry(
  *
  * 검사를 화면이 아니라 **저장 계층**에 두는 이유는 `terminationGuard` 와 같다 — 화면마다
  * 흩뿌리면 일괄 처리 같은 우회로가 반드시 남는다.
+ *
+ * 반·담당인력이 비어 정보가 없는 반매칭 문서(과거 저장 방식이 남긴 껍데기)는 삭제를 막지
+ * 않고 **이용자와 같은 배치로 함께 지운다** — 남겨 두면 그대로 고아가 된다.
  */
 export async function deleteBeneficiary(orgId: string, id: string, name: string): Promise<void> {
-  await assertBeneficiaryDeletable(orgId, id, name);
+  const emptyClassMatchingIds = await assertBeneficiaryDeletable(orgId, id, name);
 
   // 서브컬렉션 hourHistories 데이터 일괄 삭제 후 부모 삭제
   const subColRef = collection(db, `${COL}/${id}/hourHistories`);
@@ -198,7 +201,11 @@ export async function deleteBeneficiary(orgId: string, id: string, name: string)
   snapshot.docs.forEach(doc => {
     batch.delete(doc.ref);
   });
+  emptyClassMatchingIds.forEach(matchingId => {
+    batch.delete(doc(db, 'classMatchings', matchingId));
+  });
   batch.delete(doc(db, COL, id));
   await batch.commit();
   localCache.invalidatePrefix(`${COL}_`);
+  if (emptyClassMatchingIds.length > 0) localCache.invalidatePrefix(`classMatchings_${orgId}`);
 }

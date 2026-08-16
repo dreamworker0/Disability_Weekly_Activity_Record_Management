@@ -3,6 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { useAuth } from './useAuth';
 import { addActivityPlan, updateActivityPlan, deleteActivityPlan, replaceGroupActivityPlansBatch, upsertCommonSlotActivityPlansBatch, getActivityPlansByDate } from '../lib/firestore/activityPlans';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
+import { getPrograms } from '../lib/firestore/programs';
 import { fetchMonthlyOrgData, peekMonthlyOrgData, invalidateMonthlyOrgDataSnapshot } from '../lib/firestore/monthlyOrgData';
 import type { MonthlyOrgData, MonthlyOrgDataOptions } from '../lib/firestore/monthlyOrgData';
 import { useActivityCalendarView } from './activityRecord/useActivityCalendarView';
@@ -244,6 +245,24 @@ export function useActivityPlanManager() {
 
   /** mutation 직후 전체 월 데이터 재조회 (skipSnapshot: true) */
   const fetchData = () => fetchMonthlyData({ skipSnapshot: true });
+
+  /**
+   * '새로운 프로그램 분류 지정' 모달이 분류표에 프로그램을 추가한 뒤 호출된다.
+   *
+   * 프로그램 목록(allProgramObjects)은 **마운트 시 한 번만** 읽는 static 데이터라, 여기서
+   * 다시 읽지 않으면 방금 등록한 프로그램이 계속 '신규'로 잡힌다. 실제로 오전송영을 등록한
+   * 뒤 점심을 입력하려니 오전송영을 또 등록하라는 모달이 떴다. (활동기록 화면은 이미
+   * handleNewProgramSuccess 로 같은 처리를 하고 있었는데 활동계획 화면만 빠져 있었다)
+   *
+   * addProgram 이 프로그램 캐시를 무효화하므로 이 재조회는 방금 추가한 문서까지 본다.
+   */
+  const handleNewProgramSuccess = () => {
+    if (!userData?.organizationId) return;
+    getPrograms(userData.organizationId)
+      .then(setAllProgramObjects)
+      .catch(err => logger.error('프로그램 목록 재조회 실패:', err));
+    fetchData();
+  };
 
   // ── 최초 마운트 시 static 데이터 로드 → 완료 후 monthly 데이터 로드 ──
   useEffect(() => {
@@ -639,6 +658,7 @@ export function useActivityPlanManager() {
     isCommonModalOpen, setIsCommonModalOpen,
     newProgramModalOpen, setNewProgramModalOpen, pendingNewPrograms, setPendingNewPrograms,
     submitCallback, setSubmitCallback,
+    handleNewProgramSuccess,
     // 외부(일괄 업로드 onSuccess 등)에서는 mutation 직후에 호출하므로 스냅샷을 건너뛴다.
     fetchData,
     displayDays, getPlansForDay, getStaffName,

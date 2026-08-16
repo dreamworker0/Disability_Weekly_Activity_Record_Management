@@ -193,7 +193,7 @@ export default function ActivityPlanManager() {
           setPendingNewPrograms={state.setPendingNewPrograms}
           submitCallback={state.submitCallback}
           setSubmitCallback={state.setSubmitCallback}
-          onSuccess={state.fetchData}
+          onSuccess={state.handleNewProgramSuccess}
         />
       </Suspense>
 

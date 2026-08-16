@@ -625,18 +625,17 @@ describe('useClassMatchingManager', () => {
             expect(mockSaveClassMatchingsAndGroups.mock.calls[0][3]).toEqual([]);
         });
 
-        it('삭제된 반의 이용자는 미배정으로 바뀐 채 같은 트랜잭션으로 저장된다', async () => {
-            // 반 목록과 매칭이 따로 저장되면 없는 반을 가리키는 매칭이 남아 이용자가 화면에서 사라진다.
+        it('삭제된 반의 이용자 매칭은 같은 트랜잭션에서 지워진다', async () => {
+            // 반 목록과 매칭 정리가 따로 저장되면 없는 반을 가리키는 매칭이 남아 이용자가 화면에서 사라진다.
+            // 미배정이 된 매칭은 빈 껍데기이므로 남기지 않고 삭제한다(이용자 삭제를 막는 원인이 된다).
             const result = await renderWithGroups();
 
             act(() => { result.current.setLocalGroups(['A반', 'B반']); });
             await act(async () => { await result.current.handleSaveGroups(); });
 
-            const savedMatchings = mockSaveClassMatchingsAndGroups.mock.calls[0][1];
-            const b1 = savedMatchings.find((m: any) => m.beneficiaryId === 'b1');
-            expect(b1.group).toBe('');
-            expect(b1.staffId).toBe('');
-            expect(b1.staffIds).toEqual([]);
+            const [, savedMatchings, deletedIds] = mockSaveClassMatchingsAndGroups.mock.calls[0];
+            expect(savedMatchings.find((m: any) => m.beneficiaryId === 'b1')).toBeUndefined();
+            expect(deletedIds).toContain('c1');
         });
 
         it('배정 인원이 있는 반을 지울 때는 확인을 거치고, 취소하면 저장하지 않는다', async () => {
@@ -659,6 +658,78 @@ describe('useClassMatchingManager', () => {
 
             expect(mockConfirm).not.toHaveBeenCalled();
             expect(mockSaveClassMatchingsAndGroups.mock.calls[0][3]).toEqual(['A반', 'C반']);
+        });
+
+        it('미배정 이용자는 빈 매칭 문서를 만들지 않는다', async () => {
+            // 회귀 방지: 예전에는 화면의 빈 행까지 전부 저장해, 반에 한 번도 배정된 적 없는
+            // 이용자에게도 group:'' 문서가 생겼다. 그게 삭제 가드에 '반 매칭 1건'으로 잡혀
+            // 미배정 이용자를 지울 수 없었다.
+            const result = await renderWithGroups();   // b1=C반 배정, b2=미배정
+
+            await act(async () => { await result.current.handleSaveAll(); });
+
+            const savedMatchings = mockSaveClassMatchingsAndGroups.mock.calls[0][1];
+            expect(savedMatchings.map((m: any) => m.beneficiaryId)).toEqual(['b1']);
+        });
+
+        it('이미 저장돼 있던 빈 매칭 문서는 저장 시 정리된다', async () => {
+            // 과거 방식으로 만들어진 껍데기 문서는 다음 저장 때 함께 지운다.
+            mockGetOrganization.mockResolvedValue({ id: 'org1', name: '테스트 기관', beneficiaryGroups: ['A반'] });
+            mockGetGroupsForYearMonth.mockReturnValue(['A반']);
+            mockGetClassMatchings.mockResolvedValue([
+                { id: 'legacy-empty', beneficiaryId: 'b1', group: '', staffId: '', staffIds: [], organizationId: 'org1', yearMonth: '2023-05' },
+            ]);
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            await act(async () => { await result.current.handleSaveAll(); });
+
+            const [, savedMatchings, deletedIds] = mockSaveClassMatchingsAndGroups.mock.calls[0];
+            expect(savedMatchings).toEqual([]);
+            expect(deletedIds).toContain('legacy-empty');
+        });
+
+        it('지난달 반 구성 불러오기 — 이 달에 빈 목록이 저장돼 있어도 되살린다', async () => {
+            // 반 목록은 월별 이력이라, 이 달에서 반을 전부 지운 적이 있으면 '빈 목록' 이력이
+            // 명시적으로 남는다. 그 뒤 지난달에 반을 만들어도 이 달은 자기 빈 이력을 계속 쓴다.
+            // (7월에 반을 등록했는데 8월에 안 나온다는 제보)
+            mockGetOrganization.mockResolvedValue({
+                id: 'org1',
+                name: '테스트 기관',
+                beneficiaryGroups: [],
+                groupHistory: [
+                    { yearMonth: '2026-08', groups: [] },
+                    { yearMonth: '2026-07', groups: ['A반', 'B반'] },
+                ],
+            });
+            mockGetGroupsForYearMonth.mockImplementation((_org: any, ym: string) =>
+                ym === '2026-07' ? ['A반', 'B반'] : []
+            );
+            mockGetClassMatchings.mockResolvedValue([]);
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            expect(result.current.groups).toEqual([]);
+            expect(result.current.prevMonthGroups).toEqual(['A반', 'B반']);
+
+            await act(async () => { await result.current.carryOverGroupsFromPrevMonth(); });
+
+            const [, , , savedGroups, savedHistory] = mockSaveClassMatchingsAndGroups.mock.calls[0];
+            expect(savedGroups).toEqual(['A반', 'B반']);
+            // 이 달 이력이 지난달 구성으로 교체된다 (지난달 이력은 그대로 둔다)
+            expect(savedHistory).toEqual(expect.arrayContaining([
+                { yearMonth: '2026-08', groups: ['A반', 'B반'] },
+                { yearMonth: '2026-07', groups: ['A반', 'B반'] },
+            ]));
+        });
+
+        it('지난달에도 반이 없으면 불러오기는 아무것도 하지 않는다', async () => {
+            mockGetGroupsForYearMonth.mockReturnValue([]);
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            await act(async () => { await result.current.carryOverGroupsFromPrevMonth(); });
+
+            expect(mockSaveClassMatchingsAndGroups).not.toHaveBeenCalled();
         });
 
         it('저장에 실패하면 모달을 열어 둔 채 알린다 (입력한 목록을 잃지 않도록)', async () => {
