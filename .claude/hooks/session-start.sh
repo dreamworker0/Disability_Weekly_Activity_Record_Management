@@ -23,6 +23,20 @@ npm install --no-audit --no-fund
 echo "[session-start] Cloud Functions 의존성 설치…"
 npm install --no-audit --no-fund --prefix functions
 
+# 락파일이 **포맷만** 바뀌었으면 되돌린다.
+#
+# npm 은 락파일을 자기 포맷으로 다시 쓴다. 커밋본이 다른 도구/버전 포맷이면 설치만 해도
+# "8천 줄 추가·8천 줄 삭제, 의존성 변화 0" 짜리 diff 가 남아, 세션마다 커밋 여부를 판단하게
+# 만들고 실수로 섞여 들어갈 위험도 생긴다(실제로 functions 락파일이 4칸 들여쓰기였다).
+#
+# 공백 외 차이가 있으면(= 진짜 의존성 변경) 손대지 않는다 — 그건 개발자가 의도한 변경이다.
+for lock in package-lock.json functions/package-lock.json; do
+  if ! git diff --quiet -- "$lock" && git diff --ignore-all-space --quiet -- "$lock"; then
+    git checkout -- "$lock"
+    echo "[session-start] $lock — 포맷만 바뀌어 되돌림"
+  fi
+done
+
 # Firebase config 가 하나도 없으면 더미 .env.local 을 만든다.
 #
 # 왜 필요한가: firebaseAuth.ts 가 모듈 평가 시점에 getAuth() 를 동기 호출하는데,
