@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('장애인활동지원앱 핵심 워크플로우 E2E', () => {
+test.describe('장애인 주간활동지원앱 핵심 워크플로우 E2E', () => {
     test('랜딩 페이지가 정상 로드되고 인증 과정을 안내한다', async ({ page }) => {
         // 1. 랜딩 페이지 접속
         await page.goto('/');

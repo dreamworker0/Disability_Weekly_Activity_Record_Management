@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, memo } from 'react';
 import { format, isSameDay, isBefore, startOfDay, getDay, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Calendar, Lock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar, Lock, CalendarOff } from 'lucide-react';
 
 interface TodayHeaderProps {
   selectedDate: Date;
@@ -15,6 +15,10 @@ interface TodayHeaderProps {
   setShowCalendar: React.Dispatch<React.SetStateAction<boolean>>;
   calendarMonth: Date;
   setCalendarMonth: React.Dispatch<React.SetStateAction<Date>>;
+  /** 오늘이 휴무일(주말·공휴일)이라 최근 운영일로 자동 이동한 상태 */
+  shiftedFromNonWorkingToday?: boolean;
+  /** 그래도 오늘을 보고 싶을 때 */
+  onGoToToday?: () => void;
 }
 
 export default memo(function TodayHeader({
@@ -29,6 +33,8 @@ export default memo(function TodayHeader({
   setShowCalendar,
   calendarMonth,
   setCalendarMonth,
+  shiftedFromNonWorkingToday = false,
+  onGoToToday,
 }: TodayHeaderProps) {
   const calendarRef = useRef<HTMLDivElement>(null);
   const isTodayDate = isSameDay(selectedDate, today);
@@ -161,6 +167,24 @@ export default memo(function TodayHeader({
           <ChevronRight className="w-5 h-5" />
         </button>
       </div>
+
+      {/* 휴무일 자동 이동 안내 — 왜 오늘이 아닌 날짜가 열렸는지 밝히고, 오늘로 갈 길도 남긴다 */}
+      {shiftedFromNonWorkingToday && (
+        <div className="flex items-center gap-2 px-3 py-2 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-700/40 rounded-xl text-sm text-primary-700 dark:text-primary-300">
+          <CalendarOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>
+            오늘({format(today, 'M월 d일 (EEEE)', { locale: ko })})은 <strong>휴무일</strong>이라 가장 최근 운영일을 열었습니다.
+          </span>
+          {onGoToToday && (
+            <button
+              onClick={onGoToToday}
+              className="ml-auto shrink-0 underline underline-offset-2 font-medium hover:opacity-80"
+            >
+              오늘 보기
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 읽기 전용 안내 배너 */}
       {isReadOnly && (

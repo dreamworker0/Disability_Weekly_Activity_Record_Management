@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTodayDashboard } from '../../hooks/useTodayDashboard';
 import { useAuth } from '../../hooks/useAuth';
 import { format, addDays, isSameDay, isBefore, startOfDay, isWeekend } from 'date-fns';
@@ -14,6 +14,21 @@ import GroupTabs from './TodayDashboard/GroupTabs';
 import BeneficiaryList from './TodayDashboard/BeneficiaryList';
 import RecordModal, { ModalState, RecordFormData } from './TodayDashboard/RecordModal';
 
+/**
+ * 기준일부터 거슬러 올라가며 첫 운영일을 찾는다(최대 14일).
+ *
+ * 주말에 운영하지 않는 기관에서 일요일에 앱을 열면 아무것도 없는 일요일 화면이 떴다.
+ * 활동지원사가 그 시점에 볼 것은 **가장 최근 운영일**(보통 금요일)의 기록이므로 그 날로 연다.
+ * 날짜 화살표가 이미 같은 규칙으로 휴무일을 건너뛰므로 판정 기준을 그대로 공유한다.
+ */
+function lastWorkingDayOnOrBefore(from: Date, isNonWorking: (d: Date) => boolean): Date {
+  let candidate = startOfDay(from);
+  for (let i = 0; i < 14 && isNonWorking(candidate); i++) {
+    candidate = addDays(candidate, -1);
+  }
+  return candidate;
+}
+
 export default function TodayDashboard() {
   const [activeModal, setActiveModal] = useState<ModalState | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(() => {
@@ -27,7 +42,12 @@ export default function TodayDashboard() {
       localStorage.removeItem('employee_selectedGroup');
     }
   }, [selectedGroup]);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  // 첫 화면 날짜: 주말이면 즉시 직전 운영일로 연다(공휴일은 아래 useEffect 에서 보정 —
+  // 휴일 목록은 조회가 끝나야 알 수 있다). 사용자가 날짜를 고른 뒤에는 절대 자동으로 옮기지 않는다.
+  const [selectedDate, setSelectedDate] = useState<Date>(() => lastWorkingDayOnOrBefore(new Date(), isWeekend));
+  const [shiftedFromNonWorkingToday, setShiftedFromNonWorkingToday] = useState(() => isWeekend(new Date()));
+  const dateTouchedRef = useRef(false);
+  const holidayShiftDoneRef = useRef(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [expandedBenId, setExpandedBenId] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
@@ -47,6 +67,14 @@ export default function TodayDashboard() {
 
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
 
+  /**
+   * 휴무일 판정 — 주말 또는 공휴일.
+   *
+   * 기관 설정(excludeWeekends/scheduleSettings)을 읽지 않고 주말을 항상 휴무로 본다.
+   * 날짜 화살표가 예전부터 같은 규칙으로 움직여 왔고, 앱 기본값도 '주말 제외'다
+   * (resolveExclusionSettings 의 fallback). 주말에도 운영하는 기관이 생기면 이 함수와
+   * 첫 화면 날짜 보정에 기관 설정을 넘겨야 한다 — 그때는 '오늘 보기'로 우회할 수 있다.
+   */
   const isNonWorkingDay = useCallback((date: Date): boolean => {
     if (isWeekend(date)) return true;
     const dateStr = format(date, 'yyyy-MM-dd');
@@ -64,6 +92,17 @@ export default function TodayDashboard() {
     }
     return candidate;
   }, [isNonWorkingDay]);
+
+  // 공휴일 목록이 도착한 뒤 한 번만 보정한다 — 오늘이 공휴일이면 직전 운영일로 옮긴다.
+  // (사용자가 이미 날짜를 골랐으면 건드리지 않는다)
+  useEffect(() => {
+    if (dateTouchedRef.current || holidayShiftDoneRef.current) return;
+    if (Object.keys(holidays).length === 0) return;   // 아직 로드 전
+    holidayShiftDoneRef.current = true;
+    if (!isNonWorkingDay(selectedDate)) return;
+    setSelectedDate(prev => lastWorkingDayOnOrBefore(prev, isNonWorkingDay));
+    setShiftedFromNonWorkingToday(true);
+  }, [holidays, isNonWorkingDay, selectedDate]);
 
   const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
 
@@ -222,12 +261,20 @@ export default function TodayDashboard() {
     );
   }
 
-  const handlePrevDay = () => setSelectedDate(findNextWorkingDay(selectedDate, 'prev'));
-  const handleNextDay = () => setSelectedDate(findNextWorkingDay(selectedDate, 'next'));
-  const handleDateSelect = (date: Date) => {
+  /** 사용자가 직접 날짜를 움직이면 자동 보정을 멈추고 안내도 내린다 */
+  const pickDate = (date: Date) => {
+    dateTouchedRef.current = true;
+    setShiftedFromNonWorkingToday(false);
     setSelectedDate(startOfDay(date));
+  };
+  const handlePrevDay = () => pickDate(findNextWorkingDay(selectedDate, 'prev'));
+  const handleNextDay = () => pickDate(findNextWorkingDay(selectedDate, 'next'));
+  const handleDateSelect = (date: Date) => {
+    pickDate(date);
     setShowCalendar(false);
   };
+  /** 휴무일 안내의 '오늘 보기' — 휴무일이라도 그날 기록을 봐야 할 때가 있다 */
+  const handleGoToToday = () => pickDate(today);
 
   return (
     <div className="space-y-8 animate-fade-in pb-20">
@@ -243,6 +290,8 @@ export default function TodayDashboard() {
         setShowCalendar={setShowCalendar}
         calendarMonth={calendarMonth}
         setCalendarMonth={setCalendarMonth}
+        shiftedFromNonWorkingToday={shiftedFromNonWorkingToday}
+        onGoToToday={handleGoToToday}
       />
 
       <GroupTabs 

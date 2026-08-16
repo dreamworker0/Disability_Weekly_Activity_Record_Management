@@ -1,6 +1,6 @@
-# 🤝 장애인 주간활동서비스 (장애인활동지원앱)
+# 🤝 장애인 주간활동서비스 (장애인 주간활동지원앱)
 
-사회복지기관·비영리단체를 위한 **장애인 활동 지원 기록 및 계획 관리 웹 애플리케이션 (PWA)**
+사회복지기관·비영리단체를 위한 **장애인 주간활동 지원 기록 및 계획 관리 웹 애플리케이션 (PWA)**
 
 > **서비스 URL**: [disability-record-app.web.app](https://disability-record-app.web.app) (Firebase 프로젝트: `disability-record-app`)
 

@@ -43,6 +43,6 @@ test.describe('오류 복구 및 ErrorBoundary E2E 시나리오', () => {
         
         // App.tsx 의 RouteFallback 로직에 의해 비로그인 사용자는 '/' 경로로 리다이렉트됨을 확인
         await page.waitForURL((url) => url.pathname === '/', { timeout: 5000 });
-        await expect(page.getByRole('heading', { name: /장애인 활동 지원/ })).toBeVisible({ timeout: 10000 });
+        await expect(page.getByRole('heading', { name: /장애인 주간활동 지원/ })).toBeVisible({ timeout: 10000 });
     });
 });

@@ -2,15 +2,25 @@
  * AdminWorkflowGuide — 운영 순서 가이드
  * "이용자 → 반편성 → 활동계획 → 활동기록 → 기록지 출력" 순서를 데이터로 자동 감지해
  * 지금 어디까지 됐는지/다음에 뭘 해야 하는지 안내한다.
- * 핵심 단계(1~4)가 모두 완료된 기관에는 표시하지 않아 화면을 어지럽히지 않는다.
+ *
+ * ## 기관 단위 안내다 (직원 단위가 아니다)
+ * 이용자 등록·반편성·활동계획은 담당자가 각자 하는 일이 아니라 **기관이 일괄로** 하는
+ * 일이다. 그래서 진행 상태(데이터 신호)도, 닫기·완료 표시도 기관 단위로 공유한다.
+ * 예전에는 닫기·완료가 브라우저 localStorage 에 있어서 (1) 담당자마다 따로 놀았고,
+ * (2) 기관 구분이 없어 슈퍼관리자가 한 기관에서 완료하면 다른 기관에서도 안 떴다.
+ *
+ * 숨김은 **그 달에만** 적용한다('YYYY-MM' 저장). 월별로 계획·기록을 새로 준비하는
+ * 업무라, 달이 바뀌면 그 달 준비를 다시 안내하는 편이 맞다. 실수로 닫아도 영구히
+ * 사라지지 않는다.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { CheckCircle2, Circle, ArrowRight, ListChecks, X } from 'lucide-react';
 import { getClassMatchings } from '../../lib/firestore/classMatchings';
 import { getActivityPlansByMonth } from '../../lib/firestore/activityPlans';
 import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
+import { getOrganization, updateOrganization } from '../../lib/firestore';
 import { logger } from '../../lib/logger';
 
 interface Props {
@@ -20,26 +30,46 @@ interface Props {
   hidden?: boolean;
 }
 
-const COMPLETE_KEY = 'admin-workflow-complete';
-
 export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, hidden }: Props) {
   const navigate = useNavigate();
   const [signals, setSignals] = useState<{ matching: boolean; plan: boolean; record: boolean } | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  // 기관 공유 상태를 못 쓰는 경우(권한 없는 위임 직원)에도 닫기는 눌리도록 하는 세션 한정 숨김
+  const [dismissedLocally, setDismissedLocally] = useState(false);
+  const yearMonth = format(new Date(), 'yyyy-MM');
+
+  /**
+   * 기관 문서에 상태를 남긴다. `organizations` 업데이트는 admin·superAdmin 만 가능하므로
+   * (firestore.rules) 위임 직원이 눌렀을 때는 조용히 실패시키고 화면만 닫는다 —
+   * 안내를 못 닫는 것보다는 이 사람 화면에서만 닫히는 편이 낫다.
+   */
+  const saveGuideState = useCallback(async (patch: { dismissedYearMonth?: string; completedYearMonth?: string }) => {
+    if (!organizationId) return;
+    try {
+      const org = await getOrganization(organizationId);
+      await updateOrganization(organizationId, {
+        workflowGuide: { ...(org?.workflowGuide ?? {}), ...patch },
+      });
+    } catch (err) {
+      logger.error('운영 가이드 상태 저장 실패(화면만 닫음)', err);
+    }
+  }, [organizationId]);
 
   useEffect(() => {
     if (!organizationId || hidden) return;
-    // 이미 모든 준비가 끝났다고 기록된 기관은 추가 조회 없이 건너뛴다.
-    try { if (localStorage.getItem(COMPLETE_KEY) === 'true') return; } catch { /* noop */ }
 
     let cancelled = false;
     (async () => {
       try {
-        const ym = format(new Date(), 'yyyy-MM');
+        // 기관이 이 달 안내를 닫았거나 이미 끝냈으면 신호 조회(쿼리 3회)를 건너뛴다.
+        const org = await getOrganization(organizationId);
+        const guide = org?.workflowGuide;
+        if (cancelled) return;
+        if (guide?.dismissedYearMonth === yearMonth || guide?.completedYearMonth === yearMonth) return;
+
         const [matchings, plans, records] = await Promise.all([
-          getClassMatchings(organizationId, ym),
-          getActivityPlansByMonth(organizationId, ym),
-          getActivityRecordsByMonth(organizationId, ym),
+          getClassMatchings(organizationId, yearMonth),
+          getActivityPlansByMonth(organizationId, yearMonth),
+          getActivityRecordsByMonth(organizationId, yearMonth),
         ]);
         if (cancelled) return;
         setSignals({
@@ -52,9 +82,24 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
       }
     })();
     return () => { cancelled = true; };
-  }, [organizationId, hidden]);
+  }, [organizationId, hidden, yearMonth]);
 
-  if (hidden || dismissed || !signals) return null;
+  const handleDismiss = () => {
+    setDismissedLocally(true);
+    void saveGuideState({ dismissedYearMonth: yearMonth });
+  };
+
+  const coreDone = signals !== null
+    && beneficiaryCount > 0 && signals.matching && signals.plan && signals.record;
+
+  // 핵심 단계가 끝나면 기관 문서에 표시해 다음 진입부터 신호 조회를 건너뛴다.
+  // 렌더 도중이 아니라 effect 에서 쓴다 — 렌더마다 쓰기가 나가면 안 된다.
+  useEffect(() => {
+    if (!coreDone) return;
+    void saveGuideState({ completedYearMonth: yearMonth });
+  }, [coreDone, saveGuideState, yearMonth]);
+
+  if (hidden || dismissedLocally || !signals || coreDone) return null;
 
   const steps = [
     { n: 1, title: '이용자 등록', desc: '서비스 이용자(당사자)를 등록합니다.', done: beneficiaryCount > 0, path: '/admin/beneficiaries' },
@@ -63,12 +108,6 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
     { n: 4, title: '활동기록', desc: '실제 활동기록을 입력하거나 일괄 업로드합니다.', done: signals.record, path: '/admin/activity-records' },
     { n: 5, title: '기록지 출력', desc: '월별 활동계획 및 기록지를 검수하고 출력합니다.', done: false, path: '/admin/monthly-activity-report' },
   ];
-
-  const coreDone = steps.slice(0, 4).every(s => s.done);
-  if (coreDone) {
-    try { localStorage.setItem(COMPLETE_KEY, 'true'); } catch { /* noop */ }
-    return null;
-  }
 
   // 다음에 해야 할 단계 = 아직 안 된 첫 단계
   const nextStep = steps.find(s => !s.done)?.n ?? 5;
@@ -83,15 +122,18 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
           운영 순서 가이드
         </h2>
         <button
-          onClick={() => setDismissed(true)}
+          onClick={handleDismiss}
           className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
-          aria-label="닫기"
+          aria-label="이번 달 안내 닫기"
+          title="이번 달에는 기관 전체에서 숨깁니다"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
       <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">
         기록지를 출력하려면 아래 순서로 준비하세요. <span className="text-surface-400">(이번 달 기준)</span>
+        <br className="sm:hidden" />
+        <span className="text-surface-400"> 기관 전체가 함께 보는 안내입니다 — 닫으면 이번 달 동안 기관의 모든 담당자에게 숨겨집니다.</span>
       </p>
 
       <ol className="space-y-2">

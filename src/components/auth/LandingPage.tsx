@@ -191,7 +191,7 @@ export default function LandingPage() {
                 </div>
 
                 <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight mb-4 animate-fade-in bg-clip-text text-transparent bg-gradient-to-b from-white via-surface-100 to-primary-200">
-                    장애인 활동 지원
+                    장애인 주간활동 지원
                 </h1>
                 <p className="text-primary-300 text-lg sm:text-xl font-medium max-w-md mb-3 animate-fade-in">
                     사회복지기관 · 비영리단체 전용 시스템
@@ -379,7 +379,7 @@ export default function LandingPage() {
                     <span className="text-surface-800" aria-hidden="true">|</span>
                     <a href="/privacy" className="hover:text-surface-300 underline underline-offset-4 transition-colors">개인정보 처리방침</a>
                 </nav>
-                <p>© 2026 장애인 활동 지원 시스템. All rights reserved.</p>
+                <p>© 2026 장애인 주간활동 지원 시스템. All rights reserved.</p>
             </footer>
             {/* 피드백(문의하기) 모달 */}
             <PublicFeedbackModal 

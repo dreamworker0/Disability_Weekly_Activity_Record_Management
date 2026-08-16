@@ -68,7 +68,7 @@ export default function PublicNav({ variant = 'solid' }: PublicNavProps) {
                             : 'text-surface-800 dark:text-surface-200 hover:text-primary-600 dark:hover:text-primary-400'
                     }`}
                 >
-                    장애인 활동 지원
+                    장애인 주간활동 지원
                 </a>
                 <div className="flex items-center gap-1">
                     {NAV_ITEMS.map((item) => {
