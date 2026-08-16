@@ -10,8 +10,32 @@
  *
  * 마크업/클래스는 두 모달의 기존 출력과 문자 단위로 동일하게 유지한다 (시각/동작 무변경).
  */
-import { X, Save, Plus, Loader2, Info } from 'lucide-react';
+import { useState } from 'react';
+import { X, Save, Plus, Loader2, Info, ChevronDown, ChevronRight } from 'lucide-react';
 import ModalShell from '../../common/ModalShell';
+
+/**
+ * 안내 배너 접힘 상태는 기기별 취향이라 localStorage 에 남긴다 — 한 번 접으면 다음에도 접힌
+ * 채로 열려 입력 영역이 넓게 시작한다. 모달마다 안내 분량이 달라 키를 나눈다.
+ */
+const guidePrefKey = (key: string) => `bulk-guide-collapsed:${key}`;
+
+const readGuideOpen = (key: string): boolean => {
+  if (typeof window === 'undefined') return true;
+  try {
+    return localStorage.getItem(guidePrefKey(key)) !== 'true';
+  } catch {
+    return true; // 사파리 프라이빗 모드 등 localStorage 접근 실패 — 안내를 펼친 기본값으로
+  }
+};
+
+const writeGuideOpen = (key: string, open: boolean) => {
+  try {
+    localStorage.setItem(guidePrefKey(key), String(!open));
+  } catch {
+    /* 저장 실패는 기능에 영향 없음 — 이번 세션에만 적용된다 */
+  }
+};
 
 interface BulkPasteGridShellProps {
   isOpen: boolean;
@@ -29,8 +53,12 @@ interface BulkPasteGridShellProps {
   loading: boolean;
   /** ModalShell max-width 클래스 (완전한 클래스명). 예: 'max-w-5xl' */
   maxWidthClass: string;
-  /** 안내 배너 내부 콘텐츠 (Info 아이콘 우측 영역) */
+  /** 안내 배너 내부 콘텐츠 (접었다 펼치는 영역. 제목 줄은 guideTitle 이 담당한다) */
   guideContent: React.ReactNode;
+  /** 접힘 상태를 모달별로 기억하기 위한 키 (예: 'beneficiary') */
+  guideStorageKey: string;
+  /** 안내 배너 제목 — 접었을 때도 남는 한 줄 */
+  guideTitle?: string;
   /** 테이블 <thead> 안의 <tr> 내용 (열 헤더 <th> 들) */
   headerCells: React.ReactNode;
   /** 테이블 <tbody> 내용 (행 렌더) */
@@ -49,10 +77,23 @@ export default function BulkPasteGridShell({
   loading,
   maxWidthClass,
   guideContent,
+  guideStorageKey,
+  guideTitle = '엑셀(스프레드시트) 복사/붙여넣기 가이드',
   headerCells,
   children,
   footerCountText,
 }: BulkPasteGridShellProps) {
+  // 훅은 조기 반환보다 위에 있어야 한다(열고 닫을 때마다 훅 개수가 달라지면 React 가 터진다).
+  const [guideOpen, setGuideOpen] = useState(() => readGuideOpen(guideStorageKey));
+  const guideBodyId = `bulk-guide-${guideStorageKey}`;
+
+  const toggleGuide = () => {
+    setGuideOpen(prev => {
+      writeGuideOpen(guideStorageKey, !prev);
+      return !prev;
+    });
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -69,14 +110,27 @@ export default function BulkPasteGridShell({
 
         {/* Body */}
         <div className="flex-1 flex flex-col p-6 overflow-hidden gap-4">
-          {/* Guide */}
-          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-200 dark:border-blue-800 shrink-0 text-sm text-blue-800 dark:text-blue-300">
-            <div className="flex items-start gap-2">
-              <Info className="w-5 h-5 shrink-0 mt-0.5" />
-              <div>
+          {/* Guide — 접을 수 있다. 익숙해진 담당자는 접어 두고 입력 영역을 넓게 쓴다. */}
+          <div className={`bg-blue-50 dark:bg-blue-900/20 ${guideOpen ? 'p-4' : 'px-4 py-2'} rounded-xl border border-blue-200 dark:border-blue-800 shrink-0 text-sm text-blue-800 dark:text-blue-300`}>
+            <button
+              type="button"
+              onClick={toggleGuide}
+              aria-expanded={guideOpen}
+              aria-controls={guideBodyId}
+              className="flex items-center gap-2 w-full text-left font-bold hover:opacity-80 transition-opacity"
+            >
+              <Info className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span>{guideTitle}</span>
+              {guideOpen
+                ? <ChevronDown className="w-4 h-4 shrink-0 ml-auto" aria-hidden="true" />
+                : <ChevronRight className="w-4 h-4 shrink-0 ml-auto" aria-hidden="true" />}
+              <span className="sr-only">{guideOpen ? '안내 접기' : '안내 펼치기'}</span>
+            </button>
+            {guideOpen && (
+              <div id={guideBodyId} className="mt-1 pl-7">
                 {guideContent}
               </div>
-            </div>
+            )}
           </div>
 
           {/* Data Grid */}

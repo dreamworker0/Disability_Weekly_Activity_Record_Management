@@ -289,7 +289,15 @@ service cloud.firestore {
 
       // 변경 이력 (서브컬렉션)
       match /hourHistories/{historyId} {
-        allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+        // get 과 list 를 나눈다. **list(쿼리) 평가에는 resource 가 없다** — 규칙이
+        // `resource.data.orgId` 를 읽으면 "Property orgId is undefined on object" 로 목록
+        // 조회가 통째로 거부된다. 실제로 이 때문에 이용자 하드 삭제(deleteBeneficiary 가
+        // 이 서브컬렉션을 훑어 지운다)가 **항상** permission-denied 로 실패했다.
+        // 목록 권한은 부모 이용자 문서의 orgId 로 판정한다(문서 1건 추가 읽기).
+        allow get: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+        allow list: if isSuperAdmin()
+                    || (exists(/databases/$(database)/documents/beneficiaries/$(docId))
+                        && isOrgMember(get(/databases/$(database)/documents/beneficiaries/$(docId)).data.orgId));
         allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
         allow update: if canWriteMenu(resource.data.orgId, 'beneficiaries')
                       && orgFieldUnchanged('orgId');

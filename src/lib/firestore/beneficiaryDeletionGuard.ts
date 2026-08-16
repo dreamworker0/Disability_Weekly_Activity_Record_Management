@@ -22,16 +22,30 @@
  * 데이터가 남는다. 반면 잘못 막으면 사용자는 잠시 후 다시 시도하면 그만이다. 비용이
  * 비대칭이므로 근거를 확인하지 못한 삭제는 통과시키지 않는다.
  */
-import { collection, query, where, getCountFromServer } from 'firebase/firestore';
+import { collection, query, where, getCountFromServer, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logger } from '../logger';
 import { BENEFICIARY_REFERENCES } from './beneficiaryReferences';
+import { isMeaningfulClassMatching } from '../classMatchingUtils';
 
 /** 남아 있는 참조 하나 — 사용자에게 "무엇이 몇 건 남아 막혔는지" 그대로 보여주기 위한 형태. */
 export interface BeneficiaryReference {
   label: string;
   count: number;
 }
+
+/** 참조 스캔 결과 — 삭제를 막는 참조와, 함께 정리하면 되는 빈 문서를 나눠 담는다. */
+export interface BeneficiaryReferenceScan {
+  /** 삭제를 막는 참조들(0건 컬렉션은 제외) */
+  refs: BeneficiaryReference[];
+  /**
+   * 반·담당인력이 모두 비어 정보가 없는 `classMatchings` 문서 id.
+   * 삭제를 막을 이유가 없으므로 이용자와 함께 지워 고아로 남기지 않는다.
+   */
+  disposableClassMatchingIds: string[];
+}
+
+const CLASS_MATCHING_COL = 'classMatchings';
 
 function buildMessage(name: string, refs: BeneficiaryReference[]): string {
   const listed = refs.map(r => `${r.label} ${r.count}건`).join(', ');
@@ -62,18 +76,49 @@ export class BeneficiaryDeletionCheckFailedError extends Error {
 }
 
 /**
- * 남아 있는 참조를 센다. 문서를 받아오지 않고 `getCountFromServer` 로 집계만 하므로
- * 읽기 과금이 인덱스 1,000건당 1회로 끝난다(전체 페치로 세면 기록 수만큼 과금된다).
+ * 반 매칭만 문서를 실제로 받아 온다 — **빈 껍데기와 진짜 배정을 구분해야** 하기 때문이다.
+ * 집계 쿼리로는 `group` 이 빈 문서를 걸러낼 수 없고(부등호 필터는 복합 색인이 따로 필요하다),
+ * 한 이용자의 매칭 문서는 이용한 달 수만큼이라 많아야 수십 건이므로 페치 비용도 미미하다.
+ */
+async function scanClassMatchings(
+  orgId: string,
+  beneficiaryId: string,
+): Promise<{ count: number; disposableIds: string[] }> {
+  const snap = await getDocs(
+    query(
+      collection(db, CLASS_MATCHING_COL),
+      where('organizationId', '==', orgId),
+      where('beneficiaryId', '==', beneficiaryId),
+    ),
+  );
+  const disposableIds: string[] = [];
+  let count = 0;
+  snap.docs.forEach(d => {
+    if (isMeaningfulClassMatching(d.data() as Parameters<typeof isMeaningfulClassMatching>[0])) count += 1;
+    else disposableIds.push(d.id);
+  });
+  return { count, disposableIds };
+}
+
+/**
+ * 남아 있는 참조를 센다. 반 매칭을 뺀 나머지는 문서를 받아오지 않고 `getCountFromServer` 로
+ * 집계만 하므로 읽기 과금이 인덱스 1,000건당 1회로 끝난다(전체 페치로 세면 기록 수만큼 과금된다).
  *
  * 하나라도 실패하면 전체를 실패로 본다 — 일부만 확인하고 "참조 없음"으로 판정하면
  * fail-closed 의 의미가 사라진다.
  */
-export async function countBeneficiaryReferences(
+export async function scanBeneficiaryReferences(
   orgId: string,
   beneficiaryId: string,
-): Promise<BeneficiaryReference[]> {
+): Promise<BeneficiaryReferenceScan> {
+  let disposableClassMatchingIds: string[] = [];
   const counts = await Promise.all(
     BENEFICIARY_REFERENCES.map(async spec => {
+      if (spec.col === CLASS_MATCHING_COL) {
+        const { count, disposableIds } = await scanClassMatchings(orgId, beneficiaryId);
+        disposableClassMatchingIds = disposableIds;
+        return { label: spec.label, count };
+      }
       const snap = await getCountFromServer(
         query(
           collection(db, spec.col),
@@ -84,28 +129,38 @@ export async function countBeneficiaryReferences(
       return { label: spec.label, count: snap.data().count };
     }),
   );
-  return counts.filter(c => c.count > 0);
+  return { refs: counts.filter(c => c.count > 0), disposableClassMatchingIds };
+}
+
+/** 삭제를 막는 참조만 필요할 때 쓰는 얇은 래퍼(진단 스크립트·테스트용). */
+export async function countBeneficiaryReferences(
+  orgId: string,
+  beneficiaryId: string,
+): Promise<BeneficiaryReference[]> {
+  return (await scanBeneficiaryReferences(orgId, beneficiaryId)).refs;
 }
 
 /**
  * 삭제 가능 여부 확인. 참조가 하나라도 있으면 {@link BeneficiaryHasReferencesError},
  * 확인 자체가 실패하면 {@link BeneficiaryDeletionCheckFailedError} 를 던진다.
- * 정상(참조 0건)일 때만 조용히 반환한다.
+ *
+ * @returns 이용자와 함께 지워야 할 빈 반매칭 문서 id (없으면 빈 배열)
  */
 export async function assertBeneficiaryDeletable(
   orgId: string,
   beneficiaryId: string,
   name: string,
-): Promise<void> {
-  let refs: BeneficiaryReference[];
+): Promise<string[]> {
+  let scan: BeneficiaryReferenceScan;
   try {
-    refs = await countBeneficiaryReferences(orgId, beneficiaryId);
+    scan = await scanBeneficiaryReferences(orgId, beneficiaryId);
   } catch (error) {
     logger.error('이용자 삭제 전 참조 확인 실패:', error);
     throw new BeneficiaryDeletionCheckFailedError(error);
   }
 
-  if (refs.length > 0) {
-    throw new BeneficiaryHasReferencesError(beneficiaryId, refs, name);
+  if (scan.refs.length > 0) {
+    throw new BeneficiaryHasReferencesError(beneficiaryId, scan.refs, name);
   }
+  return scan.disposableClassMatchingIds;
 }

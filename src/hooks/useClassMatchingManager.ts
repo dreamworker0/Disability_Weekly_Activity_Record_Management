@@ -12,6 +12,7 @@ import {
 } from '../lib/firestore/beneficiaryMonthlyActivities';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
+import { isMeaningfulClassMatching } from '../lib/classMatchingUtils';
 import { toLocalDateStr, getPrevYearMonth } from '../lib/dateUtils';
 import { isTerminatedBeforeMonth } from '../lib/beneficiaryUtils';
 import type { Beneficiary } from '../types/beneficiary';
@@ -177,11 +178,21 @@ export function useClassMatchingManager() {
     const nextMatchings = overrides?.matchings ?? matchings;
     setSaving(true);
     try {
-      const toSave = nextMatchings.map(m => m.id.startsWith('temp-') ? { ...m, id: '' } : m);
+      // 반·담당인력이 모두 빈 행은 화면이 만들어 둔 빈칸일 뿐이라 문서로 남기지 않는다.
+      // 예전에는 전부 저장해서, 한 번도 배정된 적 없는 이용자에게도 빈 매칭 문서가 생겼고
+      // 그게 이용자 삭제 가드에 '반 매칭 1건'으로 잡혀 삭제를 막았다.
+      // 이미 저장돼 있던 문서가 빈칸이 됐다면(배정 해제·과거 잔재) 지운다 — 빈 껍데기로
+      // 갱신해 두면 같은 문제가 계속 남는다.
+      const toSave = nextMatchings
+        .filter(isMeaningfulClassMatching)
+        .map(m => m.id.startsWith('temp-') ? { ...m, id: '' } : m);
+      const emptyExistingIds = nextMatchings
+        .filter(m => !isMeaningfulClassMatching(m) && !m.id.startsWith('temp-'))
+        .map(m => m.id);
       await saveClassMatchingsAndGroups(
         userData.organizationId,
         toSave,
-        deletedMatchingIds,
+        [...deletedMatchingIds, ...emptyExistingIds],
         nextGroups,
         nextGroupHistory
       );
@@ -227,9 +238,18 @@ export function useClassMatchingManager() {
    * 저장 성공 후 fetchData 로 다시 읽으므로 로컬 상태를 따로 갈아끼우지 않는다.
    */
   const handleSaveGroups = async () => {
-    if (!userData?.organizationId) return;
+    const saved = await saveGroupList(
+      localGroups.map(g => g.trim()).filter(Boolean),
+      '반 목록이 저장되었습니다.',
+    );
+    // 실패하면 모달을 열어 둔다 — 여기서 닫으면 방금 편집한 목록이 사라져 처음부터 다시 입력해야 한다.
+    if (saved) setIsGroupManagerOpen(false);
+  };
 
-    const newGroups = localGroups.map(g => g.trim()).filter(Boolean);
+  /** 이 달의 반 목록을 newGroups 로 바꾸고 즉시 커밋한다. @returns 저장 성공 여부 */
+  const saveGroupList = async (newGroups: string[], successMessage: string): Promise<boolean> => {
+    if (!userData?.organizationId) return false;
+
     const history = [...groupHistory];
     const existingIdx = history.findIndex(h => h.yearMonth === yearMonth);
     const newHistory = [...history];
@@ -261,7 +281,7 @@ export function useClassMatchingManager() {
         message: `${removedGroups.join(', ')} 을(를) 삭제하면 배정된 ${affected.length}명이 미배정으로 바뀌고 담당 인력 지정도 사라집니다. 계속할까요?`,
         confirmColor: 'danger',
       });
-      if (!ok) return;
+      if (!ok) return false;
     }
 
     const nextMatchings = removedGroups.length > 0
@@ -270,14 +290,36 @@ export function useClassMatchingManager() {
         )
       : matchings;
 
-    const saved = await commitAll({
+    return commitAll({
       groups: newGroups,
       groupHistory: newHistory,
       matchings: nextMatchings,
-      successMessage: '반 목록이 저장되었습니다.',
+      successMessage,
     });
-    // 실패하면 모달을 열어 둔다 — 여기서 닫으면 방금 편집한 목록이 사라져 처음부터 다시 입력해야 한다.
-    if (saved) setIsGroupManagerOpen(false);
+  };
+
+  /**
+   * 지난달에 적용되던 반 목록 — 이 달이 비어 있을 때 '지난달 구성 불러오기'로 쓴다.
+   * 이력 배열 훑기라 값싸고, useMemo 로 감싸면 React Compiler 가 이 훅의 메모이제이션을
+   * 통째로 건너뛰므로(아래 콜백이 먼저 참조한다) 그냥 매 렌더 계산한다.
+   */
+  const prevMonthGroups = getGroupsForYearMonth(organization, getPrevYearMonth(yearMonth));
+
+  /**
+   * 이 달에 적용할 반 목록이 **비어 있을 때** 지난달 구성을 그대로 가져온다.
+   *
+   * 반 목록은 월별 이력(groupHistory)이고 `getGroupsForYearMonth` 는 대상 월 이하의 가장
+   * 최근 이력을 쓴다 — 그래서 이력이 **없는** 달은 지난달을 자동으로 물려받는다. 문제는 그
+   * 달에 "빈 목록" 이력이 **명시적으로** 남은 경우다(그 달에서 반을 전부 지운 적이 있으면
+   * 그렇게 된다). 그 뒤 지난달에 반을 새로 만들어도 이 달은 자기 빈 이력을 계속 쓴다.
+   * 빈 이력을 무시하도록 바꾸면 "이 달에는 반을 두지 않는다"는 의사를 되돌려 버리므로,
+   * 되살리는 쪽을 **명시적인 버튼**으로 둔다.
+   *
+   * 지난달 배정(반·담당인력)은 이미 화면에 이월돼 있으므로 같은 트랜잭션에서 함께 저장된다.
+   */
+  const carryOverGroupsFromPrevMonth = async () => {
+    if (prevMonthGroups.length === 0) return false;
+    return saveGroupList(prevMonthGroups, '지난달 반 구성을 불러왔습니다.');
   };
 
   const getGroupStaffIds = (group: string): string[] => {
@@ -494,12 +536,10 @@ export function useClassMatchingManager() {
   const isDirty = useMemo(() => {
     if (deletedMatchingIds.length > 0) return true;
     if (Object.keys(templateDrafts).length > 0) return true;
-    // 반·담당자 정보가 전혀 없는 항목은 "아직 아무것도 아닌" 상태다.
+    // 반·담당자 정보가 전혀 없는 항목은 "아직 아무것도 아닌" 상태다(저장도 하지 않는다).
     // 저장 스냅샷이 서버 데이터만 담으므로, 이 빈 항목까지 세면 갓 열린 새 달이 항상 미저장으로 보인다.
-    const meaningful = (m: ClassMatching) =>
-      !!m.group || !!m.staffId || (m.staffIds?.length ?? 0) > 0 || !!m.staffNameOverride;
-    const current = matchings.filter(meaningful);
-    const saved = savedMatchings.filter(meaningful);
+    const current = matchings.filter(isMeaningfulClassMatching);
+    const saved = savedMatchings.filter(isMeaningfulClassMatching);
     if (current.length !== saved.length) return true;
     const toKey = (m: ClassMatching) => JSON.stringify({
       id: m.id.startsWith('temp-') ? '__new__' : m.id,
@@ -548,6 +588,8 @@ export function useClassMatchingManager() {
     setPlanDate,
     handleSaveGroups,
     handleSaveAll,
+    prevMonthGroups,
+    carryOverGroupsFromPrevMonth,
     getGroupStaffIds,
     assignToGroup,
     removeFromGroup,

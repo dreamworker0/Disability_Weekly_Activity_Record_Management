@@ -45,6 +45,8 @@ function ClassMatchingManager() {
     setPlanDate,
     handleSaveGroups,
     handleSaveAll,
+    prevMonthGroups,
+    carryOverGroupsFromPrevMonth,
     getGroupStaffIds,
     assignToGroup,
     removeFromGroup,
@@ -64,6 +66,19 @@ function ClassMatchingManager() {
     filteredUnassigned,
     isDirty,
   } = useClassMatchingManager();
+
+  /** 'YYYY-MM' 의 전월을 'N월' 로 — 빈 상태 안내와 버튼 문구에 쓴다 */
+  const prevMonthLabel = (() => {
+    const month = Number(yearMonth.split('-')[1]);
+    return `${month === 1 ? 12 : month - 1}월`;
+  })();
+
+  const handleCarryOverGroups = async () => {
+    const saved = await carryOverGroupsFromPrevMonth();
+    if (!saved) return;
+    // 지난달 배정(반·담당인력)은 화면에 이월돼 있어 같은 저장에 함께 담긴다 — 그 사실을 알린다.
+    showToast('지난달 반 구성과 배정을 이어받았습니다. 필요하면 수정 후 저장하세요.', 'info');
+  };
 
   const handleCarryOver = async () => {
     try {
@@ -182,10 +197,32 @@ function ClassMatchingManager() {
               <div className="card p-12 text-center">
                 <Users className="w-12 h-12 text-surface-300 dark:text-surface-600 mx-auto mb-3" />
                 <p className="text-surface-500 dark:text-surface-400 font-medium">등록된 반이 없습니다.</p>
-                <p className="text-sm text-surface-400 dark:text-surface-500 mt-1">상단 "반 관리" 버튼으로 반을 먼저 추가해 주세요.</p>
-                <button onClick={() => { setLocalGroups([]); setIsGroupManagerOpen(true); }} className="btn btn-primary mt-4 mx-auto">
-                  <Plus className="w-4 h-4 mr-2" /> 반 추가하기
-                </button>
+                <p className="text-sm text-surface-400 dark:text-surface-500 mt-1">
+                  {prevMonthGroups.length > 0
+                    ? `지난달(${prevMonthLabel})에는 ${prevMonthGroups.join(', ')} 이(가) 있었습니다. 그대로 이어서 쓰거나 새로 추가해 주세요.`
+                    : '상단 "반 관리" 버튼으로 반을 먼저 추가해 주세요.'}
+                </p>
+                <div className="flex flex-wrap gap-2 justify-center mt-4">
+                  {/* 지난달 구성을 그대로 잇는 길 — 이 달에 '반 없음'이 명시적으로 저장돼 있으면
+                      자동 승계가 되지 않으므로(그 달의 의사를 존중), 버튼으로 되살린다. */}
+                  {prevMonthGroups.length > 0 && (
+                    <button
+                      onClick={handleCarryOverGroups}
+                      disabled={saving}
+                      className="btn btn-primary"
+                      aria-label={`지난달 ${prevMonthLabel} 반 구성 불러오기`}
+                    >
+                      {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <History className="w-4 h-4 mr-2" />}
+                      지난달({prevMonthLabel}) 반 구성 불러오기
+                    </button>
+                  )}
+                  <button
+                    onClick={() => { setLocalGroups([]); setIsGroupManagerOpen(true); }}
+                    className={prevMonthGroups.length > 0 ? 'btn btn-outline' : 'btn btn-primary'}
+                  >
+                    <Plus className="w-4 h-4 mr-2" /> 반 추가하기
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
