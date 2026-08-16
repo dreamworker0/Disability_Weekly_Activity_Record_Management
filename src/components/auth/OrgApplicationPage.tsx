@@ -48,7 +48,7 @@ export default function OrgApplicationPage() {
         <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 dark:from-surface-950 dark:to-surface-900 py-8 px-4">
             <SEOHead
                 title="기관 사용 신청"
-                description="사회복지기관·비영리단체를 위한 장애인 활동 지원 서비스를 신청하세요."
+                description="사회복지기관·비영리단체를 위한 장애인 주간활동 지원 서비스를 신청하세요."
                 path="/apply"
             />
             <div className="w-full max-w-lg mx-auto animate-fade-in">
@@ -65,7 +65,7 @@ export default function OrgApplicationPage() {
                 </button>
                 <div className="text-center mb-8">
                     <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">기관 사용 신청</h1>
-                    <p className="text-sm text-surface-500 dark:text-surface-400">장애인 활동 지원 서비스를 시작하세요</p>
+                    <p className="text-sm text-surface-500 dark:text-surface-400">장애인 주간활동 지원 서비스를 시작하세요</p>
                 </div>
 
                 <form onSubmit={handleSubmit} className="glass-card p-6 space-y-5">

@@ -113,7 +113,7 @@ export default function FAQPage() {
         <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 flex flex-col">
             <SEOHead
                 title="자주 하는 질문"
-                description="장애인 활동지원앱 사용법, 이용자 관리, 활동계획 수립 등 자주 묻는 질문과 답변입니다."
+                description="장애인 주간활동지원앱 사용법, 이용자 관리, 활동계획 수립 등 자주 묻는 질문과 답변입니다."
                 path="/faq"
                 jsonLd={faqJsonLd}
             />

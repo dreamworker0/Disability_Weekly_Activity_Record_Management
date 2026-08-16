@@ -69,7 +69,7 @@ export const askAI = onCall(
         try {
             const faqText = buildFaqPromptText();
 
-            const prompt = `당신은 '장애인활동지원 기록관리' 앱의 AI 도우미입니다.
+            const prompt = `당신은 '장애인 주간활동지원 기록관리' 앱의 AI 도우미입니다.
 사용자의 질문에 친절하고 정확하게 답변해주세요.
 
 [중요 규칙]

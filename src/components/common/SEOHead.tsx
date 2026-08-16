@@ -9,10 +9,10 @@ import { Helmet } from 'react-helmet-async';
 const BASE_URL = 'https://disability-record-app.web.app';
 const DEFAULT_OG_IMAGE = `${BASE_URL}/og-image.png`;
 const DEFAULT_OG_ALT = '장애인 주간활동 기록관리 서비스';
-const SITE_NAME = '장애인 활동 지원 시스템';
+const SITE_NAME = '장애인 주간활동 지원 시스템';
 
 interface SEOHeadProps {
-  /** 페이지 제목 (예: "이용약관") — 자동으로 " - 장애인 활동 지원 시스템" 접미사 추가 */
+  /** 페이지 제목 (예: "이용약관") — 자동으로 " - 장애인 주간활동 지원 시스템" 접미사 추가 */
   title: string;
   /** 메타 설명 */
   description: string;

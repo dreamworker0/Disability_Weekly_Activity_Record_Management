@@ -63,7 +63,7 @@ export default function LoginPage() {
         <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 px-4">
             <SEOHead
                 title="로그인"
-                description="Google 계정으로 장애인 활동 지원 시스템에 로그인하세요."
+                description="Google 계정으로 장애인 주간활동 지원 시스템에 로그인하세요."
                 path="/login"
             />
             {/* 배경 장식 */}
@@ -92,7 +92,7 @@ export default function LoginPage() {
                             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                         </svg>
                     </div>
-                    <h1 className="text-3xl font-bold text-white mb-2">장애인 활동 지원</h1>
+                    <h1 className="text-3xl font-bold text-white mb-2">장애인 주간활동 지원</h1>
                     <p className="text-primary-200 text-sm">당사자 중심의 활동 지원 관리를 하나로 해결</p>
                 </div>
 
@@ -197,7 +197,7 @@ export default function LoginPage() {
                 </p>
 
                 <p className="text-center text-primary-300/60 text-xs mt-2">
-                    © 2026 장애인 활동 지원 시스템. All rights reserved.
+                    © 2026 장애인 주간활동 지원 시스템. All rights reserved.
                 </p>
             </div>
         </div>

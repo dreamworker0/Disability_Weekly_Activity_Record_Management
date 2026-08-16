@@ -12,7 +12,7 @@ export default function PrivacyPage() {
         <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 py-8 px-4">
             <SEOHead
                 title="개인정보 처리방침"
-                description="장애인활동지원앱 서비스의 개인정보 수집·이용·보호에 관한 방침입니다."
+                description="장애인 주간활동지원앱 서비스의 개인정보 수집·이용·보호에 관한 방침입니다."
                 path="/privacy"
             />
             <div className="w-full max-w-2xl mx-auto animate-fade-in">
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
                             <ul className="list-disc list-inside space-y-1 ml-2">
                                 <li>서비스 이용자 식별 및 인증</li>
-                                <li>장애인 활동지원 서비스 계획 수립 및 관리</li>
+                                <li>장애인 주간활동지원 서비스 계획 수립 및 관리</li>
                                 <li>활동지원 기록부 작성 및 통계 처리</li>
                                 <li>서비스 운영 관련 주요 공지사항 전달</li>
                             </ul>

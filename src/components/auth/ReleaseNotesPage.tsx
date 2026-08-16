@@ -16,7 +16,7 @@ export default function ReleaseNotesPage() {
         <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 flex flex-col">
             <SEOHead
                 title="업데이트 소식"
-                description="장애인 활동지원 서비스의 신규 기능, 개선 사항, 버그 수정 내역을 확인하세요."
+                description="장애인 주간활동지원 서비스의 신규 기능, 개선 사항, 버그 수정 내역을 확인하세요."
                 path="/release-notes"
             />
             <PublicNav />
@@ -26,7 +26,7 @@ export default function ReleaseNotesPage() {
                     <div className="text-center border-b border-surface-100 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 mb-1">📋 업데이트 소식</h1>
                         <p className="text-sm text-surface-400">
-                            장애인 활동지원 서비스의 변경 사항을 확인하세요.
+                            장애인 주간활동지원 서비스의 변경 사항을 확인하세요.
                         </p>
                     </div>
 
@@ -70,7 +70,7 @@ export default function ReleaseNotesPage() {
 
                     <div className="border-t border-surface-100 pt-4 text-center">
                         <p className="text-xs text-surface-400">
-                            © 2026 장애인 활동지원 서비스. 지속적으로 개선하고 있습니다.
+                            © 2026 장애인 주간활동지원 서비스. 지속적으로 개선하고 있습니다.
                         </p>
                     </div>
                 </div>

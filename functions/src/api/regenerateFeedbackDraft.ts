@@ -94,7 +94,7 @@ export const regenerateFeedbackDraft = onCall(
             const pastExamples = await buildPastExamplesText(5);
 
             // 3. Gemini 프롬프트 구성
-            const prompt = `당신은 '장애인활동지원 기록관리' 앱의 고객 지원 담당자입니다.
+            const prompt = `당신은 '장애인 주간활동지원 기록관리' 앱의 고객 지원 담당자입니다.
 사용자의 의견에 친절하고 비전문가도 쉽게 이해할 수 있는 일상적인 언어로 답변 초안을 작성해주세요.
 
 [중요 앱 정보]

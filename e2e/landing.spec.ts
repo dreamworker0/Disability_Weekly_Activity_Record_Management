@@ -7,7 +7,7 @@ test.describe('랜딩 페이지', () => {
 
     test('히어로 영역이 정상 렌더링된다', async ({ page }) => {
         // 메인 타이틀
-        await expect(page.getByRole('heading', { name: /장애인 활동 지원/ })).toBeVisible({ timeout: 10000 });
+        await expect(page.getByRole('heading', { name: /장애인 주간활동 지원/ })).toBeVisible({ timeout: 10000 });
         // 서브 타이틀
         await expect(page.getByText('사회복지기관 · 비영리단체 전용 시스템')).toBeVisible();
         // CTA 버튼 2개

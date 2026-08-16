@@ -80,6 +80,21 @@ export const organizationSchema = z.object({
         yearMonth: z.string().catch(''),
         groups: z.array(z.string()).catch([]),
     })).optional().catch(undefined),
+    /**
+     * 운영 순서 가이드(대시보드 안내)의 **기관 공유** 상태.
+     *
+     * 이용자 등록·반편성은 기관이 일괄로 하는 일이라 진행 상황도 기관 단위다. 예전에는
+     * 닫기·완료 표시가 브라우저 localStorage 에 있어서 담당자마다 따로 놀았고, 기관 구분도
+     * 없어 슈퍼관리자가 한 기관에서 닫으면 다른 기관에서도 안 떴다.
+     *
+     * 값은 'YYYY-MM' — 그 달 동안만 숨긴다. 월이 바뀌면 그 달 준비를 다시 안내한다.
+     */
+    workflowGuide: z.object({
+        /** 이 달에 기관이 안내를 닫았다 */
+        dismissedYearMonth: z.string().optional().catch(undefined),
+        /** 이 달 핵심 단계(1~4)가 모두 끝났다 — 다음 진입부터 신호 조회를 건너뛴다 */
+        completedYearMonth: z.string().optional().catch(undefined),
+    }).optional().catch(undefined),
     departments: z.array(z.string()).optional().catch(undefined),
     excludeWeekends: z.boolean().optional().catch(undefined),
     excludeHolidays: z.boolean().optional().catch(undefined),

@@ -83,9 +83,9 @@ export const notifyNewApplication = onDocumentWritten(
             }
 
             const mailOptions = {
-                from: `"장애인활동지원 기록관리 시스템" <${process.env.GMAIL_USER}>`,
+                from: `"장애인 주간활동지원 기록관리 시스템" <${process.env.GMAIL_USER}>`,
                 to: adminEmail,
-                subject: `[장애인활동지원] 새 기관 신청: ${orgName}`,
+                subject: `[장애인 주간활동지원] 새 기관 신청: ${orgName}`,
                 html: `
                     <div style="font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
                         <div style="background: linear-gradient(135deg, #3B82F6, #2563EB); color: white; padding: 24px; border-radius: 12px 12px 0 0;">
@@ -122,7 +122,7 @@ export const notifyNewApplication = onDocumentWritten(
                             </div>
                         </div>
                         <p style="text-align: center; color: #94A3B8; font-size: 12px; margin-top: 16px;">
-                            이 메일은 장애인활동지원 기록관리 시스템에서 자동 발송되었습니다.
+                            이 메일은 장애인 주간활동지원 기록관리 시스템에서 자동 발송되었습니다.
                         </p>
                     </div>
                 `,

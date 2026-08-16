@@ -213,7 +213,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     },
     {
         date: '2026-05-01',
-        title: '🎉 장애인 활동지원 기록 관리 서비스 오픈',
+        title: '🎉 장애인 주간활동지원 기록 관리 서비스 오픈',
         items: [
             { type: 'new', text: '활동지원사와 이용자 간의 매칭 시스템이 탑재되었습니다.' },
             { type: 'new', text: '매칭된 이용자의 주간 일정을 캘린더와 연동하여 편리하게 관리할 수 있습니다.' },

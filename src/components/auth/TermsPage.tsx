@@ -8,7 +8,7 @@ export default function TermsPage() {
         <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 py-8 px-4">
             <SEOHead
                 title="이용약관"
-                description="장애인활동지원앱 서비스 이용약관입니다."
+                description="장애인 주간활동지원앱 서비스 이용약관입니다."
                 path="/terms"
             />
             <div className="w-full max-w-2xl mx-auto animate-fade-in">
@@ -33,7 +33,7 @@ export default function TermsPage() {
                     <section className="space-y-2">
                         <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제1조 (목적)</h2>
                         <p className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
-                            본 약관은 장애인활동지원앱 서비스(이하 "서비스")의 이용 조건 및 절차, 이용자와 서비스
+                            본 약관은 장애인 주간활동지원앱 서비스(이하 "서비스")의 이용 조건 및 절차, 이용자와 서비스
                             제공자의 권리·의무·책임사항을 규정함을 목적으로 합니다.
                         </p>
                     </section>
@@ -44,7 +44,7 @@ export default function TermsPage() {
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-2">
                             <p>본 서비스는 다음에 해당하는 기관을 대상으로 제공됩니다.</p>
                             <ul className="list-disc list-inside space-y-1 ml-2">
-                                <li>장애인 활동지원 제공기관</li>
+                                <li>장애인 주간활동지원 제공기관</li>
                                 <li>사회복지기관 (사회복지법인, 사회복지시설 등)</li>
                                 <li>기타 관련 비영리단체</li>
                             </ul>
