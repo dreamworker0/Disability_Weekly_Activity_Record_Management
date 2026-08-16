@@ -151,6 +151,23 @@ export const getOrgMemberDirectory = async (orgId: string): Promise<User[]> => {
             });
         }, 60000);
     } catch (error) {
+        // 로그아웃과 겹쳐 끊긴 조회는 **오류가 아니라 예상된 취소**다.
+        //
+        // 화면을 보다가 로그아웃하면 이미 날아간 요청이 뒤늦게 거절된다(listOrgMembers 는
+        // unauthenticated, Firestore 는 permission-denied). 이것을 logger.error 로 남기면
+        // Sentry 에 'FirebaseError: 로그인이 필요합니다.' 가 계속 쌓여 진짜 실패가 묻힌다
+        // (실제로 /login 이슈로 올라왔다). 콘솔에만 남기고 넘어간다 — logger.warn 도
+        // Sentry(captureMessage)로 가므로 info 를 쓴다.
+        const code = typeof error === 'object' && error !== null && 'code' in error
+            ? String((error as { code?: unknown }).code ?? '')
+            : '';
+        const cancelledBySignOut = !auth.currentUser
+            && (code.includes('unauthenticated') || code.includes('permission-denied'));
+        if (cancelledBySignOut) {
+            logger.info('[getOrgMemberDirectory] 로그아웃과 겹쳐 로스터 조회가 취소되었습니다.');
+            return [];
+        }
+
         // **던지지 않는다.** 멤버 이름은 부가 정보이고, 이 조회가 실패했다고 화면 전체를
         // 죽이면 애초에 고치려던 장애(빈 화면 + 토스트 더미)를 그대로 재현하게 된다.
         // 소비처는 빈 목록을 이미 안전하게 다룬다 — 오늘 대시보드는 '나'/'타 직원' 으로
