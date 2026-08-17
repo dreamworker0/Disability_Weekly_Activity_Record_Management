@@ -7,6 +7,7 @@ import ModalShell from '../common/ModalShell';
 import DailyPlanSlotList from './DailyPlanTemplate/DailyPlanSlotList';
 import CopyFromDayDropdown from './DailyPlanTemplate/CopyFromDayDropdown';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, type Weekday } from '../../types/dailyPlanTemplate';
+import { Link } from 'react-router-dom';
 import { normalizeDailyPlanSlots } from '../../lib/dailyPlanTemplateNormalize';
 import type { DailyPlanTemplateItem, DailyPlanTemplateSaveData, SlotsByWeekdayItems } from './DailyPlanTemplate/types';
 
@@ -15,6 +16,15 @@ interface DailyPlanTemplateModalProps {
   onClose: () => void;
   templates: DailyPlanTemplateItem[];
   slotsByWeekday?: SlotsByWeekdayItems;
+  /**
+   * 기관 설정상 운영하지 않는 요일(주말 제외 설정이면 토·일).
+   *
+   * 그 요일 시간표를 만들어도 활동계획이 생성되지 않아 헛일이 된다 — 열어 두면
+   * "주말 근무 안 한다고 설정했는데 왜 토·일을 고르게 하냐"는 혼란만 남는다.
+   * 이미 시간표가 들어 있는 요일은 막지 않는다(설정을 바꾸기 전에 만든 자료를 숨기면
+   * 왜 사라졌는지 알 수 없다) — 대신 계획이 생성되지 않는다고 알린다.
+   */
+  nonWorkingWeekdays?: Weekday[];
   onSave: (data: DailyPlanTemplateSaveData) => Promise<void>;
 }
 
@@ -53,7 +63,7 @@ function buildInitialState(templates: DailyPlanTemplateItem[], slotsByWeekday: S
   };
 }
 
-function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, onSave }: DailyPlanTemplateModalProps) {
+function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, nonWorkingWeekdays = [], onSave }: DailyPlanTemplateModalProps) {
   // 마운트 시 props에서 초기 상태 계산 (key 기반 리마운트와 함께 사용)
   const [mode, setMode] = useState<Mode>(() => buildInitialState(templates, slotsByWeekday).mode);
   const [baseSlots, setBaseSlots] = useState<DailyPlanTemplateItem[]>(() => buildInitialState(templates, slotsByWeekday).baseSlots);
@@ -283,19 +293,31 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
               {WEEKDAY_ORDER.map(w => {
                 const hasData = Array.isArray(weekdaySlots[w]) && weekdaySlots[w]!.length > 0;
                 const isActive = activeTab === w;
+                // 운영하지 않는 요일은 잠근다. 단, 이미 시간표가 들어 있으면 열어 둔다 —
+                // 설정을 바꾸기 전에 만든 자료를 손도 못 대게 숨기면 안 된다.
+                const isNonWorking = nonWorkingWeekdays.includes(w);
+                const isLocked = isNonWorking && !hasData;
                 return (
                   <button
                     key={w}
                     type="button"
                     onClick={() => setActiveTab(w)}
+                    disabled={isLocked}
+                    aria-label={`${WEEKDAY_LABELS[w]}요일${isNonWorking ? ' (휴무)' : ''}`}
                     className={`px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors relative ${
-                      isActive
-                        ? 'bg-amber-500 text-white shadow-sm'
-                        : hasData
-                          ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50'
-                          : 'bg-white dark:bg-surface-800 text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-700 border border-surface-200 dark:border-surface-700'
+                      isLocked
+                        ? 'bg-surface-100 dark:bg-surface-800/60 text-surface-400 dark:text-surface-600 border border-dashed border-surface-300 dark:border-surface-700 cursor-not-allowed line-through'
+                        : isActive
+                          ? 'bg-amber-500 text-white shadow-sm'
+                          : hasData
+                            ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                            : 'bg-white dark:bg-surface-800 text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-700 border border-surface-200 dark:border-surface-700'
                     }`}
-                    title={hasData ? `${WEEKDAY_LABELS[w]}요일: 별도 시간표` : `${WEEKDAY_LABELS[w]}요일: 미설정`}
+                    title={
+                      isNonWorking
+                        ? `${WEEKDAY_LABELS[w]}요일: 기관 설정상 휴무 — 활동계획이 생성되지 않습니다`
+                        : hasData ? `${WEEKDAY_LABELS[w]}요일: 별도 시간표` : `${WEEKDAY_LABELS[w]}요일: 미설정`
+                    }
                   >
                     {WEEKDAY_LABELS[w]}
                     {hasData && !isActive && (
@@ -305,6 +327,21 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, on
                 );
               })}
             </div>
+          )}
+
+          {/* 휴무 요일 안내 — 왜 잠겨 있는지와 어디서 바꾸는지 */}
+          {mode === 'perday' && nonWorkingWeekdays.length > 0 && (
+            <p className="text-xs text-surface-500 dark:text-surface-400">
+              {nonWorkingWeekdays.map(w => WEEKDAY_LABELS[w]).join('·')}요일은 기관 설정상 <strong>휴무</strong>라 활동계획이 생성되지 않습니다.
+              {' '}
+              <Link to="/admin/settings" className="underline underline-offset-2 hover:text-primary-600 dark:hover:text-primary-400">
+                설정 → 주말·공휴일 설정
+              </Link>
+              에서 바꿀 수 있습니다.
+              {nonWorkingWeekdays.some(w => Array.isArray(weekdaySlots[w]) && weekdaySlots[w]!.length > 0) && (
+                <span className="text-amber-600 dark:text-amber-400"> 이미 만들어 둔 휴무 요일 시간표는 그대로 두었습니다.</span>
+              )}
+            </p>
           )}
         </div>
 

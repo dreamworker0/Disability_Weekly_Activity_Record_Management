@@ -13,10 +13,12 @@ import {
   deleteDailyPlanTemplate,
   getBeneficiaries,
   getOrganization,
+  getScheduleSettings,
 } from '../../lib/firestore';
+import { resolveExclusionSettings } from '../../lib/utils/workingDayUtils';
 import { getBeneficiaryMonthlyActivitiesByMonth } from '../../lib/firestore/beneficiaryMonthlyActivities';
 import { format } from 'date-fns';
-import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday } from '../../types/dailyPlanTemplate';
+import type { DailyPlanTemplate, DailyPlanTemplateSlot, SlotsByWeekday, Weekday } from '../../types/dailyPlanTemplate';
 import { WEEKDAY_ORDER } from '../../types/dailyPlanTemplate';
 import DailyPlanTemplateModal from './DailyPlanTemplateModal';
 import DailyPlanTemplateList from './DailyPlanTemplate/DailyPlanTemplateList';
@@ -69,19 +71,29 @@ export default function DailyPlanTemplateManager() {
   // 새 계획틀 이름 입력
   const [newLabel, setNewLabel] = useState('');
   const [showLabelInput, setShowLabelInput] = useState(false);
+  /** 기관 설정상 운영하지 않는 요일 (주말 제외 설정이면 토·일) */
+  const [nonWorkingWeekdays, setNonWorkingWeekdays] = useState<Weekday[]>([]);
 
   const load = useCallback(async () => {
     if (!orgId) return;
     setLoading(true);
     try {
       const currentMonth = format(new Date(), 'yyyy-MM');
-      const [tmplList, benList, org, monthlyActs] = await Promise.all([
+      const [tmplList, benList, org, monthlyActs, schedules] = await Promise.all([
         getDailyPlanTemplates(orgId),
         getBeneficiaries(orgId),
         getOrganization(orgId),
-        getBeneficiaryMonthlyActivitiesByMonth(orgId, currentMonth)
+        getBeneficiaryMonthlyActivitiesByMonth(orgId, currentMonth),
+        getScheduleSettings(orgId),
       ]);
       setTemplates(tmplList);
+      // 주말을 제외한 기관에는 계획틀에서도 토·일을 열어 두지 않는다 — 그 요일 시간표를
+      // 만들어도 활동계획이 생성되지 않아 헛일이 된다. 판정은 달력·일괄생성과 같은 기준.
+      const { excludeWeekends } = resolveExclusionSettings(schedules, currentMonth, {
+        excludeWeekends: org?.excludeWeekends,
+        excludeHolidays: org?.excludeHolidays,
+      });
+      setNonWorkingWeekdays(excludeWeekends ? [6, 0] : []);
       // 기존 organization.dailyPlanTemplate 슬롯 저장
       const legacy = (org?.dailyPlanTemplate ?? []).map(s => ({
         id: s.id,
@@ -375,6 +387,7 @@ export default function DailyPlanTemplateManager() {
           onClose={() => { setModalOpen(false); setEditingTemplate(null); }}
           templates={toModalItems(editingTemplate.slots)}
           slotsByWeekday={toModalWeekdayItems(editingTemplate.slotsByWeekday)}
+          nonWorkingWeekdays={nonWorkingWeekdays}
           onSave={handleSave}
         />
       )}
