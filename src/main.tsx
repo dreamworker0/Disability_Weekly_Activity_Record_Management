@@ -11,10 +11,10 @@
  * Lighthouse Performance 점수를 개선한다.
  */
 
-// Zod v4 JIT 비활성화 — CSP script-src 'unsafe-eval' 위반 방지
-// 반드시 다른 모듈(스키마 정의 등)이 로드되기 전에 실행되어야 함
-import { z } from 'zod';
-z.config({ jitless: true });
+// Zod v4 JIT 비활성화 — CSP script-src 'unsafe-eval' 위반 방지.
+// 반드시 첫 번째 import 여야 한다(아래 import 들보다 먼저 평가되어야 하므로).
+// 이유는 zodConfig.ts 주석 참고.
+import './lib/zodConfig';
 
 // ⚠️ './lib/firebaseAuth' 는 정적 import 하지 않는다. 그 모듈은 평가 시점에
 // getAuth() 를 동기 호출하는데, Firebase config 가 비어 있으면 여기서 던져
