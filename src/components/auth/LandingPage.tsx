@@ -7,11 +7,16 @@ import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
 import PublicNav from '../common/PublicNav';
 import PublicFeedbackModal from '../common/PublicFeedbackModal';
+import YouTubeEmbed from '../common/YouTubeEmbed';
 import {
     UNIT_PRICE_PER_BENEFICIARY,
     FREE_PERIOD_END_LABEL,
     BILLING_START_LABEL,
 } from '../../lib/billingPolicy';
+
+/** 서비스 소개 영상 (https://youtu.be/n-eqg91jfec) */
+const INTRO_VIDEO_ID = 'n-eqg91jfec';
+const INTRO_VIDEO_TITLE = '장애인 주간활동 지원 시스템 소개 영상';
 
 interface Feature {
     icon: string;
@@ -230,6 +235,19 @@ export default function LandingPage() {
                     </button>
                 </div>
             </header>
+
+            {/* ─── 소개 영상 ─── */}
+            <section className="relative z-10 bg-surface-950 px-4 pb-16 sm:pb-20" aria-labelledby="intro-video-heading">
+                <div className="max-w-3xl mx-auto">
+                    <h2 id="intro-video-heading" className="text-2xl sm:text-3xl font-extrabold text-center mb-3 tracking-tight text-white">
+                        영상으로 먼저 보기
+                    </h2>
+                    <p className="text-surface-400 text-sm text-center mb-8">
+                        계획 수립부터 일지 작성까지, 실제 화면이 어떻게 움직이는지 확인해 보세요.
+                    </p>
+                    <YouTubeEmbed videoId={INTRO_VIDEO_ID} title={INTRO_VIDEO_TITLE} thumbnailLoading="eager" />
+                </div>
+            </section>
 
             {/* ─── 3단계로 시작하세요 ─── */}
             <section className="relative z-10 bg-surface-900/40 border-y border-white/5 backdrop-blur-sm px-4 py-16 sm:py-20">

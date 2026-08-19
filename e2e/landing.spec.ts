@@ -22,6 +22,24 @@ test.describe('랜딩 페이지', () => {
         await expect(page.getByText('바우처 결제', { exact: true }).first()).toBeVisible();
     });
 
+    test('소개 영상 섹션은 썸네일로 뜨고 클릭하면 플레이어가 붙는다', async ({ page }) => {
+        // 외부 요청(YouTube 썸네일/플레이어)은 차단해 테스트를 네트워크와 무관하게 만든다
+        await page.route('**://*.ytimg.com/**', (route) => route.abort());
+        await page.route('**://*.youtube-nocookie.com/**', (route) => route.abort());
+        await page.reload();
+
+        await expect(page.getByRole('heading', { name: '영상으로 먼저 보기' })).toBeVisible({ timeout: 10000 });
+
+        // 재생 전에는 iframe이 없다 (경량 엔트리 첫 로드 보호)
+        await expect(page.locator('iframe[title*="소개 영상"]')).toHaveCount(0);
+
+        await page.getByRole('button', { name: /소개 영상 재생/ }).click();
+        await expect(page.locator('iframe[title*="소개 영상"]')).toHaveAttribute(
+            'src',
+            /youtube-nocookie\.com\/embed\/n-eqg91jfec/,
+        );
+    });
+
     test('3단계 시작 섹션이 표시된다', async ({ page }) => {
         const heading = page.getByText('3단계로 시작하세요');
         await expect(heading).toBeVisible({ timeout: 10000 });
