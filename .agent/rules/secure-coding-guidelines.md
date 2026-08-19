@@ -38,3 +38,10 @@ API 시크릿은 `firebase-functions/params`의 `defineSecret`으로 정의하�
 Cloud Functions(onCall) 등 민감한 데이터를 다루거나 서버사이드 리소스를 조작하는 함수는 다음과 같이 권한을 철저히 검증해야 합니다.
 1. 사용자가 로그인 상태인지 (`request.auth` 확인)
 2. 해당 사용자가 필요한 권한(Admin, Employee 등)을 가지고 있는지 (Custom Claims 활용)
+
+## 4. CSP 허용 목록에는 "우리가 부르는 출처"만 넣는다
+`firebase.json` 의 Content-Security-Policy 는 앱이 실제로 로드하는 출처만 나열합니다. Sentry 에 CSP 위반 리포트가 쌓인다는 이유로 그 도메인을 허용 목록에 추가하는 것은 **보안 완화**입니다.
+
+* 그런 리포트의 대부분은 **인앱 브라우저·브라우저 확장이 우리 페이지에 스크립트를 주입하다 막힌 기록**이며, 차단된 것이 곧 정상 동작입니다 (2026-08-19 페이스북 iOS 인앱 브라우저의 자동완성 스크립트 주입 건).
+* 리포트 노이즈는 CSP 가 아니라 **Sentry 프로젝트 설정의 무시 소스**로 처리합니다 → [handle-sentry-and-appcheck §2](../skills/handle-sentry-and-appcheck/SKILL.md)
+* 신규 SDK 도입 등으로 출처를 정말 열어야 한다면 **필요한 directive 만 좁게** 열고, 그 출처가 무엇을 로드하는지 PR 에 남깁니다.

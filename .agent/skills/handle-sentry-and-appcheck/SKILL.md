@@ -44,6 +44,31 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 
 주의: 중요 에러(사용자 동작 실패, DB 기록 실패)까지 삼키는 과잉 패턴을 넣지 않는다. 패턴은 가능한 한 좁게.
 
+### CSP 위반 리포트에는 위 필터가 하나도 닿지 않는다
+
+`firebase.json` CSP 끝의 `report-uri` 는 **브라우저가 직접** Sentry 의 `/api/<project>/security/`
+엔드포인트로 POST 한다. `@sentry/react` SDK 를 거치지 않으므로 `ignoreErrors`·`beforeSend`·
+`denyUrls` 를 아무리 고쳐도 이 이벤트는 한 건도 줄지 않는다. Sentry 에서 `interface_type: csp`,
+`logger: csp` 태그가 붙어 있으면 이 경로다.
+
+억제는 **Sentry 프로젝트 설정에서만** 된다: Settings → Projects → `disability-activity-record`
+→ **Security Headers** → *Additional ignored sources* 에 소스 호스트를 추가한다.
+(코드로 할 수 있는 일이 아니니 `sentry.ts` 를 뒤지며 시간을 쓰지 말 것.)
+
+**실사례 2026-08-19** — `script-src-elem` 이
+`https://connect.facebook.net/en_US/iab.autofill.enhanced.v2.js` 를 차단했다는 리포트가 error 로
+올라왔다. URL 에 `fbclid` 가 붙어 있고 태그가 `browser = Facebook 573.0.0 / iOS` 인 데서 드러나듯,
+**페이스북 iOS 인앱 브라우저가 열어준 페이지에 자기 자동완성 스크립트를 주입**하다 우리 CSP 에
+막힌 것이다. 우리 코드는 페이스북 스크립트를 쓰지 않는다(`grep -rn "facebook" src/` 로 확인 가능).
+
+> ⛔ 이 리포트를 보고 `connect.facebook.net` 을 `script-src` 에 추가하지 말 것.
+> **차단이 정상 동작이다** — 허용하면 수급자 개인정보가 들어가는 폼을 외부 자동완성 스크립트가
+> 읽을 수 있게 된다. 인앱 브라우저(카카오톡·네이버·인스타그램 등)는 같은 패턴으로 주입하므로,
+> 새 호스트가 보이면 CSP 가 아니라 위 *무시 소스* 목록에 추가한다.
+
+`sentry.ts` 의 `ignoreErrors` 에 이미 있는 Facebook 인앱 브라우저 패턴들은 **JS 에러**용이라
+이 경로와 무관하다. 둘을 헷갈리지 말 것.
+
 ### fire-and-forget 경로는 `logger.error` 가 아니라 `logger.warn`
 
 접속기록(`src/lib/auditSession.ts`·`src/lib/auditLog.ts`)처럼 **실패해도 사용자 작업이 그대로 진행되는** 경로는 warning 으로 보고한다. 2026-08-02에 콜드 스타트로 첫 콜러블 호출이 `internal` 로 실패하고 재시도가 200으로 성공했는데, 첫 실패가 `logger.error` 로 올라가 **실제로 성공한 기록에 error 알람**이 울렸다. 일시적 실패가 error 로 쌓이면 "기록이 계속 실패한다"는 진짜 신호가 묻힌다.
