@@ -1,6 +1,7 @@
 import { toast } from './notify';
 import { withSentry, type SentryApi } from './sentryLazy';
 import { scrubSentryEvent } from './scrubPii';
+import { isExpectedUserErrorName } from './expectedUserError';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
 
@@ -102,6 +103,12 @@ export function initSentry() {
         beforeSend(event) {
             // 개발 환경에서는 전송하지 않음
             if (import.meta.env.DEV) return null;
+
+            // 가드가 규칙대로 막은 "예상된 사용자 오류"는 보고하지 않는다. logger.error 에서 이미
+            // 한 번 거르지만, ErrorBoundary·전역 unhandledrejection 처럼 logger 를 거치지 않는
+            // 경로가 있어 이그레스에서 이름으로 한 번 더 막는다. 메시지에 수급자 이름이 들어가는
+            // 종류라 뚫리면 개인정보 국외 이전이 된다. (목록: src/lib/expectedUserError.ts)
+            if (isExpectedUserErrorName(event.exception?.values?.[0]?.type)) return null;
 
             // Firebase SDK 번들 내부 에러 필터링 (Vite 빌드: firebase-{hash}.js)
             const frames = event.exception?.values?.[0]?.stacktrace?.frames;

@@ -26,6 +26,7 @@ import { collection, query, where, getCountFromServer, getDocs } from 'firebase/
 import { db } from '../firebase';
 import { logger } from '../logger';
 import { BENEFICIARY_REFERENCES } from './beneficiaryReferences';
+import { ExpectedUserError } from '../expectedUserError';
 import { isMeaningfulClassMatching } from '../classMatchingUtils';
 
 /** 남아 있는 참조 하나 — 사용자에게 "무엇이 몇 건 남아 막혔는지" 그대로 보여주기 위한 형태. */
@@ -55,15 +56,18 @@ function buildMessage(name: string, refs: BeneficiaryReference[]): string {
 /**
  * 참조가 남아 있어 삭제가 거부됨. 호출 측은 이 에러의 `message` 를 그대로 사용자에게
  * 보여주면 된다(무엇이 몇 건 걸렸는지와 대안이 문구에 이미 들어 있다).
+ *
+ * {@link ExpectedUserError} 를 상속한다 — 가드가 설계대로 막은 것이지 앱이 고장난 게 아니므로
+ * Sentry 에 error 로 올리지 않는다. 문구에 수급자 이름이 들어가는 만큼 국외 전송을 막는
+ * 의미도 있다(사유는 `src/lib/expectedUserError.ts`).
  */
-export class BeneficiaryHasReferencesError extends Error {
+export class BeneficiaryHasReferencesError extends ExpectedUserError {
   constructor(
     public readonly beneficiaryId: string,
     public readonly references: BeneficiaryReference[],
     name: string,
   ) {
-    super(buildMessage(name, references));
-    this.name = 'BeneficiaryHasReferencesError';
+    super('BeneficiaryHasReferencesError', buildMessage(name, references));
   }
 }
 
