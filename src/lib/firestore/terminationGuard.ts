@@ -15,6 +15,7 @@
 import { getBeneficiaries } from './beneficiaries';
 import { isTerminatedOnDate } from '../beneficiaryUtils';
 import { logger } from '../logger';
+import { ExpectedUserError } from '../expectedUserError';
 
 /** 차단된 항목 하나 — 사용자에게 "누구의 언제 자료가 왜 막혔는지" 그대로 보여주기 위한 형태. */
 export interface TerminatedEntry {
@@ -40,11 +41,13 @@ function buildMessage(entries: TerminatedEntry[]): string {
 /**
  * 종결일자 이후 저장 시도. 호출 측은 이 에러의 `message` 를 그대로 사용자에게 보여주면 된다
  * (누가·언제·왜 막혔는지 문구에 이미 들어 있다).
+ *
+ * {@link ExpectedUserError} 를 상속한다 — 규칙대로 막은 것이라 Sentry 보고 대상이 아니고,
+ * 문구에 수급자 이름이 들어가므로 국외 전송도 막아야 한다(`src/lib/expectedUserError.ts`).
  */
-export class BeneficiaryTerminatedError extends Error {
+export class BeneficiaryTerminatedError extends ExpectedUserError {
   constructor(public readonly entries: TerminatedEntry[]) {
-    super(buildMessage(entries));
-    this.name = 'BeneficiaryTerminatedError';
+    super('BeneficiaryTerminatedError', buildMessage(entries));
   }
 }
 

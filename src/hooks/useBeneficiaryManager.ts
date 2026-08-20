@@ -457,15 +457,24 @@ export function useBeneficiaryManager() {
         toast.success('삭제되었습니다.');
         fetchData();
       } catch (error) {
-        logger.error('Error deleting:', error);
         // 가드가 던진 에러는 무엇이 몇 건 걸렸는지와 대안이 문구에 이미 들어 있으므로
         // 그대로 보여준다. 그 외 실패만 일반 문구로 덮는다.
-        toast.error(
+        const guardMessage =
           error instanceof BeneficiaryHasReferencesError ||
             error instanceof BeneficiaryDeletionCheckFailedError
             ? error.message
-            : '삭제에 실패했습니다.'
-        );
+            : null;
+
+        if (error instanceof BeneficiaryHasReferencesError) {
+          // 가드가 설계대로 막은 정상 경로다(사용자는 사유 토스트를 본다). 진단용으로 무엇이
+          // 몇 건 걸렸는지만 콘솔에 남긴다 — 이름이 든 message 는 넣지 않는다.
+          logger.info('이용자 삭제 거부(참조 남음):', error.references);
+        } else if (!(error instanceof BeneficiaryDeletionCheckFailedError)) {
+          // 확인 실패는 가드가 원인과 함께 이미 보고했다. 여기서 또 부르면 한 번의 실패가
+          // Sentry 에 2건으로 쌓인다.
+          logger.error('Error deleting:', error);
+        }
+        toast.error(guardMessage ?? '삭제에 실패했습니다.');
       }
     }
   }, [userData?.organizationId, confirm, fetchData]);

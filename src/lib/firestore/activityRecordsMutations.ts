@@ -11,6 +11,7 @@ import { newAuditBulkId } from '../auditBulk';
 import { removeIdEverywhere, dropMonths } from '../monthCache';
 import { COL } from './activityRecordsShared';
 import { assertNotTerminated } from './terminationGuard';
+import { ExpectedUserError } from '../expectedUserError';
 
 export async function addActivityRecord(
   orgId: string, uid: string, data: ActivityRecordFormData
@@ -31,11 +32,13 @@ export async function addActivityRecord(
 /**
  * 동시 편집 충돌. 다른 사용자가 먼저 수정해 서버 updatedAt 이 기대값과 달라졌을 때 던진다.
  * 호출 측은 이를 잡아 사용자에게 알리고 최신본으로 갱신해야 한다(무음 덮어쓰기 금지).
+ *
+ * {@link ExpectedUserError} 를 상속한다 — 두 사람이 같은 기록을 동시에 고쳤다는 정상적인
+ * 결과이지 앱 버그가 아니므로 Sentry 에 error 로 올리지 않는다.
  */
-export class ActivityRecordConflictError extends Error {
+export class ActivityRecordConflictError extends ExpectedUserError {
   constructor(public readonly serverUpdatedAt: string) {
-    super('ACTIVITY_RECORD_CONFLICT');
-    this.name = 'ActivityRecordConflictError';
+    super('ActivityRecordConflictError', 'ACTIVITY_RECORD_CONFLICT');
   }
 }
 

@@ -44,6 +44,31 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 
 주의: 중요 에러(사용자 동작 실패, DB 기록 실패)까지 삼키는 과잉 패턴을 넣지 않는다. 패턴은 가능한 한 좁게.
 
+### 가드가 던지는 "예상된 사용자 오류"는 `ignoreErrors` 가 아니라 표식으로 막는다
+
+삭제 가드·종결 가드·동시편집 충돌은 **사용자에게 사유를 보여주려고** 던지는 정상 경로다.
+호출부 catch 가 관행대로 `logger.error(err)` 를 부르는 순간 Sentry 에 error 로 쌓인다.
+
+억제 장치는 `src/lib/expectedUserError.ts` 한 곳에 있다:
+
+- `ExpectedUserError` 를 상속하면 `logger.error` 가 Sentry 보고만 건너뛴다(콘솔·토스트는 그대로).
+- `EXPECTED_USER_ERROR_NAMES` 로 `beforeSend` 가 이름(`exception.values[0].type`)을 한 번 더 드랍한다
+  — ErrorBoundary·전역 `unhandledrejection` 은 logger 를 거치지 않기 때문이다.
+- 새 가드 에러를 추가하려면 이름 목록에 넣고 `ExpectedUserError` 를 상속한다(생성자가 이름을
+  타입으로 받으므로 목록과 갈라질 수 없다). `ignoreErrors` 에 메시지 문자열을 넣지 말 것 —
+  가드 문구는 자주 바뀌고, 부분 일치로 진짜 실패까지 삼키기 쉽다.
+
+**판단 기준은 "같은 입력으로 다시 시도해도 똑같이 거부되는가"(= 비즈니스 규칙인가)** 하나다.
+재시도로 풀리는 인프라 실패(`BeneficiaryDeletionCheckFailedError` 등)는 넣지 않는다 — 삼키는
+순간 "확인이 계속 실패한다"는 진짜 신호가 사라진다.
+
+**실사례 2026-08-20** — `/admin/beneficiaries` 에서 `BeneficiaryHasReferencesError` 가 error
+이슈로 알람을 울렸다. 가드는 설계대로 막았고 사용자는 사유 토스트를 정상적으로 봤다. 게다가
+이슈 제목에 **수급자 실명이 그대로** 실렸다 — `scrubPii` 는 값 패턴이 없는 한국 사람 이름을
+잡지 못한다고 스스로 한계를 밝히고 있으므로(`scrubPii.ts` 도입부), 이런 문구는 애초에
+**내보내지 않는 것**이 유일한 방어다. 이름을 문구에서 빼면 사용자가 "누가 왜 막혔는지"를
+잃으므로 문구는 그대로 두고 보고만 끊었다.
+
 ### CSP 위반 리포트에는 위 필터가 하나도 닿지 않는다
 
 `firebase.json` CSP 끝의 `report-uri` 는 **브라우저가 직접** Sentry 의 `/api/<project>/security/`
