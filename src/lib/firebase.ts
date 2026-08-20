@@ -47,6 +47,11 @@ function initAnalyticsLazy() {
     }).catch(() => { /* Analytics 로드 실패 무시 */ });
 }
 
+// 프로덕션에서 App Check 가 꺼진 채 배포되면 지금까지는 콘솔 경고만 남아 아무도 몰랐다.
+// enforce 를 켠 뒤 이 상태가 되면 전 사용자의 요청이 거부되므로(ADR-0008 해제 조건),
+// 조용한 실패로 두지 않고 아래 유휴 콜백에서 Sentry 로 올린다.
+let appCheckDisabledReason: string | null = null;
+
 // === App Check 동기 초기화 (Firestore 무한 로딩 방지) ===
 // App Check를 지연 로딩할 경우 Firestore WebChannel이 프로바이더를 영원히 기다리는 현상이 발생하므로 즉시 초기화
 // 에뮬레이터 모드에서는 App Check 자체를 건너뛴다 (에뮬레이터는 App Check를 검증하지 않음)
@@ -75,9 +80,11 @@ if (typeof window !== 'undefined' && !USE_EMULATORS) {
                     isTokenAutoRefreshEnabled: true,
                 });
             } catch (err) {
+                appCheckDisabledReason = `초기화 예외 — ${err instanceof Error ? err.message : String(err)}`;
                 console.warn('[AppCheck] 초기화 실패:', err);
             }
         } else {
+            appCheckDisabledReason = 'VITE_RECAPTCHA_V3_SITE_KEY 미설정 — ENV_FILE 시크릿을 확인할 것';
             console.warn('[AppCheck] VITE_RECAPTCHA_V3_SITE_KEY 미설정 — App Check 비활성화');
         }
     }
@@ -89,6 +96,13 @@ const scheduleIdle = typeof requestIdleCallback === 'function'
     : (cb: () => void) => setTimeout(cb, 100);
 scheduleIdle(() => {
     initAnalyticsLazy();
+    // Sentry 는 appEntry 에서 동적 import 로 늦게 초기화된다. 모듈 평가 시점에 바로 보고하면
+    // init 이전이라 유실되므로 유휴 시점까지 미뤄서 올린다.
+    // (메시지 접두사를 `[AppCheck] ` 로 두는 이유: sentry.ts 의 노이즈 필터 `/AppCheck: .*/` 는
+    //  콜론 형태만 걸러내므로 이 배포 오설정 알림은 통과한다 — 그 패턴을 넓히지 말 것)
+    if (appCheckDisabledReason) {
+        logger.error(`[AppCheck] 프로덕션 빌드에서 App Check 가 비활성 상태입니다 — ${appCheckDisabledReason}`);
+    }
 });
 
 export const auth = getAuth(app);

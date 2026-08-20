@@ -73,6 +73,9 @@ export function initSentry() {
             // Whale 브라우저 비밀번호 관리자가 DOM 스캔 중 SecurityError 발생 (브라우저 내부 동작, 앱 버그 아님)
             /hasPasswordField_/,
             // App Check / recaptcha 토큰 실패 에러 제외
+            // ⚠️ 이 패턴을 `/AppCheck/` 처럼 넓히지 말 것 — firebase.ts 가 올리는
+            //    "[AppCheck] 프로덕션 빌드에서 App Check 가 비활성 상태입니다" 배포 오설정
+            //    알림까지 함께 삼킨다. 그건 노이즈가 아니라 반드시 봐야 하는 신호다.
             /AppCheck: .*/,
             /reCAPTCHA token is invalid/,
             // React Hydration 에러 제외 (사용자 환경의 번역기 플러그인 등으로 발생)
