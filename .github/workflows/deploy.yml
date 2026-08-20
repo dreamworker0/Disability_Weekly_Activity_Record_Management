@@ -107,8 +107,13 @@ jobs:
       - name: Validate .env
         # ENV_FILE 시크릿이 비거나 훼손된 채 배포되면 auth/invalid-api-key 번들이
         # 라이브에 올라간다(2026-06-10 장애). 핵심 키가 없으면 빌드 전에 즉시 실패시킨다.
+        #
+        # VITE_RECAPTCHA_V3_SITE_KEY 도 여기서 막는다: 이 키가 없으면 src/lib/firebase.ts 가
+        # 경고만 남기고 App Check 를 **조용히 비활성화**한 채 빌드가 통과한다. 지금은 보안 계층이
+        # 하나 꺼지는 정도지만, App Check enforce 를 켠 뒤 같은 일이 벌어지면 전 사용자의 요청이
+        # 거부된다(Firestore enforce 시 앱 전체 장애). 배경: docs/decisions/0008-appcheck-auth-unknown-origin.md
         run: |
-          for key in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID ALIMTALK_PROXY_URL; do
+          for key in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID VITE_RECAPTCHA_V3_SITE_KEY ALIMTALK_PROXY_URL; do
             grep -q "^${key}=.\+" .env || { echo "::error::.env에 ${key}가 없습니다 — ENV_FILE 시크릿을 확인하세요"; exit 1; }
           done
 

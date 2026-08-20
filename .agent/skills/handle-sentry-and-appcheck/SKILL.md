@@ -106,6 +106,19 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
   차단된다. 한 제품이 100% 라고 전체를 켜지 말 것.
   전말·기각된 가설·해제 조건은 [ADR-0008](../../../docs/decisions/0008-appcheck-auth-unknown-origin.md) 참고.
 
+  > **⚠️ 2026-08-19 부로 Cloud Firestore 는 enforce 가 켜져 있다** (2.7만 건 표본에 verified
+  > 100%, 미확인 0 건). **App Check 초기화가 깨지면 이제 앱 전체가 죽는다** — 보안 계층 하나가
+  > 꺼지는 문제가 아니라 모든 Firestore 읽기·쓰기가 거부된다. `firebase.ts` 의 App Check 블록을
+  > 건드릴 때 이 전제를 잊지 말 것. 로컬에서 프로덕션 Firestore 에 붙으려면 디버그 토큰이
+  > Console 에 등록돼 있어야 한다(에뮬레이터 경로는 무관).
+  >
+  > **2026-08-19 재측정**: Authentication 은 표본이 92→203 건으로 늘었는데 verified 는
+  > **36%→31% 로 오히려 내려갔다.** "쌓이면 수렴한다"는 기대는 반증됐다 — 여전히 켜지 않는다.
+  > **Storage 는 7일 측정치가 `총 0 중 0`** 이라 판단 근거 자체가 없다. 게다가 Storage 를 켜면
+  > 다운로드 URL 을 `<img src>` 로 렌더하는 화면(피드백 첨부 이미지, **기관 고유번호증
+  > `DocumentViewer`**)이 깨진다 — `<img>` 요청에는 `X-Firebase-AppCheck` 헤더가 붙지 않는다.
+  > 수치·대상 파일 목록은 ADR-0008 "재측정 이력" 참고.
+
 ---
 
 ## 4. 체크리스트 (수정 작업 시)
@@ -114,6 +127,7 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 2. [ ] 새 노이즈 필터에 "왜 앱 버그가 아닌지" 주석을 달았는가?
 3. [ ] `logger.error`와 `captureError`를 같은 에러에 중복 사용하지 않았는가?
 4. [ ] App Check 초기화 코드(위치·프로바이더 분기)를 건드렸다면 Firestore 무한 로딩 회귀를 실기기/에뮬레이터로 확인했는가?
+   **Firestore 는 enforce 가 켜져 있으므로**(2026-08-19~) 토큰 발급이 깨지면 무한 로딩이 아니라 전면 `permission-denied` 가 된다.
 5. [ ] 필터 적용 후 Sentry Issues에서 노이즈 감소를 확인하되, 실제 버그 리포트가 사라지지 않았는지도 확인했는가?
 6. [ ] App Check 프로바이더나 `firebase.json` CSP를 건드렸다면, 배포본 콘솔에 `Refused to connect ... recaptcha` 가 없는지 확인했는가? (`script-src`·`frame-src`·`connect-src` 에 `https://www.google.com` 이 모두 있어야 한다)
    — 단 이 로그는 **토큰 발급 실패의 증거가 아니다.** 발급 여부는 Firebase Console → App Check 의 제품별 verified 비율로만 판단한다.
