@@ -44,6 +44,9 @@ export default memo(function FeedbackItem({
     const isUnread = !isResolved;
 
     const [replyText, setReplyText] = useState(fb.aiDraft ?? '');
+    // 첨부 이미지는 업로드 90일 뒤 Storage 수명 주기가 파기한다(내부관리계획 제11조).
+    // 파기된 뒤에도 imageUrls 는 Firestore 에 남으므로, 깨진 이미지 아이콘 대신 파기 사실을 보여준다.
+    const [purgedImages, setPurgedImages] = useState<Set<string>>(new Set());
 
     // 초안이 새로 생성되면 상태값 업데이트
     useEffect(() => {
@@ -168,17 +171,32 @@ export default memo(function FeedbackItem({
                             <p className="text-xs font-medium text-surface-500 dark:text-surface-400 mb-2">첨부 이미지</p>
                             <div className="flex gap-3 flex-wrap">
                                 {fb.imageUrls?.map((url: string, idx: number) => (
-                                    <button
-                                        key={idx}
-                                        onClick={() => onSetSelectedImage(url)}
-                                        className="w-24 h-24 rounded-xl overflow-hidden border border-surface-200 dark:border-surface-600 hover:border-primary-300 hover:shadow-md transition-all"
-                                    >
-                                        <img
-                                            src={url}
-                                            alt={`첨부 ${idx + 1}`}
-                                            className="w-full h-full object-cover"
-                                        />
-                                    </button>
+                                    purgedImages.has(url) ? (
+                                        <div
+                                            key={idx}
+                                            role="img"
+                                            aria-label={`첨부 ${idx + 1} — 보존기간이 지나 파기된 이미지`}
+                                            className="w-24 h-24 rounded-xl border border-dashed border-surface-300 dark:border-surface-600 bg-surface-50 dark:bg-surface-800 flex flex-col items-center justify-center gap-1 text-center px-1"
+                                        >
+                                            <svg className="w-5 h-5 text-surface-400 dark:text-surface-500" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                            </svg>
+                                            <span className="text-[10px] leading-tight text-surface-500 dark:text-surface-400">보존기간 경과<br />파기됨</span>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            key={idx}
+                                            onClick={() => onSetSelectedImage(url)}
+                                            className="w-24 h-24 rounded-xl overflow-hidden border border-surface-200 dark:border-surface-600 hover:border-primary-300 hover:shadow-md transition-all"
+                                        >
+                                            <img
+                                                src={url}
+                                                alt={`첨부 ${idx + 1}`}
+                                                className="w-full h-full object-cover"
+                                                onError={() => setPurgedImages(prev => new Set(prev).add(url))}
+                                            />
+                                        </button>
+                                    )
                                 ))}
                             </div>
                         </div>

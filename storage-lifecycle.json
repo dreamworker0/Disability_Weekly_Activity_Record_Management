@@ -13,6 +13,17 @@
             "ocr_images/"
           ]
         }
+      },
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "age": 90,
+          "matchesPrefix": [
+            "feedbacks/"
+          ]
+        }
       }
     ]
   }
