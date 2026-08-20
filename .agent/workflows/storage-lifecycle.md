@@ -7,9 +7,6 @@ description: Cloud Storage의 임시 폴더에 쌓이는 데이터에 수명 주
 > ⚠️ **규칙을 바꿨으면 반드시 다시 적용해야 한다.** `storage-lifecycle.json` 을 수정하는 것만으로는
 > 버킷에 아무 변화도 일어나지 않는다 — 아래 `gsutil lifecycle set` 을 실행해야 반영된다.
 > `firebase deploy` 는 이 파일을 배포하지 않는다.
->
-> **미적용 변경**: 2026-08-19 에 `feedbacks/` 90일 규칙을 추가했다. 아직 버킷에 적용하지 않았다면
-> 아래 절차를 실행할 것. (적용 후 이 문단을 지운다)
 
 Firebase Cloud Storage는 시간이 지남에 따라 임시 파일들(`temp/`, `exports/` 등)이 누적되어 하드디스크 보관 요금이 증가할 수 있습니다. 
 이를 방지하기 위해 생성해놓은 `storage-lifecycle.json` 규칙을 수명 주기에 등록해야 합니다.
