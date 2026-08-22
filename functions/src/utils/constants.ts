@@ -20,6 +20,19 @@ export const DEFAULT_RATE_LIMITS = {
     // 정상 결제는 버튼 클릭 단발성이라 분당 10회면 재시도 여유는 충분하고 무한 반복은 막는다.
     createOrder: { max: 10, windowSec: 60 },         // uid당 분당 10회
     confirmPayment: { max: 10, windowSec: 60 },      // uid당 분당 10회
+
+    // AI — Gemini 토큰이 곧 비용이다. 남용 스파이크는 재배포를 기다릴 수 없으므로
+    // 반드시 Remote Config 로 조일 수 있는 이 표에 둔다.
+    askAI: { max: 5, windowSec: 60 },                        // uid당 분당 5회
+    regenerateFeedbackDraft: { max: 20, windowSec: 3600 },   // uid당 시간당 20회 (superAdmin 전용)
+
+    // 알림톡 — 건당 발송 비용. 기관별 중복 가드(reminderDedup)와 다른 층의 방어다.
+    // 대상이 많아 한 번에 못 끝내면 이어서 눌러야 하므로 시간당 5회로 여유를 둔다.
+    sendBulkReminder: { max: 5, windowSec: 3600 },    // uid당 시간당 5회
+
+    // 미인증 제출 — uid 가 없어 이메일을 키로 쓴다(호출부 주석 참고).
+    submitOrgApplication: { max: 3, windowSec: 3600 },   // 이메일당 시간당 3회
+    submitPublicFeedback: { max: 5, windowSec: 3600 },   // 이메일당 시간당 5회
 } as const;
 
 export type RateLimitKey = keyof typeof DEFAULT_RATE_LIMITS;
@@ -66,8 +79,10 @@ export async function getRateLimits(name: RateLimitKey): Promise<RateLimitConfig
     return DEFAULT_RATE_LIMITS[name];
 }
 
-// === 하위 호환성: 동기 접근이 필요한 곳에서 사용 ===
-export const RATE_LIMITS = DEFAULT_RATE_LIMITS;
+// 동기 alias(`RATE_LIMITS`)는 2026-08 제거했다. 모든 호출부가 그 alias 를 쓰고 있어서
+// Remote Config 조정 경로가 실질적으로 죽어 있었다 — 한도를 바꾸려면 재배포가 필요했고,
+// 정작 조이고 싶은 순간(비용 스파이크·남용)에 가장 느린 수단만 남는다.
+// 새 호출부도 `await getRateLimits(name)` 을 쓴다.
 
 // === 파일 크기 제한 ===
 /** base64 인코딩 최대 크기 (원본 ~5MB → base64 ~6.67MB, 여유분 포함 7MB) */

@@ -1,0 +1,30 @@
+# 줄바꿈 정규화 — 저장소는 LF, 체크아웃도 LF로 고정한다.
+#
+# 왜 필요한가: `scripts/generate-brand-assets.ts` 는 소스 SVG의 **바이트 해시**를
+# `scripts/brand-assets.manifest.json` 에 기록해 재생성을 건너뛴다. 그런데 이 파일이 없으면
+# Windows Git 기본값(core.autocrlf=true)이 SVG를 CRLF로 체크아웃해 바이트가 달라지고,
+# 해시가 매번 어긋나 **빌드마다 PNG가 재생성**된다. 그러면 og-image.png 와 매니페스트가
+# 계속 변경으로 떠서(2026-08 실측) 커밋 노이즈가 되고, 폰트가 다른 기계끼리는 실제 픽셀도
+# 달라진다. 더 나쁜 것은 그 매니페스트를 Windows 에서 커밋하면 CRLF 해시가 기록되어
+# 이번에는 Linux·CI 가 매번 재생성하는 쪽으로 뒤집힌다 — 어느 쪽도 안정되지 않는다.
+#
+# 셸 스크립트(.husky/*, *.sh)도 CRLF 로 나가면 실행이 깨지므로 같은 규칙이 필요하다.
+* text=auto eol=lf
+
+# 배치 파일은 CRLF 여야 한다.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 바이너리 — 정규화 대상에서 제외한다(내용이 손상된다).
+*.png  binary
+*.webp binary
+*.jpg  binary
+*.jpeg binary
+*.ico  binary
+*.pdf  binary
+*.xlsx binary
+*.ttf  binary
+*.woff binary
+*.woff2 binary
+*.keystore binary
+*.jar  binary

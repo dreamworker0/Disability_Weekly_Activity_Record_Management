@@ -10,6 +10,7 @@ import { GoogleGenAI } from "@google/genai";
 import { cleanSecret } from "../utils/cleanSecret";
 import { buildFaqPromptText } from "../utils/faqData";
 import { checkRateLimitByUid } from "../utils/rateLimit";
+import { getRateLimits } from "../utils/constants";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
@@ -64,7 +65,8 @@ export const askAI = onCall(
         }
 
         // Rate limit: 1분에 5회
-        await checkRateLimitByUid("askAI", uid, 5, 60);
+        const rl = await getRateLimits("askAI");
+        await checkRateLimitByUid("askAI", uid, rl.max, rl.windowSec);
 
         try {
             const faqText = buildFaqPromptText();

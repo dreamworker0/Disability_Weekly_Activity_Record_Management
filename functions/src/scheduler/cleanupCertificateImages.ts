@@ -22,7 +22,6 @@
  */
 import { getFirestore, FieldValue, Timestamp, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { onSchedule } from "firebase-functions/v2/scheduler";
 import { log } from "../utils/helpers";
 
 /** 상태별 (기준 필드, 보존일수). 새 상태를 추가하면 여기만 늘리면 된다. */
@@ -47,15 +46,7 @@ function daysAgo(days: number, now: Date): Date {
     return date;
 }
 
-export const cleanupCertificateImages = onSchedule(
-    {
-        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적으면 안 된다.
-        // 과거 "0 19 * * *"(UTC 변환 의도)로 적어 실제로는 매일 19:00 KST(업무시간)에 Storage 삭제가 돌았다.
-        schedule: "0 4 * * *", // 매일 04:00 KST
-        timeZone: "Asia/Seoul",
-        retryCount: 1,
-    },
-    async function () {
+export async function runCleanupCertificateImages(): Promise<void> {
         const db = getFirestore();
         const bucket = getStorage().bucket();
 
@@ -142,5 +133,4 @@ export const cleanupCertificateImages = onSchedule(
             });
             throw err;
         }
-    }
-);
+}

@@ -5,7 +5,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { checkRateLimitByUid } from "../utils/rateLimit";
-import { RATE_LIMITS, MAX_BASE64_SIZE } from "../utils/constants";
+import { getRateLimits, MAX_BASE64_SIZE } from "../utils/constants";
 import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath } from "../utils/orgDocumentOcr";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
@@ -71,7 +71,8 @@ export const ocrDocument = onCall(
         }
 
         // Rate Limiting: 사용자당 분당 3회
-        await checkRateLimitByUid("ocrDocument", request.auth.uid, RATE_LIMITS.ocrDocument.max, RATE_LIMITS.ocrDocument.windowSec);
+        const rl = await getRateLimits("ocrDocument");
+        await checkRateLimitByUid("ocrDocument", request.auth.uid, rl.max, rl.windowSec);
 
         const { storagePath, imageBase64, mimeType, orgName } = request.data;
 

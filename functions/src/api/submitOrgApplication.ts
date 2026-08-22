@@ -4,6 +4,7 @@ import { getStorage } from "firebase-admin/storage";
 import { v4 as uuidv4 } from "uuid";
 import { log, wrapHandler } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
+import { getRateLimits } from "../utils/constants";
 import { analyzeOrgDocument, isRegistrationDocument } from "../utils/orgDocumentOcr";
 import { GEMINI_API_KEY } from "../utils/secretParams";
 import { maskEmail } from "../utils/maskPii";
@@ -49,7 +50,8 @@ export const submitOrgApplication = onCall(
 
         // 2. Rate Limit 검사: 동일 이메일로 1시간에 3회 이상 신청 불가 (무단 반복 요청 방지)
         // checkRateLimitByUid는 원래 uid 기반이지만, 이메일을 uid처럼 활용하여 제한
-        await checkRateLimitByUid("submitOrgApplication", email, 3, 3600);
+        const rl = await getRateLimits("submitOrgApplication");
+        await checkRateLimitByUid("submitOrgApplication", email, rl.max, rl.windowSec);
 
         try {
             const db = getFirestore();

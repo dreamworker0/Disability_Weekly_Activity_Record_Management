@@ -143,6 +143,7 @@ export default function GroupActivityPlanPanel({
         </div>
         <button
           onClick={onClose}
+          aria-label="닫기"
           className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 p-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
         >
           <X className="w-4 h-4" />

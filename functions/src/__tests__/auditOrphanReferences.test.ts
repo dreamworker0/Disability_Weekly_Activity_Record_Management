@@ -29,7 +29,7 @@ jest.mock("firebase-functions/v2/scheduler", () => ({
     onSchedule: (_opts: unknown, handler: () => Promise<void>) => handler,
 }));
 
-import { auditOrphanReferences } from "../scheduler/auditOrphanReferences";
+import { runAuditOrphanReferences } from "../scheduler/auditOrphanReferences";
 
 type Doc = { id: string; data: () => Record<string, unknown> };
 const doc = (id: string, data: Record<string, unknown>): Doc => ({ id, data: () => data });
@@ -47,7 +47,8 @@ function stubCollections(byName: Record<string, Doc[]>) {
     });
 }
 
-const runAudit = auditOrphanReferences as unknown as () => Promise<void>;
+// 스케줄 래퍼(weeklyMaintenance)와 분리된 핸들러를 직접 부른다 — 캐스팅이 필요 없다.
+const runAudit = runAuditOrphanReferences;
 
 describe("auditOrphanReferences", () => {
     beforeEach(() => {

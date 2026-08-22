@@ -102,6 +102,7 @@ export function StaffRecordPopover({
           </div>
           <button
             onClick={onClose}
+            aria-label="닫기"
             className="p-1 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-700 text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 transition-colors shrink-0 mt-0.5"
           >
             <X className="w-4 h-4" />

@@ -9,6 +9,7 @@ import { localCache } from '../localCache';
 import { createDocParser } from './parseDoc';
 import { assertBeneficiaryDeletable } from './beneficiaryDeletionGuard';
 import { logger } from '../logger';
+import { assertRequiredFields } from './assertWritable';
 
 const COL = 'beneficiaries';
 
@@ -64,7 +65,8 @@ export async function getBeneficiary(orgId: string, id: string): Promise<Benefic
 }
 
 export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): Promise<string> {
-  const parsedData = BeneficiaryFormDataSchema.parse(data);
+  // 이름 폴백('이름 없음')이 그대로 저장되면 누구의 기록인지 알 수 없는 당사자가 생긴다.
+  const parsedData = assertRequiredFields('이용자', BeneficiaryFormDataSchema.parse(data), ['name']);
   // Firestore는 undefined 값을 허용하지 않으므로 제거
   const cleanData = Object.fromEntries(
     Object.entries(parsedData).filter(([, v]) => v !== undefined)

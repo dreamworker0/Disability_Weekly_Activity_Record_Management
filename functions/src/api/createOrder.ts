@@ -23,7 +23,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { log } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
-import { RATE_LIMITS } from "../utils/constants";
+import { getRateLimits } from "../utils/constants";
 import { getOrCreateBillingSnapshot } from "../utils/billingSnapshot";
 import {
     ORDER_EXPIRY_MS,
@@ -51,7 +51,8 @@ export const createOrder = onCall(
         const uid = request.auth.uid;
 
         // 남용·비용 증폭 방어 (App Check off 대체 통제). 한도 초과 시 resource-exhausted throw.
-        await checkRateLimitByUid("createOrder", uid, RATE_LIMITS.createOrder.max, RATE_LIMITS.createOrder.windowSec);
+        const rl = await getRateLimits("createOrder");
+        await checkRateLimitByUid("createOrder", uid, rl.max, rl.windowSec);
 
         const orgId = request.auth.token.orgId as string | undefined;
         if (!orgId) {

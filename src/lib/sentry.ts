@@ -13,7 +13,9 @@ export function initSentry() {
         dsn: SENTRY_DSN,
         environment: import.meta.env.MODE,
         // 프로덕션에서만 100% 샘플링, 개발 시 0%
-        tracesSampleRate: import.meta.env.PROD ? 1.0 : 0,
+        // 프로덕션 100% 수집은 이 규모에서 불필요하게 쿼터를 태운다(성능 추이는 표본으로 충분).
+        // 에러는 이 값과 무관하게 전건 전송되므로, 낮춰도 놓치는 오류는 없다.
+        tracesSampleRate: import.meta.env.PROD ? 0.2 : 0,
         // 브라우저 성능 및 라우팅 트레이싱 활성화
         integrations: [
             Sentry.browserTracingIntegration(),

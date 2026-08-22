@@ -105,14 +105,38 @@ firebase functions:log --only ocrDocument
 
 `functions/src/scheduler/` 기준 (모두 `timeZone: Asia/Seoul`):
 
+`onSchedule` 함수 **하나가 Cloud Scheduler 작업 하나**다. 작업 수는 그 자체가 고정 요금이므로
+(§4.3) 표를 실제 코드와 어긋나게 두지 말 것 — 여기 없는 스케줄러는 비용 점검에서 통째로 누락된다.
+
 | 함수 | 스케줄 (KST) | 하는 일 |
 |------|-------------|---------|
-| `backupFirestore` | 매주 일요일 03:00 | Firestore **전체** 관리형 export (`collectionIds: []`) → 기본 버킷의 `backups/firestore/YYYY-MM-DD/` |
-| `autoPurgeOrgs` | 매주 일요일 04:00 | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제 |
-| `cleanupCertificateImages` | 매일 04:00 | 승인 30일 경과 기관의 고유번호증 사본 Storage 삭제 |
-| `syncHolidaysScheduled` | 매일 06:00 | 공공데이터 공휴일 → `system/holidays` 캐싱 (실패한 날은 건너뛰고 다음 날 재시도) |
-| `sendInactiveOrgAlimtalkScheduled` | 평일 14:00 | 미활동 기관 리마인드 알림톡 |
-| `computeDashboardStats` | 6시간 간격 | 슈퍼관리자 대시보드 통계 사전 집계 (빈도 상향 금지 — [do-not-reintroduce R8](.agent/rules/do-not-reintroduce.md)) |
+| `nightlyMaintenance` | 매일 00:05 | 새벽 정비 4건을 순차 실행 (아래 참고). `retryCount: 0` |
+| `weeklyMaintenance` | 매주 일요일 03:00 | 주간 정비 3건을 순차 실행 (아래 참고). `retryCount: 1` |
+| `archiveAccessLogs` | 매월 2일 03:10 | 접속기록 월간 아카이브 (ADR-0006) |
+| `snapshotMonthlyBilling` | 매월 1일 01:00 | 청구 기준 재적 인원 스냅샷 (ADR-0009) |
+| `sendInactiveOrgAlimtalkScheduled` | 평일 14:00 | 미활동 기관 리마인드 알림톡 (기관별 중복 가드: `utils/reminderDedup.ts`) |
+| `computeDashboardStats` | 6시간 간격 | 슈퍼관리자 대시보드 통계 사전 집계. 활동기록 풀스캔은 하루 1회뿐 (ADR-0007 안 A). 빈도 상향 금지 — [do-not-reintroduce R8](.agent/rules/do-not-reintroduce.md) |
+
+**묶인 정비 작업** (개별 스케줄 함수였다가 2026-08 통합 — 사유: `scheduler/maintenanceRunner.ts`):
+
+| 러너 | 순서 | 작업 | 하는 일 |
+|---|:--:|---|---|
+| `nightlyMaintenance` | 1 | `syncTerminatedBeneficiaries` | 종결일 도달 이용자 비활성화 |
+| | 2 | `reconcileRevokedAccess` | 차단·탈퇴 계정의 실제 잠금 대조 |
+| | 3 | `cleanupCertificateImages` | 보존기간 경과 증빙서류 사본 Storage 삭제 |
+| | 4 | `syncHolidays` | 공공데이터 공휴일 → `system/holidays` 캐싱 |
+| `weeklyMaintenance` | 1 | `backupFirestore` | Firestore **전체** 관리형 export (`collectionIds: []`) → `backups/firestore/YYYY-MM-DD/` |
+| | 2 | `autoPurgeOrgs` | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제 |
+| | 3 | `auditOrphanReferences` | 고아 참조 점검 |
+
+**순서는 의미가 있다** — 주간 정비는 백업이 영구 삭제보다 **먼저**여야 하고(되돌릴 근거),
+새벽 정비는 종결 반영이 먼저여야 한다(뒤 작업이 이용 상태를 읽는다). 작업마다 try/catch 로
+격리해 하나가 실패해도 나머지가 돌고, 전부 돌린 뒤 실패가 있으면 집계 에러를 던져 실패
+알림이 걸린다. `functions/src/__tests__/maintenanceRunner.test.ts` 가 이 성질과 순서,
+그리고 "두 러너에 같은 작업이 중복/누락되지 않음"을 고정한다.
+
+> ⚠️ **개별 작업을 되살릴 때**는 `index.ts` 에 export 를 늘리기 전에 러너의 목록에서 빼야
+> 한다. 양쪽에 있으면 같은 작업이 하루 두 번 돈다 — 파기·영구삭제 작업에서는 그게 사고다.
 
 ### 4.2 백업 확인·복구
 
@@ -151,8 +175,92 @@ gcloud scheduler jobs list --location=asia-northeast3 --project=<프로젝트ID>
 gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프로젝트ID>
 ```
 
-`retryCount: 1` 이라 실패 알림은 **한 번의 실행에 두 건** 온다 — 두 건이라고 두 주가 실패한
-것이 아니다. 며칠째 실패했는지는 알림 개수가 아니라 `backups/firestore/` 폴더 목록으로 본다.
+`weeklyMaintenance` 의 `retryCount: 1` 이라 실패 알림은 **한 번의 실행에 두 건** 온다 —
+두 건이라고 두 주가 실패한 것이 아니다. 며칠째 실패했는지는 알림 개수가 아니라
+`backups/firestore/` 폴더 목록으로 본다.
+
+백업은 이제 단독 함수가 아니라 `weeklyMaintenance` 의 첫 작업이다. 실패해도 뒤의
+`autoPurgeOrgs`·`auditOrphanReferences` 는 계속 돈다(작업별 격리) — 즉 **백업이 실패한 주에도
+영구 삭제는 진행된다.** 이는 통합 전과 같은 동작이지만(예전에도 별도 스케줄이라 백업 실패와
+무관하게 04:00 에 돌았다), 백업 실패 알림을 받으면 그 주 파기 대상을 함께 확인할 것.
+
+### 4.3 요금 점검
+
+청구액이 튀었을 때 **먼저 SKU 를 본다.** GCP 콘솔 → 결제 → 보고서에서 그룹화를 **SKU** 로 놓으면
+어느 항목이 올랐는지 한 줄로 나온다. 이걸 건너뛰고 코드를 뒤지면 엉뚱한 곳을 고친다 —
+아래 항목들은 성격이 전혀 달라서, 그래프 모양만으로도 후보를 좁힐 수 있다.
+
+| 모양 | 성격 | 해당 항목 |
+|---|---|---|
+| **매일 같은 금액**(평평한 바닥) | 사용량과 무관한 고정비 | Cloud Scheduler 작업 수, Artifact Registry 이미지 보관, Cloud Storage 보관, Secret Manager 버전 |
+| **날마다 들쭉날쭉** | 트래픽 비례 | Firestore read/write, 함수 호출·실행시간, 알림톡·AI 외부 호출 |
+
+- **Cloud Scheduler**: 작업 3개까지 무료, 이후 **작업당 월 $0.10**. 현재 `onSchedule` 함수가
+  6개이므로 3개가 과금된다(월 약 $0.30). 2026-08 통합 전에는 11개(8개 과금, 월 약 $0.80)
+  였다. 스케줄러를 새로 추가하면 실행 빈도와 **무관하게** 이 고정비가 늘어나므로, 새 정기
+  작업은 새 `onSchedule` 을 만들기 전에 `nightlyMaintenance`·`weeklyMaintenance` 에 작업으로
+  얹을 수 있는지 먼저 볼 것.
+- **Artifact Registry**: 함수 배포마다 컨테이너 이미지가 쌓인다. 함수가 41개라 배포 1회의
+  적립량이 크다. 자동 정리 정책이 **기본으로 없으므로** 콘솔에서 정리 정책(예: 최신 3개 유지)을
+  걸어 두지 않으면 배포할수록 고정비가 늘어난다.
+- **Firestore read**: `computeDashboardStats` 가 하루 4회 전 컬렉션 풀스캔이라 활동기록 총량에
+  비례해 늘어난다. 임계치와 이행 경로는 [ADR-0007](docs/decisions/0007-dashboard-full-scan-cost.md).
+
+#### Storage 수명주기 정책 (`storage-lifecycle.json`)
+
+이 파일은 **자동 배포되지 않는다** — `firebase deploy` 대상이 아니라서 저장소에만 있고,
+버킷에 적용하는 것은 수동이다. 파일을 고쳤으면 반드시 아래를 실행해야 실제로 반영된다.
+
+> 🚨 **`--lifecycle-file` 은 규칙을 추가하지 않고 파일 내용으로 전체를 교체한다.**
+> 낡은 체크아웃에서 실행하면 **그 브랜치에 없는 규칙이 버킷에서 사라진다.** 2026-08-22 에
+> 실제로 발생했다 — `feedbacks/` 90일 규칙이 들어오기 전 브랜치에서 적용해, 프로덕션에서
+> 피드백 이미지 자동 파기가 조용히 없어졌다(개인정보 파기 규칙이 명령 한 줄로 풀렸다).
+>
+> **적용 전에 파일이 최신인지 확인한다.** 어느 브랜치에 있든 master 와 대조하면 된다:
+>
+> ```bash
+> git fetch origin master
+> git diff origin/master -- storage-lifecycle.json   # 의도한 차이만 보이는지 확인
+> cat storage-lifecycle.json                          # 규칙 개수를 눈으로 확인
+> ```
+>
+> 적용 **후**에도 규칙 개수를 대조한다. 줄어들었으면 무언가를 지운 것이다.
+
+```bash
+gcloud storage buckets update gs://<기본 버킷> --lifecycle-file=storage-lifecycle.json
+# 확인 — gcloud storage 의 필드명은 lifecycle 이 아니라 lifecycle_config 다.
+# 헷갈리면 gsutil 쪽이 확실하다(빈 출력이 "규칙 없음"인지 "필드명 오타"인지 구분된다).
+gsutil lifecycle get gs://<기본 버킷>
+```
+
+현재 규칙: `temp/`·`temp_exports/`·`ocr_images/` 30일 삭제, `feedbacks/`·`backups/` 90일 삭제.
+
+#### `backups/` 90일 — 기준은 용량이 아니라 파기 의무 ([ADR-0014](docs/decisions/0014-backup-retention-90-days.md))
+
+```
+gcloud storage du gs://<기본 버킷>/backups/ --summarize --readable-sizes
+→ 43.17MiB
+```
+
+**요금 관점에서는 손댈 값이 없다.** 43MiB 는 Standard 클래스로 월 $0.001 수준이고,
+Nearline·Coldline 으로 전환해도 절감액이 월 ₩1 미만이다. 반면 Coldline 은 복원할 때
+검색 비용과 절차가 붙는다 — 재해복구는 그런 마찰을 더할 자리가 아니다. 그래서 한때
+넣었던 전환 규칙을 걷어냈다. **용량을 근거로 이 경로를 다시 최적화하지 말 것.**
+
+**남아 있는 문제는 요금이 아니라 파기다.** 앱은 개인정보를 의도적으로 지운다 —
+`autoPurgeOrgs` 는 탈퇴·삭제 기관과 소속 users 를 30일 후 **영구 삭제**하고,
+`cleanupCertificateImages` 는 증빙서류 사본을 파기하며, `accessLogs` 는 TTL 로 2년에
+파기된다(ADR-0006, 법 제21조). 그런데 주간 전체 export 는 그 모든 것의 사본을
+**기간 제한 없이** 들고 있다. 즉 앱이 파기한 데이터가 백업에 계속 살아 있다.
+
+그래서 **90일 삭제**로 정했다. 가장 늦게 파기되는 경로가 `autoPurgeOrgs`(30일)이므로
+최악의 경우 파기 데이터가 백업에 남는 기간이 약 120일로 분기 이내에 맞아떨어지고,
+`feedbacks/` 와 같은 기간이라 정책이 하나로 설명된다. 30일은 택하지 않았다 — 2026-08 에
+백업이 몇 주 연속 실패한 전례가 있어(§4.2), 실패를 늦게 알아차렸을 때 돌아갈 지점이
+남지 않을 수 있다. 근거와 대가는 ADR-0014.
+
+> ⚠️ 이 규칙을 **처음 적용하는 순간** 90일 초과 백업이 삭제된다. 되돌릴 수 없으므로,
+> 보관해야 할 특정 시점이 있으면 먼저 다른 경로로 복사할 것.
 
 ---
 

@@ -150,6 +150,6 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - name: Bundle size check
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: npx tsx scripts/check-bundle-size.ts
+      # 번들 크기 검사 스텝은 2026-08 제거했다 — package.json 의 `postbuild` 가 위 Build 에서
+      # 이미 같은 스크립트를 돌린다(그래서 PR 에서도 이미 강제된다). 스텝으로 한 번 더 두면
+      # master 에서만 두 번 도는 중복이고, "PR 에서는 검사되지 않는다"는 오해까지 남긴다.

@@ -4,19 +4,10 @@
  * 두 경우 모두 deletedAt 을 설정하므로 deletedAt <= 30일전 기준으로 함께 purge 한다.
  */
 import { getFirestore } from "firebase-admin/firestore";
-import { onSchedule } from "firebase-functions/v2/scheduler";
 import { revokeManyUserAccess } from "../utils/authRevocation";
 import { log } from "../utils/helpers";
 
-export const autoPurgeOrgs = onSchedule(
-    {
-        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적으면 안 된다.
-        // 과거 "0 19 * * 0"(UTC 변환 의도)로 적어 실제로는 일요일 19:00 KST 에 돌았다.
-        schedule: "0 4 * * 0", // 매주 일요일 04:00 KST (03:00 전체 백업 이후)
-        timeZone: "Asia/Seoul",
-        retryCount: 1,
-    },
-    async function () {
+export async function runAutoPurgeOrgs(): Promise<void> {
         const db = getFirestore();
         const thirtyDaysAgo = new Date();
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -90,5 +81,4 @@ export const autoPurgeOrgs = onSchedule(
             });
             throw err;
         }
-    }
-);
+}

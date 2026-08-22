@@ -168,11 +168,17 @@ describe('Firestore Read Cache & Invalidation Validation (R1)', () => {
 
       // addActivityRecord 실행 시 무효화 발생
       mockAddDoc.mockResolvedValue({ id: 'rec-1' });
-      await addActivityRecord('org1', 'user1', { date: '2026-06-12' } as any);
+      // 식별 필드(beneficiaryId·date)는 쓰기 가드가 요구한다 — 캐시 무효화만 보는 테스트라도
+      // 실제 저장 경로를 타므로 최소한의 유효 문서를 넣는다 (lib/firestore/assertWritable.ts)
+      await addActivityRecord('org1', 'user1', { beneficiaryId: 'ben-1', date: '2026-06-12' } as any);
 
-      // 무효화 후 재조회 시 Firestore 호출
+      // 무효화 후 재조회 시 Firestore 호출.
+      // 절대 횟수로 못 박지 않는다 — addActivityRecord 는 종결 가드(assertNotTerminated)로도
+      // 조회를 하므로, 그 내부 조회 수까지 이 테스트가 고정하면 무관한 변경에 깨진다.
+      // 여기서 볼 것은 "무효화 뒤 재조회가 캐시가 아니라 Firestore 를 탔는가" 하나다.
+      const beforeRequery = mockGetDocs.mock.calls.length;
       await getActivityRecordsByMonth('org1', '2026-06');
-      expect(mockGetDocs).toHaveBeenCalledTimes(2);
+      expect(mockGetDocs.mock.calls.length).toBe(beforeRequery + 1);
     });
 
     it('subscribeActivityRecordsByMonth는 델타 킬 스위치가 꺼지면 레거시 풀 리스너를 쓰고, 통지 시 localCache를 무효화한다', async () => {

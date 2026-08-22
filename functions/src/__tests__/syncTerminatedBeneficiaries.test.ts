@@ -39,10 +39,11 @@ jest.mock('firebase-functions/v2/scheduler', () => ({
 const mockLog = jest.fn();
 jest.mock('../utils/helpers', () => ({ log: (...args: unknown[]) => mockLog(...args) }));
 
-import { syncTerminatedBeneficiaries } from '../scheduler/syncTerminatedBeneficiaries';
+import { runSyncTerminatedBeneficiaries } from '../scheduler/syncTerminatedBeneficiaries';
 
 /** onSchedule 을 통과시킨 핸들러 — 인자 없이 호출한다. */
-const run = syncTerminatedBeneficiaries as unknown as () => Promise<void>;
+// 스케줄 래퍼(nightlyMaintenance)와 분리된 핸들러를 직접 부른다 — 캐스팅이 필요 없다.
+const run = runSyncTerminatedBeneficiaries;
 
 function docStub(id: string) {
     return { id, ref: { id } };

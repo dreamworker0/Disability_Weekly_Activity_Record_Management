@@ -41,7 +41,17 @@ const mockDb = {
             get: jest.fn().mockResolvedValue(snapshot([])),
         };
     }),
-    doc: jest.fn((path: string) => ({ path })),
+    // system/dashboardAllTime 캐시 문서. 기본은 "없음" → 풀스캔 경로로 간다.
+    // (이 스펙들은 풀스캔 동작을 검증한다. 증분 경로의 정확성은
+    //  dashboardAllTimeCache.test.ts 가 동등성 테스트로 담당한다)
+    doc: jest.fn((path: string) => ({
+        path,
+        get: jest.fn().mockResolvedValue({ exists: false, data: () => undefined }),
+        set: jest.fn((data: Record<string, unknown>) => {
+            writes.set(path, data);
+            return Promise.resolve();
+        }),
+    })),
     batch: jest.fn(() => ({
         set: (
             ref: { path: string },
@@ -53,6 +63,7 @@ const mockDb = {
 
 jest.mock("firebase-admin/firestore", () => ({
     getFirestore: () => mockDb,
+    Timestamp: { fromDate: (d: Date) => ({ _ts: d.getTime() }) },
 }));
 
 import { computeAllDashboardStats } from "../caching/computeDashboardStats";

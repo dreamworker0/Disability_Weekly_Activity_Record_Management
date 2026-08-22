@@ -64,6 +64,7 @@ export default memo(function TodayHeader({
       <div className="flex items-center gap-2 mt-1">
         <button
           onClick={onPrevDay}
+          aria-label="전날로 이동"
           className="p-1.5 rounded-full hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-600 dark:text-surface-400 transition-colors bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 shadow-sm"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -162,6 +163,7 @@ export default memo(function TodayHeader({
 
         <button
           onClick={onNextDay}
+          aria-label="다음날로 이동"
           className="p-1.5 rounded-full hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-600 dark:text-surface-400 transition-colors bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 shadow-sm"
         >
           <ChevronRight className="w-5 h-5" />
