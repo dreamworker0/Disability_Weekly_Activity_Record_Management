@@ -45,7 +45,7 @@ export default function BulkUploadShell({
           <FileSpreadsheet className="w-5 h-5" />
           {title}
         </h2>
-        <button onClick={onClose} className="text-white/80 hover:text-white transition-colors">
+        <button onClick={onClose} aria-label="닫기" className="text-white/80 hover:text-white transition-colors">
           <X className="w-5 h-5" />
         </button>
       </div>

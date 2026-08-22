@@ -40,6 +40,7 @@ function ProgramExcelUploadModal({
           </h2>
           <button
             onClick={closeBulkModal}
+            aria-label="닫기"
             className="text-white/80 hover:text-white transition-colors"
           >
             <X className="w-5 h-5" />

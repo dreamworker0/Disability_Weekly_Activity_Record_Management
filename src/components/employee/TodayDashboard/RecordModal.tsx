@@ -61,7 +61,7 @@ export default function RecordModal({
               {beneficiaryName} 당사자
             </p>
           </div>
-          <button onClick={onClose} className="p-2 text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg">
+          <button onClick={onClose} aria-label="닫기" className="p-2 text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg">
             <X className="w-5 h-5" />
           </button>
         </div>

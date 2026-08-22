@@ -120,6 +120,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # 배포가 하나라도 나가기 전에 컴파일을 끝낸다. 예전에는 Hosting 배포 뒤에 있어서,
+      # functions 빌드가 깨지면 프런트만 배포된 반쪽 상태로 멈췄다(롤백 단계도 없다).
+      - name: Build Functions
+        run: cd functions && npm run build
+
 
       - name: Unit tests
         run: npx vitest run
@@ -127,7 +132,23 @@ jobs:
       - name: Security audit
         run: npm run audit
 
+      - name: Deploy Functions & Rules & Indexes
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
+          npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project disability-record-app
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+
+
+
       - name: Deploy Hosting
+        # ⚠️ 반드시 Functions·Rules·Indexes **뒤에** 온다. 프런트가 먼저 라이브로 나가면
+        # 그 프런트가 호출할 함수와 필요한 인덱스가 아직 없어, 배포가 끝날 때까지
+        # 이용자가 not-found·FAILED_PRECONDITION 을 본다(ROLLBACK.md 의 롤백 순서
+        # Rules → Functions → Hosting 과도 앞뒤가 맞는다).
         # firebase-tools CLI로 직접 배포한다(아래 Functions 단계와 동일한 검증된 방식).
         # 알려진 무해 오류: 릴리스가 라이브에 실제로 적용된 뒤에도 firebase-tools가
         # HTTP 400("supplied version ... is the current active version")을 던지며 exit 1
@@ -153,19 +174,4 @@ jobs:
               exit "$CODE"
             fi
           fi
-
-      - name: Build Functions
-        run: cd functions && npm run build
-
-      - name: Deploy Functions & Rules & Indexes
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
-          npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project disability-record-app
-          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
-
-
 

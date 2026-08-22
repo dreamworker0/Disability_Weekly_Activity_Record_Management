@@ -30,6 +30,29 @@ export interface DashboardSourceDocument {
     amount?: unknown;
 }
 
+/**
+ * 전체 기간 집계 — 활동기록 **풀스캔에서만** 나오는 값들 (ADR-0007 안 A).
+ *
+ * 이 값들은 하루 1회 풀스캔에서 계산해 캐시하고, 나머지 실행은 최근 창(window) 문서만
+ * 읽어 창 지표만 다시 계산한다. 캐시가 주어지면 빌더는 기록 순회에서 아래 누적을 **건너뛴다**.
+ */
+export interface AllTimeAggregate {
+    /** 전체 기간 활동시간 합(분) */
+    totalActivityMinutes: number;
+    /** 전체 활동기록 수 */
+    totalRecords: number;
+    /** 기관별 전체 기간 누적 — topOrgs·orgAvgDuration·lastRecordDate 의 근거 */
+    perOrg: Record<string, {
+        records: number;
+        activityMinutes: number;
+        lastRecordDate: string | null;
+        totalDuration: number;
+        durationCount: number;
+    }>;
+    /** 기관별 '기록을 남긴 달'('YYYY-MM') — 코호트 리텐션의 분자 */
+    orgActiveMonths: Record<string, string[]>;
+}
+
 export interface ParsedData {
     orgs: DashboardSourceDocument[];
     users: DashboardSourceDocument[];
@@ -39,6 +62,11 @@ export interface ParsedData {
     billingSnapshots?: DashboardSourceDocument[];
     pendingAppsCount: number;
     totalRecordsCount?: number;
+    /**
+     * 있으면 `records` 는 **최근 창 부분집합**으로 간주하고, 전체 기간 값은 이 캐시를 쓴다.
+     * 없으면 `records` 를 전체로 보고 종전처럼 전부 계산한다(하루 1회 풀스캔 경로).
+     */
+    allTimeCache?: AllTimeAggregate;
 }
 
 /** 'YYYY-MM' — 코호트·청구월 키. billingSnapshots.billingMonth 와 같은 형식이다. */
@@ -229,6 +257,39 @@ export function buildDashboardStats(
     // (별도 조회 없음 — ADR-0007 의 풀스캔을 더 늘리지 않는다).
     const orgActiveMonths = new Map<string, Set<string>>();
 
+    // 전체 기간 캐시가 있으면 누적을 처음부터 그 값으로 채워 두고, 아래 순회에서
+    // 전체 기간 갱신을 건너뛴다. `records` 는 최근 창 부분집합이므로 순회로 다시 세면
+    // 전체 기간 값이 창 크기만큼으로 쪼그라든다.
+    const cache = parsed.allTimeCache;
+
+    // 기관별 호출(orgFilterId)에서 전역 합계를 쓰면 그 기관 대시보드가 **전체 기관의 누적치**를
+    // 보여준다(`system/dashboardStats_{orgId}` → superAdmin 기관 필터 화면). 그래서 캐시에서
+    // 꺼내 쓸 값을 호출 범위에 맞춰 가른다.
+    const scopedAgg = cache && orgFilterId ? cache.perOrg[orgFilterId] : undefined;
+
+    // 기관별 호출은 **그 기관의 캐시 항목이 있을 때만** 캐시를 쓴다. 항목이 없다면 캐시를
+    // 만든 뒤에 생긴 기관이고, 그런 기관의 기록은 전부 최근 창 안에 있으므로 순회로 세는 것이
+    // 오히려 정확하다(캐시를 믿으면 다음 풀스캔까지 0 으로 보인다).
+    const useCache = Boolean(cache) && (!orgFilterId || Boolean(scopedAgg));
+
+    if (cache && useCache) {
+        totalActivityMinutes = scopedAgg ? scopedAgg.activityMinutes : cache.totalActivityMinutes;
+        for (const [oid, months] of Object.entries(cache.orgActiveMonths)) {
+            if (orgFilterId && oid !== orgFilterId) continue;
+            orgActiveMonths.set(oid, new Set(months));
+        }
+        for (const [oid, agg] of Object.entries(cache.perOrg)) {
+            if (orgFilterId && oid !== orgFilterId) continue;
+            const org = approvedOrgMap[oid];
+            if (!org) continue; // 캐시 이후 탈퇴·삭제된 기관
+            org.records = agg.records;
+            org.activityMinutes = agg.activityMinutes;
+            org.lastRecordDate = agg.lastRecordDate;
+            org.totalDuration = agg.totalDuration;
+            org.durationCount = agg.durationCount;
+        }
+    }
+
     parsed.records.forEach((data) => {
         const orgId = data.organizationId || data.orgId;
         if (orgFilterId && orgId !== orgFilterId) return;
@@ -236,28 +297,32 @@ export function buildDashboardStats(
         const uid = data.createdBy;
         const recordDate = toDate(data.timestamp || data.createdAt || data.date);
 
-        if (orgId && recordDate) {
-            const set = orgActiveMonths.get(orgId);
-            const key = monthKey(recordDate);
-            if (set) set.add(key); else orgActiveMonths.set(orgId, new Set([key]));
-        }
-
         const duration = computeDuration(data.startTime, data.endTime);
-        totalActivityMinutes += duration;
 
-        if (orgId && approvedOrgMap[orgId]) {
-            const org = approvedOrgMap[orgId];
-            org.records++;
-            org.activityMinutes += duration;
-            if (recordDate) {
-                const isoDate = recordDate.toISOString();
-                if (!org.lastRecordDate || isoDate > org.lastRecordDate) {
-                    org.lastRecordDate = isoDate;
-                }
+        // ── 전체 기간 누적 — 캐시를 쓰는 호출이면 이미 채워져 있으므로 건드리지 않는다 ──
+        if (!useCache) {
+            if (orgId && recordDate) {
+                const set = orgActiveMonths.get(orgId);
+                const key = monthKey(recordDate);
+                if (set) set.add(key); else orgActiveMonths.set(orgId, new Set([key]));
             }
-            if (duration > 0) {
-                org.totalDuration += duration;
-                org.durationCount++;
+
+            totalActivityMinutes += duration;
+
+            if (orgId && approvedOrgMap[orgId]) {
+                const org = approvedOrgMap[orgId];
+                org.records++;
+                org.activityMinutes += duration;
+                if (recordDate) {
+                    const isoDate = recordDate.toISOString();
+                    if (!org.lastRecordDate || isoDate > org.lastRecordDate) {
+                        org.lastRecordDate = isoDate;
+                    }
+                }
+                if (duration > 0) {
+                    org.totalDuration += duration;
+                    org.durationCount++;
+                }
             }
         }
 
@@ -535,7 +600,15 @@ export function buildDashboardStats(
     const withdrawnOrgs = allOrgList.filter(
         (org) => org.status === "withdrawn",
     ).length;
-    const totalRecords = parsed.totalRecordsCount ?? parsed.records.length;
+    // 증분 실행의 `records` 는 최근 창 부분집합이라 length 가 전체 수가 아니다.
+    // 캐시(호출 범위에 맞는 값) → 호출부가 넘긴 count → (캐시를 안 쓸 때만) 배열 길이 순.
+    // `?? ` 는 null·undefined 에서만 넘어가므로 캐시가 준 0 은 그대로 0 으로 남는다.
+    const cachedRecordCount = useCache
+        ? (scopedAgg ? scopedAgg.records : cache?.totalRecords)
+        : undefined;
+    const totalRecords = cachedRecordCount
+        ?? parsed.totalRecordsCount
+        ?? parsed.records.length;
 
     // === 기관 코호트 리텐션 ===
     // 승인 월 코호트가 N개월 뒤에도 활동기록을 남기는 비율.
@@ -693,5 +766,26 @@ export function buildDashboardStats(
             funnelData,
             lastUpdatedAt: new Date().toISOString(),
         },
+        /**
+         * 이번 계산의 전체 기간 집계. 풀스캔 실행에서 호출부가 이 값을 캐시에 저장하고,
+         * 이후 증분 실행이 `allTimeCache` 로 되돌려 넣는다. 캐시를 받아 계산했다면
+         * 받은 값이 그대로 되돌아 나온다(무손실 왕복).
+         */
+        allTimeAggregate: {
+            totalActivityMinutes,
+            totalRecords,
+            perOrg: Object.fromEntries(
+                topOrgs.map((org) => [org.id, {
+                    records: org.records,
+                    activityMinutes: org.activityMinutes,
+                    lastRecordDate: org.lastRecordDate,
+                    totalDuration: org.totalDuration,
+                    durationCount: org.durationCount,
+                }]),
+            ),
+            orgActiveMonths: Object.fromEntries(
+                [...orgActiveMonths].map(([oid, months]) => [oid, [...months]]),
+            ),
+        } satisfies AllTimeAggregate,
     };
 }

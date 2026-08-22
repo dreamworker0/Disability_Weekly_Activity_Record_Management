@@ -147,6 +147,15 @@ export interface OrderDoc {
     status: OrderStatus;
     /** 승인 가능 만료 시각 (epoch ms) */
     expiresAt: number;
+    /**
+     * PROCESSING 을 선점한 시각 (epoch ms). 좌초 회수의 기준이다.
+     *
+     * confirmPayment 가 토스 승인 직전에 PENDING → PROCESSING 으로 선점하는데, 그 사이
+     * 인스턴스가 죽으면 복구 코드에 도달하지 못해 주문이 PROCESSING 에 영구히 남는다.
+     * 그러면 멱등 성공 분기(PAID)도, 재선점(PENDING)도 못 타서 이용자는 영구히
+     * "이미 결제가 처리 중입니다"만 받는다. 이 시각이 충분히 오래됐으면 회수한다.
+     */
+    processingAt?: number;
 }
 
 /**

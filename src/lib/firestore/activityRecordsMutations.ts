@@ -12,11 +12,14 @@ import { removeIdEverywhere, dropMonths } from '../monthCache';
 import { COL } from './activityRecordsShared';
 import { assertNotTerminated } from './terminationGuard';
 import { ExpectedUserError } from '../expectedUserError';
+import { assertRequiredFields } from './assertWritable';
 
 export async function addActivityRecord(
   orgId: string, uid: string, data: ActivityRecordFormData
 ): Promise<string> {
-  const parsedData = ActivityRecordFormDataSchema.parse(data);
+  // 스키마 .catch() 폴백이 잘못된 값을 빈 문자열로 바꿔 통과시키므로, parse 직후에
+  // 식별 필드를 다시 확인한다 (사유: ./assertWritable.ts)
+  const parsedData = assertRequiredFields('활동기록', ActivityRecordFormDataSchema.parse(data), ['beneficiaryId', 'date']);
   await assertNotTerminated(orgId, [{ beneficiaryId: parsedData.beneficiaryId, date: parsedData.date }]);
   const ref = await addDoc(collection(db, COL), {
     ...parsedData,
@@ -205,7 +208,7 @@ export async function uploadActivityRecordsBatch(
     auditBulkId: newAuditBulkId(), // 대량 생성 감사 요약 (배치당 1건)
     keyOf: r => (r.date && r.beneficiaryId) ? [r.date, r.beneficiaryId] : null,
     buildDoc: r => {
-      const parsedData = ActivityRecordFormDataSchema.parse(r);
+      const parsedData = assertRequiredFields('활동기록', ActivityRecordFormDataSchema.parse(r), ['beneficiaryId', 'date']);
       return {
         ...parsedData,
         orgId,

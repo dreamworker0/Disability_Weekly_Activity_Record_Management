@@ -15,7 +15,6 @@
  * 조직을 가리지 않는 전역 쿼리다 — 종결 판정은 기관별 설정과 무관하고, 기관마다 쿼리를 나누면
  * 기관 수만큼 읽기가 늘기 때문이다.
  */
-import { onSchedule } from "firebase-functions/v2/scheduler";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
 import { toKstDateKey } from "../utils/payment";
@@ -23,15 +22,7 @@ import { toKstDateKey } from "../utils/payment";
 /** Firestore 배치 쓰기 상한(500)보다 넉넉히 낮게 — 커밋 실패 시 재시도 부담을 줄인다. */
 const BATCH_SIZE = 400;
 
-export const syncTerminatedBeneficiaries = onSchedule(
-    {
-        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적지 말 것.
-        schedule: "5 0 * * *", // 매일 00:05 KST
-        timeZone: "Asia/Seoul",
-        retryCount: 0,
-        timeoutSeconds: 300,
-    },
-    async function() {
+export async function runSyncTerminatedBeneficiaries(): Promise<void> {
         const db = getFirestore();
         const today = toKstDateKey();
 
@@ -74,5 +65,4 @@ export const syncTerminatedBeneficiaries = onSchedule(
                 error: error instanceof Error ? error.message : String(error),
             });
         }
-    }
-);
+}

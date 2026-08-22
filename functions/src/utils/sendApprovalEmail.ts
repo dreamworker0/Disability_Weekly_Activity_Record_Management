@@ -7,7 +7,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as nodemailer from "nodemailer";
 import { checkRateLimitByUid } from "./rateLimit";
-import { RATE_LIMITS } from "./constants";
+import { getRateLimits } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { cleanSecret } from "./cleanSecret";
 import { maskEmail } from "./maskPii";
@@ -95,11 +95,12 @@ export const sendApprovalEmail = onCall(
         }
 
         // Rate Limiting
+        const rl = await getRateLimits("sendApprovalEmail");
         await checkRateLimitByUid(
             "sendApprovalEmail",
             request.auth.uid,
-            RATE_LIMITS.sendApprovalEmail.max,
-            RATE_LIMITS.sendApprovalEmail.windowSec
+            rl.max,
+            rl.windowSec
         );
 
         // 파라미터 검증

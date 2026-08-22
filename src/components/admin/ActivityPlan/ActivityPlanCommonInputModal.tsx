@@ -87,6 +87,7 @@ export default function ActivityPlanCommonInputModal({
           </div>
           <button 
             onClick={onClose}
+            aria-label="닫기"
             className="p-2 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
           >
             <X className="w-5 h-5" />

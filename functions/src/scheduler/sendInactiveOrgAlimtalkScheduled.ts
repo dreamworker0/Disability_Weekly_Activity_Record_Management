@@ -3,6 +3,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { sendReminderAlimtalk } from "../utils/sendAlimtalk";
 import { sendDiscordAlert } from "../utils/discord";
 import { ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
+import { claimReminderSlot, releaseReminderSlot } from "../utils/reminderDedup";
 
 export const sendInactiveOrgAlimtalkScheduled = onSchedule(
     {
@@ -128,6 +129,14 @@ export const sendInactiveOrgAlimtalkScheduled = onSchedule(
                 continue;
             }
 
+            // 기관별 중복 가드. 위 주간 실행 로그는 "이 스케줄러가 이번 주에 돌았는가"만 보므로,
+            // 대상 집합이 다른 수동 일괄 발송(sendBulkReminder)과 겹치는 것은 막지 못한다.
+            // 겹치는 지점인 기관에 선점 표식을 남겨 양쪽이 같은 가드를 공유한다.
+            if (!(await claimReminderSlot(orgDoc.id, "scheduled"))) {
+                results.push({ orgName: org.name, phone, success: false, message: "최근 발송됨 — 건너뜀" });
+                continue;
+            }
+
             // 실 발송 및 카운트
             try {
                 const result = await sendReminderAlimtalk(phone, name, org.name, inviteCode);
@@ -135,10 +144,12 @@ export const sendInactiveOrgAlimtalkScheduled = onSchedule(
                     sentCount++;
                 } else {
                     failCount++;
+                    await releaseReminderSlot(orgDoc.id);
                 }
                 results.push({ orgName: org.name, phone, success: result.success, message: result.message });
             } catch (err: unknown) {
                 failCount++;
+                await releaseReminderSlot(orgDoc.id);
                 results.push({ orgName: org.name, phone, success: false, message: (err as Error).message });
             }
         }

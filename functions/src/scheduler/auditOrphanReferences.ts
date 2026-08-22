@@ -29,7 +29,6 @@
  * 한다). 주 1회로 잡은 이유다. computeDashboardStats 가 6시간마다 같은 컬렉션을 훑으므로
  * (ADR-0007) 그쪽 예산과 함께 본다. 주기를 더 짧게 만들지 말 것.
  */
-import { onSchedule } from "firebase-functions/v2/scheduler";
 import { getFirestore } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
 import { sendDiscordAlert } from "../utils/discord";
@@ -46,18 +45,7 @@ interface OrgOrphanCount {
     perLabel: Record<string, number>;
 }
 
-export const auditOrphanReferences = onSchedule(
-    {
-        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적지 말 것.
-        // 일요일 05:00 KST — 03:00 전체 백업, 04:00 기관 파기 뒤로 비켜 둔다.
-        schedule: "0 5 * * 0",
-        timeZone: "Asia/Seoul",
-        retryCount: 0,
-        // 전 기관 스캔이라 기본값(256MiB/120s)으로는 부족해질 수 있다.
-        memory: "512MiB",
-        timeoutSeconds: 300,
-    },
-    async function () {
+export async function runAuditOrphanReferences(): Promise<void> {
         const db = getFirestore();
 
         try {
@@ -146,5 +134,4 @@ export const auditOrphanReferences = onSchedule(
         } catch (err: unknown) {
             log("ERROR", "auditOrphanReferences", `감사 실패: ${(err as Error).message}`);
         }
-    }
-);
+}

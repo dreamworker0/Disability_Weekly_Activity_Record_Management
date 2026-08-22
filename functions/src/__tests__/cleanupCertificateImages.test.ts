@@ -50,9 +50,10 @@ jest.mock("firebase-functions/v2/scheduler", () => ({
 const mockLog = jest.fn();
 jest.mock("../utils/helpers", () => ({ log: (...args: unknown[]) => mockLog(...args) }));
 
-import { cleanupCertificateImages } from "../scheduler/cleanupCertificateImages";
+import { runCleanupCertificateImages } from "../scheduler/cleanupCertificateImages";
 
-const run = cleanupCertificateImages as unknown as () => Promise<void>;
+// 스케줄 래퍼(nightlyMaintenance)와 분리된 핸들러를 직접 부른다 — 캐스팅이 필요 없다.
+const run = runCleanupCertificateImages;
 
 /** 기관 문서 스냅샷 흉내. ref.update 호출을 잡아 둔다. */
 function orgDoc(id: string, data: Record<string, unknown>) {

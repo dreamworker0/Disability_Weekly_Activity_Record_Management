@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
+import { getRateLimits } from "../utils/constants";
 
 export const submitPublicFeedback = onCall(
     { 
@@ -26,7 +27,8 @@ export const submitPublicFeedback = onCall(
 
         // Rate Limit: 동일 이메일로 1시간에 5회 이상 제출 방지
         const safeEmail = userEmail.trim().toLowerCase();
-        await checkRateLimitByUid("submitPublicFeedback", safeEmail, 5, 3600);
+        const rl = await getRateLimits("submitPublicFeedback");
+        await checkRateLimitByUid("submitPublicFeedback", safeEmail, rl.max, rl.windowSec);
 
         try {
             const db = getFirestore();

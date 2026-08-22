@@ -24,6 +24,17 @@
             "feedbacks/"
           ]
         }
+      },
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "age": 90,
+          "matchesPrefix": [
+            "backups/"
+          ]
+        }
       }
     ]
   }

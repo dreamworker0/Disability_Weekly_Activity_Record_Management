@@ -61,20 +61,23 @@ export {
 // =======================
 // 3. Scheduler
 // =======================
-export { syncHolidaysScheduled } from "./scheduler/syncHolidays";
-export { backupFirestore } from "./scheduler/backupFirestore";
+// onSchedule 함수 하나가 Cloud Scheduler 작업 하나이고, 작업 수는 실행 빈도와 무관한
+// 고정비다(3개 무료, 이후 작업당 월 $0.10). 그래서 새벽·일요일 정비 배치는 개별 함수로
+// 두지 않고 두 러너로 묶었다 — 사유·트레이드오프는 scheduler/maintenanceRunner.ts.
+//
+//   nightlyMaintenance = syncTerminatedBeneficiaries + reconcileRevokedAccess
+//                        + cleanupCertificateImages + syncHolidays
+//   weeklyMaintenance  = backupFirestore + autoPurgeOrgs + auditOrphanReferences
+//
+// 개별 작업을 되살릴 때는 여기 export 를 늘리기 전에 위 러너에서 빼야 한다 —
+// 양쪽에 있으면 같은 작업이 하루에 두 번 돈다(파기·삭제 작업은 그게 사고다).
+export { nightlyMaintenance } from "./scheduler/nightlyMaintenance";
+export { weeklyMaintenance } from "./scheduler/weeklyMaintenance";
 // 접속기록 월 1회 별도 아카이브 (고시 제8조 3항 위·변조 방지)
 export { archiveAccessLogs } from "./scheduler/archiveAccessLogs";
-export { autoPurgeOrgs } from "./scheduler/autoPurgeOrgs";
-export { cleanupCertificateImages } from "./scheduler/cleanupCertificateImages";
 export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
 export { computeDashboardStats } from "./scheduler/computeDashboardStatsScheduler";
 export { snapshotMonthlyBilling } from "./scheduler/snapshotMonthlyBilling";
-// 예정 종결일이 지난 이용자의 isActive 를 매일 자정에 내린다
-export { syncTerminatedBeneficiaries } from "./scheduler/syncTerminatedBeneficiaries";
-// '차단됨'으로 표시된 계정이 실제로 잠겨 있는지 매일 대조 — 회수 누락은 눈에 띄지 않는다
-export { reconcileRevokedAccess } from "./scheduler/reconcileRevokedAccess";
-export { auditOrphanReferences } from "./scheduler/auditOrphanReferences";
 
 // =======================
 // 4. Utils (알림 및 공통 헬퍼)

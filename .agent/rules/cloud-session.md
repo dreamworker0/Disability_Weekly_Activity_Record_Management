@@ -37,6 +37,16 @@ git checkout -- public/firebase-messaging-sw.js
 매니페스트를 같은 커밋으로 올리면 된다. 단, 클라우드 세션은 로컬과 폰트가 달라 og-image 의
 텍스트 렌더링이 어긋날 수 있으니 **SVG 수정·재생성은 가급적 로컬에서** 할 것.
 
+> ⚠️ 위 "SVG 를 건드렸을 때만" 은 **2026-08-22 까지 Windows 에서 성립하지 않았다.** 매니페스트는
+> SVG 의 바이트 해시를 기록하는데, `.gitattributes` 가 없어서 Windows Git 기본값
+> (`core.autocrlf=true`)이 SVG 를 CRLF 로 체크아웃했다. 바이트가 달라 해시가 매번 어긋나
+> **빌드마다 PNG 가 재생성**됐다(실측: 기록된 해시는 LF 기준이고 CRLF 해시와 전부 불일치).
+> 그래서 Windows 에서는 SVG 를 건드리지 않아도 og-image·매니페스트가 변경으로 떴다.
+>
+> `* text=auto eol=lf` 를 담은 `.gitattributes` 로 막았다. **매니페스트를 절대 CRLF 환경에서
+> 재생성해 커밋하지 말 것** — CRLF 해시가 기록되면 이번에는 Linux·CI 가 매번 재생성하는
+> 쪽으로 뒤집힌다. 어느 쪽이든 안정되지 않으므로 정규화가 전제다.
+
 `git status` 로 확인하는 습관을 들일 것 — 커밋 직전에야 발견하면 스테이징을 되돌려야 한다.
 
 ### 락파일 포맷 churn (2026-08 해결)

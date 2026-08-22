@@ -286,55 +286,69 @@
 
 ## 3. Scheduler
 
-### 3.1 `syncHolidaysScheduled`
+> **2026-08 통합** — 아래 정비 작업들은 더 이상 개별 `onSchedule` 함수가 아니다.
+> `onSchedule` 하나가 Cloud Scheduler 작업 하나이고 작업 수가 곧 고정비이므로,
+> 새벽·일요일 배치를 두 러너로 묶었다(11개 → 6개). 사유·트레이드오프:
+> `functions/src/scheduler/maintenanceRunner.ts`, 운영 표: `OPERATIONS.md §4.1`.
+>
+> | 러너 | 스케줄 (KST) | 순서대로 실행하는 작업 |
+> |---|---|---|
+> | `nightlyMaintenance` | 매일 00:05, `retryCount: 0` | `syncTerminatedBeneficiaries` → `reconcileRevokedAccess` → `cleanupCertificateImages` → `syncHolidays` |
+> | `weeklyMaintenance` | 매주 일요일 03:00, `retryCount: 1` | `backupFirestore` → `autoPurgeOrgs` → `auditOrphanReferences` |
+>
+> 각 작업은 try/catch 로 격리되어 하나가 실패해도 나머지가 돌고, 전부 돌린 뒤 실패가 있으면
+> 집계 에러를 던져 실패 알림이 걸린다. 아래 개별 항목의 **스케줄·retryCount 는 소속 러너의
+> 것**이다.
+
+### 3.1 `syncHolidays` (nightlyMaintenance 작업 4)
 
 | 항목 | 내용 |
 |------|------|
-| **타입** | `onSchedule` |
-| **스케줄** | `0 6 * * *` — 매일 오전 6시 (KST) |
+| **타입** | 정비 작업 (`nightlyMaintenance` 내부) |
+| **스케줄** | 러너 기준 매일 00:05 (KST). 통합 전에는 단독 `0 6 * * *` |
 | **설명** | 공공데이터 포털 공휴일 정보를 가져와 Firestore `system/holidays` 문서에 캐싱 (현재 연도 + 내년) |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 0`, `timeout: 60s`. params: `HOLIDAY_API_KEY`. 외부 API 실패는 **다음 날 실행이 재시도**한다(즉시 재시도 없음). 두 연도를 병렬 요청하고 연도당 15s × 3회 = 최악 48s로 타임아웃 안에 들어온다. 전 연도 성공 시에만 `lastFullSyncAt` 갱신 — 올해 캐시가 비었거나 7일 이상 못 받으면 ERROR, 그 외 실패는 WARNING |
+| **비고** | 러너 `retryCount: 0`. params: `HOLIDAY_API_KEY`(`defineString` — 시크릿 아님). 외부 API 실패는 **다음 날 실행이 재시도**한다(즉시 재시도 없음). 두 연도를 병렬 요청하고 연도당 15s × 3회 = 최악 48s로 타임아웃 안에 들어온다. 전 연도 성공 시에만 `lastFullSyncAt` 갱신 — 올해 캐시가 비었거나 7일 이상 못 받으면 ERROR, 그 외 실패는 WARNING |
 
 ---
 
-### 3.2 `backupFirestore`
+### 3.2 `backupFirestore` (weeklyMaintenance 작업 1)
 
 | 항목 | 내용 |
 |------|------|
-| **타입** | `onSchedule` |
-| **스케줄** | `0 18 * * 0` (UTC) = 매주 일요일 새벽 3시 (KST) |
+| **타입** | 정비 작업 (`weeklyMaintenance` 내부, **첫 번째**) |
+| **스케줄** | 러너 기준 매주 일요일 03:00 (KST) — cron 은 `0 3 * * 0` + `timeZone: Asia/Seoul` (UTC 로 변환해 적지 말 것) |
 | **설명** | Firestore 전체 컬렉션 자동 백업 — Cloud Storage에 날짜별 저장 |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 1`. `@google-cloud/firestore` FirestoreAdminClient 사용. 백업 경로: 기본 버킷(`getStorage().bucket()`)의 `backups/firestore/{yyyy-mm-dd}` (**KST 기준 날짜**) — 버킷 하드코딩 금지 |
+| **비고** | 러너 `retryCount: 1`. **파기(`autoPurgeOrgs`)보다 먼저 돈다** — 순서가 안전장치다. `@google-cloud/firestore` FirestoreAdminClient 사용. 백업 경로: 기본 버킷(`getStorage().bucket()`)의 `backups/firestore/{yyyy-mm-dd}` (**KST 기준 날짜**) — 버킷 하드코딩 금지 |
 
 ---
 
-### 3.3 `autoPurgeOrgs`
+### 3.3 `autoPurgeOrgs` (weeklyMaintenance 작업 2)
 
 | 항목 | 내용 |
 |------|------|
-| **타입** | `onSchedule` |
-| **스케줄** | `0 19 * * 0` (UTC) = 매주 일요일 새벽 4시 (KST) |
+| **타입** | 정비 작업 (`weeklyMaintenance` 내부) |
+| **스케줄** | 러너 기준 매주 일요일 03:00 (KST), 백업 직후 |
 | **설명** | Soft-deleted 기관을 삭제 후 30일 경과 시 영구 삭제 (소속 사용자 문서 포함) |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 1`. `status: "deleted"` + `deletedAt ≤ 30일 전`인 기관 대상. 배치 삭제 처리 |
+| **비고** | 러너 `retryCount: 1`. `status: "deleted"`(운영자 삭제) + `"withdrawn"`(자진 탈퇴) + `deletedAt ≤ 30일 전`인 기관 대상. 배치 삭제 처리. **영구 삭제이므로 앞선 백업이 유일한 되돌림 근거다** — 백업이 실패한 주에도 이 작업은 진행되니(작업별 격리) 백업 실패 알림을 받으면 그 주 파기 대상을 함께 확인할 것 |
 
 ---
 
-### 3.4 `cleanupCertificateImages`
+### 3.4 `cleanupCertificateImages` (nightlyMaintenance 작업 3)
 
 | 항목 | 내용 |
 |------|------|
-| **타입** | `onSchedule` |
-| **스케줄** | `0 19 * * *` (UTC) = 매일 새벽 4시 (KST) |
+| **타입** | 정비 작업 (`nightlyMaintenance` 내부) |
+| **스케줄** | 러너 기준 매일 00:05 (KST) |
 | **설명** | 승인 후 30일 경과한 기관의 고유번호증 사본을 Storage에서 삭제하고 Firestore URL 필드 초기화 |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 1`. jpg/pdf 확장자 모두 삭제 시도. 개인정보 보호 목적 (증빙서류 자동 파기) |
+| **비고** | 러너 `retryCount: 0` (통합 전에는 1). 파기 기준이 30일이라 하루 밀려도 무해해 재시도를 두지 않는다. jpg/pdf 확장자 모두 삭제 시도. 개인정보 보호 목적 (증빙서류 자동 파기) |
 
 ---
 
@@ -347,7 +361,7 @@
 | **설명** | 지난주 가입한 미활성 기관(멤버 없음)에 리마인더 알림톡 자동 발송 |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 0`, secrets: `ALIMTALK_PROXY_TOKEN`. 공휴일 자동 스킵 (`system/holidays` 참조). 주 1회만 발송 (이번 주 발송 이력 확인). 결과를 `system/alimtalkLogs/inactiveOrg/{주간키}` 문서에 기록. 디스코드 결과 알림 발송 |
+| **비고** | `retryCount: 0`, secrets: `ALIMTALK_PROXY_TOKEN`. 공휴일 자동 스킵 (`system/holidays` 참조). 주 1회만 발송 (이번 주 발송 이력 확인). 결과를 `system/alimtalkLogs/inactiveOrg/{주간키}` 문서에 기록. 디스코드 결과 알림 발송. **기관별 중복 가드**(`utils/reminderDedup.ts`)를 수동 발송 `sendBulkReminder` 와 공유한다 — 주간 실행 로그만으로는 대상 집합이 다른 수동 발송과의 중복을 막지 못한다 |
 
 ---
 
@@ -356,11 +370,11 @@
 | 항목 | 내용 |
 |------|------|
 | **타입** | `onSchedule` |
-| **스케줄** | `every 1 hours` — 매 1시간마다 |
+| **스케줄** | `every 6 hours` — 6시간 간격. ⚠️ **이 문서는 한때 `every 1 hours` 로 적혀 있었다** — 그 설정이 2026-06 Firestore 읽기 폭증의 원인이고 [do-not-reintroduce R8](../.agent/rules/do-not-reintroduce.md) 이 금지한다. 빈도를 올리지 말 것 |
 | **설명** | 대시보드 통계 배치 계산 — `computeAllDashboardStats()` 로직 위임 |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 1`, `memory: 512MiB`, `timeout: 300s`. 실제 로직은 `caching/computeDashboardStats.ts`에 구현 |
+| **비고** | `retryCount: 1`, `memory: 512MiB`, `timeout: 300s`. 실제 로직은 `caching/computeDashboardStats.ts`. 활동기록 **풀스캔은 하루 1회**뿐 — `system/dashboardAllTime` 캐시(20시간 유효)가 있으면 최근 90일 창만 읽는다([ADR-0007](decisions/0007-dashboard-full-scan-cost.md) 안 A). 주기를 20시간보다 길게 늘리면 매 실행이 풀스캔이 되어 절감이 사라진다 |
 
 ---
 
@@ -377,7 +391,7 @@
 
 ---
 
-### 3.8 `syncTerminatedBeneficiaries`
+### 3.8 `syncTerminatedBeneficiaries` (nightlyMaintenance 작업 1)
 
 | 항목 | 내용 |
 |------|------|
@@ -493,7 +507,7 @@
 | `TOSS_SECRET_KEY` | `confirmPayment` |
 | `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendInactiveOrgAlimtalkScheduled` |
 | `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication` |
-| `HOLIDAY_API_KEY` (params) | `holidayProxy`, `syncHolidaysScheduled` |
+| `HOLIDAY_API_KEY` (params) | `holidayProxy`, `nightlyMaintenance`(syncHolidays 작업) |
 
 ## 부록: 권한 요구사항 요약
 
@@ -505,4 +519,4 @@
 | **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendBulkReminder`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
 | **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `onUserDelete`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
-| **스케줄러 (권한 없음)** | `syncHolidaysScheduled`, `backupFirestore`, `autoPurgeOrgs`, `cleanupCertificateImages`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |
+| **스케줄러 (권한 없음)** | `nightlyMaintenance`, `weeklyMaintenance`, `archiveAccessLogs`, `snapshotMonthlyBilling`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |

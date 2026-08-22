@@ -8,7 +8,6 @@
  * 그래서 외부 API가 응답하지 않는 날은 **그냥 넘기고 다음 날 다시 부른다** — 즉각 재시도로
  * 밀어붙이지 않는다. 대신 "며칠째 못 받아오고 있다"는 상태만 알림으로 드러낸다.
  */
-import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineString } from "firebase-functions/params";
 import { getFirestore, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { fetchWithRetry } from "../utils/fetchWithRetry";
@@ -153,17 +152,7 @@ async function fetchHolidaysForYear(apiKey: string, year: number): Promise<YearR
     }
 }
 
-export const syncHolidaysScheduled = onSchedule(
-    {
-        // 매일 06:00 KST — 실패한 날은 그냥 넘기고 다음 날 실행이 따라잡는 것이 재시도 전략이다.
-        schedule: "0 6 * * *",
-        timeZone: "Asia/Seoul",
-        // 스케줄러 재시도는 두지 않는다. 같은 외부 장애를 몇 분 안에 다시 두드려봐야 성공률은
-        // 그대로면서 알림만 배로 늘어난다(과거 이 조합으로 장애 1건이 알림 8건이 됐다).
-        retryCount: 0,
-        timeoutSeconds: FUNCTION_TIMEOUT_SEC,
-    },
-    async () => {
+export async function runSyncHolidays(): Promise<void> {
         try {
             const db = getFirestore();
             const apiKey = HOLIDAY_API_KEY.value();
@@ -205,5 +194,4 @@ export const syncHolidaysScheduled = onSchedule(
         } catch (error: unknown) {
             log("ERROR", "syncHolidays", "공휴일 동기화 실패", { error: (error as Error).message });
         }
-    }
-);
+}

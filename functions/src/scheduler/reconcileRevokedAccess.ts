@@ -17,7 +17,6 @@
  * 멱등: 이미 잠긴 계정은 Auth 호출 없이 건너뛰므로 재실행해도 같은 결과다(retryCount 0).
  * 읽기 비용: 대상이 disabled·resigned 사용자로 한정돼 전체 사용자 수와 무관하게 작다.
  */
-import { onSchedule } from "firebase-functions/v2/scheduler";
 import { getFirestore } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
 import { ensureAccessRevoked } from "../utils/authRevocation";
@@ -25,15 +24,7 @@ import { ensureAccessRevoked } from "../utils/authRevocation";
 /** 회수돼 있어야 할 재직 상태 — 'on_leave'(휴직)는 로그인 가능 상태라 제외한다. */
 const REVOKED_STATUSES = ["disabled", "resigned"] as const;
 
-export const reconcileRevokedAccess = onSchedule(
-    {
-        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적지 말 것.
-        schedule: "20 3 * * *", // 매일 03:20 KST (다른 새벽 배치와 겹치지 않게)
-        timeZone: "Asia/Seoul",
-        retryCount: 0,
-        timeoutSeconds: 300,
-    },
-    async function () {
+export async function runReconcileRevokedAccess(): Promise<void> {
         const db = getFirestore();
 
         try {
@@ -92,5 +83,4 @@ export const reconcileRevokedAccess = onSchedule(
                 error: (err as Error).message,
             });
         }
-    },
-);
+}

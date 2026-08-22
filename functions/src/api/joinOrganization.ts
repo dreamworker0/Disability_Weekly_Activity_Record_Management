@@ -7,7 +7,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
-import { RATE_LIMITS } from "../utils/constants";
+import { getRateLimits } from "../utils/constants";
 
 const db = getFirestore();
 
@@ -27,7 +27,8 @@ export const joinOrganization = onCall(
         const email = request.auth.token.email;
 
         // Rate Limiting: 사용자당 시간당 5회 (브루트포스 방지)
-        await checkRateLimitByUid("joinOrganization", uid, RATE_LIMITS.joinOrganization.max, RATE_LIMITS.joinOrganization.windowSec);
+        const rl = await getRateLimits("joinOrganization");
+        await checkRateLimitByUid("joinOrganization", uid, rl.max, rl.windowSec);
         const displayName = request.auth.token.name || "";
         const signInProvider =
             request.auth.token.firebase?.sign_in_provider || "";

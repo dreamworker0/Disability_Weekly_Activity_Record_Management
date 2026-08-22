@@ -3,7 +3,6 @@
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { onSchedule } from "firebase-functions/v2/scheduler";
 import { log } from "../utils/helpers";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -59,15 +58,7 @@ export async function getRuntimeServiceAccount(): Promise<string | undefined> {
     }
 }
 
-export const backupFirestore = onSchedule(
-    {
-        // Cloud Scheduler 는 cron 을 timeZone(KST) 기준으로 해석한다 — UTC 로 변환해 적으면 안 된다.
-        // 과거 "0 18 * * 0"(UTC 변환 의도)로 적어 실제로는 일요일 18:00 KST 에 돌았다.
-        schedule: "0 3 * * 0", // 매주 일요일 03:00 KST
-        timeZone: "Asia/Seoul",
-        retryCount: 1,
-    },
-    async function () {
+export async function runBackupFirestore(): Promise<void> {
         const projectId = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
 
         const dateStr = getKSTDateString(new Date());
@@ -100,5 +91,4 @@ export const backupFirestore = onSchedule(
             });
             throw err;
         }
-    }
-);
+}

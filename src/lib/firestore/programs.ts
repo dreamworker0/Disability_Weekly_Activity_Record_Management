@@ -8,6 +8,7 @@ import { ProgramSchema, ProgramFormDataSchema } from '../../types/program';
 import { logger } from '../logger';
 import { createDocParser } from './parseDoc';
 import { localCache } from '../localCache';
+import { assertRequiredFields } from './assertWritable';
 
 const COL = 'programs';
 
@@ -33,7 +34,8 @@ export async function getPrograms(orgId: string): Promise<Program[]> {
 }
 
 export async function addProgram(orgId: string, data: ProgramFormData): Promise<string> {
-  const parsedData = ProgramFormDataSchema.parse(data);
+  // 프로그램명이 빈 문자열로 저장되면 목록에 이름 없는 행이 남고 분류 집계도 어긋난다.
+  const parsedData = assertRequiredFields('프로그램', ProgramFormDataSchema.parse(data), ['subCategory']);
   const ref = await addDoc(collection(db, COL), {
     ...parsedData,
     orgId,
@@ -130,7 +132,7 @@ export async function bulkAddPrograms(
     const batch = writeBatch(db);
     const chunk = toAdd.slice(i, i + BATCH_SIZE);
     chunk.forEach(r => {
-      const parsedData = ProgramFormDataSchema.parse(r);
+      const parsedData = assertRequiredFields('프로그램', ProgramFormDataSchema.parse(r), ['subCategory']);
       const ref = doc(collection(db, COL));
       batch.set(ref, { ...parsedData, orgId, createdAt: serverTimestamp() });
     });

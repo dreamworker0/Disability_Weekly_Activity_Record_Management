@@ -26,7 +26,7 @@ checkRateLimitByUid(functionName, uid, max, windowSec)
 
 - `checkRateLimitByUid`: 초과 시 **throw** — 호출부는 그냥 `await`만 하면 된다.
 - `checkRateLimitByIp`: 초과 여부를 **boolean으로 반환** — 호출부가 직접 분기해야 한다.
-- 한도 값은 리터럴로 직접 넘기거나, `DEFAULT_RATE_LIMITS`/`getRateLimits()`(Remote Config 연동)에서 가져온다.
+- 한도 값은 **반드시** `await getRateLimits(name)` 으로 가져온다. 리터럴로 박으면 조이려는 순간 재배포가 필요해진다(아래 참고).
 
 ---
 
@@ -45,15 +45,28 @@ checkRateLimitByUid(functionName, uid, max, windowSec)
 | OCR/문서 분석 | 3회/분 | 무거운 연산 보호 |
 | 일반 API | 10회/분 | 기본 보호 |
 
-운영 중 Remote Config로 조정할 필요가 있는 한도라면 `functions/src/utils/constants.ts`의 `DEFAULT_RATE_LIMITS`에 키를 추가한다(폴백 겸 기본값). 그렇지 않으면 호출부에 리터럴로 넘겨도 된다 — 실제 코드에 두 방식이 공존한다.
+한도는 `functions/src/utils/constants.ts` 의 `DEFAULT_RATE_LIMITS` 에 **반드시 키를 추가**한다(폴백 겸 기본값).
+
+> 2026-08 이전에는 "리터럴로 넘겨도 된다"고 안내했고, 실제로 6개 호출부가 동기 alias(`RATE_LIMITS`)를,
+> 3개가 리터럴을 쓰고 있었다. 그 결과 **Remote Config 조정 경로가 실질적으로 죽어 있었다** —
+> 한도를 바꾸려면 재배포가 필요했고, 정작 조여야 하는 순간(비용 스파이크·남용)에 가장 느린
+> 수단만 남는다. alias 는 제거했고 전 호출부를 `getRateLimits()` 로 옮겼다. 새 호출부도 같다.
 
 ```ts
 // functions/src/utils/constants.ts — as const 객체. 키를 추가하면
-// RateLimitKey 타입과 RATE_LIMITS(동기 alias), getRateLimits()에서 사용 가능해진다.
+// RateLimitKey 타입과 getRateLimits()에서 곧바로 쓸 수 있다.
 export const DEFAULT_RATE_LIMITS = {
-    // ... 기존 항목 (holidayProxy, ocrDocument, joinOrganization, sendApprovalEmail) ...
+    // ... 기존 항목 ...
     newFunctionName: { max: 5, windowSec: 60 },  // 분당 5회
 } as const;
+```
+
+```ts
+// 호출부 — 반드시 await 로 가져온다
+import { getRateLimits } from "../utils/constants";
+
+const rl = await getRateLimits("newFunctionName");
+await checkRateLimitByUid("newFunctionName", uid, rl.max, rl.windowSec);
 ```
 
 ### Step 2: import 및 호출 (실제 코드 패턴)
@@ -100,7 +113,7 @@ if (exceeded) {
 grep -rn "checkRateLimit" functions/src/
 ```
 
-- `DEFAULT_RATE_LIMITS`의 현재 키: `functions/src/utils/constants.ts` 상단 참조 (holidayProxy·ocrDocument·joinOrganization·sendApprovalEmail — 나머지 호출부는 리터럴 한도).
+- `DEFAULT_RATE_LIMITS`의 현재 키: `functions/src/utils/constants.ts` 상단 참조. 모든 호출부가 이 표를 거치므로 표에 없는 키를 쓰면 컴파일이 깨진다(리터럴 우회 경로 없음).
 
 **적용 제외 원칙** (Rate Limiting이 불필요한 함수):
 
@@ -114,7 +127,7 @@ grep -rn "checkRateLimit" functions/src/
 
 ## Remote Config 연동
 
-`getRateLimits()`를 쓰는 호출부는 한도를 **재배포 없이** 조정할 수 있다 (리터럴/`RATE_LIMITS` 상수 호출부는 재배포 필요):
+모든 호출부가 `getRateLimits()`를 쓰므로 한도는 **재배포 없이** 조정할 수 있다:
 
 1. Firebase Console → Remote Config
 2. 파라미터 키 **`rate_limits`**에 JSON 설정: `{"holidayProxy": {"max": 10, "windowSec": 3600}, ...}`

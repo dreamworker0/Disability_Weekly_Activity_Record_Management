@@ -50,6 +50,7 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
             <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100">활동계획지 미리보기</h2>
             <button
               onClick={onClose}
+              aria-label="미리보기 닫기"
               className="p-2 hover:bg-surface-100 dark:hover:bg-surface-700 rounded-full transition-colors"
             >
               <X className="w-5 h-5 text-surface-500" />

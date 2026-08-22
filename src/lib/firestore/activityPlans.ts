@@ -12,6 +12,7 @@ import { syncMonth, peekMonthCache } from './monthlySync';
 import { removeIds, removeIdEverywhere, dropMonths } from '../monthCache';
 import { replaceByKeyPairsBatch } from './batchReplace';
 import { newAuditBulkId, stampAuditBulk } from '../auditBulk';
+import { assertRequiredFields } from './assertWritable';
 import { assertNotTerminated } from './terminationGuard';
 
 const COL = 'activityPlans';
@@ -60,7 +61,8 @@ export async function getActivityPlansByDate(orgId: string, date: string): Promi
 import { ActivityPlanFormDataSchema } from '../../types/activityPlan';
 
 export async function addActivityPlan(orgId: string, uid: string, data: ActivityPlanFormData): Promise<string> {
-  const parsedData = ActivityPlanFormDataSchema.parse(data);
+  // 스키마 폴백이 날짜를 빈 문자열로 바꿔 통과시키면 어느 달에도 안 잡히는 계획이 된다.
+  const parsedData = assertRequiredFields('활동계획', ActivityPlanFormDataSchema.parse(data), ['date']);
   await assertNotTerminated(orgId, [{ beneficiaryId: parsedData.beneficiaryId, date: parsedData.date }]);
   const ref = await addDoc(collection(db, COL), {
     ...parsedData,
@@ -151,7 +153,7 @@ export async function replaceGroupActivityPlansBatch(
 
   // 2. 신규 추가 — 먼저 데이터를 만들고 대량 생성 마커를 심은 뒤 set (트리거가 배치당 1건 요약)
   const insertedDatas = plans.map(p => {
-    const parsedData = ActivityPlanFormDataSchema.parse(p);
+    const parsedData = assertRequiredFields('활동계획', ActivityPlanFormDataSchema.parse(p), ['date']);
     return {
       ...parsedData,
       orgId,
@@ -187,7 +189,7 @@ export async function uploadExcelActivityPlansBatch(
         logger.warn('Warning: Attempted to save activity plan without beneficiaryId. Skipped.', p);
         return null;
       }
-      const parsedData = ActivityPlanFormDataSchema.parse(p);
+      const parsedData = assertRequiredFields('활동계획', ActivityPlanFormDataSchema.parse(p), ['date']);
       // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
       delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
       return {
