@@ -48,6 +48,49 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 - `actions_list` 응답은 흔히 컨텍스트 한도를 넘는다(수십만 자). 저장된 파일을 파싱하거나,
   PR 이 있으면 `pull_request_read` + `get_check_runs` 로 대체하는 편이 확실하다.
 
+### 2.2 🚨 `check_suite.completed` 의 `success` 를 CI 통과로 읽지 말 것
+
+이 저장소는 PR 하나에 워크플로 **3개**(`ci`·`preview`·`review`)가 붙고, **각각이 별도
+check_suite** 다. 그래서 `check_suite.completed / conclusion: "success"` 웹훅이 **워크플로마다
+따로 온다.** 이벤트 본문에는 `app: "github-actions"` 만 있고 **어느 워크플로인지 이름이 없다.**
+
+실측 (2026-08-22, PR #234):
+
+| 도착 | 실제 주인 | `ci` 상태 |
+|---|---|---|
+| CI 시작 +90초 | `preview` (73초에 끝남) | `in_progress` |
+| +3분 | `review` (Gemini) | `in_progress` |
+| 새 head +74초 | `preview` | `in_progress` |
+| +6분 | `ci` ✅ | `success` |
+
+**세 번의 `success` 가 전부 `ci` 가 아니었다.** 첫 이벤트를 그대로 믿었으면 테스트가 끝나기
+전에 머지해 프로덕션에 올렸다. 이벤트에 붙는 주의 문구("다른 App 의 suite 가 아직 돌 수
+있으니 전체 상태를 확인하라")가 정확히 이 상황을 말한다.
+
+**규칙**: 이벤트는 **깨어날 계기**로만 쓰고, 머지·배포 판단은 항상 직접 조회한 결과로 한다.
+
+```
+mcp__github__pull_request_read  method: get_check_runs
+→ name == "ci" 인 항목의 status == "completed" && conclusion == "success" 확인
+```
+
+`ci` 소요 시간을 알아 두면 이상한 `success` 를 바로 걸러낼 수 있다 — PR 은 약 6분,
+**master 는 E2E 가 붙어 약 11분**(§2.3). 1~2분짜리 `success` 는 `ci` 가 아니다.
+
+### 2.3 머지 뒤에는 감시 수단이 바뀐다
+
+- **PR 구독이 끊긴다.** 머지되면 `pull_request.closed` 이벤트와 함께 세션이 자동
+  구독 해제된다. master 의 CI·Deploy 는 PR 이벤트가 아니라 브랜치 푸시라서
+  **웹훅으로 오지 않는다** — `send_later` 자체 점검으로 직접 폴링해야 한다.
+- **`get_check_runs` 도 못 쓴다.** PR 이 닫혀 있으므로 master 런은
+  `actions_get`(`get_workflow_run`, 런 ID) 로 본다. Deploy 런 ID 는
+  `actions_list`(`list_workflow_runs`, `resource_id: "deploy.yml"`, `branch: master`) 로 찾고
+  `head_sha` 로 대조한다.
+- **master CI 는 PR CI 보다 오래 걸린다.** mock E2E 와 에뮬레이터 E2E 가 master push
+  에서만 돌기 때문이다(`ci.yml` 의 `if: github.ref == 'refs/heads/master'`). 즉 **E2E 의
+  첫 실행은 머지 뒤**다 — PR 이 초록이어도 E2E 는 아직 검증되지 않았음을 전제로 머지한다.
+  실측: PR 6분 → master 11분 → Deploy 6분 35초, 머지부터 배포 완료까지 약 18분.
+
 ---
 
 ## 3. 배포(푸시) 전 필수 검증 순서
