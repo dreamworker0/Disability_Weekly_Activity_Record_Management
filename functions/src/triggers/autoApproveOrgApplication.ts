@@ -27,11 +27,7 @@ import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath } from ".
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
-
-/** 초대 코드 생성 (6자리 영숫자) — 클라이언트 generateInviteCode 와 동일 규칙 */
-function generateInviteCode(): string {
-    return Math.random().toString(36).substring(2, 8).toUpperCase();
-}
+import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
 
 /**
  * Storage 다운로드 URL → 객체 경로. 이미 경로 형태면 그대로 반환.
@@ -165,12 +161,17 @@ export const autoApproveOrgApplication = onDocumentCreated(
                     }
                 }
 
-                const inviteCode = generateInviteCode();
+                // 초대코드는 CSPRNG + 트랜잭션 내 중복 확인으로 확보한다. 예전에는
+                // Math.random() 으로 만들고 중복 검사도 없었다 — 예측 가능한 코드는 그 기관의
+                // 이용자 민감정보 전체를 열고, 중복 코드는 직원을 남의 기관으로 보낸다
+                // (utils/inviteCode.ts 주석). 아래 tx.update 보다 앞이라 "쓰기 전 읽기" 제약도 지킨다.
+                const inviteCode = await allocateInviteCode(tx, db.collection("organizations"), orgId);
                 tx.update(ref, {
                     ...buildDetailUpdate(false),
                     status: "approved",
                     approvedAt: FieldValue.serverTimestamp(),
-                    inviteCode,
+                    // 코드와 발급 시각은 항상 함께 쓴다(inviteCodeFields 주석)
+                    ...inviteCodeFields(inviteCode),
                 });
                 return { approved: true as const, inviteCode };
             });

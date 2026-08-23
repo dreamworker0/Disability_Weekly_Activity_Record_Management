@@ -8,6 +8,8 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
+import { log } from "../utils/helpers";
+import { captureWarning } from "../utils/sentry";
 
 const db = getFirestore();
 
@@ -92,7 +94,7 @@ export const joinOrganization = onCall(
             // 신규 기관에 두 사용자가 동시에 가입할 때 둘 다 admin 으로 선출되는
             // race 를 막기 위함 — 멤버 쿼리 결과가 바뀌면 트랜잭션이 재시도된다.
             const userRef = db.collection("users").doc(uid);
-            const role = await db.runTransaction(async (t) => {
+            const { role, orphanedOrg } = await db.runTransaction(async (t) => {
                 const existingUser = await t.get(userRef);
                 if (existingUser.exists && existingUser.data()?.organizationId) {
                     throw new HttpsError(
@@ -108,10 +110,33 @@ export const joinOrganization = onCall(
                 const matchedMember = membersSnap.docs.find(
                     (d) => d.data().email === email
                 );
-                const hasAdmin = membersSnap.docs.some(
-                    (d) => d.data().role === "admin"
-                );
-                const assignedRole = hasAdmin ? "employee" : "admin";
+
+                // admin 자동 선출은 **아직 아무도 없는 기관의 첫 가입자**에게만 한다.
+                //
+                // 예전 조건은 "이 기관에 admin 문서가 없으면 admin" 이었다. 그런데 기관의
+                // 유일한 admin 이 계정을 탈퇴하면 onUserDelete 가 그 문서의 role·
+                // organizationId 를 null 로 비우므로, **멤버는 있는데 admin 은 없는** 상태가
+                // 생긴다. 그 상태에서 초대코드를 아는 사람이
+                //   ① 자기 users 문서를 { organizationId: null, role: 'employee' } 로 바꾸고
+                //      (firestore.rules 가 '기관 나가기'로 허용하는 경로다)
+                //   ② 그 코드로 다시 가입하면
+                // hasAdmin 이 false 라서 **admin 으로 승격**됐다 — 직원의 권한 상승이고,
+                // 코드를 아는 전직 직원·외부인에게도 똑같이 열려 있었다. admin 은 기관의
+                // 모든 이용자 민감정보와 직원 연락처를 읽고 쓸 수 있다.
+                //
+                // "멤버가 0명" 은 가입이 한 번 일어나면 되돌릴 수 없으므로(탈퇴해도 다른
+                // 멤버가 남아 있으면 0명이 아니다) 이 승격 경로를 닫는다. 정상 온보딩은
+                // 영향이 없다 — 승인 직후 기관에는 멤버가 없고, 초대코드를 받은 신청자가
+                // 첫 가입자다(신청 단계에서는 users 문서가 만들어지지 않고, 로그인 시
+                // 생기는 문서는 rules 가 organizationId 주입을 막아 이 쿼리에 안 잡힌다).
+                const isFoundingMember = membersSnap.empty;
+                const assignedRole = isFoundingMember ? "admin" : "employee";
+                // 멤버는 있는데 admin 이 없는 기관 — 위 승격을 막았으므로 플랫폼이 개입해야
+                // 관리자를 되찾는다. 트랜잭션은 재시도될 수 있어 로깅은 커밋 후에 한다.
+                const orphanedOrg =
+                    !isFoundingMember
+                    && !membersSnap.docs.some((d) => d.data().role === "admin");
+
                 const finalName =
                     matchedMember?.data().name || preRegName || displayName || "";
 
@@ -123,13 +148,30 @@ export const joinOrganization = onCall(
                     phone: "",
                     createdAt: new Date(),
                 });
-                return assignedRole;
+                return { role: assignedRole, orphanedOrg };
             });
 
             // Claims를 즉시 설정 (onDocumentWritten 트리거 대기 없이)
             // → 클라이언트의 getIdToken(true)에서 최신 Claims를 받을 수 있도록
             const { getAuth } = await import("firebase-admin/auth");
             await getAuth().setCustomUserClaims(uid, { role, orgId });
+
+            // admin 없는 기관에 가입이 일어났다. 예전에는 이 가입자를 admin 으로 승격시켰지만
+            // 그게 곧 권한 상승 경로였다(위 트랜잭션 주석). 이제 승격시키지 않으므로 그 기관은
+            // superAdmin 이 관리자를 지정해 줄 때까지 관리 메뉴를 열 사람이 없다 — 조용히 두면
+            // 기관은 원인을 모른 채 "관리 화면이 안 열린다"만 겪는다. 그래서 경고로 남긴다.
+            if (orphanedOrg) {
+                log(
+                    "WARNING",
+                    "joinOrganization",
+                    "admin 이 없는 기관에 가입 — superAdmin 이 관리자를 지정해야 한다",
+                    { orgId, uid },
+                );
+                captureWarning(
+                    "Join into an org with no admin — manual role assignment required",
+                    { orgId, joinedUid: uid },
+                );
+            }
 
             // 9. 매칭된 preRegistered 문서 삭제
             if (preRegDocId) {

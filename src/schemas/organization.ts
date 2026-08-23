@@ -31,6 +31,13 @@ export const organizationSchema = z.object({
     hideApprovalLine: z.boolean().optional().catch(undefined),
     status: orgStatusSchema.catch('pending'),
     inviteCode: z.string().optional().catch(undefined),
+    /**
+     * 초대코드 발급 시각 — 서버(functions/src/utils/inviteCode.ts)만 쓴다.
+     * 초대코드에는 만료 정책이 없어 한 번 나간 코드가 무기한 유효하므로, 관리자가 코드의
+     * 나이를 보고 스스로 재발급을 판단할 수 있게 남긴다. 2026-08-23 이전에 발급된 코드에는
+     * 이 값이 없다(backfill 하지 않았다 — 실제 발급 시각을 알 수 없다).
+     */
+    inviteCodeIssuedAt: timestampSchema.optional().catch(undefined),
     uniqueNumber: z.string().optional().catch(undefined),
     uniqueNumberImageUrl: z.string().optional().catch(undefined),
     /**

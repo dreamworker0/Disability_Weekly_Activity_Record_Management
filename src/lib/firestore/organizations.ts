@@ -18,10 +18,13 @@ const orgConverter = createZodConverter(organizationSchema);
 // 초대 코드
 // ========================
 
-// 초대 코드 생성 (6자리 영숫자)
-export const generateInviteCode = () => {
-    return Math.random().toString(36).substring(2, 8).toUpperCase();
-};
+// 초대 코드는 **클라이언트에서 만들지 않는다.** 예전에는 여기 generateInviteCode() 가
+// Math.random().toString(36) 으로 6자를 뽑았다 — CSPRNG 가 아니라 예측 가능하고, 중복 검사도
+// 없었다. 초대코드는 그 기관의 이용자 민감정보 전체를 여는 단일 자격증명이므로 두 결함이 곧
+// 유출 경로다(do-not-reintroduce R15). 발급은 모두 서버가 한다:
+//   승인 시 → approveOrganization(수동) · autoApproveOrgApplication(자동)
+//   재발급   → regenerateInviteCode
+// 서버 구현은 functions/src/utils/inviteCode.ts 한 곳이다.
 
 // 초대 코드로 기관 찾기
 export const findOrganizationByInviteCode = async (code: string) => {
@@ -40,14 +43,26 @@ export const findOrganizationByInviteCode = async (code: string) => {
     }
 };
 
-// 초대 코드 재발급
+// 초대 코드 재발급 — **값을 클라이언트가 정하지 않는다.**
+// 초대코드는 "아는 사람은 누구나 이 기관 멤버가 된다"는 단일 자격증명이고, 가입 조회가
+// `where inviteCode == code limit(1)` 이라 같은 코드를 가진 기관이 둘이면 어느 쪽이 잡힐지
+// 보장이 없다 — admin 이 값을 정할 수 있으면 남의 기관 코드를 복제해 그 기관 직원을
+// 자기 기관으로 끌어올 수 있다. 그래서 firestore.rules 가 admin 의 inviteCode 쓰기를 막고,
+// 서버(regenerateInviteCode)가 CSPRNG 로 만들고 중복까지 확인해 내려준다.
 export const regenerateInviteCode = async (orgId: string) => {
-    const newCode = generateInviteCode();
+    const functions = getFunctions(app, 'asia-northeast3');
+    const callable = httpsCallable<
+        { orgId: string },
+        { inviteCode: string; inviteCodeIssuedAtMs: number }
+    >(functions, 'regenerateInviteCode');
     try {
-        await updateDoc(doc(db, 'organizations', orgId), {
-            inviteCode: newCode,
-        });
-        return newCode;
+        const result = await callable({ orgId });
+        // 발급 시각도 함께 받아 화면을 다시 읽지 않고 갱신한다 — 코드만 바꾸고 시각을 옛 값으로
+        // 두면 화면이 "오래된 코드"라고 잘못 알려 준다.
+        return {
+            inviteCode: result.data.inviteCode,
+            issuedAt: new Date(result.data.inviteCodeIssuedAtMs),
+        };
     } catch (error) {
         captureError(error, { context: 'regenerateInviteCode', orgId });
         throw error;
@@ -283,14 +298,18 @@ export const getApprovedOrganizations = async () => {
 // 기관 승인 / 거절
 // ========================
 
-// 기관 승인
+// 기관 승인 (superAdmin) — 승인과 초대코드 발급을 서버가 한 트랜잭션으로 처리하고
+// 발급된 코드를 돌려준다. 코드를 클라이언트가 만들지 않는 이유는 위 '초대 코드' 절 참고.
+// 알림·이메일·알림톡 등 부수효과는 서버가 하지 않으므로 호출부가 이어서 처리한다.
 export const approveOrganization = async (orgId: string) => {
+    const functions = getFunctions(app, 'asia-northeast3');
+    const callable = httpsCallable<
+        { orgId: string },
+        { inviteCode: string; inviteCodeIssuedAtMs: number }
+    >(functions, 'approveOrganization');
     try {
-        await updateDoc(doc(db, 'organizations', orgId), {
-            status: 'approved',
-            approvedAt: serverTimestamp(),
-            inviteCode: generateInviteCode(),
-        });
+        const result = await callable({ orgId });
+        return result.data.inviteCode;
     } catch (error) {
         captureError(error, { context: 'approveOrganization', orgId });
         throw error;

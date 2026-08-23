@@ -166,17 +166,33 @@ service cloud.firestore {
                           'approvedAt', 'rejectedAt', 'rejectionReason', 'deletedAt',
                           'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
                           'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy',
-                          'inviteCode', 'employeeMenuPermissions'
+                          'inviteCode', 'inviteCodeIssuedAt', 'employeeMenuPermissions'
                        ]);
       // 기관 admin은 운영 필드만 수정 가능. 승인 상태(status)·생명주기 타임스탬프·
       // OCR 검증 결과(aiVerified 등)·신청자 식별값은 플랫폼/Cloud Functions 전용이므로
       // 테넌트 admin 이 위변조(자가 승인, 삭제 해제, 검증 위조)하지 못하도록 차단한다.
+      //
+      // inviteCode 도 admin 이 직접 쓰지 못한다. 이 값은 **"아는 사람은 누구나 이 기관의
+      // 멤버가 된다"는 단일 자격증명**이고(joinOrganization), 그 조회가
+      // `where inviteCode == code, status == approved, limit(1)` 이라 **같은 코드를 가진
+      // 기관이 둘이면 어느 쪽이 잡힐지 보장이 없다**. 즉 admin 이 값을 정할 수 있으면
+      // 남의 기관 코드와 똑같은 값으로 자기 기관을 덮어써(초대코드 스쿼팅) 그 기관에
+      // 가입하려는 직원을 자기 기관으로 끌어올 수 있다 — 그 직원이 이후 등록하는 이용자
+      // 민감정보(장애유형·복약·특이사항)가 공격자 테넌트에 쌓이고, 피해 기관에는
+      // "직원 가입이 안 된다"로만 보인다.
+      // 정상 재발급 경로는 Cloud Function(regenerateInviteCode)이다 — 서버가 CSPRNG 로
+      // 값을 만들고 기존 코드와 겹치지 않음을 트랜잭션 안에서 확인한다.
+      //
+      // inviteCodeIssuedAt(발급 시각)도 같이 막는다. 이 값은 관리자가 "이 코드가 언제 나갔나"를
+      // 보고 재발급을 판단하는 근거인데, 테넌트가 고칠 수 있으면 오래된 코드를 방금 발급한
+      // 것처럼 보이게 만들 수 있다 — 근거가 아니라 장식이 된다.
       allow update: if (isOrgAdmin(orgId)
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
                               'status', 'applicantUid', 'aiVerified', 'aiVerifyDetail', 'aiVerifyError',
                               'approvedAt', 'rejectedAt', 'rejectionReason', 'deletedAt', 'createdAt',
                               'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
-                              'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy'
+                              'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy',
+                              'inviteCode', 'inviteCodeIssuedAt'
                            ]))
                     || isSuperAdmin()
                     || (isSignedIn()

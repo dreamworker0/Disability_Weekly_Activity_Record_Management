@@ -3,7 +3,7 @@
  * OrgApplicationList 컴포넌트는 이 훅을 소비하여 프레젠테이션만 담당한다.
  */
 import { useState, useEffect } from 'react';
-import { getPendingOrganizations, getRejectedOrganizations, rejectOrganization, deleteOrganization, createNotification, updateOrganization, generateInviteCode, getOrganizationMembersByRole } from '../lib/firestore';
+import { getPendingOrganizations, getRejectedOrganizations, rejectOrganization, deleteOrganization, createNotification, updateOrganization, approveOrganization, getOrganizationMembersByRole } from '../lib/firestore';
 import { sendApprovalEmail } from '../lib/emailService';
 import { ocrDocumentVerify } from '../lib/ocr';
 import { useToast } from './useToast';
@@ -47,12 +47,11 @@ export default function useOrgApplications(onCountChange?: () => void) {
     const handleApprove = async (app: Organization) => {
         setActionLoading(prev => ({ ...prev, [app.id]: 'approve' }));
         try {
-            const inviteCode = generateInviteCode();
-            await updateOrganization(app.id, {
-                status: 'approved',
-                approvedAt: new Date(),
-                inviteCode,
-            });
+            // 승인과 초대코드 발급은 서버가 한 트랜잭션으로 처리한다 — 코드를 클라이언트가
+            // 만들면 예측 가능하고(Math.random) 중복 검사도 없어, 그 코드로 남의 기관 데이터가
+            // 열리거나 직원이 엉뚱한 기관으로 가입한다. 아래 부수효과(알림·이메일·알림톡)는
+            // 서버가 하지 않으므로 여기서 이어서 처리한다.
+            const inviteCode = await approveOrganization(app.id);
 
             const admins = await getOrganizationMembersByRole(app.id, 'admin');
             for (const admin of admins) {

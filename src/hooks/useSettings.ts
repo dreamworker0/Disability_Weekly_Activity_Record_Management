@@ -215,8 +215,8 @@ export default function useSettings() {
         if (!orgId) return;
         if (!await confirm({ message: '초대 코드를 재발급하시겠습니까?\n기존 코드는 더 이상 사용할 수 없습니다.', confirmColor: 'warning' })) return;
         try {
-            const newCode = await regenerateInviteCode(orgId);
-            setOrg(prev => prev ? ({ ...prev, inviteCode: newCode }) : null);
+            const { inviteCode, issuedAt } = await regenerateInviteCode(orgId);
+            setOrg(prev => prev ? ({ ...prev, inviteCode, inviteCodeIssuedAt: issuedAt }) : null);
         } catch (err) {
             logger.error('코드 재발급 실패:', err);
         }

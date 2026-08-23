@@ -95,6 +95,27 @@
   ```
   (`role`/`orgId` Custom Claims는 `functions/src/triggers/setCustomClaims.ts`가 users 문서와 동기화한다.)
 
+#### 2.1 admin 은 **멤버 0명인 기관의 첫 가입자**에게만 자동 부여된다 (결정, 2026-08-23)
+
+`joinOrganization` 의 admin 자동 선출 조건은 `membersSnap.empty` 다. "이 기관에 `role == 'admin'`
+문서가 없으면 admin" 이던 예전 조건은 **직원 → 관리자 권한 상승 경로**였다:
+
+1. 기관의 유일한 admin 이 계정을 탈퇴하면 `onUserDelete` 가 그 문서의 `role`·`organizationId` 를
+   `null` 로 비운다 → **멤버는 있는데 admin 은 없는** 상태가 생긴다.
+2. 초대코드를 아는 사람이 자기 `users` 문서를 `{ organizationId: null, role: 'employee' }` 로
+   바꾼다 (`firestore.rules` 가 '기관 나가기'로 허용하는 경로이고, 프로젝트 자체 테스트
+   `tests/firestore-rules/users.test.ts` 가 이 동작을 고정한다).
+3. 그 코드로 다시 가입하면 `hasAdmin` 이 false 라서 **admin 이 됐다.** 전직 직원·코드를 아는
+   외부인에게도 똑같이 열려 있었고, admin 은 기관의 모든 이용자 민감정보와 직원 연락처를
+   읽고 쓸 수 있다.
+
+**운영**: 그래서 admin 이 없어진 기관은 스스로 관리자를 되찾지 못한다 — 의도된 것이다.
+`superAdmin` 이 `users` 문서의 `role` 을 지정해 복구한다(rules 상 superAdmin 은 모든 users 를
+수정할 수 있다). 그런 가입이 일어나면 `joinOrganization` 이 Cloud Logging `WARNING` +
+Sentry 경고를 남기므로, 기관이 문의하기 전에 발견할 수 있다.
+
+**되돌리지 말 것** → [do-not-reintroduce R14](do-not-reintroduce.md).
+
 ### 3. 방어적 코딩 (Defensive Coding)
 - '권한이 없는 유저'가 해당 권한이 필요한 페이지 진입(직접 URL 타격 등) 시 에러 화면에서 무한 루프에 빠지거나 멈추지 않아야 합니다. 라우터 가드는 `src/components/auth/AuthGuard.tsx`가 담당합니다 — `App.tsx`에서 각 라우트를 `<AuthGuard allowedRoles={[...]}>`로 감싸며, 허용되지 않은 역할은 자신의 역할 대시보드(`/super-admin`·`/admin`·`/employee`)로 `<Navigate replace>` 처리됩니다. 비활성 계정·기관 삭제 등 차단 상태는 `BlockedScreen`으로 안내합니다.
 - **라우트 진입 가드의 리다이렉트 ≠ 에러 catch의 리다이렉트** — 두 상황을 구분해야 합니다 ([AI_RULES.md](../../AI_RULES.md) Rule 2):
