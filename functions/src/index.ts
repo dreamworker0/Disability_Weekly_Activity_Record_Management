@@ -26,6 +26,10 @@ export { disableUser } from "./api/disableUser";
 export { restoreUser } from "./api/restoreUser";
 export { reactivateUser } from "./api/reactivateUser";
 export { joinOrganization } from "./api/joinOrganization";
+// 초대코드 재발급 — 값을 클라이언트가 정하면 남의 기관 코드를 복제할 수 있어 서버 전용이다
+export { regenerateInviteCode } from "./api/regenerateInviteCode";
+// 기관 수동 승인 — 승인 + 초대코드 발급을 한 트랜잭션으로. 코드를 클라이언트가 만들지 않는다
+export { approveOrganization } from "./api/approveOrganization";
 // 위임받은 직원도 담당자 이름을 볼 수 있게 — 연락처를 뺀 기관 멤버 로스터
 export { listOrgMembers } from "./api/listOrgMembers";
 export { withdrawOrganization } from "./api/withdrawOrganization";

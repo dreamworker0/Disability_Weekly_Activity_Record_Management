@@ -53,9 +53,48 @@ describe('organizations — admin update field guard', () => {
     );
   });
 
-  it('admin can regenerate inviteCode (legitimate flow — not blocked)', async () => {
+  // 초대코드 스쿼팅 차단 — 예전에는 재발급을 위해 admin 에게 열려 있었다. 그런데 값을
+  // admin 이 정할 수 있으면 **남의 기관 코드와 같은 값**으로 자기 기관을 덮어쓸 수 있고,
+  // joinOrganization 의 `where inviteCode == code limit(1)` 은 어느 문서가 잡힐지 보장하지
+  // 않는다 → 피해 기관 직원이 공격자 기관으로 가입하고, 그가 등록하는 이용자 민감정보가
+  // 공격자 테넌트에 쌓인다. 재발급은 Cloud Function(regenerateInviteCode)이 맡는다.
+  it('admin CANNOT set inviteCode (invite-code squatting)', async () => {
     await seedOrg(ORG_A, 'applicant-A');
     const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { inviteCode: 'NEWCDE' }),
+    );
+  });
+
+  it('admin CANNOT sneak inviteCode in alongside an allowed field', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), {
+        name: '새이름',
+        inviteCode: 'NEWCDE',
+      }),
+    );
+  });
+
+  // 발급 시각도 테넌트가 못 고친다 — 관리자가 "이 코드가 언제 나갔나"를 보고 재발급을
+  // 판단하는 근거인데, 고칠 수 있으면 오래된 코드를 방금 발급한 것처럼 보이게 만들 수 있다.
+  it('admin CANNOT forge inviteCodeIssuedAt (fake a fresh code)', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), {
+        inviteCodeIssuedAt: new Date(),
+      }),
+    );
+  });
+
+  // superAdmin 은 organizations update 에 대해 규칙상 무제한이다(파일 전체가 그 패턴이다).
+  // 승인·재발급 경로 자체는 이제 Cloud Function(Admin SDK)이 처리하므로 이 허용에 의존하지
+  // 않는다 — superAdmin 이 여전히 플랫폼 운영자로서 직접 고칠 수 있음을 고정하는 것이다.
+  it('superAdmin CAN still set inviteCode (platform-owner escape hatch)', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
     await assertSucceeds(
       updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { inviteCode: 'NEWCDE' }),
     );
@@ -167,6 +206,18 @@ describe('organizations — create field guard', () => {
         applicantUid: 'attacker',
         status: 'pending',
         inviteCode: 'HACKED',
+      }),
+    );
+  });
+
+  it('CANNOT inject inviteCodeIssuedAt at create', async () => {
+    const ctx = authed(env, 'attacker', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '기관',
+        applicantUid: 'attacker',
+        status: 'pending',
+        inviteCodeIssuedAt: new Date(),
       }),
     );
   });

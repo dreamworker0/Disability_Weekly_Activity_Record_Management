@@ -9,6 +9,7 @@ import StaffHandoverModal from './Employee/StaffHandoverModal';
 import EmployeeDetailPanel from './Employee/EmployeeDetailPanel';
 import EmployeeList from './Employee/EmployeeList';
 import ErrorBoundary from '../common/ErrorBoundary';
+import { formatInviteCodeIssuedAt } from '../../lib/inviteCodeAge';
 
 function EmployeeManager() {
     const {
@@ -129,9 +130,19 @@ function EmployeeManager() {
                             <div className="font-mono text-lg font-bold text-primary-600 dark:text-primary-400 select-all">
                                 {organization?.inviteCode || '------'}
                             </div>
+                            {/* 발급일 — 초대코드에는 만료가 없어 한 번 나간 코드가 무기한 유효하다.
+                                관리자가 코드의 나이를 보고 스스로 재발급을 판단할 수 있게 보여준다. */}
+                            {organization?.inviteCode && (
+                                <div
+                                    className="text-[11px] text-surface-400 dark:text-surface-500 mt-0.5"
+                                    aria-label={`초대 코드 ${formatInviteCodeIssuedAt(organization.inviteCodeIssuedAt)}`}
+                                >
+                                    {formatInviteCodeIssuedAt(organization.inviteCodeIssuedAt)}
+                                </div>
+                            )}
                         </div>
                     </div>
-                    <p className="text-xs text-surface-400 mt-1">이 링크 또는 기관 코드를 소속 직원에게 공유해 주세요. 직원 가입 시 자동으로 연결됩니다.</p>
+                    <p className="text-xs text-surface-400 mt-1">이 링크 또는 기관 코드를 소속 직원에게 공유해 주세요. 직원 가입 시 자동으로 연결됩니다. 코드를 아는 사람은 누구나 가입할 수 있으니, 오래됐거나 외부에 노출됐다면 재발급해 주세요.</p>
                 </div>
             </div>
 

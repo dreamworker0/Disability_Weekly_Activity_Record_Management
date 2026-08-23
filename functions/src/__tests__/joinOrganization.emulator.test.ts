@@ -88,9 +88,14 @@ async function executeJoinOrganization(params: {
         preRegDocId = preRegDoc.id;
     }
 
-    // 7. admin 존재 여부 확인
-    const hasAdmin = membersSnap.docs.some((d) => d.data().role === "admin");
-    const role = hasAdmin ? "employee" : "admin";
+    // 7. admin 자동 선출 — **멤버가 0명인 기관의 첫 가입자만**.
+    //    "admin 이 없으면 admin" 이던 예전 조건은 권한 상승 경로였다:
+    //    유일한 admin 이 탈퇴하면(onUserDelete 가 role/organizationId 를 비운다) 멤버는
+    //    있는데 admin 은 없는 상태가 되고, 코드를 아는 사람이 자기 문서의 organizationId 를
+    //    null 로 바꿨다가 다시 가입하면 admin 이 됐다.
+    //    ⚠️ api/joinOrganization.ts 의 조건과 **같이 유지해야 한다** — 이 파일은 실제 함수를
+    //       import 하지 않고 로직을 복제한 미러다(에뮬레이터에서 Admin SDK 경로를 돌리기 위함).
+    const role = membersSnap.empty ? "admin" : "employee";
 
     // 8. 사용자 문서 생성
     const finalName = preRegName || displayName || "";
@@ -230,6 +235,99 @@ describe("joinOrganization — 에뮬레이터 통합 테스트", () => {
 
         const userDoc = await db.collection("users").doc("user-004").get();
         expect(userDoc.data()?.role).toBe("employee");
+    });
+
+    // === admin 자동 선출 경계 — 권한 상승 차단 ===
+
+    it("admin 이 없어도 멤버가 있으면 admin 으로 승격되지 않는다", async () => {
+        // 유일한 admin 이 계정을 탈퇴한 뒤의 상태를 재현한다:
+        // onUserDelete 가 role·organizationId 를 null 로 비우므로 '그 기관의 admin' 이 사라지고,
+        // 남은 직원 문서만 organizationId 를 들고 있다.
+        await auth.createUser({ uid: "ex-admin", email: "exadmin@example.com" });
+        await db.collection("users").doc("ex-admin").set({
+            email: "deleted-user-ex-admin@example.com",
+            organizationId: null,
+            role: null,
+            status: "disabled",
+        });
+        await auth.createUser({ uid: "coworker", email: "coworker@example.com" });
+        await db.collection("users").doc("coworker").set({
+            email: "coworker@example.com",
+            organizationId: TEST_ORG_ID,
+            role: "employee",
+        });
+
+        // 초대코드를 아는 사람(전직 직원·외부인 포함)이 가입한다.
+        await auth.createUser({ uid: "escalator", email: "escalator@example.com" });
+        const result = await executeJoinOrganization({
+            uid: "escalator",
+            email: "escalator@example.com",
+            code: TEST_INVITE_CODE,
+        });
+
+        expect(result.role).toBe("employee");
+        const userDoc = await db.collection("users").doc("escalator").get();
+        expect(userDoc.data()?.role).toBe("employee");
+        // Claims 까지 employee 여야 한다 — rules 는 claims 만 본다.
+        const claims = (await auth.getUser("escalator")).customClaims;
+        expect(claims).toMatchObject({ role: "employee", orgId: TEST_ORG_ID });
+    });
+
+    it("기관을 나갔다 다시 가입해도 admin 으로 승격되지 않는다", async () => {
+        // '기관 나가기'(firestore.rules 가 허용하는 organizationId=null 자기 수정) 뒤
+        // 같은 코드로 재가입하는 경로. 남은 멤버가 있으면 employee 여야 한다.
+        await auth.createUser({ uid: "stayer", email: "stayer@example.com" });
+        await db.collection("users").doc("stayer").set({
+            email: "stayer@example.com",
+            organizationId: TEST_ORG_ID,
+            role: "employee",
+        });
+        await auth.createUser({ uid: "rejoiner", email: "rejoiner@example.com" });
+        await db.collection("users").doc("rejoiner").set({
+            email: "rejoiner@example.com",
+            organizationId: null,
+            role: "employee",
+        });
+
+        const result = await executeJoinOrganization({
+            uid: "rejoiner",
+            email: "rejoiner@example.com",
+            code: TEST_INVITE_CODE,
+        });
+
+        expect(result.role).toBe("employee");
+    });
+
+    it("멤버가 0명인 기관의 첫 가입자는 admin 이다 (정상 온보딩 유지)", async () => {
+        // 승인 직후 기관에는 멤버가 없다. 신청 단계에서 users 문서가 만들어지지 않고,
+        // 로그인 시 생기는 문서는 rules 가 organizationId 주입을 막기 때문이다.
+        await auth.createUser({ uid: "founder", email: "founder@example.com" });
+
+        const result = await executeJoinOrganization({
+            uid: "founder",
+            email: "founder@example.com",
+            code: TEST_INVITE_CODE,
+        });
+
+        expect(result.role).toBe("admin");
+        const claims = (await auth.getUser("founder")).customClaims;
+        expect(claims).toMatchObject({ role: "admin", orgId: TEST_ORG_ID });
+    });
+
+    it("소속이 없는(organizationId 미설정) 사용자 문서는 멤버로 세지 않는다", async () => {
+        // 로그인만 해서 문서가 생긴 사용자들. 이들이 멤버로 잡히면 신규 기관의 첫 가입자가
+        // admin 을 못 받아 정상 온보딩이 깨진다.
+        await auth.createUser({ uid: "lurker", email: "lurker@example.com" });
+        await db.collection("users").doc("lurker").set({ email: "lurker@example.com" });
+
+        await auth.createUser({ uid: "founder2", email: "founder2@example.com" });
+        const result = await executeJoinOrganization({
+            uid: "founder2",
+            email: "founder2@example.com",
+            code: TEST_INVITE_CODE,
+        });
+
+        expect(result.role).toBe("admin");
     });
 
     it("preRegistered 매칭 — 사전 등록된 이름 반영 + preRegistered 문서 삭제", async () => {

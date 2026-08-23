@@ -153,8 +153,8 @@ export default function useEmployeeManager() {
         if (!await confirm({ message: '초대 코드를 재발급하시겠습니까?\n기존 코드는 더 이상 사용할 수 없습니다.', confirmColor: 'warning' })) return;
         setRegenerating(true);
         await runWithRetry('regen-code', async () => {
-            const newCode = await regenerateInviteCode(orgId!);
-            setOrganization(prev => prev ? ({ ...prev, inviteCode: newCode }) : null);
+            const { inviteCode, issuedAt } = await regenerateInviteCode(orgId!);
+            setOrganization(prev => prev ? ({ ...prev, inviteCode, inviteCodeIssuedAt: issuedAt }) : null);
         }, { errorMessage: '코드 재발급에 실패했습니다.' });
         setRegenerating(false);
     }, [confirm, runWithRetry, orgId]);
