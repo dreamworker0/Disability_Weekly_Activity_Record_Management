@@ -51,6 +51,8 @@ allow update: if (canWriteMenu(resource.data.orgId, 'beneficiaries')
 
 정산·금액에 영향을 주는 필드(예: `cityHoursEnabled`)를 부수 메뉴에 열지 않으려면 이 방식을 쓴다. 반대로 컬렉션 전체를 두 메뉴에 여는 단순한 형태는 `groups` 규칙이 선례다. 어느 쪽이든 **UI에서도 같은 기준으로 컨트롤을 감춰야** 저장에서 막다른 실패(permission-denied)가 나지 않는다.
 
+**필드만 지우면 껍데기가 남는 경우 — 삭제도 같은 범위로 연다**: 부수 메뉴가 자기 필드를 지우고 나면 식별 필드만 남은 빈 문서가 되는데, 그 껍데기가 이용자 삭제를 막는 원인이 됐다(ADR-0013 §8). 그래서 `beneficiaryMonthlyActivities` 는 해제 시 필드만 비우지 않고 문서째 지우고, 규칙도 **"부수 메뉴의 필드 말고는 아무 내용도 없는 문서"**만 그 메뉴에 열어 준다(`templateOnlyDoc()`). 그 사람은 이미 자기 필드를 지울 수 있으므로 새로 파괴되는 정보가 없다는 것이 근거다 — 다른 메뉴의 내용이 하나라도 남아 있으면 여전히 그 메뉴의 권한을 요구한다. 판정 기준은 앱의 `isMeaningfulMonthlyActivity` 와 **글자 그대로 같아야** 한다(공백 trim 포함). 어긋나면 앱이 보내는 삭제가 규칙에 막혀 permission-denied 가 난다.
+
 ### 1.3 ⛔ superAdmin 와일드카드는 없다
 
 `firestore.rules`에는 `match /{document=**} { allow read, write: if isSuperAdmin(); }` 같은 **전역 와일드카드가 존재하지 않는다** (과거 문서의 잘못된 서술). 따라서:

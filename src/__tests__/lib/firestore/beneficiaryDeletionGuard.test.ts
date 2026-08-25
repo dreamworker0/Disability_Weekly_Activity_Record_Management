@@ -10,8 +10,9 @@
  *  1. 참조가 있으면 막고, 사유 문구에 무엇이 몇 건인지와 종결 처리 대안이 들어간다.
  *  2. 확인 자체가 실패하면 **막는다**(fail-closed). terminationGuard 의 fail-open 과 반대다 —
  *     삭제는 되돌릴 수 없으므로 근거를 확인 못 한 삭제는 통과시키지 않는다.
- *  3. 반·담당인력이 비어 정보가 없는 반매칭 문서는 **막지 않고** 함께 정리할 목록으로 돌려준다.
- *     (미배정 이용자인데 "반 매칭 1건이 남아 있습니다"로 삭제가 막히던 문제)
+ *  3. 내용이 없는 껍데기 문서는 **막지 않고** 함께 정리할 목록으로 돌려준다. 반매칭(미배정
+ *     이용자인데 "반 매칭 1건"으로 막히던 문제)과 월별활동(월별 활동 기록을 쓴 적 없는 종결
+ *     이용자가 "월별 활동 2건"으로 막히던 문제) 둘 다 화면 조작만으로 빈 문서가 생긴다.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -36,20 +37,39 @@ import {
   BeneficiaryDeletionCheckFailedError,
 } from '../../../lib/firestore/beneficiaryDeletionGuard';
 
-/** 컬렉션 이름 → 건수 로 count 응답을 흉내낸다(반 매칭은 문서를 읽으므로 제외). */
+/** 컬렉션 이름 → 건수 로 count 응답을 흉내낸다(문서를 읽는 컬렉션은 제외). */
 function mockCounts(byCollection: Record<string, number>) {
   mockGetCountFromServer.mockImplementation((q: { col: string }) =>
     Promise.resolve({ data: () => ({ count: byCollection[q.col] ?? 0 }) }),
   );
 }
 
-/** 반 매칭 문서 목록을 흉내낸다. */
-function mockClassMatchings(docs: Array<{ id: string; data: Record<string, unknown> }>) {
-  mockGetDocs.mockResolvedValue({ docs: docs.map(d => ({ id: d.id, data: () => d.data })) });
+type DocFixture = { id: string; data: Record<string, unknown> };
+
+/** 문서를 실제로 읽는 컬렉션(반 매칭·월별 활동)의 응답을 컬렉션별로 흉내낸다. */
+function mockDocs(byCollection: Record<string, DocFixture[]>) {
+  mockGetDocs.mockImplementation((q: { col: string }) =>
+    Promise.resolve({
+      docs: (byCollection[q.col] ?? []).map(d => ({ id: d.id, data: () => d.data })),
+    }),
+  );
+}
+
+/** 반 매칭 문서 목록을 흉내낸다(월별 활동은 없음). */
+function mockClassMatchings(docs: DocFixture[]) {
+  mockDocs({ classMatchings: docs });
+}
+
+/** 월별 활동 문서 목록을 흉내낸다(반 매칭은 없음). */
+function mockMonthlyActivities(docs: DocFixture[]) {
+  mockDocs({ beneficiaryMonthlyActivities: docs });
 }
 
 const ASSIGNED = { group: 'A반', staffId: 's1', staffIds: ['s1'] };
 const EMPTY = { group: '', staffId: '', staffIds: [] };
+
+/** 계획틀 해제·당사자 패널 저장이 남기는 '내용 없는' 월별활동 문서 */
+const EMPTY_MONTHLY = { note: '', reducedHoursReason: '', cityHoursEnabled: false };
 
 describe('beneficiaryDeletionGuard', () => {
   beforeEach(() => {
@@ -97,8 +117,8 @@ describe('beneficiaryDeletionGuard', () => {
       { id: 'cm-empty2', data: { ...EMPTY, yearMonth: '2026-08' } },
     ]);
     await expect(assertBeneficiaryDeletable('org1', 'ben1', '김예진')).resolves.toEqual([
-      'cm-empty1',
-      'cm-empty2',
+      { col: 'classMatchings', id: 'cm-empty1' },
+      { col: 'classMatchings', id: 'cm-empty2' },
     ]);
   });
 
@@ -129,10 +149,66 @@ describe('beneficiaryDeletionGuard', () => {
       expect.arrayContaining([{ col: 'activityRecords', fields: ['orgId', 'beneficiaryId'] }]),
     );
 
-    // 반 매칭만 문서를 읽는다 — 빈 껍데기와 진짜 배정을 구분해야 하기 때문
-    const [docsQuery] = mockGetDocs.mock.calls[0] as [{ col: string; rest: Array<{ field: string }> }];
-    expect(docsQuery.col).toBe('classMatchings');
-    expect(docsQuery.rest.map(r => r.field)).toEqual(['organizationId', 'beneficiaryId']);
+    // 반 매칭·월별 활동만 문서를 읽는다 — 빈 껍데기와 진짜 내용을 구분해야 하기 때문
+    const docsQueried = mockGetDocs.mock.calls.map(([q]) => ({
+      col: (q as { col: string }).col,
+      fields: ((q as { rest: Array<{ field: string }> }).rest).map(r => r.field),
+    }));
+    expect(docsQueried).toEqual(
+      expect.arrayContaining([
+        { col: 'classMatchings', fields: ['organizationId', 'beneficiaryId'] },
+        { col: 'beneficiaryMonthlyActivities', fields: ['orgId', 'beneficiaryId'] },
+      ]),
+    );
+    // 문서를 읽는 컬렉션은 집계로 세지 않는다(두 번 세면 안 된다)
+    expect(countQueried.map(c => c.col)).not.toContain('beneficiaryMonthlyActivities');
+  });
+
+  it('내용 없는 월별활동 문서는 삭제를 막지 않고 함께 지울 목록으로 돌려준다', async () => {
+    // 계획틀을 지정했다 해제하거나 당사자 패널을 그냥 저장하면 식별 필드만 남은 문서가 생긴다.
+    // 월별 활동 기록을 쓴 적 없는 종결 이용자가 "월별 활동 2건" 으로 막히던 문제(조미선1·조후재).
+    mockCounts({});
+    mockMonthlyActivities([
+      { id: 'ma-empty1', data: { ...EMPTY_MONTHLY, yearMonth: '2026-07' } },
+      { id: 'ma-empty2', data: { ...EMPTY_MONTHLY, yearMonth: '2026-08' } },
+    ]);
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '조미선1')).resolves.toEqual([
+      { col: 'beneficiaryMonthlyActivities', id: 'ma-empty1' },
+      { col: 'beneficiaryMonthlyActivities', id: 'ma-empty2' },
+    ]);
+  });
+
+  it.each([
+    ['계획틀 지정', { dailyPlanTemplateId: 'tpl1' }],
+    ['특이사항', { note: '기관 행사 참여' }],
+    ['축소 사유', { reducedHoursReason: '입원' }],
+    ['시비 적용', { cityHoursEnabled: true }],
+  ])('월별활동에 %s 이(가) 있으면 삭제를 막는다', async (_label, content) => {
+    mockCounts({});
+    mockMonthlyActivities([{ id: 'ma1', data: { ...EMPTY_MONTHLY, ...content } }]);
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toThrow(/월별 활동 1건/);
+  });
+
+  it('공백만 적힌 특이사항은 내용으로 보지 않는다', async () => {
+    mockCounts({});
+    mockMonthlyActivities([{ id: 'ma-blank', data: { ...EMPTY_MONTHLY, note: '   ' } }]);
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).resolves.toEqual([
+      { col: 'beneficiaryMonthlyActivities', id: 'ma-blank' },
+    ]);
+  });
+
+  it('빈 껍데기가 여러 컬렉션에 흩어져 있어도 모두 함께 지울 목록에 담는다', async () => {
+    mockCounts({});
+    mockDocs({
+      classMatchings: [{ id: 'cm-empty', data: { ...EMPTY } }],
+      beneficiaryMonthlyActivities: [{ id: 'ma-empty', data: { ...EMPTY_MONTHLY } }],
+    });
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '조후재')).resolves.toEqual(
+      expect.arrayContaining([
+        { col: 'classMatchings', id: 'cm-empty' },
+        { col: 'beneficiaryMonthlyActivities', id: 'ma-empty' },
+      ]),
+    );
   });
 
   it('확인이 실패하면 통과시키지 않고 막는다 (fail-closed)', async () => {

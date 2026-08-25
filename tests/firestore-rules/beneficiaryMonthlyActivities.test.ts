@@ -192,8 +192,42 @@ describe('beneficiaryMonthlyActivities — 반별 매칭 권한만 있는 직원
     );
   });
 
-  it('문서 삭제는 할 수 없다', async () => {
-    await seed(perms, savedDoc);
+  it('내용이 있는 문서는 삭제할 수 없다', async () => {
+    await seed(perms, savedDoc);   // 특이사항이 들어 있다
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(deleteDoc(doc(ctx.firestore(), 'beneficiaryMonthlyActivities', DOC_ID)));
+  });
+
+  // 계획틀을 해제하면 식별 필드만 남은 껍데기가 되고, 그게 이용자 삭제를 막는다(ADR-0013 §8).
+  // 그래서 해제는 필드만 비우지 않고 문서째 지운다 — 이 사람은 어차피 계획틀을 지울 수 있으므로
+  // 빈 문서를 치우는 것으로 새로 사라지는 정보는 없다.
+  it('계획틀 말고 아무 내용도 없는 문서는 지울 수 있다', async () => {
+    // 계획틀 배정만으로 만들어진 문서 — note 필드 자체가 없다
+    await seed(perms, {
+      orgId: ORG_A,
+      beneficiaryId: 'ben-1',
+      yearMonth: '2026-07',
+      dailyPlanTemplateId: 'tmpl-1',
+      updatedAt: new Date(),
+    });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(deleteDoc(doc(ctx.firestore(), 'beneficiaryMonthlyActivities', DOC_ID)));
+  });
+
+  it('특이사항이 공백뿐이면 내용으로 보지 않는다 (앱 판정과 같은 기준)', async () => {
+    await seed(perms, { ...savedDoc, note: '   ' });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(deleteDoc(doc(ctx.firestore(), 'beneficiaryMonthlyActivities', DOC_ID)));
+  });
+
+  it('축소 사유가 남아 있으면 지울 수 없다', async () => {
+    await seed(perms, { ...savedDoc, note: '', reducedHoursReason: '입원' });
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(deleteDoc(doc(ctx.firestore(), 'beneficiaryMonthlyActivities', DOC_ID)));
+  });
+
+  it('시비가 적용돼 있으면 지울 수 없다 — 정산 직결', async () => {
+    await seed(perms, { ...savedDoc, note: '', cityHoursEnabled: true });
     const ctx = authed(env, EMP_A.uid, EMP_A.claims);
     await assertFails(deleteDoc(doc(ctx.firestore(), 'beneficiaryMonthlyActivities', DOC_ID)));
   });

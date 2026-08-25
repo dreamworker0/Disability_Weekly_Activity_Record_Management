@@ -315,6 +315,99 @@ describe('useClassMatchingManager', () => {
         });
     });
 
+    /**
+     * 제보: "8월 반별 매칭에서 E변윤정반을 삭제하려고 하면 그 반에 매칭돼 있던 이용자도 함께 삭제된다.
+     * 그 이용자만 매칭에서 빼려고 해도 저장이 되지 않고, 저장 후에는 다시 E변윤정반으로 돌아온다."
+     *
+     * 원인은 하나였다 — 비게 된 매칭 **문서를 지워** 버리면, 다음 조회에서 그 사람은 '이 달 문서 없음'이
+     * 되어 전월 배정이 그대로 다시 이월된다. 반까지 지운 경우엔 이월된 반이 이 달 목록에 없어
+     * 반 카드에도 미배정 목록에도 안 잡히므로 이용자가 통째로 사라진 것처럼 보였다.
+     */
+    describe('반에서 뺀 이용자가 되돌아오지 않는다 (전월 이월 되살아남 방지)', () => {
+        /** 이 달 문서 없음 + 전월에 E반 배정 → 화면에는 E반으로 이월돼 보이는 상태 */
+        const renderCarriedOver = async () => {
+            mockGetOrganization.mockResolvedValue({ id: 'org1', name: '테스트 기관', beneficiaryGroups: ['E반'] });
+            mockGetGroupsForYearMonth.mockReturnValue(['E반']);
+            mockGetClassMatchings
+                .mockResolvedValueOnce([])   // 이번 달: 문서 없음
+                .mockResolvedValueOnce([     // 전월: E반 배정
+                    { id: 'prevE', beneficiaryId: 'b1', group: 'E반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-04' },
+                ]);
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            expect(result.current.matchings.find(m => m.beneficiaryId === 'b1')?.group).toBe('E반');
+            return result;
+        };
+
+        it('이월분을 반에서 빼면 "이 달은 미배정" 문서를 남긴다', async () => {
+            const result = await renderCarriedOver();
+
+            act(() => { result.current.removeFromGroup('b1'); });
+            await act(async () => { await result.current.handleSaveAll(); });
+
+            const [, savedMatchings] = mockSaveClassMatchingsAndGroups.mock.calls[0];
+            const b1 = savedMatchings.find((m: any) => m.beneficiaryId === 'b1');
+            // 빈 문서를 남겨야 다음 조회가 전월 배정을 또 이월하지 않는다
+            expect(b1).toBeDefined();
+            expect(b1.group).toBe('');
+            expect(b1.id).toBe('');   // 새 문서(temp- 는 저장 계층에서 새 id 를 받는다)
+        });
+
+        it('이월분을 반에서 빼면 미저장 표시가 뜬다', async () => {
+            // 저장할 게 없다고 판단하면 사용자는 '저장이 안 된다'고 느낀다.
+            const result = await renderCarriedOver();
+
+            act(() => { result.current.removeFromGroup('b1'); });
+
+            expect(result.current.isDirty).toBe(true);
+        });
+
+        it('한 번도 배정된 적 없는 빈칸은 여전히 문서를 만들지 않는다', async () => {
+            // 되살아남을 막자고 모든 빈 행을 저장하면, 예전의 '빈 껍데기 양산' 문제로 되돌아간다.
+            const result = await renderCarriedOver();   // b1=이월(E반), b2=빈칸
+
+            await act(async () => { await result.current.handleSaveAll(); });
+
+            const [, savedMatchings] = mockSaveClassMatchingsAndGroups.mock.calls[0];
+            expect(savedMatchings.map((m: any) => m.beneficiaryId)).toEqual(['b1']);
+        });
+
+        it('이 달에 없는 반으로 이월되면 미배정으로 낮춰 받는다', async () => {
+            // 반 카드는 이 달 반 목록만 돌고 미배정 목록은 group 이 빈 행만 담는다 —
+            // 없는 반으로 이월되면 이용자가 화면 어디에도 그려지지 않는다.
+            mockGetOrganization.mockResolvedValue({ id: 'org1', name: '테스트 기관', beneficiaryGroups: ['A반'] });
+            mockGetGroupsForYearMonth.mockReturnValue(['A반']);   // 이 달에는 E반이 없다
+            mockGetClassMatchings
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([
+                    { id: 'prevE', beneficiaryId: 'b1', group: 'E반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-04' },
+                ]);
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.unassigned.map(m => m.beneficiaryId)).toContain('b1');
+            // 손대지 않은 이상 빈 문서를 만들지는 않는다(빈칸과 다를 바 없다)
+            expect(result.current.isDirty).toBe(false);
+        });
+
+        it('반 목록이 아직 비어 있는 달은 이월 배정을 그대로 들고 있는다', async () => {
+            // '지난달 반 구성 불러오기' 가 반 목록과 배정을 함께 되살리는 경로를 깨지 않는다.
+            mockGetOrganization.mockResolvedValue({ id: 'org1', name: '테스트 기관', beneficiaryGroups: [] });
+            mockGetGroupsForYearMonth.mockImplementation((_org: any, ym: string) =>
+                ym === '2023-04' ? ['E반'] : []
+            );
+            mockGetClassMatchings
+                .mockResolvedValueOnce([])
+                .mockResolvedValueOnce([
+                    { id: 'prevE', beneficiaryId: 'b1', group: 'E반', staffId: 's1', staffIds: ['s1'], organizationId: 'org1', yearMonth: '2023-04' },
+                ]);
+            const { result } = renderHook(() => useClassMatchingManager());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+
+            expect(result.current.matchings.find(m => m.beneficiaryId === 'b1')?.group).toBe('E반');
+        });
+    });
+
     describe('반별 담당 인력 교체 (setGroupStaffs)', () => {
         it('반 전체 담당인력 교체 시 동일 반의 모든 이용자의 staffId(s)가 동기화된다', async () => {
             mockGetClassMatchings.mockResolvedValueOnce([
@@ -625,17 +718,22 @@ describe('useClassMatchingManager', () => {
             expect(mockSaveClassMatchingsAndGroups.mock.calls[0][3]).toEqual([]);
         });
 
-        it('삭제된 반의 이용자 매칭은 같은 트랜잭션에서 지워진다', async () => {
+        it('삭제된 반의 이용자 매칭은 같은 트랜잭션에서 미배정으로 바뀐다', async () => {
             // 반 목록과 매칭 정리가 따로 저장되면 없는 반을 가리키는 매칭이 남아 이용자가 화면에서 사라진다.
-            // 미배정이 된 매칭은 빈 껍데기이므로 남기지 않고 삭제한다(이용자 삭제를 막는 원인이 된다).
+            //
+            // 회귀 방지: 예전에는 미배정이 된 매칭 **문서를 지웠다**. 그러면 다음 조회에서 그 사람은
+            // '이 달 문서 없음'이 되어 전월 배정이 다시 이월됐고, 이월된 반은 방금 지운 반이라 카드도
+            // 미배정 목록도 아닌 곳으로 사라졌다 — "반을 지우면 그 반의 이용자도 함께 삭제된다" 제보.
+            // 빈 문서는 "이 달은 미배정"이라는 기록이므로 남긴다(삭제 가드는 이 껍데기를 막지 않는다).
             const result = await renderWithGroups();
 
             act(() => { result.current.setLocalGroups(['A반', 'B반']); });
             await act(async () => { await result.current.handleSaveGroups(); });
 
             const [, savedMatchings, deletedIds] = mockSaveClassMatchingsAndGroups.mock.calls[0];
-            expect(savedMatchings.find((m: any) => m.beneficiaryId === 'b1')).toBeUndefined();
-            expect(deletedIds).toContain('c1');
+            const b1 = savedMatchings.find((m: any) => m.beneficiaryId === 'b1');
+            expect(b1).toMatchObject({ id: 'c1', group: '', staffId: '', staffIds: [] });
+            expect(deletedIds).not.toContain('c1');
         });
 
         it('배정 인원이 있는 반을 지울 때는 확인을 거치고, 취소하면 저장하지 않는다', async () => {
@@ -672,8 +770,11 @@ describe('useClassMatchingManager', () => {
             expect(savedMatchings.map((m: any) => m.beneficiaryId)).toEqual(['b1']);
         });
 
-        it('이미 저장돼 있던 빈 매칭 문서는 저장 시 정리된다', async () => {
-            // 과거 방식으로 만들어진 껍데기 문서는 다음 저장 때 함께 지운다.
+        it('이미 저장돼 있던 빈 매칭 문서는 지우지 않고 그대로 둔다', async () => {
+            // 이 달 문서가 있다는 사실 자체가 "이 달은 미배정"이라는 기록이다. 지우면 다음 조회에서
+            // 전월 배정이 다시 이월돼 사용자가 뺀 사람이 원래 반으로 되돌아간다.
+            // 껍데기 문서가 이용자 삭제를 막지 않도록 하는 일은 삭제 가드가 맡는다
+            // (`beneficiaryDeletionGuard` 가 내용 없는 매칭을 '함께 지울 것'으로 분류한다).
             mockGetOrganization.mockResolvedValue({ id: 'org1', name: '테스트 기관', beneficiaryGroups: ['A반'] });
             mockGetGroupsForYearMonth.mockReturnValue(['A반']);
             mockGetClassMatchings.mockResolvedValue([
@@ -685,8 +786,8 @@ describe('useClassMatchingManager', () => {
             await act(async () => { await result.current.handleSaveAll(); });
 
             const [, savedMatchings, deletedIds] = mockSaveClassMatchingsAndGroups.mock.calls[0];
-            expect(savedMatchings).toEqual([]);
-            expect(deletedIds).toContain('legacy-empty');
+            expect(savedMatchings.map((m: any) => m.id)).toEqual(['legacy-empty']);
+            expect(deletedIds).not.toContain('legacy-empty');
         });
 
         it('지난달 반 구성 불러오기 — 이 달에 빈 목록이 저장돼 있어도 되살린다', async () => {
