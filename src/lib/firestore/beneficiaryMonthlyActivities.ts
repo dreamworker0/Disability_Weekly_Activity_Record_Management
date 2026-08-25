@@ -1,7 +1,9 @@
 import {
   collection,
+  deleteDoc,
   deleteField,
   doc,
+  getDoc,
   getDocs,
   setDoc,
   query,
@@ -17,11 +19,35 @@ import type {
 import { BeneficiaryMonthlyActivitySchema } from '../../types/beneficiaryMonthlyActivity';
 import { logger } from '../logger';
 import { createDocParser } from './parseDoc';
+import { isMeaningfulMonthlyActivity } from '../monthlyActivityUtils';
 
 const COL = 'beneficiaryMonthlyActivities';
 
 // Timestamp→ISO 변환 및 필드별 폴백은 BeneficiaryMonthlyActivitySchema 가 담당한다.
 const fromDoc = createDocParser(BeneficiaryMonthlyActivitySchema, 'BeneficiaryMonthlyActivity');
+
+/**
+ * 이 컬렉션은 **내용 없는 문서를 남기지 않는다.**
+ *
+ * 계획틀·특이사항·축소사유·시비 중 아무것도 없는 문서는 아무 화면에도 그려지지 않는 껍데기인데,
+ * 이용자 삭제 가드에는 "월별 활동 N건"으로 잡혀 삭제를 막았다(ADR-0013 §8 — 월별 활동을 쓴 적
+ * 없는 종결 이용자를 지울 수 없던 문제). 가드 쪽에서 껍데기를 걸러내도록 고쳤지만, 애초에
+ * 만들지 않는 편이 낫다 — 걸러야 할 쓰레기가 매달 쌓이지 않고, 문서 존재 여부가 곧 내용 유무가 된다.
+ *
+ * 그래서 쓰기 함수들은 두 가지를 지킨다:
+ *  1. 저장 결과가 내용 없는 문서라면 **만들지 않는다.**
+ *  2. 기존 문서가 이번 저장으로 내용이 없어지면 **문서째 지운다**(필드만 비워 두지 않는다).
+ *
+ * 문서 존재 여부를 의미로 쓰는 코드는 없다 — 읽는 쪽은 모두 `?.필드 ?? 기본값` 이라
+ * '문서 없음'과 '내용 없는 문서'가 같은 결과를 낸다. (반대로 `classMatchings` 의 빈 문서는
+ * "이 달은 미배정"이라는 기록이라 지우면 안 된다 — ADR-0013 §7)
+ */
+
+/** 저장 후 문서에 남을 내용 — merge 저장이므로 이번 입력과 기존 값을 겹쳐 본다. */
+type MonthlyActivityContent = Pick<
+  BeneficiaryMonthlyActivity,
+  'dailyPlanTemplateId' | 'note' | 'reducedHoursReason' | 'cityHoursEnabled'
+>;
 
 /**
  * 특정 당사자의 특정 월 활동 데이터를 조회합니다.
@@ -95,6 +121,10 @@ export async function getBeneficiaryMonthlyActivitiesByBeneficiary(
 /**
  * 당사자의 월별 활동 데이터를 생성하거나 덮어씁니다 (upsert).
  * 문서 ID는 `{orgId}_{beneficiaryId}_{yearMonth}` 형식으로 결정론적으로 생성합니다.
+ *
+ * 내용이 하나도 없게 되는 저장은 문서를 만들지 않고, 기존 문서가 있으면 지웁니다
+ * (모듈 상단 '내용 없는 문서를 남기지 않는다' 참고). 당사자 수정 패널을 열었다 그냥 저장하는
+ * 것만으로 껍데기가 생기던 경로다.
  */
 export async function upsertBeneficiaryMonthlyActivity(
   orgId: string,
@@ -125,18 +155,59 @@ export async function upsertBeneficiaryMonthlyActivity(
   // boolean은 false도 저장 (명시적으로 항상 저장)
   cleanData.cityHoursEnabled = data.cityHoursEnabled ?? false;
 
-  await setDoc(ref, cleanData, { merge: true });
+  // 이번 입력만으로 내용이 있으면 기존 문서를 볼 필요가 없다 — 읽기 1회를 아낀다.
+  const written: MonthlyActivityContent = {
+    dailyPlanTemplateId: cleanData.dailyPlanTemplateId as string | undefined,
+    note: data.note,
+    reducedHoursReason: data.reducedHoursReason,
+    cityHoursEnabled: cleanData.cityHoursEnabled as boolean,
+  };
+  if (isMeaningfulMonthlyActivity(written)) {
+    await setDoc(ref, cleanData, { merge: true });
+    return;
+  }
+
+  // 이번 입력에는 내용이 없다. merge 저장이므로 **기존 값이 살아남는지**를 보고 판정한다
+  // (계획틀은 이 패널에서 건드리지 않으므로 undefined 로 넘어와 그대로 보존된다).
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return;   // 빈 문서를 새로 만들지 않는다
+
+  const existing = fromDoc(snap.id, snap.data() as Record<string, unknown>);
+  const merged: MonthlyActivityContent = {
+    dailyPlanTemplateId: written.dailyPlanTemplateId ?? existing.dailyPlanTemplateId,
+    note: data.note ?? existing.note,
+    reducedHoursReason: data.reducedHoursReason ?? existing.reducedHoursReason,
+    cityHoursEnabled: written.cityHoursEnabled,
+  };
+  if (isMeaningfulMonthlyActivity(merged)) {
+    await setDoc(ref, cleanData, { merge: true });
+    return;
+  }
+
+  // 남는 내용이 없다 — 필드만 비워 껍데기로 두지 않고 문서째 지운다.
+  await deleteDoc(ref);
 }
 
 /** writeBatch 상한(500)보다 낮게 잡은 청크 크기 */
 const TEMPLATE_BATCH_CHUNK = 400;
 
+/** 배치에 담을 쓰기 한 건 — 계획틀 배정 저장이 만들어 내는 두 종류. */
+type TemplateWrite =
+  | { kind: 'set'; ref: ReturnType<typeof doc>; beneficiaryId: string; dailyPlanTemplateId: string | ReturnType<typeof deleteField> }
+  | { kind: 'delete'; ref: ReturnType<typeof doc> };
+
 /**
  * 여러 당사자의 '하루 계획틀 배정'만 일괄 저장합니다 (반별 매칭 화면의 저장 버튼용).
  *
  * - merge 저장이므로 특이사항·시비 등 같은 문서의 다른 필드는 건드리지 않는다.
- * - `dailyPlanTemplateId`가 빈 문자열이면 `deleteField()`로 필드를 제거해 '미지정'으로
- *   되돌린다. merge 저장은 빈 값을 무시하므로, 삭제를 명시하지 않으면 해제가 되지 않는다.
+ * - `dailyPlanTemplateId`가 빈 문자열이면 **해제**다. 해제하면 계획틀 말고는 아무 내용도 남지
+ *   않는 경우가 대부분이라(문서가 계획틀 때문에 생겼으니까), 그때는 필드만 비우지 않고 문서째
+ *   지운다 — 남겨 두면 이용자 삭제를 막는 껍데기가 된다(모듈 상단 참고). 남는 내용이 있으면
+ *   `deleteField()` 로 필드만 제거한다(merge 저장은 빈 값을 무시하므로 명시해야 해제된다).
+ * - 애초에 문서가 없는 사람의 해제는 **아무것도 쓰지 않는다** — 빈 문서를 새로 만들 이유가 없다.
+ *
+ * 해제 건에 대해서만 문서를 읽는다. 해제는 지정보다 훨씬 드물고(대개 0~몇 건), 읽지 않고는
+ * "지워도 되는 껍데기인지"를 알 수 없다.
  */
 export async function saveDailyPlanTemplateAssignments(
   orgId: string,
@@ -145,17 +216,47 @@ export async function saveDailyPlanTemplateAssignments(
 ): Promise<void> {
   if (entries.length === 0) return;
 
-  for (let i = 0; i < entries.length; i += TEMPLATE_BATCH_CHUNK) {
+  const refOf = (beneficiaryId: string) => doc(db, COL, `${orgId}_${beneficiaryId}_${yearMonth}`);
+
+  const writes: TemplateWrite[] = entries
+    .filter(e => e.dailyPlanTemplateId)
+    .map(e => ({
+      kind: 'set' as const,
+      ref: refOf(e.beneficiaryId),
+      beneficiaryId: e.beneficiaryId,
+      dailyPlanTemplateId: e.dailyPlanTemplateId,
+    }));
+
+  const cleared = entries.filter(e => !e.dailyPlanTemplateId);
+  if (cleared.length > 0) {
+    const snaps = await Promise.all(cleared.map(e => getDoc(refOf(e.beneficiaryId))));
+    snaps.forEach((snap, i) => {
+      if (!snap.exists()) return;   // 만들지 않는다
+      const { beneficiaryId } = cleared[i];
+      const current = fromDoc(snap.id, snap.data() as Record<string, unknown>);
+      const remaining: MonthlyActivityContent = { ...current, dailyPlanTemplateId: undefined };
+      writes.push(
+        isMeaningfulMonthlyActivity(remaining)
+          ? { kind: 'set', ref: snap.ref, beneficiaryId, dailyPlanTemplateId: deleteField() }
+          : { kind: 'delete', ref: snap.ref }
+      );
+    });
+  }
+
+  for (let i = 0; i < writes.length; i += TEMPLATE_BATCH_CHUNK) {
     const batch = writeBatch(db);
-    entries.slice(i, i + TEMPLATE_BATCH_CHUNK).forEach(({ beneficiaryId, dailyPlanTemplateId }) => {
-      const ref = doc(db, COL, `${orgId}_${beneficiaryId}_${yearMonth}`);
+    writes.slice(i, i + TEMPLATE_BATCH_CHUNK).forEach(w => {
+      if (w.kind === 'delete') {
+        batch.delete(w.ref);
+        return;
+      }
       batch.set(
-        ref,
+        w.ref,
         {
           orgId,
-          beneficiaryId,
+          beneficiaryId: w.beneficiaryId,
           yearMonth,
-          dailyPlanTemplateId: dailyPlanTemplateId || deleteField(),
+          dailyPlanTemplateId: w.dailyPlanTemplateId,
           updatedAt: serverTimestamp(),
         },
         { merge: true }

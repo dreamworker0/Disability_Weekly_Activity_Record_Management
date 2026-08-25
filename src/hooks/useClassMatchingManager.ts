@@ -23,6 +23,27 @@ import type { ClassMatching } from '../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActivity';
 import { logger } from '../lib/logger';
 
+/**
+ * 이 행을 Firestore 문서로 남겨야 하는가.
+ *
+ * 1. 반·담당인력이 있으면 당연히 남긴다.
+ * 2. **비어 있어도** 이미 이 달 문서가 있으면(=`temp-` 가 아니면) 남긴다. 빈 문서는 "이 달은
+ *    미배정" 이라는 기록이다. 예전에는 이걸 지웠는데, 지우면 다음 조회에서 전월 배정이 다시
+ *    이월돼 **반에서 뺀 이용자가 저장 후 원래 반으로 되돌아왔다**. 반을 삭제한 경우엔 되돌아간
+ *    반이 목록에 없어 카드도 미배정 목록도 아닌 곳으로 사라져 "이용자가 함께 삭제된" 것처럼 보였다.
+ * 3. 비어 있고 문서도 없지만 **전월 배정을 이월해 보여 주던 행**이면 남긴다 — 사용자가 그 이월분을
+ *    직접 비운 것이므로, 빈 문서로 그 의사를 기록해야 다음 달 조회가 또 이월하지 않는다.
+ * 4. 그 외(한 번도 배정된 적 없는 빈칸)는 남기지 않는다 — 정보가 없는 문서를 양산하지 않는다.
+ *
+ * 빈 문서가 남더라도 이용자 삭제를 막지는 않는다. 삭제 가드가 내용 없는 매칭을 "함께 지울 것"
+ * 으로 분류한다(`beneficiaryDeletionGuard`).
+ */
+function shouldPersistMatching(m: ClassMatching, carriedOverIds: Set<string>): boolean {
+  if (isMeaningfulClassMatching(m)) return true;
+  if (!m.id.startsWith('temp-')) return true;
+  return carriedOverIds.has(m.beneficiaryId);
+}
+
 export function useClassMatchingManager() {
   const { userData } = useAuth();
   // react-hot-toast는 <Toaster/>가 앱에 없어 아무것도 렌더되지 않는다 → 프로젝트 공용 토스트 사용
@@ -39,6 +60,14 @@ export function useClassMatchingManager() {
   const [matchings, setMatchings] = useState<ClassMatching[]>([]);
   const [savedMatchings, setSavedMatchings] = useState<ClassMatching[]>([]); // 저장된 스냅샷
   const [deletedMatchingIds, setDeletedMatchingIds] = useState<string[]>([]);
+  /**
+   * 이 달 문서가 없어 **전월 배정을 이월해 보여 주고 있는** 이용자 id.
+   *
+   * 이 사람들의 행을 비우는 것(반에서 빼기·반 삭제)은 "아무것도 안 한 빈칸"이 아니라
+   * **"이 달은 미배정"이라는 명시적 의사**다. 그래서 비어 있어도 문서를 남겨야 한다 —
+   * 남기지 않으면 다음 조회에서 전월 배정이 또 이월돼 되돌려진다.
+   */
+  const [carriedOverIds, setCarriedOverIds] = useState<Set<string>>(new Set());
 
   const today = new Date();
   const [selectedYear, setSelectedYear] = useState(today.getFullYear());
@@ -106,9 +135,11 @@ export function useClassMatchingManager() {
       // 칩 이름 해석을 위해 퇴사·비활성·휴직자를 포함한 전체 멤버를 보관한다.
       // (새 담당자로 "배정 가능한" 후보는 아래 assignableStaffs에서 재직자만 추린다)
       setStaffs(staffData.filter(s => s.role !== 'superAdmin') as User[]);
+      let monthGroups: string[] = [];
       if (orgData) {
+        monthGroups = getGroupsForYearMonth(orgData as Organization, yearMonth);
         setOrganization(orgData as Organization);
-        setGroups(getGroupsForYearMonth(orgData as Organization, yearMonth));
+        setGroups(monthGroups);
         setGroupHistory((orgData as Organization).groupHistory || []);
       }
       const tmplData = await getDailyPlanTemplates(userData.organizationId);
@@ -125,10 +156,27 @@ export function useClassMatchingManager() {
         return b.registrationDate.substring(0, 7) <= yearMonth;
       });
 
+      // 전월 배정을 이월해 보여 주는 사람들 — 이 달에는 아직 문서가 없다.
+      const carriedOver = new Set<string>();
+      /**
+       * 이 달에 없는 반으로 이월되면 **화면 어디에도 그려지지 않는다** — 반 카드는 이 달 반 목록만
+       * 돌고, 미배정 목록은 `group` 이 빈 행만 담기 때문이다. 이용자가 통째로 사라진 것처럼 보이므로
+       * 미배정으로 낮춰 받는다. (반 목록이 아직 비어 있는 달은 판단 근거가 없으므로 그대로 둔다 —
+       * '지난달 반 구성 불러오기' 가 그 배정을 함께 되살린다.)
+       */
+      const carryOverOf = (prev: ClassMatching): ClassMatching =>
+        monthGroups.length > 0 && prev.group && !monthGroups.includes(prev.group)
+          ? { ...prev, group: '', staffId: '', staffIds: [] }
+          : prev;
+
       const allMatchings = activeBeneficiaries.map(ben => {
         const existing = matchingData.find(m => m.beneficiaryId === ben.id);
         if (existing) return existing;
-        const prev = prevMatchingData.find(m => m.beneficiaryId === ben.id);
+        const prevRaw = prevMatchingData.find(m => m.beneficiaryId === ben.id);
+        const prev = prevRaw ? carryOverOf(prevRaw) : undefined;
+        // 이월분을 그대로 물려받은 사람만 '이월 중'으로 표시한다. 위에서 미배정으로 낮춘 행은
+        // 애초에 빈칸과 다를 바 없으므로, 사용자가 손대지 않는 한 빈 문서를 만들지 않는다.
+        if (prev && isMeaningfulClassMatching(prev)) carriedOver.add(ben.id);
         if (prev) return { ...prev, id: `temp-${Date.now()}-${ben.id}-${Math.random().toString(36).substring(2,9)}`, yearMonth, createdAt: toLocalDateStr() } as ClassMatching;
         return { id: `temp-${Date.now()}-${ben.id}-${Math.random().toString(36).substring(2,9)}`, organizationId: userData.organizationId, yearMonth, group: '', beneficiaryId: ben.id, staffId: '', reasonForReducedHours: '', authorName: userData.name || userData.email || '', createdAt: toLocalDateStr() } as ClassMatching;
       });
@@ -146,6 +194,7 @@ export function useClassMatchingManager() {
       // finalMatchings(전월 이월분 포함)를 스냅샷으로 쓰면, 이월된 반 배정이 화면에는 보이는데
       // isDirty가 false로 계산돼 '미저장' 표시가 뜨지 않는다 → 저장 없이 나가면 그 달 배정이 사라진다.
       setSavedMatchings(JSON.parse(JSON.stringify(matchingData)));
+      setCarriedOverIds(carriedOver);
       setDeletedMatchingIds([]);
       setTemplateDrafts({}); // 월 전환·재조회 시 계획틀 초안도 함께 초기화
       return true;
@@ -178,21 +227,13 @@ export function useClassMatchingManager() {
     const nextMatchings = overrides?.matchings ?? matchings;
     setSaving(true);
     try {
-      // 반·담당인력이 모두 빈 행은 화면이 만들어 둔 빈칸일 뿐이라 문서로 남기지 않는다.
-      // 예전에는 전부 저장해서, 한 번도 배정된 적 없는 이용자에게도 빈 매칭 문서가 생겼고
-      // 그게 이용자 삭제 가드에 '반 매칭 1건'으로 잡혀 삭제를 막았다.
-      // 이미 저장돼 있던 문서가 빈칸이 됐다면(배정 해제·과거 잔재) 지운다 — 빈 껍데기로
-      // 갱신해 두면 같은 문제가 계속 남는다.
       const toSave = nextMatchings
-        .filter(isMeaningfulClassMatching)
+        .filter(m => shouldPersistMatching(m, carriedOverIds))
         .map(m => m.id.startsWith('temp-') ? { ...m, id: '' } : m);
-      const emptyExistingIds = nextMatchings
-        .filter(m => !isMeaningfulClassMatching(m) && !m.id.startsWith('temp-'))
-        .map(m => m.id);
       await saveClassMatchingsAndGroups(
         userData.organizationId,
         toSave,
-        [...deletedMatchingIds, ...emptyExistingIds],
+        deletedMatchingIds,
         nextGroups,
         nextGroupHistory
       );
@@ -536,10 +577,15 @@ export function useClassMatchingManager() {
   const isDirty = useMemo(() => {
     if (deletedMatchingIds.length > 0) return true;
     if (Object.keys(templateDrafts).length > 0) return true;
-    // 반·담당자 정보가 전혀 없는 항목은 "아직 아무것도 아닌" 상태다(저장도 하지 않는다).
-    // 저장 스냅샷이 서버 데이터만 담으므로, 이 빈 항목까지 세면 갓 열린 새 달이 항상 미저장으로 보인다.
-    const current = matchings.filter(isMeaningfulClassMatching);
-    const saved = savedMatchings.filter(isMeaningfulClassMatching);
+    // 비교 대상은 **저장될 행**과 **서버에 있는 행**이다. 한 번도 배정된 적 없는 빈칸은 저장도
+    // 하지 않으므로 여기서도 빼야 갓 열린 새 달이 항상 미저장으로 보이지 않는다. 반대로 이월분을
+    // 비운 행은 저장 대상이므로 세야 한다 — 세지 않으면 '반에서 빼기' 가 미저장으로 표시되지 않는다.
+    const current = matchings.filter(m => shouldPersistMatching(m, carriedOverIds));
+    // 화면이 다루지 않는 서버 문서는 비교에서 뺀다 — fetchData 가 편성 대상에서 제외한 문서
+    // (예: 등록일이 이 달 이후인 이용자의 과거 문서)는 저장에서도 손대지 않으므로, 세면 저장할
+    // 방법이 없는 '영구 미저장' 상태가 된다.
+    const viewedIds = new Set(matchings.map(m => m.id));
+    const saved = savedMatchings.filter(m => viewedIds.has(m.id));
     if (current.length !== saved.length) return true;
     const toKey = (m: ClassMatching) => JSON.stringify({
       id: m.id.startsWith('temp-') ? '__new__' : m.id,
@@ -554,7 +600,7 @@ export function useClassMatchingManager() {
     if (currentKeys.size !== savedKeys.size) return true;
     for (const k of currentKeys) if (!savedKeys.has(k)) return true;
     return false;
-  }, [deletedMatchingIds, templateDrafts, matchings, savedMatchings]);
+  }, [deletedMatchingIds, templateDrafts, matchings, savedMatchings, carriedOverIds]);
 
   // 새로 배정 가능한 후보 = 재직(active) 직원만. status 미설정 레거시 데이터는 재직으로 간주.
   const assignableStaffs = useMemo(() => staffs.filter(s => (s.status ?? 'active') === 'active'), [staffs]);

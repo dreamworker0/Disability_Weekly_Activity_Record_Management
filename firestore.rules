@@ -340,6 +340,18 @@ service cloud.firestore {
         return request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['dailyPlanTemplateId', 'updatedAt']);
       }
+      // 계획틀 링크 말고는 아무 내용도 없는 문서인가.
+      // 계획틀을 해제하면 식별 필드만 남은 껍데기가 되는데, 그게 이용자 삭제를 막는 원인이었다
+      // (ADR-0013 §8). 그래서 해제 시 필드만 비우지 않고 문서째 지운다. 반별 매칭 권한자는 이미
+      // dailyPlanTemplateId 를 지울 수 있으므로, 그러고 남은 빈 문서를 치우는 것으로 새로 사라지는
+      // 정보는 없다 — 특이사항·축소사유·시비가 하나라도 있으면 여전히 이용자 관리 권한이 필요하다.
+      // 판정 기준은 src/lib/monthlyActivityUtils.ts 의 isMeaningfulMonthlyActivity 와 같다.
+      function templateOnlyDoc() {
+        let d = resource.data;
+        return d.get('note', '').trim() == ''
+               && d.get('reducedHoursReason', '').trim() == ''
+               && d.get('cityHoursEnabled', false) == false;
+      }
 
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
@@ -349,8 +361,10 @@ service cloud.firestore {
                         || (canWriteMenu(resource.data.orgId, 'classMatching')
                             && templateOnlyUpdate()))
                     && orgFieldUnchanged('orgId');
-      // 문서 삭제는 이용자 관리 권한만 — 계획틀 해제는 필드 삭제(deleteField)로 처리한다.
-      allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
+      // 문서 삭제는 이용자 관리 권한. 반별 매칭 권한자는 **계획틀 말고 아무 내용도 없는 문서**만
+      // 지울 수 있다 — 계획틀 해제로 빈 껍데기가 남는 것을 막기 위해서다(위 templateOnlyDoc 참고).
+      allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries')
+                    || (canWriteMenu(resource.data.orgId, 'classMatching') && templateOnlyDoc());
     }
 
     // === 반 편성 (이용자 관리 또는 반별 매칭 메뉴) ===
