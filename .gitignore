@@ -86,6 +86,8 @@ Desktop.ini
 
 # Agent / AI
 .gemini/
+# Claude Code 개인 로컬 설정 — 이름 그대로 개인용이라 커밋하지 않는다 (공용 허용 목록은 settings.json)
+.claude/settings.local.json
 # Multi-agent orchestration scratch (BRIEFING/handoff/progress/etc.) — not project source
 .agents/
 ..agents/

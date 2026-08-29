@@ -33,7 +33,7 @@
 | D16 | 터치 타겟 48px 미만 | 최소 48px 확보 | [pwa-mobile-first §2](rules/pwa-mobile-first.md) |
 | D17 | `aria-label` / `role` 등 접근성 속성 누락 (인터랙티브 요소) | 모든 인터랙티브 요소에 접근성 속성 확보 | [accessibility](rules/accessibility.md) |
 | D18 | 브라우저 서브 에이전트 자의적 실행 | 사용자 명시적 요청 시에만 | 전역 원칙 |
-| D19 | 사용자에게 질문/확인을 요청한 뒤 승인 없이 임의 단계 진행 | 반드시 사용자의 명확한 답변/승인을 기다린 후 다음 태스크 수행 | 전역 원칙 |
+| D19 | 사용자에게 질문/확인을 요청한 뒤 승인 없이 임의 단계 진행 | 반드시 사용자의 명확한 답변/승인을 기다린 후 다음 태스크 수행 | 전역 원칙 — 자율(클라우드) 세션은 적용 범위가 좁다: [cloud-session §8](rules/cloud-session.md) |
 | D20 | 과거 사고로 제거된 항목 재도입 (html2pdf, `includeAssets`, OCR `minInstances` 등) | 재도입 금지 목록 대조 후 대안 사용 | [do-not-reintroduce](rules/do-not-reintroduce.md) |
 | D21 | 빌드가 재생성한 추적 파일(`public/firebase-messaging-sw.js`, `public/og-image.png`) 커밋 | 빌드 후 `git checkout --` 로 원복 — CI 가 `ENV_FILE` 로 채우는 전제를 깨뜨린다 | [cloud-session §2](rules/cloud-session.md) |
 
@@ -44,8 +44,8 @@ Don'ts 항목 간 충돌, 또는 금지 항목과 기능 요구가 충돌할 때
 ```
 🔴 보안 (D10, D11, D12)  →  데이터 유출/권한 탈취 위험
 🟠 무결성 (D9, D13, D14, D20, D21) →  데이터 오염/시스템 장애/비용 사고 위험
-🟡 품질 (D4~D8, D15~D16) →  유지보수/UX 품질 저하
-🔵 편의 (D1~D3, D18) →  개발 편의/코드 청결
+🟡 품질 (D4~D8, D15~D17) →  유지보수/UX·접근성 품질 저하
+🔵 편의 (D1~D3, D18~D19) →  개발 편의/코드 청결/진행 규율
 ```
 
 - **상위 등급은 절대 양보하지 않는다** (보안 > 무결성 > 품질 > 편의)
@@ -71,12 +71,16 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 
 | 변경 범위 | Step 1 (lint) | Step 2 (tsc) | Step 3 (build) | Step 4 (test) |
 |----------|:---:|:---:|:---:|:---:|
-| `.md`, `.json`, `.agent/` 변경 | — | — | — | — |
+| `.md`, `.agent/`, 데이터성 `.json` 변경 | — | — | — | — |
+| 설정 `.json` 변경 (`package.json`, `tsconfig.json`, `firebase.json`, `firestore.indexes.json`, `vite.config.js` 등 빌드·배포에 영향) | — | ✅ | ✅ | — |
 | `.css` 변경 | ✅ | — | ✅ | — |
 | `.tsx/.ts` 단순 수정 (텍스트, 스타일) | ✅ | ✅ | — | — |
 | `.tsx/.ts` 로직 변경 (Hook, 유틸, API) | ✅ | ✅ | ✅ | ✅ (관련 테스트) |
 | `functions/src/` 변경 | ✅ | ✅ (functions) | ✅ (functions) | ✅ (관련 테스트) |
 | 다수 파일 / 구조 변경 | ✅ | ✅ | ✅ | ✅ (전체) |
+
+> 설정 `.json`과 데이터성 `.json`의 구분: **빌드·배포·타입 검사 동작을 바꿀 수 있으면 설정**이다.
+> master 푸시가 곧 프로덕션 배포이므로, 애매하면 설정으로 취급해 검증한다.
 
 ### 2.3 재시도 규칙
 
