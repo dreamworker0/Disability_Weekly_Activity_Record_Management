@@ -118,5 +118,6 @@ Step 3: npm run build      (프로덕션 빌드)
 Step 4: npm test           (변경 관련 테스트)
 ```
 
-- `.md`, `.json`, `.agent/` 변경은 검증 생략
+- `.md`, `.agent/`, 데이터성 `.json` 변경은 검증 생략
+- **설정 `.json`은 생략 대상이 아니다** — `package.json`·`tsconfig.json`·`firebase.json`·`firestore.indexes.json` 등 빌드·배포에 영향을 주는 파일은 type-check + build 필수 (애매하면 설정으로 취급)
 - 2회 재시도 후 실패 시 사용자에게 보고

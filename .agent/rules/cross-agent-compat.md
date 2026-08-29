@@ -27,7 +27,8 @@ description: Antigravity와 Claude Code 양쪽에서 작업할 때의 호환성 
 
 ## 2. 파일 수정 후 동기화 체크리스트
 
-**자동 강제**: 스킬 디렉터리 ↔ CLAUDE.md/AGENTS_SHARED.md 표 정합성과 문서 내 죽은 파일 참조는
+**자동 강제**: 스킬 디렉터리 ↔ CLAUDE.md/AGENTS_SHARED.md 표 정합성, 문서 내 죽은 파일 참조,
+규칙 ID(D/S/R) 참조 유효성(없는 번호·낡은 전체 범위 표기·agents.md §1.3 버킷 커버리지)은
 `npm run check:agent-docs`(scripts/check-agent-docs.ts)가 **CI와 프리커밋 훅에서 자동 검사**한다.
 아래 표는 스크립트가 못 잡는 의미적 정합성(규칙 내용의 모순 등)을 수동 확인하는 기준이다.
 

@@ -19,6 +19,13 @@
  *  [ERROR] 4. md→md 상대링크 실재성 — 문서가 링크하는 .md 파일이 실제로 존재하는지.
  *            (과거 사례: 존재한 적 없는 구현계획서.md 를 3개 문서가 참조,
  *             OPERATIONS.md 가 삭제된 docs/API_FALLBACK.md 링크 유지)
+ *  [ERROR] 5. 규칙 ID(D/S/R) 참조 검증 — 정의 문서(D: agents.md, S: AGENTS_SHARED.md,
+ *            R: rules/do-not-reintroduce.md)에 없는 번호를 참조하면 실패.
+ *            R 은 범위 표기 자체를 금지(목록이 늘 때마다 낡는다 — "R 목록"으로 쓴다),
+ *            D/S 는 1부터 시작해 최대 번호 근처에서 끝나는 낡은 전체 범위를 탐지.
+ *            agents.md §1.3 우선순위 버킷이 D 전체를 커버하는지도 확인.
+ *            (과거 사례: R 목록이 R15까지 늘어난 뒤에도 4개 문서가 R1~R9 를 참조,
+ *             §1.3 버킷에 D17·D19 미배정)
  *
  * 사용법:   npx tsx scripts/check-agent-docs.ts
  * package.json:  "check:agent-docs": "tsx scripts/check-agent-docs.ts"
@@ -163,6 +170,91 @@ for (const ref of extractTableSkillRefs(AGENTS_SHARED_MD)) {
     }
 }
 
+// ── 5. 규칙 ID(D/S/R) 참조 검증 (오류) ─────────────────────────────────────
+// 금지 규칙 번호는 세 문서가 정의한다 — D: agents.md, S: AGENTS_SHARED.md,
+// R: rules/do-not-reintroduce.md. 다른 문서가 존재하지 않는 번호를 참조하거나,
+// "R1~R9"처럼 전체 목록을 낡은 범위로 지칭하면 드리프트다.
+
+const DEFINED_IDS: Record<'D' | 'S' | 'R', Set<number>> = { D: new Set(), S: new Set(), R: new Set() };
+{
+    const agentsText = fs.readFileSync(AGENTS_MD, 'utf8');
+    // 표 행 정의: `| D7 | …` — §1.2 금지 표
+    for (const m of agentsText.matchAll(/^\|\s*D(\d+)\s*\|/gm)) DEFINED_IDS.D.add(Number(m[1]));
+    // §1.1 볼드 정의: `**D1~D3**`, `**D4**` … (ESLint 자동 감지 항목은 표 밖에 있다)
+    for (const m of agentsText.matchAll(/\*\*D(\d+)(?:~D(\d+))?\*\*/g)) {
+        const from = Number(m[1]);
+        const to = m[2] ? Number(m[2]) : from;
+        for (let n = from; n <= to; n++) DEFINED_IDS.D.add(n);
+    }
+    const sharedText = fs.readFileSync(AGENTS_SHARED_MD, 'utf8');
+    for (const m of sharedText.matchAll(/^\|\s*S(\d+)\s*\|/gm)) DEFINED_IDS.S.add(Number(m[1]));
+    // 해제된 항목은 삭제 대신 취소선(~~R5~~)으로 남으므로 정의로 인정한다 (do-not-reintroduce 운영 원칙)
+    const dnrText = fs.readFileSync(path.join(RULES_DIR, 'do-not-reintroduce.md'), 'utf8');
+    for (const m of dnrText.matchAll(/^\|\s*(?:~~)?R(\d+)/gm)) DEFINED_IDS.R.add(Number(m[1]));
+}
+
+const RULE_RANGE_RE = /\b([DSR])(\d+)~\1?(\d+)\b/g;
+const RULE_ID_RE = /\b([DSR])(\d+)\b/g;
+
+function scanRuleIds(file: string, label: string): void {
+    const text = fs.readFileSync(file, 'utf8');
+    const reported = new Set<string>();
+    const report = (msg: string) => {
+        if (reported.has(msg)) return;
+        reported.add(msg);
+        errors.push(msg);
+    };
+
+    for (const m of text.matchAll(RULE_RANGE_RE)) {
+        const prefix = m[1] as 'D' | 'S' | 'R';
+        const defined = DEFINED_IDS[prefix];
+        const from = Number(m[2]);
+        const to = Number(m[3]);
+        const max = Math.max(...defined);
+        if (prefix === 'R') {
+            // R 목록은 순번에 의미가 없는 사고 기록이라 부분 범위가 성립하지 않고,
+            // 전체 지칭 범위는 목록이 늘 때마다 낡는다 (R1~R9 사례).
+            report(`R 번호를 범위(${m[0]})로 지칭하지 말 것 — "R 목록"처럼 범위 없이 쓰세요  (${label})`);
+            continue;
+        }
+        for (let n = from; n <= to; n++) {
+            if (!defined.has(n)) report(`정의되지 않은 규칙 번호 참조: ${prefix}${n} (범위 ${m[0]})  (${label})`);
+        }
+        // 1부터 시작해 최대 번호 '근처'에서 끝나는 범위 = 목록이 늘기 전의 전체 지칭일 가능성이 높다.
+        // (D1~D3 같은 진짜 부분 그룹은 max/2 에 못 미쳐 걸리지 않는다)
+        if (from === 1 && to < max && to > max / 2) {
+            report(`낡은 전체 범위로 보임: ${m[0]} — ${prefix} 목록은 ${prefix}${max}까지 있다. 범위 없이 지칭하거나 최신 번호로 고치세요  (${label})`);
+        }
+    }
+    // 범위를 지운 뒤 남는 단독 참조 검사 (범위의 양끝이 중복 보고되지 않도록)
+    for (const m of text.replace(RULE_RANGE_RE, ' ').matchAll(RULE_ID_RE)) {
+        const prefix = m[1] as 'D' | 'S' | 'R';
+        if (!DEFINED_IDS[prefix].has(Number(m[2]))) {
+            report(`정의되지 않은 규칙 번호 참조: ${m[0]}  (${label})`);
+        }
+    }
+}
+
+// §1.3 충돌 해소 버킷이 D 전체를 커버하는지 — 버킷에 배정되지 않은 D는 충돌 시 판단 근거가 없다.
+{
+    const agentsText = fs.readFileSync(AGENTS_MD, 'utf8');
+    const bucketBlock = agentsText.match(/### 1\.3[\s\S]*?```([\s\S]*?)```/);
+    if (!bucketBlock) {
+        errors.push('agents.md §1.3 충돌 해소 버킷 블록(코드 펜스)을 찾지 못함 — 구조가 바뀌었으면 check-agent-docs.ts 의 패턴을 갱신하세요');
+    } else {
+        const bucketed = new Set<number>();
+        for (const m of bucketBlock[1].matchAll(/D(\d+)(?:~D(\d+))?/g)) {
+            const from = Number(m[1]);
+            const to = m[2] ? Number(m[2]) : from;
+            for (let n = from; n <= to; n++) bucketed.add(n);
+        }
+        const missing = [...DEFINED_IDS.D].filter(n => !bucketed.has(n)).sort((a, b) => a - b);
+        if (missing.length > 0) {
+            errors.push(`agents.md §1.3 우선순위 버킷에 배정되지 않은 D 항목: ${missing.map(n => `D${n}`).join(', ')}`);
+        }
+    }
+}
+
 // ── 3. 문서 내 코드 파일 참조의 죽은 링크 탐지 (경고) ──────────────────────
 // 확장자는 부분 매치가 나지 않도록 두 겹으로 막는다:
 //   1) tsx? 형태 — ts 가 tsx 보다 먼저 매치돼 .tsx 가 .ts 로 잘리는 걸 방지
@@ -214,6 +306,7 @@ function checkDoc(file: string): void {
     const label = path.relative(root, file);
     scanRefs(file, label);
     scanMdLinks(file, label);
+    scanRuleIds(file, label);
 }
 
 function walkMd(dir: string): void {
