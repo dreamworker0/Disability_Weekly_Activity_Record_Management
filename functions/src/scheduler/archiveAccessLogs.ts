@@ -14,6 +14,7 @@
  * 현재 위·변조 방지는 ⓐ 보안 규칙상 어떤 클라이언트도 수정·삭제 불가 ⓑ 서버 코드에도 갱신·삭제
  * 경로 없음 ⓒ 주간 전체 백업 ⓓ 이 월간 전용 아카이브의 네 겹으로 이뤄진다.
  */
+import { getStorage } from "firebase-admin/storage";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { log } from "../utils/helpers";
 
@@ -22,6 +23,20 @@ const firestoreAdmin = require("@google-cloud/firestore");
 
 /** 아카이브가 담기는 경로 — 운영 백업(backups/firestore)과 분리한다 */
 export const ACCESS_LOG_ARCHIVE_PREFIX = "audit-archive/accessLogs";
+
+/**
+ * 아카이브 대상 GCS URI.
+ *
+ * 버킷 이름은 **반드시 실제 기본 버킷에서 받아온다**(`getStorage().bucket().name`).
+ * 예전에는 `${projectId}.appspot.com`을 하드코딩했는데, 2024-10 이후 만들어진 Firebase
+ * 프로젝트의 기본 버킷은 `${projectId}.firebasestorage.app`이고 `.appspot.com` 버킷은
+ * **존재하지 않는다** — 2026-09-01 실제 장애가 이것이었다
+ * (`5 NOT_FOUND: Google Cloud Storage bucket does not exist`).
+ * backupFirestore 는 2026-08 에 같은 이유로 이미 고쳤는데, 이 함수만 남아 있었다.
+ */
+export function buildArchiveUri(bucketName: string, yearMonth: string): string {
+    return `gs://${bucketName}/${ACCESS_LOG_ARCHIVE_PREFIX}/${yearMonth}`;
+}
 
 /** 직전 달 'YYYY-MM' (KST 기준). 매월 1일 새벽에 돌므로 항상 전월을 가리킨다. */
 export function previousYearMonthKst(now: Date): string {
@@ -46,7 +61,7 @@ export const archiveAccessLogs = onSchedule(
     async function () {
         const projectId = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
         const yearMonth = previousYearMonthKst(new Date());
-        const outputUri = `gs://${projectId}.appspot.com/${ACCESS_LOG_ARCHIVE_PREFIX}/${yearMonth}`;
+        const outputUri = buildArchiveUri(getStorage().bucket().name, yearMonth);
 
         try {
             const client = new firestoreAdmin.v1.FirestoreAdminClient();

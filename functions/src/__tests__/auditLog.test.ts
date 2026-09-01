@@ -13,7 +13,7 @@ import {
     retentionDaysFor,
     toYearMonthKst,
 } from "../utils/auditLog";
-import { previousYearMonthKst } from "../scheduler/archiveAccessLogs";
+import { buildArchiveUri, previousYearMonthKst } from "../scheduler/archiveAccessLogs";
 
 describe("auditLog — 접속기록 공통 로직", () => {
     describe("diffChangedFields", () => {
@@ -142,6 +142,34 @@ describe("auditLog — 접속기록 공통 로직", () => {
         it("연초에는 전년 12월로 넘어간다", () => {
             // KST 2027-01-02 03:10
             expect(previousYearMonthKst(new Date("2027-01-01T18:10:00.000Z"))).toBe("2026-12");
+        });
+    });
+
+    /**
+     * 버킷 이름 하드코딩 회귀 방지 — backupFirestore 와 같은 성질을 아카이브 쪽에도 고정한다.
+     * `${projectId}.appspot.com` 을 박아 두면 기본 버킷이 `.firebasestorage.app` 인 프로젝트에서
+     * export 가 `NOT_FOUND: bucket does not exist` 로 죽는다(2026-09-01 실제 장애).
+     */
+    describe("buildArchiveUri — 아카이브 대상 GCS 경로", () => {
+        it("전달받은 기본 버킷 이름을 그대로 쓴다", () => {
+            expect(buildArchiveUri("disability-record-app.firebasestorage.app", "2026-08"))
+                .toBe("gs://disability-record-app.firebasestorage.app/audit-archive/accessLogs/2026-08");
+        });
+
+        it(".appspot.com 을 하드코딩하지 않는다 (없는 버킷 → NOT_FOUND 회귀 방지)", () => {
+            expect(buildArchiveUri("disability-record-app.firebasestorage.app", "2026-08"))
+                .not.toContain("appspot.com");
+        });
+
+        it("레거시 .appspot.com 기본 버킷 프로젝트도 그대로 지원한다", () => {
+            expect(buildArchiveUri("legacy-project.appspot.com", "2026-08"))
+                .toBe("gs://legacy-project.appspot.com/audit-archive/accessLogs/2026-08");
+        });
+
+        it("운영 백업(backups/firestore)과 경로가 겹치지 않는다", () => {
+            const uri = buildArchiveUri("b", "2026-08");
+            expect(uri).toMatch(/\/audit-archive\/accessLogs\/\d{4}-\d{2}$/);
+            expect(uri).not.toContain("backups/firestore");
         });
     });
 

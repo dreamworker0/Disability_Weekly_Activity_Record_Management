@@ -184,6 +184,51 @@ gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프�
 영구 삭제는 진행된다.** 이는 통합 전과 같은 동작이지만(예전에도 별도 스케줄이라 백업 실패와
 무관하게 04:00 에 돌았다), 백업 실패 알림을 받으면 그 주 파기 대상을 함께 확인할 것.
 
+#### 접속기록 아카이브 실패 `NOT_FOUND: bucket does not exist` (2026-09-01)
+
+`archiveAccessLogs` 가 대상 버킷을 `${projectId}.appspot.com` 으로 **하드코딩**하고 있었다 —
+위 백업 장애와 같은 원인인데, 2026-08 교정 때 `backupFirestore` 만 고치고 이 함수가 남았다.
+같은 하드코딩이라도 오류 문구는 다르게 나온다: 백업 때는 `PERMISSION_DENIED`,
+여기서는 `5 NOT_FOUND: Google Cloud Storage bucket does not exist` 다. 문구가 달라도
+**버킷 이름을 확인하는 것이 먼저**다.
+
+- **조치**: `buildArchiveUri(getStorage().bucket().name, yearMonth)` 로 기본 버킷에서 받아온다.
+  회귀 테스트는 `functions/src/__tests__/auditLog.test.ts` 의 `buildArchiveUri` describe.
+- **밀린 달 채우기**: 이 함수는 **월 1회**라 배포만으로는 실패한 달이 자동으로 채워지지 않는다.
+  원본 접속기록은 Firestore 에 그대로 있으므로 아래처럼 직접 export 를 걸어 메운다.
+  이 명령은 gcloud 가 Firestore Admin API 를 직접 부르므로 **함수 배포 전에 돌려도 된다.**
+
+```powershell
+# 수동 아카이브 — 스케줄러 함수가 하는 것과 같은 export
+# ⚠️ 두 가지가 PowerShell 에서 조용히 어긋난다.
+#   ⓐ 줄 이어쓰기: bash 의 `\` 는 "unrecognized arguments: \" 로 죽는다 → 반드시 한 줄.
+#   ⓑ 쉼표 목록: 따옴표 없이 쓰면 PowerShell 이 배열로 보고 공백으로 이어 붙여 넘긴다.
+#      그러면 `accessLogs auditReviews` 라는 없는 컬렉션 하나를 내보내는 셈이라
+#      **매칭 0건인데도 export 는 성공**하고 폴더·메타데이터까지 생긴다 → 빈 아카이브를
+#      성공으로 오인하게 된다. 값을 반드시 따옴표로 묶는다.
+gcloud firestore export gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM> --collection-ids="accessLogs,auditReviews" --project=<프로젝트ID>
+
+# 검증 ①: 출력의 collectionIds 가 두 줄(accessLogs / auditReviews)로 나오는지 본다.
+#          한 줄에 공백으로 붙어 있으면 위 ⓑ 에 걸린 것이다.
+# 검증 ②: 폴더 존재가 아니라 **크기**로 본다 — 빈 export 도 폴더는 만든다.
+gsutil du -sh gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM>/
+gsutil ls gs://<기본 버킷>/audit-archive/accessLogs/
+
+# 빈 export 를 지우고 다시 걸 때 — Firestore export 는 이미 export 가 있는 경로를 거부한다
+#   ERROR: INVALID_ARGUMENT: Path already exists: .../<YYYY-MM>.overall_export_metadata
+# 잘못 만들어진 export 를 먼저 지운 뒤 재실행한다. 지우는 것은 GCS 사본뿐이고
+# **Firestore 원본 접속기록은 그대로다.**
+gsutil -m rm -r gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM>
+```
+
+⚠️ 이 백필로 `<YYYY-MM>` 경로를 채우면, 같은 달을 대상으로 하는 **스케줄러 실행은
+`Path already exists` 로 실패**한다(경로가 이미 찼으므로). 백필한 달의 정기 실행이 아직
+남아 있다면 실패 알림이 한 번 올 수 있다 — 아카이브는 이미 있으므로 조치할 것은 없다.
+
+⚠️ 서비스 에이전트(`service-<프로젝트번호>@gcp-sa-firestore.iam.gserviceaccount.com`)의 버킷
+쓰기 권한은 위 §4.2 에서 이미 부여했다. 그게 빠져 있으면 버킷 이름을 고쳐도 이번엔
+`PERMISSION_DENIED` 로 실패한다.
+
 ### 4.3 요금 점검
 
 청구액이 튀었을 때 **먼저 SKU 를 본다.** GCP 콘솔 → 결제 → 보고서에서 그룹화를 **SKU** 로 놓으면
