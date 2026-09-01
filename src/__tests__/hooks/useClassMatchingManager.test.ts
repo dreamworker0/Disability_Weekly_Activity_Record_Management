@@ -72,6 +72,20 @@ vi.mock('../../lib/logger', () => ({
 // Hook 임포트
 import { useClassMatchingManager } from '../../hooks/useClassMatchingManager';
 
+/**
+ * 실행 시점 기준 'YYYY-MM' — 훅은 항상 **오늘이 속한 달**을 조회한다.
+ *
+ * ⚠️ 여기에 달을 하드코딩하면 그 달에만 통과하고 다음 달 1일에 CI 가 빨개진다
+ * (실제로 '2026-08' 을 박아 둔 테스트가 2026-09-01 에 깨졌다). 달이 관련된
+ * 기대값은 반드시 이 헬퍼로 만든다.
+ */
+const ymOffset = (months: number) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + months);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
 describe('useClassMatchingManager', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -174,14 +188,6 @@ describe('useClassMatchingManager', () => {
     });
 
     describe('종결일자 기준 편성 대상 (월 경계)', () => {
-        /** 훅은 항상 '이번 달'을 조회하므로, 종결일자를 이번 달/지난 달 기준으로 만들어 쓴다 */
-        const ymOffset = (months: number) => {
-            const d = new Date();
-            d.setDate(1);
-            d.setMonth(d.getMonth() + months);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        };
-
         it('종결일자가 이번 달이면 편성 대상에 남는다 (그 달에는 이용했다)', async () => {
             mockGetBeneficiaries.mockResolvedValue([
                 { id: 'b1', name: '홍길동', isActive: true, registrationDate: '2023-01-01' },
@@ -794,17 +800,19 @@ describe('useClassMatchingManager', () => {
             // 반 목록은 월별 이력이라, 이 달에서 반을 전부 지운 적이 있으면 '빈 목록' 이력이
             // 명시적으로 남는다. 그 뒤 지난달에 반을 만들어도 이 달은 자기 빈 이력을 계속 쓴다.
             // (7월에 반을 등록했는데 8월에 안 나온다는 제보)
+            const thisMonth = ymOffset(0);
+            const prevMonth = ymOffset(-1);
             mockGetOrganization.mockResolvedValue({
                 id: 'org1',
                 name: '테스트 기관',
                 beneficiaryGroups: [],
                 groupHistory: [
-                    { yearMonth: '2026-08', groups: [] },
-                    { yearMonth: '2026-07', groups: ['A반', 'B반'] },
+                    { yearMonth: thisMonth, groups: [] },
+                    { yearMonth: prevMonth, groups: ['A반', 'B반'] },
                 ],
             });
             mockGetGroupsForYearMonth.mockImplementation((_org: any, ym: string) =>
-                ym === '2026-07' ? ['A반', 'B반'] : []
+                ym === prevMonth ? ['A반', 'B반'] : []
             );
             mockGetClassMatchings.mockResolvedValue([]);
             const { result } = renderHook(() => useClassMatchingManager());
@@ -818,8 +826,8 @@ describe('useClassMatchingManager', () => {
             expect(savedGroups).toEqual(['A반', 'B반']);
             // 이 달 이력이 지난달 구성으로 교체된다 (지난달 이력은 그대로 둔다)
             expect(savedHistory).toEqual(expect.arrayContaining([
-                { yearMonth: '2026-08', groups: ['A반', 'B반'] },
-                { yearMonth: '2026-07', groups: ['A반', 'B반'] },
+                { yearMonth: thisMonth, groups: ['A반', 'B반'] },
+                { yearMonth: prevMonth, groups: ['A반', 'B반'] },
             ]));
         });
 
