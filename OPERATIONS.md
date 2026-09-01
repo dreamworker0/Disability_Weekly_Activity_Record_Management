@@ -213,7 +213,17 @@ gcloud firestore export gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM> 
 # 검증 ②: 폴더 존재가 아니라 **크기**로 본다 — 빈 export 도 폴더는 만든다.
 gsutil du -sh gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM>/
 gsutil ls gs://<기본 버킷>/audit-archive/accessLogs/
+
+# 빈 export 를 지우고 다시 걸 때 — Firestore export 는 이미 export 가 있는 경로를 거부한다
+#   ERROR: INVALID_ARGUMENT: Path already exists: .../<YYYY-MM>.overall_export_metadata
+# 잘못 만들어진 export 를 먼저 지운 뒤 재실행한다. 지우는 것은 GCS 사본뿐이고
+# **Firestore 원본 접속기록은 그대로다.**
+gsutil -m rm -r gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM>
 ```
+
+⚠️ 이 백필로 `<YYYY-MM>` 경로를 채우면, 같은 달을 대상으로 하는 **스케줄러 실행은
+`Path already exists` 로 실패**한다(경로가 이미 찼으므로). 백필한 달의 정기 실행이 아직
+남아 있다면 실패 알림이 한 번 올 수 있다 — 아카이브는 이미 있으므로 조치할 것은 없다.
 
 ⚠️ 서비스 에이전트(`service-<프로젝트번호>@gcp-sa-firestore.iam.gserviceaccount.com`)의 버킷
 쓰기 권한은 위 §4.2 에서 이미 부여했다. 그게 빠져 있으면 버킷 이름을 고쳐도 이번엔
