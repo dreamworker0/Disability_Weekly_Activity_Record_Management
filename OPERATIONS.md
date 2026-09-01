@@ -184,6 +184,32 @@ gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프�
 영구 삭제는 진행된다.** 이는 통합 전과 같은 동작이지만(예전에도 별도 스케줄이라 백업 실패와
 무관하게 04:00 에 돌았다), 백업 실패 알림을 받으면 그 주 파기 대상을 함께 확인할 것.
 
+#### 접속기록 아카이브 실패 `NOT_FOUND: bucket does not exist` (2026-09-01)
+
+`archiveAccessLogs` 가 대상 버킷을 `${projectId}.appspot.com` 으로 **하드코딩**하고 있었다 —
+위 백업 장애와 같은 원인인데, 2026-08 교정 때 `backupFirestore` 만 고치고 이 함수가 남았다.
+같은 하드코딩이라도 오류 문구는 다르게 나온다: 백업 때는 `PERMISSION_DENIED`,
+여기서는 `5 NOT_FOUND: Google Cloud Storage bucket does not exist` 다. 문구가 달라도
+**버킷 이름을 확인하는 것이 먼저**다.
+
+- **조치**: `buildArchiveUri(getStorage().bucket().name, yearMonth)` 로 기본 버킷에서 받아온다.
+  회귀 테스트는 `functions/src/__tests__/auditLog.test.ts` 의 `buildArchiveUri` describe.
+- **밀린 달 채우기**: 이 함수는 **월 1회**라 배포만으로는 실패한 달이 자동으로 채워지지 않는다.
+  원본 접속기록은 Firestore 에 그대로 있으므로, 배포 후 아래처럼 직접 export 를 걸어 메운다.
+
+```bash
+# 실패했던 달(예: 2026-08) 수동 아카이브 — 스케줄러 함수가 하는 것과 같은 export
+gcloud firestore export gs://<기본 버킷>/audit-archive/accessLogs/2026-08 \
+  --collection-ids=accessLogs,auditReviews --project=<프로젝트ID>
+
+# 확인: 해당 경로에 export 메타데이터가 생겼는지
+gsutil ls gs://<기본 버킷>/audit-archive/accessLogs/
+```
+
+⚠️ 서비스 에이전트(`service-<프로젝트번호>@gcp-sa-firestore.iam.gserviceaccount.com`)의 버킷
+쓰기 권한은 위 §4.2 에서 이미 부여했다. 그게 빠져 있으면 버킷 이름을 고쳐도 이번엔
+`PERMISSION_DENIED` 로 실패한다.
+
 ### 4.3 요금 점검
 
 청구액이 튀었을 때 **먼저 SKU 를 본다.** GCP 콘솔 → 결제 → 보고서에서 그룹화를 **SKU** 로 놓으면
