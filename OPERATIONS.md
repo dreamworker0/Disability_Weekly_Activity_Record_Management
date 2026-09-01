@@ -195,14 +195,15 @@ gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프�
 - **조치**: `buildArchiveUri(getStorage().bucket().name, yearMonth)` 로 기본 버킷에서 받아온다.
   회귀 테스트는 `functions/src/__tests__/auditLog.test.ts` 의 `buildArchiveUri` describe.
 - **밀린 달 채우기**: 이 함수는 **월 1회**라 배포만으로는 실패한 달이 자동으로 채워지지 않는다.
-  원본 접속기록은 Firestore 에 그대로 있으므로, 배포 후 아래처럼 직접 export 를 걸어 메운다.
+  원본 접속기록은 Firestore 에 그대로 있으므로 아래처럼 직접 export 를 걸어 메운다.
+  이 명령은 gcloud 가 Firestore Admin API 를 직접 부르므로 **함수 배포 전에 돌려도 된다.**
 
-```bash
+```powershell
 # 실패했던 달(예: 2026-08) 수동 아카이브 — 스케줄러 함수가 하는 것과 같은 export
-gcloud firestore export gs://<기본 버킷>/audit-archive/accessLogs/2026-08 \
-  --collection-ids=accessLogs,auditReviews --project=<프로젝트ID>
+# ⚠️ 반드시 한 줄로 — bash 의 줄 이어쓰기 `\` 는 PowerShell 에서 "unrecognized arguments: \" 로 죽는다.
+gcloud firestore export gs://<기본 버킷>/audit-archive/accessLogs/2026-08 --collection-ids=accessLogs,auditReviews --project=<프로젝트ID>
 
-# 확인: 해당 경로에 export 메타데이터가 생겼는지
+# 확인: 어느 달이 비어 있는지 목록으로 본다
 gsutil ls gs://<기본 버킷>/audit-archive/accessLogs/
 ```
 
