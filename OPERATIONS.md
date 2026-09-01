@@ -199,11 +199,19 @@ gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프�
   이 명령은 gcloud 가 Firestore Admin API 를 직접 부르므로 **함수 배포 전에 돌려도 된다.**
 
 ```powershell
-# 실패했던 달(예: 2026-08) 수동 아카이브 — 스케줄러 함수가 하는 것과 같은 export
-# ⚠️ 반드시 한 줄로 — bash 의 줄 이어쓰기 `\` 는 PowerShell 에서 "unrecognized arguments: \" 로 죽는다.
-gcloud firestore export gs://<기본 버킷>/audit-archive/accessLogs/2026-08 --collection-ids=accessLogs,auditReviews --project=<프로젝트ID>
+# 수동 아카이브 — 스케줄러 함수가 하는 것과 같은 export
+# ⚠️ 두 가지가 PowerShell 에서 조용히 어긋난다.
+#   ⓐ 줄 이어쓰기: bash 의 `\` 는 "unrecognized arguments: \" 로 죽는다 → 반드시 한 줄.
+#   ⓑ 쉼표 목록: 따옴표 없이 쓰면 PowerShell 이 배열로 보고 공백으로 이어 붙여 넘긴다.
+#      그러면 `accessLogs auditReviews` 라는 없는 컬렉션 하나를 내보내는 셈이라
+#      **매칭 0건인데도 export 는 성공**하고 폴더·메타데이터까지 생긴다 → 빈 아카이브를
+#      성공으로 오인하게 된다. 값을 반드시 따옴표로 묶는다.
+gcloud firestore export gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM> --collection-ids="accessLogs,auditReviews" --project=<프로젝트ID>
 
-# 확인: 어느 달이 비어 있는지 목록으로 본다
+# 검증 ①: 출력의 collectionIds 가 두 줄(accessLogs / auditReviews)로 나오는지 본다.
+#          한 줄에 공백으로 붙어 있으면 위 ⓑ 에 걸린 것이다.
+# 검증 ②: 폴더 존재가 아니라 **크기**로 본다 — 빈 export 도 폴더는 만든다.
+gsutil du -sh gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM>/
 gsutil ls gs://<기본 버킷>/audit-archive/accessLogs/
 ```
 
