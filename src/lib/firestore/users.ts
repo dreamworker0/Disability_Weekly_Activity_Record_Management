@@ -8,12 +8,13 @@ import {
     type DocumentData,
     getCountFromServer,
 } from 'firebase/firestore';
-import { db, auth, firebaseFunctions } from '../firebase';
+import { db, auth } from '../firebase';
 import type { User } from '../../types/user';
 import { createZodConverter, userSchema, orgMemberSummarySchema } from '../../schemas';
 import { captureError } from '../sentry';
 import { localCache } from '../localCache';
 import { logger } from '../logger';
+import { callWithTokenRefresh } from '../callable';
 
 const userConverter = createZodConverter(userSchema);
 
@@ -123,9 +124,9 @@ export const getOrgMemberDirectory = async (orgId: string): Promise<User[]> => {
         // invalidatePrefix('organizationMembers_') 한 줄이 두 경로를 모두 비우게 하기 위해서다.
         const cacheKey = `organizationMembers_directory_${orgId}`;
         return await localCache.getOrFetch(cacheKey, async () => {
-            const { httpsCallable } = await import('firebase/functions');
-            const call = httpsCallable(firebaseFunctions, 'listOrgMembers');
-            const res = await call({ orgId });
+            // 만료 토큰으로 거부되면(auth/id-token-expired — 시계가 밀린 기기, 2026-09-02 실사례)
+            // 토큰을 갱신해 한 번 다시 부른다. 로그아웃과 겹친 거부는 아래 catch 가 취소로 처리한다.
+            const res = await callWithTokenRefresh<{ orgId: string }, unknown>('listOrgMembers', { orgId });
 
             const payload: unknown = res.data;
             const raw = payload && typeof payload === 'object' && 'members' in payload

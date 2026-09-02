@@ -8,8 +8,11 @@
  * ⚠️ 기록 실패가 로그인·로그아웃을 막지 않는다 — fire-and-forget 으로 처리하고 콘솔에만 남긴다.
  *    감사 로그 때문에 사용자가 서비스를 못 쓰는 상황이 생기면 안 된다.
  * ⚠️ 자체 오프라인 큐를 만들지 않는다(R9). 실패한 세션 기록은 재시도하지 않는다.
+ * ⚠️ 만료 토큰 거부(`unauthenticated`)는 callWithTokenRefresh 가 갱신 후 한 번 복구한다 —
+ *    시계가 밀린 기기에서 로그인 기록이 통째로 빠지는 것을 막는다(2026-09-02 listOrgMembers 실사례).
  */
 import { logger } from './logger';
+import { callWithTokenRefresh } from './callable';
 
 const SESSION_KEY = 'auditSessionId';
 
@@ -77,11 +80,11 @@ async function callRecordSession(
     sessionId?: string | null,
     denyReason?: AccessDenyReason,
 ) {
-    const { getFunctions, httpsCallable } = await import('firebase/functions');
-    const functions = getFunctions(undefined, 'asia-northeast3');
-    const record = httpsCallable(functions, 'recordAuditSession');
-    const res = await record({ action, sessionId: sessionId ?? undefined, denyReason });
-    return (res.data as { sessionId?: string | null })?.sessionId ?? null;
+    const res = await callWithTokenRefresh<
+        { action: 'login' | 'logout' | 'loginDenied'; sessionId?: string; denyReason?: AccessDenyReason },
+        { sessionId?: string | null }
+    >('recordAuditSession', { action, sessionId: sessionId ?? undefined, denyReason });
+    return res.data?.sessionId ?? null;
 }
 
 /**
