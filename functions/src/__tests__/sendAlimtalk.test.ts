@@ -12,7 +12,7 @@ jest.mock('../utils/fetchWithRetry', () => ({
     fetchWithRetry: (...args: unknown[]) => mockFetchWithRetry(...args),
 }));
 
-import { sendApprovalAlimtalk, sendReminderAlimtalk, sendRejectionAlimtalk } from '../utils/sendAlimtalk';
+import { sendApprovalAlimtalk, sendRejectionAlimtalk } from '../utils/sendAlimtalk';
 
 /** 원래 값이 없던 env 는 delete 로 복원 — `env.X = undefined` 는 문자열 "undefined"가 된다 */
 function restoreEnv(key: string, original: string | undefined): void {
@@ -46,7 +46,6 @@ describe('sendAlimtalk 재시도 금지 (중복 발송 방지)', () => {
 
     it.each([
         ['sendApprovalAlimtalk', () => sendApprovalAlimtalk('010-1234-5678', '홍길동', '테스트기관', 'INV123')],
-        ['sendReminderAlimtalk', () => sendReminderAlimtalk('010-1234-5678', '홍길동', '테스트기관', 'INV123')],
         ['sendRejectionAlimtalk', () => sendRejectionAlimtalk('010-1234-5678', '홍길동', '테스트기관', '2026.07.28', '서류 불일치')],
     ])('%s 은 retries: 0 으로 정확히 1회만 발송한다', async (_name, send) => {
         const result = await send();
