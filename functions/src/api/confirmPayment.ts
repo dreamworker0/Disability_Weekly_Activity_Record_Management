@@ -22,6 +22,8 @@ import { getRateLimits } from "../utils/constants";
 import { cleanSecret } from "../utils/cleanSecret";
 import { sendDiscordAlert } from "../utils/discord";
 import type { OrderDoc } from "../utils/payment";
+import { z } from "zod";
+import { parseInput, docId } from "../utils/validateInput";
 
 /**
  * PROCESSING 선점을 좌초로 판정하는 경과 시간.
@@ -48,12 +50,6 @@ async function releaseClaim(orderRef: DocumentReference): Promise<void> {
 // 결제 비밀키 — Secret Manager 로 관리. 배포 전 `firebase functions:secrets:set TOSS_SECRET_KEY` 필요.
 const TOSS_SECRET_KEY = defineSecret("TOSS_SECRET_KEY");
 
-interface ConfirmPaymentRequest {
-    paymentKey: string;
-    orderId: string;
-    amount: number;
-}
-
 interface TossPaymentResponse {
     paymentKey: string;
     orderId: string;
@@ -64,6 +60,17 @@ interface TossPaymentResponse {
     approvedAt: string;
     [key: string]: unknown;
 }
+
+const REQUIRED = "paymentKey, orderId, amount는 필수입니다.";
+const inputSchema = z.object({
+    paymentKey: z.string({ error: REQUIRED }).min(1, REQUIRED),
+    orderId: docId(REQUIRED),
+    // 금액은 서버가 확정한 주문과 다시 대조하지만(아래), 여기서 유한 양수임을 먼저 못 박는다 —
+    // NaN·Infinity 는 예전 `typeof amount !== "number"` 검사를 통과했다.
+    amount: z.number({ error: "amount는 0보다 큰 숫자여야 합니다." })
+        .finite("amount는 0보다 큰 숫자여야 합니다.")
+        .positive("amount는 0보다 큰 숫자여야 합니다."),
+});
 
 export const confirmPayment = onCall(
     {
@@ -85,18 +92,8 @@ export const confirmPayment = onCall(
         const rl = await getRateLimits("confirmPayment");
         await checkRateLimitByUid("confirmPayment", uid, rl.max, rl.windowSec);
 
-        const { paymentKey, orderId, amount } = request.data as ConfirmPaymentRequest;
-
         // 2. 필수 파라미터 검증
-        if (!paymentKey || !orderId || !amount) {
-            throw new HttpsError(
-                "invalid-argument",
-                "paymentKey, orderId, amount는 필수입니다."
-            );
-        }
-        if (typeof amount !== "number" || amount <= 0) {
-            throw new HttpsError("invalid-argument", "amount는 0보다 큰 숫자여야 합니다.");
-        }
+        const { paymentKey, orderId, amount } = parseInput(inputSchema, request.data);
 
         const db = getFirestore();
         const orderRef = db.collection("orders").doc(orderId);

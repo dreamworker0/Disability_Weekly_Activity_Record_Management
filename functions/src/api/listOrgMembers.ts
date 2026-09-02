@@ -27,6 +27,8 @@
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { z } from "zod";
+import { parseInput, docId } from "../utils/validateInput";
 
 /**
  * 클라이언트로 내보내는 필드.
@@ -51,6 +53,10 @@ function toMillis(value: unknown): number | null {
     return null;
 }
 
+const inputSchema = z.object({
+    orgId: docId("orgId 가 올바르지 않습니다.").optional(),
+});
+
 export const listOrgMembers = onCall(
     {
         region: "asia-northeast3",
@@ -74,10 +80,11 @@ export const listOrgMembers = onCall(
 
             const callerRole = caller.role;
             const callerOrgId = caller.organizationId;
-            const requestedOrgId = request.data?.orgId;
+            // orgId 는 선택 — 없으면 호출자 기관으로 떨어진다. 오던 값이 문자열이 아니면
+            // 예전에는 조용히 호출자 기관으로 폴백했지만, 이제 잘못된 입력으로 거부한다.
+            const { orgId: requestedOrgId } = parseInput(inputSchema, request.data ?? {});
 
-            const targetOrgId =
-                typeof requestedOrgId === "string" && requestedOrgId ? requestedOrgId : callerOrgId;
+            const targetOrgId = requestedOrgId || callerOrgId;
 
             if (typeof targetOrgId !== "string" || !targetOrgId) {
                 throw new HttpsError("failed-precondition", "소속 기관 정보가 없습니다.");

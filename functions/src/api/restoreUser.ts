@@ -5,6 +5,19 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { z } from "zod";
+import { boundedString, parseInput, docId } from "../utils/validateInput";
+
+const inputSchema = z.object({
+    email: z.string({ error: "복원할 사용자 이메일이 필요합니다." })
+        .min(1, "복원할 사용자 이메일이 필요합니다."),
+    organizationId: docId("기관 ID가 필요합니다."),
+    name: boundedString("name 이 올바르지 않습니다.", 200).optional(),
+    // 권한 상승 방지: 이 경로로 복원 가능한 역할은 admin/employee 로 제한
+    role: z.enum(["admin", "employee"], {
+        error: "복원 가능한 역할은 관리자 또는 직원만 가능합니다.",
+    }).optional(),
+});
 
 export const restoreUser = onCall(
     {
@@ -16,18 +29,7 @@ export const restoreUser = onCall(
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
 
-        const { email, organizationId, name, role } = request.data;
-        if (!email) {
-            throw new HttpsError("invalid-argument", "복원할 사용자 이메일이 필요합니다.");
-        }
-        if (!organizationId) {
-            throw new HttpsError("invalid-argument", "기관 ID가 필요합니다.");
-        }
-        // 권한 상승 방지: 이 경로로 복원 가능한 역할은 admin/employee 로 제한
-        const ALLOWED_RESTORE_ROLES = ["admin", "employee"] as const;
-        if (role && !ALLOWED_RESTORE_ROLES.includes(role)) {
-            throw new HttpsError("invalid-argument", "복원 가능한 역할은 관리자 또는 직원만 가능합니다.");
-        }
+        const { email, organizationId, name, role } = parseInput(inputSchema, request.data);
 
         const db = getFirestore();
         const auth = getAuth();

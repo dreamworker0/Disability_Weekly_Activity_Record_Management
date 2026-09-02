@@ -13,6 +13,13 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeManyUserAccess } from "../utils/authRevocation";
+import { z } from "zod";
+import { boundedString, parseInput, trimmed } from "../utils/validateInput";
+
+const inputSchema = z.object({
+    reason: trimmed("탈퇴 사유를 선택해주세요.", 200),
+    reasonDetail: boundedString("상세 사유가 올바르지 않습니다.", 2000).optional(),
+});
 
 export const withdrawOrganization = onCall(
     {
@@ -27,13 +34,7 @@ export const withdrawOrganization = onCall(
         const uid = request.auth.uid;
 
         // 2. 파라미터 검증 (사유 카테고리 필수, 자유 텍스트 선택)
-        const { reason, reasonDetail } = request.data as {
-            reason?: string;
-            reasonDetail?: string;
-        };
-        if (!reason || typeof reason !== "string") {
-            throw new HttpsError("invalid-argument", "탈퇴 사유를 선택해주세요.");
-        }
+        const { reason, reasonDetail } = parseInput(inputSchema, request.data);
         const detail = typeof reasonDetail === "string" ? reasonDetail.slice(0, 1000) : "";
 
         const db = getFirestore();

@@ -7,6 +7,23 @@ import { defineSecret } from "firebase-functions/params";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits, MAX_BASE64_SIZE } from "../utils/constants";
 import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath } from "../utils/orgDocumentOcr";
+import { z } from "zod";
+import { boundedString, parseInput } from "../utils/validateInput";
+
+// storagePath 와 imageBase64 는 둘 중 하나만 있으면 된다 — 그 "둘 중 하나" 조건은
+// 필드 검증이 아니라 객체 수준 refine 이라, 예전 순서(존재 → 크기)와 같게 보이려면
+// 크기 상한을 필드에 달아 두고 존재 조건을 뒤에 붙인다.
+const inputSchema = z.object({
+    storagePath: boundedString("storagePath 가 올바르지 않습니다.", 1024).optional(),
+    imageBase64: z.string({ error: "imageBase64 가 올바르지 않습니다." })
+        .max(MAX_BASE64_SIZE, "이미지 크기가 너무 큽니다 (최대 5MB).")
+        .optional(),
+    mimeType: boundedString("mimeType 이 올바르지 않습니다.", 100).optional(),
+    orgName: boundedString("orgName 이 올바르지 않습니다.", 200).optional(),
+}).refine(
+    (v) => Boolean(v.storagePath) || Boolean(v.imageBase64),
+    { error: "storagePath 또는 imageBase64가 필요합니다." },
+);
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
@@ -74,16 +91,8 @@ export const ocrDocument = onCall(
         const rl = await getRateLimits("ocrDocument");
         await checkRateLimitByUid("ocrDocument", request.auth.uid, rl.max, rl.windowSec);
 
-        const { storagePath, imageBase64, mimeType, orgName } = request.data;
-
-        if (!storagePath && !imageBase64) {
-            throw new HttpsError("invalid-argument", "storagePath 또는 imageBase64가 필요합니다.");
-        }
-
-        // imageBase64 크기 제한 (~5MB 원본 = ~6.67MB base64)
-        if (imageBase64 && imageBase64.length > MAX_BASE64_SIZE) {
-            throw new HttpsError("invalid-argument", "이미지 크기가 너무 큽니다 (최대 5MB).");
-        }
+        // 존재·크기 검증은 inputSchema 가 한다 (~5MB 원본 = ~6.67MB base64).
+        const { storagePath, imageBase64, mimeType, orgName } = parseInput(inputSchema, request.data);
 
         try {
             let base64Data: string;
@@ -94,7 +103,7 @@ export const ocrDocument = onCall(
             if (imageBase64) {
                 base64Data = imageBase64;
                 fileMimeType = mimeType || "image/jpeg";
-            } else {
+            } else if (storagePath) {
                 // Admin SDK 다운로드는 Storage 규칙을 우회하므로 경로 인가를 먼저 검증한다.
                 await assertStoragePathAuthorized(
                     storagePath,
@@ -105,7 +114,12 @@ export const ocrDocument = onCall(
                 const downloaded = await downloadFileAsBase64(storagePath);
                 base64Data = downloaded.base64;
                 fileMimeType = downloaded.mimeType;
-                selfOrgId = parseOrgStoragePath(storagePath as string);
+                selfOrgId = parseOrgStoragePath(storagePath);
+            } else {
+                // inputSchema 의 refine 이 "둘 중 하나" 를 이미 보장하므로 도달하지 않는다.
+                // 스키마가 느슨해지면 여기가 그물이 되도록 남겨 둔다 — 예전 `storagePath as string`
+                // 캐스트를 없애는 대가이기도 하다.
+                throw new HttpsError("invalid-argument", "storagePath 또는 imageBase64가 필요합니다.");
             }
 
             const result = await analyzeOrgDocument(base64Data, fileMimeType, orgName, geminiApiKey.value());
