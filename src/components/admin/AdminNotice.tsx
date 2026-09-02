@@ -6,8 +6,8 @@ import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { logger } from '../../lib/logger';
+import { callWithTokenRefresh } from '../../lib/callable';
 
 export default function AdminNotice() {
     const { userData } = useAuth();
@@ -31,9 +31,7 @@ export default function AdminNotice() {
 
         setSending(true);
         try {
-            const functions = getFunctions(undefined, 'asia-northeast3');
-            const sendNotice = httpsCallable(functions, 'sendAdminNotice');
-            await sendNotice({
+            await callWithTokenRefresh('sendAdminNotice', {
                 orgId: userData!.organizationId,
                 title: title.trim(),
                 message: message.trim(),

@@ -135,8 +135,11 @@ function ActivityList({ orgId }: { orgId: string }) {
   서버 기준으로 만료된 토큰을 유효하다고 믿고 보내고, 서버는 `auth/id-token-expired` 로 거부한다.
   Firestore 는 스트림이 끊기면 스스로 갱신·재연결하지만 callable 은 한 번 거부되면 끝이다.
   실사례: 직원 '오늘' 화면의 `listOrgMembers` 가 `FirebaseError: Unauthenticated` 로 Sentry 에 올라왔다.
-- **적용 위치**: `src/lib/firestore/users.ts`(listOrgMembers) · `src/lib/auditSession.ts`(recordAuditSession).
-  새 callable 호출은 이 유틸을 쓴다. 기존 `httpsCallable` 직접 호출 20여 곳은 같은 결함을 안고 있으니
-  손댈 때 함께 바꾼다.
+- **적용 범위**: 프런트의 callable 호출은 **전부** 이 유틸을 지난다(2026-09-02 일괄 전환).
+  `src/lib/callable.ts` 와 `src/lib/firebase.ts` 밖에서 `httpsCallable` 을 직접 부르는 코드는 없어야 하며,
+  `grep -rn httpsCallable src` 가 그 두 파일만 내놓는지로 확인한다. 새 callable 호출도 이 유틸을 쓴다.
+- **발송·결제 호출부**: "발송 요청 자동 재시도 금지"([cloud-functions §5](../../rules/cloud-functions.md))와
+  충돌하지 않는다 — `unauthenticated` 는 콜러블 게이트웨이가 **핸들러를 부르기 전에** 내는 거부라,
+  다시 부를 때 이미 발송·승인된 것이 없다. 알림톡·`confirmPayment` 호출부에 그 근거를 주석으로 남겼다.
 - **하지 않는 것**: 로그아웃과 겹친 거부(currentUser 없음)는 재시도하지 않고 원래 오류를 던진다 —
   호출부의 "예상된 취소" 처리(info 로그)를 유지하기 위해서다. 갱신 실패도 원래 오류를 던진다.

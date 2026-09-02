@@ -6,8 +6,8 @@ import {
     collection, query, where, getDocs, addDoc, getCountFromServer,
     orderBy, limit, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import app, { db } from '../firebase';
+import { db } from '../firebase';
+import { callWithTokenRefresh } from '../callable';
 import type { Organization } from '../../types/organization';
 import { createZodConverter, organizationSchema } from '../../schemas';
 import { captureError } from '../sentry';
@@ -50,13 +50,11 @@ export const findOrganizationByInviteCode = async (code: string) => {
 // 자기 기관으로 끌어올 수 있다. 그래서 firestore.rules 가 admin 의 inviteCode 쓰기를 막고,
 // 서버(regenerateInviteCode)가 CSPRNG 로 만들고 중복까지 확인해 내려준다.
 export const regenerateInviteCode = async (orgId: string) => {
-    const functions = getFunctions(app, 'asia-northeast3');
-    const callable = httpsCallable<
-        { orgId: string },
-        { inviteCode: string; inviteCodeIssuedAtMs: number }
-    >(functions, 'regenerateInviteCode');
     try {
-        const result = await callable({ orgId });
+        const result = await callWithTokenRefresh<
+            { orgId: string },
+            { inviteCode: string; inviteCodeIssuedAtMs: number }
+        >('regenerateInviteCode', { orgId });
         // 발급 시각도 함께 받아 화면을 다시 읽지 않고 갱신한다 — 코드만 바꾸고 시각을 옛 값으로
         // 두면 화면이 "오래된 코드"라고 잘못 알려 준다.
         return {
@@ -171,12 +169,10 @@ export const restoreOrganization = async (orgId: string) => {
 // status·생명주기 필드는 admin 이 직접 쓸 수 없으므로(firestore.rules) Cloud Function 경유.
 // orgId 는 서버가 호출자(admin) 본인 문서에서 도출하므로 클라이언트는 사유만 전달한다.
 export const withdrawOrganization = async (reason: string, reasonDetail?: string) => {
-    const functions = getFunctions(app, 'asia-northeast3');
-    const callable = httpsCallable<
+    const result = await callWithTokenRefresh<
         { reason: string; reasonDetail?: string },
         { success: boolean; orgId: string }
-    >(functions, 'withdrawOrganization');
-    const result = await callable({ reason, reasonDetail });
+    >('withdrawOrganization', { reason, reasonDetail });
     return result.data;
 };
 
@@ -302,13 +298,11 @@ export const getApprovedOrganizations = async () => {
 // 발급된 코드를 돌려준다. 코드를 클라이언트가 만들지 않는 이유는 위 '초대 코드' 절 참고.
 // 알림·이메일·알림톡 등 부수효과는 서버가 하지 않으므로 호출부가 이어서 처리한다.
 export const approveOrganization = async (orgId: string) => {
-    const functions = getFunctions(app, 'asia-northeast3');
-    const callable = httpsCallable<
-        { orgId: string },
-        { inviteCode: string; inviteCodeIssuedAtMs: number }
-    >(functions, 'approveOrganization');
     try {
-        const result = await callable({ orgId });
+        const result = await callWithTokenRefresh<
+            { orgId: string },
+            { inviteCode: string; inviteCodeIssuedAtMs: number }
+        >('approveOrganization', { orgId });
         return result.data.inviteCode;
     } catch (error) {
         captureError(error, { context: 'approveOrganization', orgId });

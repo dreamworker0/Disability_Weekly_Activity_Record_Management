@@ -21,6 +21,7 @@ import type { Organization } from '../types/organization';
 import { captureError } from '../lib/sentry';
 import { logger } from '../lib/logger';
 import { useDepartmentManager } from './employeeManager/useDepartmentManager';
+import { callWithTokenRefresh } from '../lib/callable';
 
 export type MemberStatus = 'active' | 'pending' | 'disabled' | 'on_leave' | 'resigned';
 export interface UnifiedMember {
@@ -38,9 +39,7 @@ export interface UnifiedMember {
  * 할 수 있다. 클라이언트가 users 문서의 status 만 바꾸는 것은 표시를 바꾸는 것일 뿐이다.
  */
 async function callAccountFn(name: 'disableUser' | 'reactivateUser', uid: string) {
-    const { getFunctions, httpsCallable } = await import('firebase/functions');
-    const functions = getFunctions(undefined, 'asia-northeast3');
-    await httpsCallable(functions, name)({ uid });
+    await callWithTokenRefresh(name, { uid });
 }
 
 export default function useEmployeeManager() {
@@ -333,10 +332,7 @@ export default function useEmployeeManager() {
         if (!await confirm({ message: `${emp.name || emp.email} 직원을 비활성화하시겠습니까?\n\n비활성 직원은 앱 이용이 차단됩니다.`, confirmColor: 'danger' })) return;
         
         await runWithRetry(`disable-emp-${emp.id}`, async () => {
-            const { getFunctions, httpsCallable } = await import('firebase/functions');
-            const functions = getFunctions(undefined, 'asia-northeast3');
-            const callable = httpsCallable(functions, 'disableUser');
-            await callable({ uid: emp.id });
+            await callWithTokenRefresh('disableUser', { uid: emp.id });
 
             // 감사 로그 기록
             await addEmployeeStatusLog(orgId!, {

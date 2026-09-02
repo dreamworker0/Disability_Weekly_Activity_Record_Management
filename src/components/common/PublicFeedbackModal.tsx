@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { httpsCallable } from 'firebase/functions';
-import { firebaseFunctions } from '../../lib/firebase';
+import { callWithTokenRefresh } from '../../lib/callable';
 import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
 
@@ -25,10 +24,9 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
         if (!message.trim()) return toast.error('문의하실 내용을 입력해주세요.');
 
         setIsSubmitting(true);
-        const submitFn = httpsCallable(firebaseFunctions, 'submitPublicFeedback');
 
         try {
-            await submitFn({
+            await callWithTokenRefresh('submitPublicFeedback', {
                 userName: name.trim(),
                 userEmail: email.trim(),
                 message: message.trim(),

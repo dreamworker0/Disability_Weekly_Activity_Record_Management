@@ -5,11 +5,11 @@
  */
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getApprovedOrganizations, deleteOrganization, getDeletedOrganizations, getWithdrawnOrganizations, restoreOrganization, permanentDeleteOrganization, getOrganizationMembers, updateUser, leaveOrganization, updateOrganization, getOrgMemberCounts } from '../lib/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
 import type { Organization } from '../types';
 import { logger } from '../lib/logger';
+import { callWithTokenRefresh } from '../lib/callable';
 
 export interface OrgMember {
     id: string;
@@ -195,8 +195,7 @@ export default function useOrgManagement() {
     const handleRestoreUser = useCallback(async (email: string, orgId: string, name: string) => {
         if (!await confirm({ message: `${email} 계정을 복원하시겠습니까?\n\n• Auth 계정이 다시 활성화됩니다.\n• 이 기관의 직원으로 복원됩니다.` })) return;
         try {
-            const restoreUser = httpsCallable(getFunctions(undefined, 'asia-northeast3'), 'restoreUser');
-            const result = await restoreUser({ email, organizationId: orgId, name: name || undefined });
+            const result = await callWithTokenRefresh('restoreUser', { email, organizationId: orgId, name: name || undefined });
             const data = result.data as { uid: string; name?: string; email?: string };
             // 멤버 목록에 추가
             setMembersMap(prev => ({
