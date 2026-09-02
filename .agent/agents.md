@@ -82,6 +82,29 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 > 설정 `.json`과 데이터성 `.json`의 구분: **빌드·배포·타입 검사 동작을 바꿀 수 있으면 설정**이다.
 > master 푸시가 곧 프로덕션 배포이므로, 애매하면 설정으로 취급해 검증한다.
 
+### 2.2.1 자동 배선 — `post-edit-check` 훅 (2026-09-02)
+
+위 표의 Step 1(lint)·에이전트 문서 검사는 **모델의 기억이 아니라 훅이** 돌린다.
+[`scripts/agent-hooks/post-edit-check.mjs`](../scripts/agent-hooks/post-edit-check.mjs) 가
+`.claude/settings.json` 의 `PostToolUse`(`Edit|Write|MultiEdit`)에 배선돼 있다.
+
+| 편집 파일 | 훅이 돌리는 것 |
+|---|---|
+| `.agent/**` · `CLAUDE.md` · `AGENTS_SHARED.md` | `npm run check:agent-docs` |
+| `.ts` · `.tsx` · `.js` · `.jsx` | `npx eslint --max-warnings=0 --no-warn-ignored <file>` |
+| 그 외 (`.md`·`.json`·`.css` 등) | 생략 (§2.2 표와 동일) |
+
+성공하면 침묵하고, 실패하면 stderr 요약 + `exit 2` 로 **에이전트에게 피드백**돼 자동 수정을 유도한다.
+
+> ⚠️ **`--max-warnings=0` 을 빼지 말 것.** 이 저장소의 주요 규칙(`no-explicit-any` 등)은
+> **warning** 이라, 이 옵션이 없으면 eslint 가 `exit 0` 을 내고 **훅은 통과시키는데 커밋
+> (lint-staged)에서 막히는** 사각지대가 생긴다 — 이 훅이 메우려던 바로 그 공백이다.
+> 도입 시점에 실제로 그 상태였고, [`postEditCheck.test.ts`](../src/__tests__/config/postEditCheck.test.ts)
+> 가 지금 그것을 고정한다(실제 eslint 를 돌리지 않아 빠르다).
+>
+> 훅은 in-session 그물일 뿐이며 **Step 2~4(tsc·build·test)를 대신하지 않는다** — 그건 여전히
+> 에이전트가 §2.2 표에 따라 돌린다.
+
 ### 2.3 재시도 규칙
 
 | 규칙 | 내용 |
