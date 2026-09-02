@@ -114,7 +114,6 @@ firebase functions:log --only ocrDocument
 | `weeklyMaintenance` | 매주 일요일 03:00 | 주간 정비 3건을 순차 실행 (아래 참고). `retryCount: 1` |
 | `archiveAccessLogs` | 매월 2일 03:10 | 접속기록 월간 아카이브 (ADR-0006) |
 | `snapshotMonthlyBilling` | 매월 1일 01:00 | 청구 기준 재적 인원 스냅샷 (ADR-0009) |
-| `sendInactiveOrgAlimtalkScheduled` | 평일 14:00 | 미활동 기관 리마인드 알림톡 (기관별 중복 가드: `utils/reminderDedup.ts`) |
 | `computeDashboardStats` | 6시간 간격 | 슈퍼관리자 대시보드 통계 사전 집계. 활동기록 풀스캔은 하루 1회뿐 (ADR-0007 안 A). 빈도 상향 금지 — [do-not-reintroduce R8](.agent/rules/do-not-reintroduce.md) |
 
 **묶인 정비 작업** (개별 스케줄 함수였다가 2026-08 통합 — 사유: `scheduler/maintenanceRunner.ts`):

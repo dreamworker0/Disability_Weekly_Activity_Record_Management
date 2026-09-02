@@ -40,7 +40,6 @@ export { generateFeedbackDraft } from "./api/generateFeedbackDraft";
 export { regenerateFeedbackDraft } from "./api/regenerateFeedbackDraft";
 export { createOrder } from "./api/createOrder";
 export { confirmPayment } from "./api/confirmPayment";
-export { sendBulkReminder } from "./api/sendBulkReminder";
 // 세션 접속기록 (ADR-0006 Phase 1) — IP·UA 는 서버만 알 수 있어 로그인 시 1회 호출
 export { recordAuditSession } from "./api/recordAuditSession";
 
@@ -79,7 +78,6 @@ export { nightlyMaintenance } from "./scheduler/nightlyMaintenance";
 export { weeklyMaintenance } from "./scheduler/weeklyMaintenance";
 // 접속기록 월 1회 별도 아카이브 (고시 제8조 3항 위·변조 방지)
 export { archiveAccessLogs } from "./scheduler/archiveAccessLogs";
-export { sendInactiveOrgAlimtalkScheduled } from "./scheduler/sendInactiveOrgAlimtalkScheduled";
 export { computeDashboardStats } from "./scheduler/computeDashboardStatsScheduler";
 export { snapshotMonthlyBilling } from "./scheduler/snapshotMonthlyBilling";
 

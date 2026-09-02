@@ -32,10 +32,6 @@ export const DEFAULT_RATE_LIMITS = {
     askAI: { max: 5, windowSec: 60 },                        // uid당 분당 5회
     regenerateFeedbackDraft: { max: 20, windowSec: 3600 },   // uid당 시간당 20회 (superAdmin 전용)
 
-    // 알림톡 — 건당 발송 비용. 기관별 중복 가드(reminderDedup)와 다른 층의 방어다.
-    // 대상이 많아 한 번에 못 끝내면 이어서 눌러야 하므로 시간당 5회로 여유를 둔다.
-    sendBulkReminder: { max: 5, windowSec: 3600 },    // uid당 시간당 5회
-
     // 미인증 제출 — uid 가 없어 이메일을 키로 쓴다(호출부 주석 참고).
     submitOrgApplication: { max: 3, windowSec: 3600 },   // 이메일당 시간당 3회
     submitPublicFeedback: { max: 5, windowSec: 3600 },   // 이메일당 시간당 5회

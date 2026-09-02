@@ -79,7 +79,7 @@ export async function sendApprovalAlimtalk(
             timeoutMs: 8000, // 넉넉하게 8초 타임아웃
             // 발송 POST는 비멱등 — 프록시가 이미 Aligo로 전달한 뒤 응답만 늦어도
             // 재시도하면 사용자에게 같은 알림톡이 중복 발송된다. 재시도 금지
-            // (sendInactiveOrgAlimtalkScheduled 의 retryCount: 0 과 같은 원칙).
+            // (.agent/rules/cloud-functions.md §7 주의사항 5).
             retries: 0,
         });
 
@@ -184,86 +184,6 @@ export async function sendRejectionAlimtalk(
         return result;
     } catch (err: unknown) {
         console.error("[Alimtalk] ❌ 반려 프록시 호출 중 예외:", (err as Error).message);
-        return { success: false, message: (err as Error).message };
-    }
-}
-
-/**
- * 미활성 기관 리마인드 알림톡 발송 (템플릿 UG_2597)
- */
-export async function sendReminderAlimtalk(
-    phone: string,
-    name: string,
-    centerName: string,
-    inviteCode: string
-): Promise<AlimtalkResult> {
-    const proxyUrl = process.env.ALIMTALK_PROXY_URL;
-    // cleanSecret: 토큰에 BOM 이 섞이면 X-API-Token 헤더 생성 단계에서 던진다.
-    const proxyToken = cleanSecret(process.env.ALIMTALK_PROXY_TOKEN);
-
-    if (!proxyUrl || !proxyToken) {
-        console.error("[Alimtalk] ❌ 프록시 환경변수가 설정되지 않았습니다.");
-        return { success: false, message: "프록시 환경변수 미설정" };
-    }
-
-    const cleanPhone = phone.replace(/-/g, "");
-    const serviceLink = `${SERVICE_URL}?code=${inviteCode}`;
-
-    const message = [
-        `안녕하세요. ${name}님!`,
-        `${centerName}의 관리자로 등록해주세요.`,
-        "",
-        "승인된 기관이지만 아직 관리자 등록이 완료되지 않았습니다.",
-        "아래 정보를 사용하여 등록을 완료해주세요.",
-        "",
-        `서비스 링크 : ${serviceLink}`,
-        "로그인 방법 : 구글 계정으로 로그인",
-        `초대 코드 : ${inviteCode}`,
-        "",
-        "문의사항이 있으시면 언제든 연락주세요.",
-    ].join("\n");
-
-    // 알리고 API 파라미터 (PHP에서 인증 정보 추가)
-    // UH_3883 템플릿은 버튼 없음 — button_1 미포함
-    const aligoParams: Record<string, string> = {
-        tpl_code: "UH_3883",
-        receiver_1: cleanPhone,
-        recvname_1: name,
-        subject_1: "장애인주간활동기록관리",
-        emtitle_1: "기관 관리자 등록해주세요.",
-        message_1: message,
-    };
-
-    try {
-        const response = await fetchWithRetry(proxyUrl, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-API-Token": proxyToken,
-            },
-            body: JSON.stringify({ aligo_params: aligoParams }),
-            timeoutMs: 8000,
-            // 발송 POST는 비멱등 — 재시도 시 알림톡 중복 발송 위험 (위 sendApprovalAlimtalk 참고)
-            retries: 0,
-        });
-
-        const rawResult = await response.json() as Record<string, unknown>;
-        const result: AlimtalkResult = {
-            success: Boolean(rawResult.success),
-            code: typeof rawResult.code === 'number' ? rawResult.code : undefined,
-            message: typeof rawResult.message === 'string' ? rawResult.message : undefined,
-        };
-        console.log(`[Alimtalk] 리마인드 프록시 응답: ${JSON.stringify(result)}`);
-
-        if (result.success) {
-            console.log(`[Alimtalk] ✅ 리마인드 발송 성공: ${maskPhone(phone)}`);
-        } else {
-            console.error(`[Alimtalk] ❌ 리마인드 발송 실패: code=${result.code}, message=${result.message}`);
-        }
-
-        return result;
-    } catch (err: unknown) {
-        console.error("[Alimtalk] ❌ 리마인드 프록시 호출 중 예외:", (err as Error).message);
         return { success: false, message: (err as Error).message };
     }
 }

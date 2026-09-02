@@ -178,20 +178,7 @@
 
 ---
 
-### 1.13 `sendBulkReminder`
-
-| 항목 | 내용 |
-|------|------|
-| **타입** | `onCall` |
-| **설명** | 미활성 기관(멤버 없는 승인 기관)에 리마인더 알림톡 일괄 발송 |
-| **필수 파라미터** | (없음) |
-| **응답 형식** | `{ sentCount, failCount, noPhoneCount, results: [{ orgName, phone, success, message? }] }` |
-| **권한 요구사항** | `superAdmin` 전용 |
-| **비고** | `timeout: 120s`, `enforceAppCheck: true`, secrets: `ALIMTALK_PROXY_TOKEN` |
-
----
-
-### 1.14 `reactivateUser`
+### 1.13 `reactivateUser`
 
 | 항목 | 내용 |
 |------|------|
@@ -204,7 +191,7 @@
 
 ---
 
-### 1.15 `withdrawOrganization`
+### 1.14 `withdrawOrganization`
 
 | 항목 | 내용 |
 |------|------|
@@ -352,20 +339,7 @@
 
 ---
 
-### 3.5 `sendInactiveOrgAlimtalkScheduled`
-
-| 항목 | 내용 |
-|------|------|
-| **타입** | `onSchedule` |
-| **스케줄** | `0 14 * * 1-5` — 매주 월~금 오후 2시 (KST) |
-| **설명** | 지난주 가입한 미활성 기관(멤버 없음)에 리마인더 알림톡 자동 발송 |
-| **응답 형식** | (반환값 없음) |
-| **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | `retryCount: 0`, secrets: `ALIMTALK_PROXY_TOKEN`. 공휴일 자동 스킵 (`system/holidays` 참조). 주 1회만 발송 (이번 주 발송 이력 확인). 결과를 `system/alimtalkLogs/inactiveOrg/{주간키}` 문서에 기록. 디스코드 결과 알림 발송. **기관별 중복 가드**(`utils/reminderDedup.ts`)를 수동 발송 `sendBulkReminder` 와 공유한다 — 주간 실행 로그만으로는 대상 집합이 다른 수동 발송과의 중복을 막지 못한다 |
-
----
-
-### 3.6 `computeDashboardStats`
+### 3.5 `computeDashboardStats`
 
 | 항목 | 내용 |
 |------|------|
@@ -378,7 +352,7 @@
 
 ---
 
-### 3.7 `snapshotMonthlyBilling`
+### 3.6 `snapshotMonthlyBilling`
 
 | 항목 | 내용 |
 |------|------|
@@ -391,7 +365,7 @@
 
 ---
 
-### 3.8 `syncTerminatedBeneficiaries` (nightlyMaintenance 작업 1)
+### 3.7 `syncTerminatedBeneficiaries` (nightlyMaintenance 작업 1)
 
 | 항목 | 내용 |
 |------|------|
@@ -505,7 +479,7 @@
 |-------------|----------|
 | `GEMINI_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft` |
 | `TOSS_SECRET_KEY` | `confirmPayment` |
-| `ALIMTALK_PROXY_TOKEN` | `sendBulkReminder`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendInactiveOrgAlimtalkScheduled` |
+| `ALIMTALK_PROXY_TOKEN` | `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk` |
 | `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication` |
 | `HOLIDAY_API_KEY` (params) | `holidayProxy`, `nightlyMaintenance`(syncHolidays 작업) |
 
@@ -516,7 +490,7 @@
 | **인증 불요** (공개) | `submitOrgApplication`, `submitPublicFeedback` |
 | **인증 필수** (로그인만) | `ocrDocument`, `holidayProxy`, `joinOrganization`, `askAI`, `confirmPayment` |
 | **admin / superAdmin** | `disableUser`, `createOrder` |
-| **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendBulkReminder`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
+| **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
 | **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `onUserDelete`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
-| **스케줄러 (권한 없음)** | `nightlyMaintenance`, `weeklyMaintenance`, `archiveAccessLogs`, `snapshotMonthlyBilling`, `sendInactiveOrgAlimtalkScheduled`, `computeDashboardStats` |
+| **스케줄러 (권한 없음)** | `nightlyMaintenance`, `weeklyMaintenance`, `archiveAccessLogs`, `snapshotMonthlyBilling`, `computeDashboardStats` |
