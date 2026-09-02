@@ -1,6 +1,3 @@
-// For more info, see https://github.com/storybookjs/eslint-plugin-storybook#configuration-flat-config-format
-import storybook from "eslint-plugin-storybook";
-
 import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
@@ -121,4 +118,4 @@ export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'io
     // 테스트 모킹(부분 픽스처·모듈 패스스루)에는 any 가 불가피하고 안전성 이득이 없어 허용.
     '@typescript-eslint/no-explicit-any': 'off',
   },
-}, ...storybook.configs["flat/recommended"]])
+}])
