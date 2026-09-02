@@ -415,3 +415,62 @@ html.font-large .text-sm {
     background: #fff !important;
   }
 }
+
+/* ===== 본문 바로가기 (skip link) =====
+   키보드·스크린리더 사용자가 사이드바/헤더의 링크를 전부 지나지 않고 본문으로 건너뛴다
+   (WCAG 2.4.1 Bypass Blocks). 평소에는 화면 밖에 두고 포커스를 받으면 나타난다 —
+   display:none 으로 숨기면 포커스를 받을 수 없어 무의미하다. */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 200;
+  /* 화면 위로 밀어내 보이지 않게 한다. 포커스 시 제자리로 내려온다. */
+  transform: translateY(-200%);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--color-primary-600, #1B6FC0);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.875rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+  transition: transform 0.15s ease-out;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ===== 동작 최소화 (prefers-reduced-motion) =====
+   전정기관 장애·멀미·주의력 문제가 있는 사용자는 OS 설정으로 애니메이션을 끈다
+   (WCAG 2.3.3). 이 앱은 장애인 서비스라 그 설정을 반드시 따른다.
+
+   0 이 아니라 0.01ms 를 쓰는 이유: 지속시간을 0 으로 만들면 transitionend·animationend
+   가 발화하지 않는 브라우저가 있어, 그 이벤트를 기다리는 코드가 멈춘다.
+
+   ⚠️ 스피너(.spinner 의 animate-spin)는 예외로 남긴다 — "불러오는 중" 이라는 상태를
+      전달하는 유일한 수단이고, 멈추면 화면이 굳은 것처럼 보인다. WCAG 2.3.3 은
+      '필수적이지 않은' 동작을 대상으로 한다. */
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation-duration: 0.8s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+}

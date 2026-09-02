@@ -97,10 +97,10 @@ export default function BulkPasteGridShell({
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass={maxWidthClass} containerClassName="h-[90vh]">
+    <ModalShell isOpen={isOpen} maxWidthClass={maxWidthClass} containerClassName="h-[90vh]" ariaLabelledBy="bulk-paste-modal-title">
         {/* Header */}
         <div className="px-6 py-4 bg-primary-600 flex items-center justify-between shrink-0">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+          <h2 id="bulk-paste-modal-title" className="text-lg font-bold text-white flex items-center gap-2">
             {title}
           </h2>
           <button aria-label="닫기" onClick={onClose} className="text-white/80 hover:text-white transition-colors">

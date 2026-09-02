@@ -292,10 +292,10 @@ export default function ActivityPlanDirectInputModal({
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass="max-w-5xl" containerClassName="h-[90vh]">
+    <ModalShell isOpen={isOpen} maxWidthClass="max-w-5xl" containerClassName="h-[90vh]" ariaLabelledBy="direct-input-modal-title">
         {/* Header */}
         <div className="px-6 py-4 bg-primary-600 flex items-center justify-between shrink-0">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+          <h2 id="direct-input-modal-title" className="text-lg font-bold text-white flex items-center gap-2">
             <Edit2 className="w-5 h-5" />
             활동계획 일괄 직접 입력
           </h2>

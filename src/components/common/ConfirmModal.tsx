@@ -3,7 +3,7 @@
  * - type="confirm": 단순 확인/취소 (삭제, 복원 등)
  * - type="input": 텍스트 입력 + 확인/취소 (폐차 사유 등)
  */
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
 
 interface Props {
     open: boolean;
@@ -35,6 +35,9 @@ export default function ConfirmModal({
     onCancel,
 }: Props) {
     const [inputValue, setInputValue] = useState(inputDefault);
+    // label ↔ input 연결용 id. 전역에 하나만 마운트되는 컴포넌트지만, id 를 손으로 박으면
+    // 두 개가 겹치는 순간 label 이 엉뚱한 input 을 가리킨다.
+    const inputId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
     const confirmBtnRef = useRef<HTMLButtonElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -117,8 +120,16 @@ export default function ConfirmModal({
                 )}
                 {type === 'input' && (
                     <div className="mb-4">
-                        {inputLabel && <label className="label">{inputLabel}</label>}
+                        {/*
+                            htmlFor ↔ id 로 실제 연결한다. 예전에는 <label> 이 어떤 input 도
+                            가리키지 않아 스크린리더가 "편집, 빈 텍스트" 만 읽었다
+                            (jest-axe 의 label 규칙에 잡힌 실제 위반이다).
+                            inputLabel 이 없는 호출부(반려 사유 등)를 위해 title·message 를
+                            대체 라벨로 쓴다 — 라벨 없는 입력칸을 남기지 않는다.
+                        */}
+                        {inputLabel && <label htmlFor={inputId} className="label">{inputLabel}</label>}
                         <input
+                            id={inputId}
                             ref={inputRef}
                             type="text"
                             value={inputValue}
@@ -126,6 +137,7 @@ export default function ConfirmModal({
                             onKeyDown={handleKeyDown}
                             className="input"
                             placeholder={inputPlaceholder}
+                            aria-label={inputLabel ? undefined : (title || message || '입력')}
                         />
                     </div>
                 )}

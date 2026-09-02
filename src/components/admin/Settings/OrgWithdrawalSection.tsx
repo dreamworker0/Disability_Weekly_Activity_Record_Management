@@ -95,9 +95,9 @@ export default function OrgWithdrawalSection({ org }: OrgWithdrawalSectionProps)
                 기관 탈퇴
             </button>
 
-            <ModalShell isOpen={open} onClose={handleClose} closeOnEsc closeOnBackdrop maxWidthClass="max-w-md">
+            <ModalShell isOpen={open} onClose={handleClose} closeOnEsc closeOnBackdrop maxWidthClass="max-w-md" ariaLabelledBy="org-withdrawal-modal-title">
                 <div className="p-6">
-                    <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">기관 탈퇴</h3>
+                    <h3 id="org-withdrawal-modal-title" className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">기관 탈퇴</h3>
                     <p className="text-sm text-surface-500 dark:text-surface-400 mb-5">
                         탈퇴 사유를 선택해주세요. 입력하신 내용은 서비스 개선에 활용됩니다.
                     </p>
