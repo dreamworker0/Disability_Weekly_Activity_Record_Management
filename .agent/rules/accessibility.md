@@ -87,9 +87,32 @@ useEffect(() => {
 // ✅ 모달 닫힐 때 트리거 버튼으로 포커스 복귀
 ```
 
-### 3.2 포커스 트랩
-- 모달, 드로어 열린 상태에서 Tab 키가 모달 외부로 나가지 않도록
-- `tabIndex={-1}` + `onKeyDown` 처리 또는 라이브러리 활용
+### 3.2 포커스 트랩 — `ModalShell` 이 이미 한다 (2026-09-02)
+
+새 모달은 [`src/components/common/ModalShell.tsx`](../../src/components/common/ModalShell.tsx) 로 감싼다.
+아래가 **opt-in 없이 항상** 걸린다 — 모달마다 선택 사항으로 두면 빠뜨리는 곳이 생긴다.
+
+| 항목 | 동작 |
+|---|---|
+| `role="dialog"` + `aria-modal="true"` | 스크린리더가 배경을 읽지 않는다 |
+| 열릴 때 포커스 이동 | 카드 안 첫 포커스 대상으로. 없으면 카드 자체로 |
+| 포커스 트랩 | Tab/Shift+Tab 이 카드 안에서 순환 |
+| 닫힐 때 포커스 복귀 | 모달을 연 그 요소로. 안 하면 포커스가 body 로 떨어진다 |
+
+```tsx
+<ModalShell isOpen={isOpen} onClose={onClose} closeOnEsc ariaLabelledBy="my-modal-title">
+    <h2 id="my-modal-title">계획틀 편집</h2>
+    …
+</ModalShell>
+```
+
+- **제목을 `ariaLabelledBy` 로 연결한다.** 제목 요소에 id 를 달기 어려우면 `ariaLabel`.
+- **`onClose` 가 있으면 `closeOnEsc` 를 함께 넘긴다.** 트랩이 걸린 뒤에는 ESC 가 없으면
+  키보드 사용자가 '닫기' 버튼까지 Tab 으로 가야 한다(WCAG 2.1.2 는 만족하지만 번거롭다).
+- **ModalShell 안에 또 `role="dialog"` 를 두지 않는다.** 다이얼로그가 중첩돼 스크린리더가
+  "다이얼로그 안의 다이얼로그" 로 읽는다(ReleaseNotesModal 이 실제로 그랬다).
+- ModalShell 을 쓰지 않는 모달(`ConfirmModal`·`UserManual`·`StaffHandoverModal`)은 각자
+  `role="dialog"` 를 직접 달고 있다 — 그쪽을 손볼 때는 포커스 처리도 직접 확인해야 한다.
 
 ### 3.3 커스텀 컴포넌트
 ```tsx
@@ -107,6 +130,38 @@ useEffect(() => {
 // ❌ onClick만 있는 div
 <div onClick={handleClick}>...</div>
 ```
+
+---
+
+## 3.4 본문 바로가기와 동작 최소화 (2026-09-02)
+
+`src/index.css` 에 두 가지가 전역으로 들어가 있다. **새 레이아웃을 만들면 스킵 링크를 함께 넣는다.**
+
+### 스킵 링크 (WCAG 2.4.1)
+
+키보드·스크린리더 사용자가 사이드바/헤더 링크를 전부 지나지 않고 본문으로 건너뛴다.
+세 레이아웃(`AdminLayout`·`SuperAdminLayout`·`EmployeeLayout`)에 배선돼 있다.
+
+```tsx
+// 루트 컨테이너의 **첫 자식** — 탭 순서 맨 앞이어야 뜻이 있다
+<a href="#main-content" className="skip-link">본문으로 바로가기</a>
+…
+// 목표 지점에 tabIndex={-1} 필수 — 없으면 주소만 바뀌고 포커스는 그대로 남는 브라우저가 있다
+<main id="main-content" tabIndex={-1}>
+```
+
+`.skip-link` 는 `transform: translateY(-200%)` 로 화면 밖에 두고 `:focus` 에서 내려온다.
+`display: none` 으로 숨기면 **포커스를 받을 수 없어 무의미하다.**
+
+### 동작 최소화 (WCAG 2.3.3)
+
+`@media (prefers-reduced-motion: reduce)` 에서 애니메이션·트랜지션·스크롤 동작을 끈다.
+전정기관 장애·멀미·주의력 문제가 있는 사용자의 OS 설정을 따르는 것이다.
+
+- 지속시간을 `0` 이 아니라 `0.01ms` 로 둔다 — `0` 이면 `transitionend`/`animationend` 가
+  발화하지 않는 브라우저가 있어 그 이벤트를 기다리는 코드가 멈춘다.
+- **스피너(`.animate-spin`)는 예외로 남긴다** — "불러오는 중" 을 전달하는 유일한 수단이고,
+  멈추면 화면이 굳은 것처럼 보인다. WCAG 2.3.3 은 '필수적이지 않은' 동작을 대상으로 한다.
 
 ---
 
@@ -147,7 +202,23 @@ useEffect(() => {
 
 **린트로는 아예 검출 불가 — 항상 수동 확인**:
 - 아이콘 전용 버튼의 `aria-label` (버튼에 자식이 있으면 린트는 통과함 — §1.1)
-- 포커스 트랩·포커스 이동 (§3), 색상 대비비 (§4.1), 색상 단독 정보 전달 (§4.2), 헤딩 계층 (§2.2)
+- 색상 대비비 (§4.1), 색상 단독 정보 전달 (§4.2), 헤딩 계층 (§2.2)
+
+### jest-axe 가 CI 에서 잡는 것 (2026-09-02 확대)
+
+| 파일 | 대상 |
+|---|---|
+| `src/__tests__/components/a11y.smoke.test.tsx` | ModalShell·ConfirmModal(확인/입력)·SearchableSelect·SlotTimeInput·YouTubeEmbed·OfflineBanner·Skeleton·MyStatsSummary |
+| `src/__tests__/components/ModalShell.a11y.test.tsx` | 다이얼로그 시맨틱 + **포커스 이동·복귀·트랩** (axe 로는 안 잡히는 항목) |
+| `src/__tests__/components/StaffMultiSelect.a11y.test.tsx` | 반편성 담당인력 선택 |
+
+- 매처(`toHaveNoViolations`)는 `src/__tests__/setup.ts` 에서 전역 등록돼 있다.
+- **새 공통 컴포넌트를 만들면 `a11y.smoke.test.tsx` 에 한 줄 추가한다.**
+- ⚠️ **대비비(`color-contrast`)는 jsdom 에서 판정되지 않는다** — 실제 렌더 색이 없다.
+  그건 실기기·Storybook a11y 애드온 몫이다. "axe 초록 = 접근성 OK" 가 아니다.
+- ⚠️ 이 확대로 실제 위반 하나가 드러났다: `ConfirmModal` 의 입력형 다이얼로그에서
+  `<label>` 이 `htmlFor` 없이 떠 있어 어떤 input 도 가리키지 않았다(스크린리더가
+  "편집, 빈 텍스트" 만 읽었다). 커버리지를 넓히면 이런 것이 나온다.
 
 ---
 
@@ -158,6 +229,9 @@ useEffect(() => {
 - [ ] 아이콘 버튼에 `aria-label` 있는가?
 - [ ] 폼 요소에 `label` 또는 `aria-label` 있는가?
 - [ ] 클릭 가능한 `<div>`에 `role="button"` + `tabIndex={0}` + 키보드 핸들러 있는가?
-- [ ] 모달에 포커스 트랩 있는가?
+- [ ] 모달을 `ModalShell` 로 감쌌는가? (포커스 트랩·복귀는 그쪽이 한다 — §3.2)
+- [ ] `ModalShell` 에 `ariaLabelledBy`(또는 `ariaLabel`)와, `onClose` 가 있으면 `closeOnEsc` 를 넘겼는가?
+- [ ] 새 레이아웃이면 스킵 링크 + `id="main-content" tabIndex={-1}` 을 넣었는가? (§3.4)
+- [ ] 새 공통 컴포넌트면 `a11y.smoke.test.tsx` 에 추가했는가? (§5)
 - [ ] 색상만으로 정보를 전달하고 있지 않은가?
 - [ ] 헤딩 계층이 올바른가?

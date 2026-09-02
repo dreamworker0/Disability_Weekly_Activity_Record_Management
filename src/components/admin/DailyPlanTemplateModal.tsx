@@ -238,11 +238,11 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, no
   };
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]">
+    <ModalShell isOpen={isOpen} maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]" ariaLabelledBy="daily-plan-template-modal-title">
         {/* Header */}
         <div className="px-6 py-4 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between sticky top-0 bg-white dark:bg-surface-900 z-10">
           <div>
-            <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
+            <h2 id="daily-plan-template-modal-title" className="text-xl font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
               <Clock className="w-5 h-5 text-primary-500" />
               하루 계획틀 설정
             </h2>

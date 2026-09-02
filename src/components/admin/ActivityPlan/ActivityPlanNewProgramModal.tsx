@@ -59,11 +59,11 @@ export default function ActivityPlanNewProgramModal({
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} zIndexClass="z-[80]" maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]">
+    <ModalShell isOpen={isOpen} zIndexClass="z-[80]" maxWidthClass="max-w-2xl" containerClassName="max-h-[90vh]" ariaLabelledBy="new-program-modal-title">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-800">
           <div>
-            <h3 className="text-xl font-bold text-surface-900 dark:text-white flex items-center gap-2">
+            <h3 id="new-program-modal-title" className="text-xl font-bold text-surface-900 dark:text-white flex items-center gap-2">
               <span className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 p-2 rounded-lg">
                 <AlertCircle className="w-5 h-5" />
               </span>

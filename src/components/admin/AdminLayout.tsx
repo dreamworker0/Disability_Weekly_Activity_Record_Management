@@ -149,6 +149,8 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
+      {/* 본문 바로가기 — 사이드바/헤더 링크를 지나지 않고 본문으로 (WCAG 2.4.1) */}
+      <a href="#main-content" className="skip-link">본문으로 바로가기</a>
       {sidebarOpen && (
         <button type="button" aria-label="사이드바 닫기" className="fixed inset-0 bg-black/30 z-40 lg:hidden cursor-default" onClick={() => setSidebarOpen(false)} />
       )}
@@ -229,7 +231,7 @@ export default function AdminLayout() {
             <NotificationBell />
           </div>
         </header>
-        <div className="flex-1 p-4 lg:p-6 overflow-y-auto print:p-0 print:overflow-visible">
+        <div id="main-content" tabIndex={-1} className="flex-1 p-4 lg:p-6 overflow-y-auto print:p-0 print:overflow-visible">
           {/*
             role=status(live region)는 마운트 이후 '변경된' 내용만 읽히는 것이 일반적이라,
             처음부터 떠 있는 이 배너는 스크린리더가 건너뛸 수 있다. 내용이 바뀌지 않는
