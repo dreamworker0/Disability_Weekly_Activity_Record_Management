@@ -229,6 +229,28 @@ gsutil -m rm -r gs://<기본 버킷>/audit-archive/accessLogs/<YYYY-MM>
 쓰기 권한은 위 §4.2 에서 이미 부여했다. 그게 빠져 있으면 버킷 이름을 고쳐도 이번엔
 `PERMISSION_DENIED` 로 실패한다.
 
+#### 접속기록 TTL 정책이 꺼져 있던 문제 (2026-09-02)
+
+위 아카이브 장애를 조사하다 함께 발견했다. 접속기록 파기는 **Firestore TTL 정책 하나**에만
+의존하는데(ADR-0006 — 스케줄러 코드 없음), 그 정책이 2026-08-02 설정 직후 해제된 뒤 약 한 달간
+꺼진 채였다.
+
+**이 고장은 저장소에서 보이지 않는다.** TTL 은 코드가 아니라 데이터베이스 설정이라 배포·테스트·
+CI 어디에도 걸리지 않고, 내부관리계획에는 "적용·상태 ACTIVE" 로 적혀 있었다. 파기 대상이 아직
+없어(로깅 시작 2026-08-03, 보존 2년) 실제 파기 누락은 없었지만, 방치됐다면 2028-08 부터
+초과 보관이 됐다.
+
+```powershell
+# 확인 — 월 1회 접속기록 점검 때 함께 본다 (내부관리계획 §7.6)
+gcloud firestore fields ttls list --project=<프로젝트ID>
+
+# 0건이면 꺼진 것이다. 재적용:
+gcloud firestore fields ttls update expireAt --collection-group=accessLogs --enable-ttl --project=<프로젝트ID>
+```
+
+`state: ACTIVE` 가 나오면 정상이다. 켜는 순간 `expireAt` 이 이미 지난 문서는 24시간 내 삭제되므로,
+보존기간을 줄이는 방향의 변경과 함께 켜지 않는다.
+
 ### 4.3 요금 점검
 
 청구액이 튀었을 때 **먼저 SKU 를 본다.** GCP 콘솔 → 결제 → 보고서에서 그룹화를 **SKU** 로 놓으면
