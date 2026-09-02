@@ -6,8 +6,7 @@
  */
 import { useEffect, useState, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { httpsCallable } from 'firebase/functions';
-import { firebaseFunctions } from '../../lib/firebase';
+import { callWithTokenRefresh } from '../../lib/callable';
 import { CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
 
 type ConfirmResult = {
@@ -48,12 +47,12 @@ export default function PaymentSuccess() {
 
     const confirmPayment = async () => {
       try {
-        const confirmFn = httpsCallable<
+        // 만료 토큰으로 거부되면 한 번 다시 부른다. unauthenticated 는 핸들러 실행 전에 나므로
+        // 토스 승인이 두 번 일어날 수 없고, hasAttempted 가드가 재마운트 중복도 막는다.
+        const response = await callWithTokenRefresh<
           { paymentKey: string; orderId: string; amount: number },
           ConfirmResult
-        >(firebaseFunctions, 'confirmPayment');
-
-        const response = await confirmFn({
+        >('confirmPayment', {
           paymentKey,
           orderId,
           amount: Number(amount),

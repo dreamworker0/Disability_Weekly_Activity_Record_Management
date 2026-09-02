@@ -14,8 +14,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 import { ArrowLeft, CreditCard, Building2, Smartphone, Users, Gift } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { httpsCallable } from 'firebase/functions';
-import { firebaseFunctions } from '../../lib/firebase';
+import { callWithTokenRefresh } from '../../lib/callable';
 import { useToast } from '../../hooks/useToast';
 import {
   UNIT_PRICE_PER_BENEFICIARY,
@@ -131,11 +130,10 @@ export default function PaymentPage() {
 
     try {
       // 1. 서버에 주문 사전 생성 요청 — 금액·orderId 를 서버가 확정한다.
-      const createOrderFn = httpsCallable<Record<string, never>, CreateOrderResult>(
-        firebaseFunctions,
-        'createOrder'
+      const { data: order } = await callWithTokenRefresh<Record<string, never>, CreateOrderResult>(
+        'createOrder',
+        {},
       );
-      const { data: order } = await createOrderFn({});
 
       // 2. 서버가 확정한 orderId·amount 로 토스 결제 요청
       const origin = window.location.origin;

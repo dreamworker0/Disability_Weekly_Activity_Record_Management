@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { db, firebaseFunctions } from '../lib/firebase';
+import { db } from '../lib/firebase';
+import { callWithTokenRefresh } from '../lib/callable';
 import { useDashboardSort } from './serviceDashboard/useDashboardSort';
 import { useDashboardAlerts } from './serviceDashboard/useDashboardAlerts';
 import { useDashboardCacheState } from './serviceDashboard/useDashboardCacheState';
@@ -38,8 +38,7 @@ export default function useServiceDashboard(orgFilterId: string = 'ALL') {
             if (noneExists && isAll) {
                 console.info('[Dashboard] 캐시 문서가 없습니다. 자동으로 초기 통계를 생성합니다...');
                 try {
-                    const refreshFn = httpsCallable(firebaseFunctions, 'refreshDashboardStats');
-                    await refreshFn();
+                    await callWithTokenRefresh('refreshDashboardStats', undefined);
                     const [s2, ts2, r2] = await Promise.all([
                         getDoc(doc(db, 'system', statsDocName)),
                         getDoc(doc(db, 'system', timeSeriesDocName)),
@@ -77,8 +76,7 @@ export default function useServiceDashboard(orgFilterId: string = 'ALL') {
     const refreshServerStats = async () => {
         setLoading(true);
         try {
-            const refreshFn = httpsCallable(firebaseFunctions, 'refreshDashboardStats');
-            await refreshFn();
+            await callWithTokenRefresh('refreshDashboardStats', undefined);
             await loadAllStats(false);
         } catch (err) {
             logger.error('[Dashboard] 서버 갱신 실패:', err);
