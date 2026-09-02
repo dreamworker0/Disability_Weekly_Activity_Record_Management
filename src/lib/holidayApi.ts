@@ -8,8 +8,11 @@
 import { db } from './firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { logger } from './logger';
+import { z } from 'zod';
 
 
+
+const holidayYearMapSchema = z.record(z.string(), z.string());
 
 // 연도별 메모리 캐시
 const cache: Record<number, Record<string, string>> = {};
@@ -34,11 +37,11 @@ export const fetchPublicHolidays = async (year: number) => {
         const docSnap = await getDoc(docRef);
 
         if (docSnap.exists()) {
-            const data = docSnap.data() as Record<string, unknown>;
-            if (data[yearStr]) {
-                const map = data[yearStr] as Record<string, string>;
-                cache[year] = map;
-                return map;
+            // 연도 맵은 { 'YYYY-MM-DD': '공휴일명' } 이어야 한다. 형태가 어긋난 문서는 빈 맵으로 취급한다.
+            const yearMap = holidayYearMapSchema.safeParse(docSnap.data()?.[yearStr]);
+            if (yearMap.success && Object.keys(yearMap.data).length > 0) {
+                cache[year] = yearMap.data;
+                return yearMap.data;
             }
         }
 
