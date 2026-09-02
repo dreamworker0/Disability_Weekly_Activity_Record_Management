@@ -2,11 +2,22 @@
  * sendAdminNotice — 기관 소속 사용자가 전체에게 공지사항 전송
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { z } from "zod";
+import { parseInput, docId, trimmed } from "./validateInput";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendPushToOrg, createInAppNotificationForOrg } from "./sendNotification";
 import { checkRateLimitByUid } from "./rateLimit";
 
 const db = getFirestore();
+
+const REQUIRED = "orgId, title, message는 필수입니다.";
+// 제목·본문은 FCM 페이로드와 인앱 알림 문서에 그대로 들어간다 — 예전에는 상한이 없었다.
+// FCM 메시지 전체 한도가 4KB 라 그 안에 들어가는 값으로 자른다.
+const inputSchema = z.object({
+    orgId: docId(REQUIRED),
+    title: trimmed(REQUIRED, 100),
+    message: trimmed(REQUIRED, 1000),
+});
 
 export const sendAdminNotice = onCall(
     { region: "asia-northeast3", enforceAppCheck: true },
@@ -20,11 +31,7 @@ export const sendAdminNotice = onCall(
         // Rate Limiting: 사용자당 시간당 20회 (스팸 방지)
         await checkRateLimitByUid("sendAdminNotice", uid, 20, 3600);
 
-        const { orgId, title, message } = request.data;
-
-        if (!orgId || !title || !message) {
-            throw new HttpsError("invalid-argument", "orgId, title, message는 필수입니다.");
-        }
+        const { orgId, title, message } = parseInput(inputSchema, request.data);
 
         const userDoc = await db.collection("users").doc(uid).get();
         if (!userDoc.exists) {

@@ -83,6 +83,52 @@ const db = getFirestore();
 - **트랜잭션(Transaction) 필수 적용**: `createActivityRecordSafe` 등 데이터 정합성이 중요하거나, 동시에 여러 접근이 일어나 중복/충돌 오류(Race Condition)가 발생할 가능성이 있는 데이터 기능(예: 중복 활동 기록 작성 방지, 활동 시간 합산 계산 등)은 반드시 `db.runTransaction` 내부에서 락(Lock)을 획득하고 업데이트 해야 한다.
 - **예외 처리와 Lock**: Transaction 실패나 무한 재시도 시의 회피를 대비하여, 트랜잭션 구문 내부에서 최신 문서를 읽고 조건(잔여 수량, 기 예약 여부 등)을 검증하는 로직을 반드시 포함한다.
 
+### 3.5 callable 입력 검증 — Zod 필수 (2026-09-02)
+
+`request.data` 는 **클라이언트가 보낸 임의의 JSON** 이다. `if (!orgId) throw ...` 같은
+존재 확인만으로는 부족하다 — 아래가 전부 통과했다.
+
+| 통과했던 입력 | 결과 |
+|---|---|
+| `orgId: 123` · `orgId: {}` | falsy 가 아니라 통과 → `organizations/[object Object]` |
+| `orgId: "a/b/c"` | 문자열이라 통과 → `db.doc(\`organizations/${orgId}\`)` 가 **다른 문서**를 가리킨다 |
+| `title`·`message` 메가바이트 | 상한이 없어 FCM 페이로드·문서에 그대로 들어갔다 |
+| `amount: NaN` | `typeof amount !== "number"` 를 통과 |
+
+**모든 callable 은 `utils/validateInput.ts` 를 지난다.**
+
+```ts
+import { z } from "zod";
+import { parseInput, docId, trimmed, boundedString } from "../utils/validateInput";
+
+const REQUIRED = "orgId, title, message는 필수입니다.";
+const inputSchema = z.object({
+    orgId: docId(REQUIRED),          // 문서 ID — 슬래시·`.`·`..`·1500자 초과를 막는다
+    title: trimmed(REQUIRED, 100),   // 앞뒤 공백 제거 + 상한 (기존 `!x?.trim()` 과 같은 판정)
+    message: trimmed(REQUIRED, 1000),
+    memo: boundedString("memo 가 올바르지 않습니다.", 500).optional(), // 상한만
+});
+
+export const fn = onCall({ region: "asia-northeast3" }, async (request) => {
+    const { orgId, title, message } = parseInput(inputSchema, request.data);
+    // …
+});
+```
+
+### 규칙
+
+1. **스키마는 `onCall` 바로 위 모듈 스코프**에 둔다 (요청마다 재생성하지 않는다).
+2. **모든 검사에 한국어 문구를 단다.** 빼먹으면 zod 기본 영문("Invalid input: expected
+   number, received string")이 그대로 사용자 토스트에 나가고 스키마 내부가 노출된다.
+   상한만 두는 필드는 `boundedString` 을 써서 형식·길이 위반이 같은 문구를 쓰게 한다.
+3. **기존 문구를 바꾸지 않는다.** 프런트가 메시지 문자열로 분기하는 곳이 있다
+   (`InviteCodePage` 의 `message.includes('초대 코드')`).
+4. `parseInput` 은 **첫 위반**의 문구로 `invalid-argument` 를 던진다. 여러 필드가 한 문구를
+   공유했던 검사는 그 문구를 각 필드에 같은 값으로 달면 결과가 같다.
+5. 스키마에 없는 키는 조용히 버려진다 — 클라이언트가 보낸 여분 필드가 문서로 새지 않는다.
+6. `src/lib/zodConfig.ts`(jitless)는 **가져오지 않는다** — 브라우저 CSP 용 설정이고 Node 에는
+   해당되지 않는다.
+
 ---
 
 ## 4. 에러 처리

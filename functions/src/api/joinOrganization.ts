@@ -5,6 +5,8 @@
  * 보안 규칙에 막히므로, Admin SDK로 서버사이드에서 처리한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { z } from "zod";
+import { parseInput } from "../utils/validateInput";
 import { getFirestore } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
@@ -12,6 +14,12 @@ import { log } from "../utils/helpers";
 import { captureWarning } from "../utils/sentry";
 
 const db = getFirestore();
+
+// ⚠️ 문구를 바꾸지 말 것 — InviteCodePage 가 `message.includes('초대 코드')` 로 분기한다.
+const INVALID_CODE = "6자리 초대 코드를 입력해주세요.";
+const inputSchema = z.object({
+    code: z.string({ error: INVALID_CODE }).length(6, INVALID_CODE),
+});
 
 export const joinOrganization = onCall(
     {
@@ -44,13 +52,7 @@ export const joinOrganization = onCall(
         }
 
         // 2. 파라미터 검증
-        const { code } = request.data as { code?: string };
-        if (!code || code.length !== 6) {
-            throw new HttpsError(
-                "invalid-argument",
-                "6자리 초대 코드를 입력해주세요."
-            );
-        }
+        const { code } = parseInput(inputSchema, request.data);
 
         const upperCode = code.toUpperCase();
 

@@ -7,8 +7,17 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { sendPushToUser, createInAppNotification } from "./sendNotification";
+import { z } from "zod";
+import { parseInput, docId, trimmed } from "./validateInput";
 
 const db = getFirestore();
+
+const REQUIRED = "feedbackId와 replyText가 필요합니다.";
+const inputSchema = z.object({
+    feedbackId: docId(REQUIRED),
+    // 답변은 이메일 본문으로도 나가므로 상한을 둔다.
+    replyText: trimmed(REQUIRED, 5000),
+});
 
 export const sendFeedbackReply = onCall(
     {
@@ -28,14 +37,7 @@ export const sendFeedbackReply = onCall(
         }
 
         // 3. 요청 데이터 검증
-        const { feedbackId, replyText } = request.data as {
-            feedbackId?: string;
-            replyText?: string;
-        };
-
-        if (!feedbackId || !replyText?.trim()) {
-            throw new HttpsError("invalid-argument", "feedbackId와 replyText가 필요합니다.");
-        }
+        const { feedbackId, replyText } = parseInput(inputSchema, request.data);
 
         // 4. 피드백 문서 조회
         const feedbackRef = db.collection("feedbacks").doc(feedbackId);

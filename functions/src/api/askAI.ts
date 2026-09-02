@@ -5,6 +5,8 @@
  * Gemini flash-lite로 사용자 질문에 답변한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { z } from "zod";
+import { parseInput } from "../utils/validateInput";
 import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
 import { cleanSecret } from "../utils/cleanSecret";
@@ -38,6 +40,14 @@ const MANUAL_SUMMARY = `
 - 앱 설치: 홈 화면에 아이콘 추가 (PWA)
 `;
 
+const inputSchema = z.object({
+    // 500자 상한은 트림 **후** 길이로 재던 기존 검사를 그대로 옮긴 것이다.
+    question: z.string({ error: "질문을 입력해주세요." })
+        .transform((v) => v.trim())
+        .refine((v) => v.length >= 1, "질문을 입력해주세요.")
+        .refine((v) => v.length <= 500, "질문은 500자 이내로 입력해주세요."),
+});
+
 export const askAI = onCall(
     {
         region: "asia-northeast3",
@@ -54,15 +64,7 @@ export const askAI = onCall(
         }
 
         const uid = request.auth.uid;
-        const question = (request.data as { question?: string })?.question?.trim();
-
-        if (!question) {
-            throw new HttpsError("invalid-argument", "질문을 입력해주세요.");
-        }
-
-        if (question.length > 500) {
-            throw new HttpsError("invalid-argument", "질문은 500자 이내로 입력해주세요.");
-        }
+        const { question } = parseInput(inputSchema, request.data);
 
         // Rate limit: 1분에 5회
         const rl = await getRateLimits("askAI");

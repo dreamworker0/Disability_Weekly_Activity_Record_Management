@@ -4,6 +4,8 @@ import { defineSecret } from "firebase-functions/params";
 import { GoogleGenAI } from "@google/genai";
 import { cleanSecret } from "../utils/cleanSecret";
 import { buildFaqPromptText } from "../utils/faqData";
+import { z } from "zod";
+import { parseInput, docId } from "../utils/validateInput";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
@@ -53,6 +55,8 @@ function parseAiResponse(text: string): {
     }
 }
 
+const inputSchema = z.object({ feedbackId: docId("피드백 ID가 필요합니다.") });
+
 export const regenerateFeedbackDraft = onCall(
     { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true, secrets: [geminiApiKey] },
     async (request) => {
@@ -65,10 +69,7 @@ export const regenerateFeedbackDraft = onCall(
             throw new HttpsError("permission-denied", "시스템 관리자만 권한이 있습니다.");
         }
 
-        const { feedbackId } = request.data;
-        if (!feedbackId) {
-            throw new HttpsError("invalid-argument", "피드백 ID가 필요합니다.");
-        }
+        const { feedbackId } = parseInput(inputSchema, request.data);
 
         const docRef = db.collection("feedbacks").doc(feedbackId);
         const docSnap = await docRef.get();
