@@ -1,7 +1,4 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import app from './firebase';
-
-const functions = getFunctions(app, 'asia-northeast3');
+import { callWithTokenRefresh } from './callable';
 
 /**
  * Firebase Storage 다운로드 URL에서 객체 경로(storagePath)를 추출한다.
@@ -26,7 +23,10 @@ const extractStoragePath = (downloadUrl: string): string => {
  * @returns {Promise<{documentType, uniqueNumber, extractedName, nameMatch, address, aiVerified}>}
  */
 export const ocrDocumentVerify = async (imageUrl: string, orgName: string) => {
-    const callable = httpsCallable(functions, 'ocrDocument', { timeout: 120000 });
-    const result = await callable({ storagePath: extractStoragePath(imageUrl), orgName });
+    const result = await callWithTokenRefresh(
+        'ocrDocument',
+        { storagePath: extractStoragePath(imageUrl), orgName },
+        { timeout: 120000 },
+    );
     return result.data;
 };

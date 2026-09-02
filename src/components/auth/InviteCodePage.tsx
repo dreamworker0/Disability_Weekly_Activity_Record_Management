@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { httpsCallable } from 'firebase/functions';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../lib/auth';
-import { auth, firebaseFunctions } from '../../lib/firebase';
+import { auth } from '../../lib/firebase';
+import { callWithTokenRefresh } from '../../lib/callable';
 import { refreshTokenSilently } from '../../lib/tokenRefresh';
 
 export default function InviteCodePage() {
@@ -57,8 +57,7 @@ export default function InviteCodePage() {
         setError('');
 
         try {
-            const joinOrg = httpsCallable(firebaseFunctions, 'joinOrganization');
-            await joinOrg({ code: inviteCode.toUpperCase() });
+            await callWithTokenRefresh('joinOrganization', { code: inviteCode.toUpperCase() });
 
             // Custom Claims 갱신을 위해 토큰 강제 리프레시
             if (auth.currentUser) await refreshTokenSilently(auth.currentUser);

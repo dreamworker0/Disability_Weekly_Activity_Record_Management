@@ -10,6 +10,7 @@ import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
 import type { Organization } from '../types';
 import { logger } from '../lib/logger';
+import { callWithTokenRefresh } from '../lib/callable';
 
 export default function useOrgApplications(onCountChange?: () => void) {
     const [tab, setTab] = useState<'pending' | 'rejected'>('pending');
@@ -85,10 +86,9 @@ export default function useOrgApplications(onCountChange?: () => void) {
             // 알림톡 발송 (실패해도 승인은 유지)
             try {
                 if (app.applicantPhone) {
-                    const { getFunctions, httpsCallable } = await import('firebase/functions');
-                    const functions = getFunctions(undefined, 'asia-northeast3');
-                    const sendAlimtalk = httpsCallable(functions, 'sendManualApprovalAlimtalk');
-                    await sendAlimtalk({ orgId: app.id });
+                    // 만료 토큰 재시도는 "발송 자동 재시도 금지"(cloud-functions §5)에 어긋나지 않는다 —
+                    // unauthenticated 거부는 콜러블 게이트웨이가 핸들러를 부르기 전에 낸다(= 아직 미발송).
+                    await callWithTokenRefresh('sendManualApprovalAlimtalk', { orgId: app.id });
 
                 } else {
                     console.warn('⚠️ 신청자 전화번호가 없어서 알림톡을 보낼 수 없습니다');
@@ -146,10 +146,8 @@ export default function useOrgApplications(onCountChange?: () => void) {
             // 서버가 문서의 rejectionReason 을 읽어 발송하므로 사유를 다시 넘기지 않는다.
             try {
                 if (app.applicantPhone) {
-                    const { getFunctions, httpsCallable } = await import('firebase/functions');
-                    const functions = getFunctions(undefined, 'asia-northeast3');
-                    const sendRejection = httpsCallable(functions, 'sendManualRejectionAlimtalk');
-                    const res = await sendRejection({ orgId: app.id });
+                    // 승인 알림톡과 같은 이유로 만료 토큰 재시도가 중복 발송을 만들지 않는다.
+                    const res = await callWithTokenRefresh('sendManualRejectionAlimtalk', { orgId: app.id });
                     const data = res.data as { success?: boolean; message?: string };
                     if (!data?.success) {
                         showToast(`거절은 완료됐지만 반려 안내 발송에 실패했습니다.\n${data?.message ?? ''}`, 'warning');

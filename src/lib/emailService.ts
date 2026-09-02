@@ -4,7 +4,7 @@
  * 보안을 위해 서버사이드(Cloud Function)에서 이메일을 발송한다.
  * 프론트엔드에서 EmailJS 키를 노출하지 않는다.
  */
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { callWithTokenRefresh } from './callable';
 import { logger } from './logger';
 
 /**
@@ -17,10 +17,7 @@ import { logger } from './logger';
  */
 export const sendApprovalEmail = async (recipientEmail: string, orgName: string, inviteCode: string, applicantName?: string) => {
     try {
-        const functions = getFunctions(undefined, 'asia-northeast3');
-        const sendEmail = httpsCallable(functions, 'sendApprovalEmail');
-
-        await sendEmail({
+        await callWithTokenRefresh('sendApprovalEmail', {
             recipientEmail,
             orgName,
             inviteCode,
