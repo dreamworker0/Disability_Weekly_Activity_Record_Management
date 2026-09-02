@@ -92,7 +92,7 @@ export async function sendXxxAlimtalk(
 
 > **환경변수/시크릿 (2026-06 Secret Manager 전환 이후)**
 > - `ALIMTALK_PROXY_URL`: 비밀 아님 → `functions/.env` 유지.
-> - `ALIMTALK_PROXY_TOKEN`: **Secret Manager `defineSecret`** — `functions/src/utils/secretParams.ts`에 단일 정의. 헬퍼는 `process.env`로 읽지만, 시크릿은 함수 옵션에 선언한 함수에만 마운트되므로 **헬퍼를 (간접) 호출하는 모든 배포 함수가 `secrets: [ALIMTALK_PROXY_TOKEN]`을 선언해야 한다** (예: `functions/src/api/sendBulkReminder.ts`, `functions/src/scheduler/sendInactiveOrgAlimtalkScheduled.ts`, `functions/src/utils/sendManualApprovalAlimtalk.ts`). 누락 시 런타임에 "프록시 환경변수 미설정"으로 조용히 실패한다.
+> - `ALIMTALK_PROXY_TOKEN`: **Secret Manager `defineSecret`** — `functions/src/utils/secretParams.ts`에 단일 정의. 헬퍼는 `process.env`로 읽지만, 시크릿은 함수 옵션에 선언한 함수에만 마운트되므로 **헬퍼를 (간접) 호출하는 모든 배포 함수가 `secrets: [ALIMTALK_PROXY_TOKEN]`을 선언해야 한다** (예: `functions/src/utils/sendManualApprovalAlimtalk.ts`, `functions/src/utils/sendManualRejectionAlimtalk.ts`). 누락 시 런타임에 "프록시 환경변수 미설정"으로 조용히 실패한다.
 > - 최초 1회 `firebase functions:secrets:set ALIMTALK_PROXY_TOKEN` 등록 후 배포(미등록 시 functions 배포 실패). `functions/.env`에 같은 키가 남아 있으면 바인딩 충돌로 배포가 400 실패. 로컬/에뮬레이터 값은 `functions/.secret.local`.
 > - 값을 코드에 하드코딩하지 않는다 (D12). 상세: [cloud-functions 룰 §5](../../rules/cloud-functions.md).
 
@@ -102,7 +102,7 @@ export async function sendXxxAlimtalk(
 
 - 트리거/스케줄러/콜러블에서 `await sendXxxAlimtalk(...)` 호출 후 `result.success`를 로깅·분기한다.
 - 알림 발송은 **부가 작업**이므로 실패해도 주 로직을 롤백하지 않는다 (위 ⑥).
-- 예시 호출부: `functions/src/triggers/notifyRoleChange.ts`, `functions/src/scheduler/sendInactiveOrgAlimtalkScheduled.ts`.
+- 예시 호출부: `functions/src/triggers/notifyRoleChange.ts`, `functions/src/utils/sendManualApprovalAlimtalk.ts`.
 
 ---
 

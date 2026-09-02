@@ -205,13 +205,13 @@ await sendPushToOrg(
 카카오 알림톡은 Cafe24 PHP 프록시를 경유하여 알리고 API로 전송한다.
 
 ```ts
-import { sendApprovalAlimtalk, sendReminderAlimtalk } from "../utils/sendAlimtalk";
+import { sendApprovalAlimtalk, sendRejectionAlimtalk } from "../utils/sendAlimtalk";
 
 // 기관 승인 시 알림톡 (phone, name, centerName, inviteCode)
 await sendApprovalAlimtalk(phone, name, centerName, inviteCode);
 
-// 미활성 기관 리마인드 알림톡 (동일 시그니처)
-await sendReminderAlimtalk(phone, name, centerName, inviteCode);
+// 기관 반려 시 알림톡 (phone, name, centerName, rejectedAt, reason)
+await sendRejectionAlimtalk(phone, name, centerName, rejectedAt, reason);
 ```
 
 > 새 알림톡 템플릿을 추가하는 절차는 [add-alimtalk-template 스킬](../skills/add-alimtalk-template/SKILL.md) 참고.
