@@ -24,11 +24,15 @@
  *   `utils/sendApprovalSideEffects.ts` 가 담당한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { z } from "zod";
+import { parseInput, docId } from "../utils/validateInput";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 import { log } from "../utils/helpers";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
+
+const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
 
 export const approveOrganization = onCall(
     {
@@ -47,10 +51,7 @@ export const approveOrganization = onCall(
         const rl = await getRateLimits("approveOrganization");
         await checkRateLimitByUid("approveOrganization", request.auth.uid, rl.max, rl.windowSec);
 
-        const orgId = (request.data as { orgId?: unknown } | undefined)?.orgId;
-        if (typeof orgId !== "string" || !orgId) {
-            throw new HttpsError("invalid-argument", "orgId가 필요합니다.");
-        }
+        const { orgId } = parseInput(inputSchema, request.data);
 
         const db = getFirestore();
         const orgRef = db.collection("organizations").doc(orgId);

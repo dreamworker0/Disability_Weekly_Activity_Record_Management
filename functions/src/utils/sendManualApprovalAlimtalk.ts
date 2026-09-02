@@ -11,6 +11,12 @@ import { sendApprovalEmailHelper } from "./sendApprovalEmail";
 import { captureError, captureWarning } from "./sentry";
 import { ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD } from "./secretParams";
 import { maskEmail } from "./maskPii";
+import { z } from "zod";
+import { parseInput, docId } from "./validateInput";
+
+// docId 가 슬래시를 막는 것이 중요하다 — 아래 문서 경로를 템플릿으로 조립하므로
+// "a/b/c" 같은 값이 오면 organizations 밖의 다른 문서를 가리킬 수 있었다.
+const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
 
 export const sendManualApprovalAlimtalk = onCall(
     // 알림톡 실패 시 이메일 폴백까지 가므로 두 시크릿 모두 필요
@@ -25,10 +31,7 @@ export const sendManualApprovalAlimtalk = onCall(
             throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
         }
 
-        const { orgId } = request.data as { orgId: string };
-        if (!orgId) {
-            throw new HttpsError("invalid-argument", "orgId가 필요합니다.");
-        }
+        const { orgId } = parseInput(inputSchema, request.data);
 
         const db = getFirestore();
         const orgDoc = await db.doc(`organizations/${orgId}`).get();

@@ -4,20 +4,31 @@ import { getStorage } from "firebase-admin/storage";
 import { v4 as uuidv4 } from "uuid";
 import { log, wrapHandler } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
-import { getRateLimits } from "../utils/constants";
+import { getRateLimits, MAX_BASE64_SIZE } from "../utils/constants";
 import { analyzeOrgDocument, isRegistrationDocument } from "../utils/orgDocumentOcr";
 import { GEMINI_API_KEY } from "../utils/secretParams";
 import { maskEmail } from "../utils/maskPii";
+import { z } from "zod";
+import { boundedString, parseInput, trimmed } from "../utils/validateInput";
 
-interface SubmitApplicationPayload {
-    orgName: string;
-    applicantName: string;
-    applicantEmail: string;
-    applicantPhone: string;
-    message: string;
-    imageBase64: string; // Base64 인코딩된 이미지 문자열 (data:image/jpeg;base64, 부분 제외)
-    imageMimeType: string; // 예: "image/jpeg", "application/pdf"
-}
+const REQUIRED = "필수 입력 항목이 누락되었습니다.";
+const IMAGE_REQUIRED = "증빙서류 이미지 데이터가 누락되었습니다.";
+
+// 비로그인 공개 엔드포인트다 — 상한이 없으면 누구나 임의 크기 문서를 만들 수 있다.
+// 이미지 상한은 ocrDocument 와 같은 MAX_BASE64_SIZE(원본 ~5MB)를 쓴다.
+const inputSchema = z.object({
+    orgName: trimmed(REQUIRED, 200),
+    applicantName: trimmed(REQUIRED, 100),
+    applicantEmail: trimmed(REQUIRED, 320),
+    applicantPhone: trimmed(REQUIRED, 40),
+    // 신청 메시지는 예전에도 필수가 아니었다(위 검증 목록에 없었다).
+    message: boundedString("신청 메시지가 올바르지 않습니다.", 2000).optional(),
+    imageBase64: z.string({ error: IMAGE_REQUIRED })
+        .min(1, IMAGE_REQUIRED)
+        .max(MAX_BASE64_SIZE, "이미지 크기가 너무 큽니다 (최대 5MB)."),
+    imageMimeType: trimmed(IMAGE_REQUIRED, 100),
+});
+type SubmitApplicationPayload = z.infer<typeof inputSchema>;
 
 /**
  * submitOrgApplication
@@ -35,18 +46,11 @@ export const submitOrgApplication = onCall(
         enforceAppCheck: true,
         secrets: [GEMINI_API_KEY],
     },
-    wrapHandler("submitOrgApplication", async (request: CallableRequest<Partial<SubmitApplicationPayload>>) => {
-        const payload = request.data;
+    wrapHandler("submitOrgApplication", async (request: CallableRequest<unknown>) => {
+        // 1. 필수 값 검증 — trimmed 필드는 여기서 이미 앞뒤 공백이 떨어진 상태다.
+        const payload: SubmitApplicationPayload = parseInput(inputSchema, request.data);
 
-        // 1. 필수 값 검증
-        if (!payload.orgName || !payload.applicantName || !payload.applicantEmail || !payload.applicantPhone) {
-            throw new HttpsError("invalid-argument", "필수 입력 항목이 누락되었습니다.");
-        }
-        if (!payload.imageBase64 || !payload.imageMimeType) {
-            throw new HttpsError("invalid-argument", "증빙서류 이미지 데이터가 누락되었습니다.");
-        }
-
-        const email = payload.applicantEmail.trim().toLowerCase();
+        const email = payload.applicantEmail.toLowerCase();
 
         // 2. Rate Limit 검사: 동일 이메일로 1시간에 3회 이상 신청 불가 (무단 반복 요청 방지)
         // checkRateLimitByUid는 원래 uid 기반이지만, 이메일을 uid처럼 활용하여 제한

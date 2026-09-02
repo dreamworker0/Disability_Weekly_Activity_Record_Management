@@ -30,6 +30,12 @@ import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 import { log } from "../utils/helpers";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
+import { z } from "zod";
+import { parseInput, docId } from "../utils/validateInput";
+
+const inputSchema = z.object({
+    orgId: docId("orgId 가 올바르지 않습니다.").optional(),
+});
 
 export const regenerateInviteCode = onCall(
     {
@@ -60,11 +66,9 @@ export const regenerateInviteCode = onCall(
                 throw new HttpsError("permission-denied", "기관 관리자만 초대코드를 재발급할 수 있습니다.");
             }
 
-            const requestedOrgId = (request.data as { orgId?: unknown } | undefined)?.orgId;
-            const targetOrgId =
-                typeof requestedOrgId === "string" && requestedOrgId
-                    ? requestedOrgId
-                    : caller.organizationId;
+            // listOrgMembers 와 같은 규칙 — 선택 입력이고, 없으면 호출자 기관이다.
+            const { orgId: requestedOrgId } = parseInput(inputSchema, request.data ?? {});
+            const targetOrgId = requestedOrgId || caller.organizationId;
 
             if (typeof targetOrgId !== "string" || !targetOrgId) {
                 throw new HttpsError("failed-precondition", "소속 기관 정보가 없습니다.");

@@ -2,6 +2,18 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
+import { z } from "zod";
+import { parseInput, trimmed } from "../utils/validateInput";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const inputSchema = z.object({
+    userName: trimmed("이름을 입력해주세요.", 100),
+    userEmail: z.string({ error: "유효한 이메일 주소를 입력해주세요." })
+        .transform((v) => v.trim())
+        .refine((v) => EMAIL_REGEX.test(v), "유효한 이메일 주소를 입력해주세요."),
+    // 비로그인 경로다 — 본문 상한을 두지 않으면 누구나 큰 문서를 밀어 넣을 수 있다.
+    message: trimmed("문의 내용을 입력해주세요.", 5000),
+});
 
 export const submitPublicFeedback = onCall(
     { 
@@ -10,20 +22,8 @@ export const submitPublicFeedback = onCall(
         enforceAppCheck: true,
     },
     async (request) => {
-        // 입력 정보 추출
-        const { userName, userEmail, message } = request.data;
-        
-        // 유효성 검사
-        if (!userName || typeof userName !== 'string' || userName.trim().length === 0) {
-            throw new HttpsError("invalid-argument", "이름을 입력해주세요.");
-        }
-        const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!userEmail || typeof userEmail !== 'string' || !EMAIL_REGEX.test(userEmail.trim())) {
-            throw new HttpsError("invalid-argument", "유효한 이메일 주소를 입력해주세요.");
-        }
-        if (!message || typeof message !== 'string' || message.trim().length === 0) {
-            throw new HttpsError("invalid-argument", "문의 내용을 입력해주세요.");
-        }
+        // 입력 정보 추출 + 유효성 검사
+        const { userName, userEmail, message } = parseInput(inputSchema, request.data);
 
         // Rate Limit: 동일 이메일로 1시간에 5회 이상 제출 방지
         const safeEmail = userEmail.trim().toLowerCase();

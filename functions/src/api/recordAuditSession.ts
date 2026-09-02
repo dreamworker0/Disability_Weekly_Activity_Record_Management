@@ -21,6 +21,8 @@ import {
     toYearMonthKst,
     type AuditLogEntry,
 } from "../utils/auditLog";
+import { z } from "zod";
+import { boundedString, parseInput, docId } from "../utils/validateInput";
 
 /** 프록시를 거치면 x-forwarded-for 에 콤마로 이어 붙는다 — 맨 앞이 실제 클라이언트 */
 function extractIp(rawRequest: { ip?: string; headers: Record<string, unknown> }): string {
@@ -36,6 +38,16 @@ function extractUserAgent(rawRequest: { headers: Record<string, unknown> }): str
     return typeof ua === "string" ? ua.slice(0, 300) : "unknown";
 }
 
+const inputSchema = z.object({
+    action: z.enum(["login", "logout", "loginDenied"], {
+        error: "action 은 login·logout·loginDenied 여야 합니다.",
+    }),
+    // 로그아웃이 참조하는 세션 ID. 없으면 서버가 새로 만든다.
+    sessionId: docId("sessionId 가 올바르지 않습니다.").optional(),
+    // 거부 사유는 자유 텍스트라 상한만 둔다(문서에 그대로 저장된다).
+    denyReason: boundedString("denyReason 이 올바르지 않습니다.", 500).optional(),
+});
+
 export const recordAuditSession = onCall(
     { region: "asia-northeast3", enforceAppCheck: true },
     async (request) => {
@@ -43,14 +55,7 @@ export const recordAuditSession = onCall(
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         }
 
-        const { action, sessionId, denyReason } = request.data as {
-            action?: "login" | "logout" | "loginDenied";
-            sessionId?: string;
-            denyReason?: string;
-        };
-        if (action !== "login" && action !== "logout" && action !== "loginDenied") {
-            throw new HttpsError("invalid-argument", "action 은 login·logout·loginDenied 여야 합니다.");
-        }
+        const { action, sessionId, denyReason } = parseInput(inputSchema, request.data);
 
         // 거부 사유는 정해진 코드만 받는다 — 자유 문자열을 받으면 로그에 개인정보가 흘러들 수 있다.
         const DENY_REASONS = ["inactive", "pending", "orgDeleted", "noUserDoc"] as const;

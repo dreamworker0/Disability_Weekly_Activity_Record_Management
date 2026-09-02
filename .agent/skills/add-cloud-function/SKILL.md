@@ -227,6 +227,11 @@ API 키/토큰류는 `.env`가 아니라 **Secret Manager**로 관리한다 ([cl
 5. **에러 타입**: `catch (err: unknown)` → `(err as Error).message` 패턴
 6. **CORS**: HTTP 함수는 `cors: true` 옵션 사용
 7. **동시성/정합성**: 중복 생성·카운터 등 레이스 가능 쓰기는 `db.runTransaction` 안에서 재조회 후 검증 ([cloud-functions 룰 §3.4](../../rules/cloud-functions.md))
+8. **입력 검증**: callable 은 `request.data` 를 **Zod 로** 검증한다 — `parseInput(inputSchema, request.data)`.
+   `if (!x) throw` 만으로는 타입 혼동(`orgId: 123`)·경로 주입(`orgId: "a/b/c"`)·길이 무제한이 통과한다.
+   문서 ID 는 `docId()`, 트림+상한은 `trimmed()`, 상한만은 `boundedString()`.
+   모든 검사에 **한국어 문구**를 달 것 — 빼먹으면 zod 기본 영문이 사용자 토스트로 나간다
+   ([cloud-functions 룰 §3.5](../../rules/cloud-functions.md))
 
 ## 배포 및 검증
 
