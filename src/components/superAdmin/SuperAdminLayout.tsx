@@ -106,6 +106,8 @@ export default function SuperAdminLayout() {
 
     return (
         <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex">
+            {/* 본문 바로가기 — 사이드바/헤더 링크를 지나지 않고 본문으로 (WCAG 2.4.1) */}
+            <a href="#main-content" className="skip-link">본문으로 바로가기</a>
             {/* 모바일 오버레이 */}
             {sidebarOpen && (
                 <button
@@ -258,7 +260,7 @@ export default function SuperAdminLayout() {
                 </header>
 
                 {/* 페이지 콘텐츠 */}
-                <div className="flex-1 p-4 lg:p-6 overflow-y-auto">
+                <div id="main-content" tabIndex={-1} className="flex-1 p-4 lg:p-6 overflow-y-auto">
                     <Suspense fallback={<div className="flex items-center justify-center py-20"><div className="w-10 h-10 spinner" /></div>}>
                         <Routes>
                             <Route path="dashboard" element={<ServiceDashboard />} />

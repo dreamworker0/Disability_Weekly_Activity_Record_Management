@@ -82,6 +82,8 @@ export default function EmployeeLayout() {
     return (
         <div className="min-h-screen bg-surface-100 dark:bg-surface-950 flex justify-center">
             <div className="relative w-full max-w-[480px] min-h-screen bg-surface-50 dark:bg-surface-950 flex flex-col shadow-2xl shadow-black/20 dark:shadow-black/60">
+            {/* 본문 바로가기 — 사이드바/헤더 링크를 지나지 않고 본문으로 (WCAG 2.4.1) */}
+            <a href="#main-content" className="skip-link">본문으로 바로가기</a>
 
             {/* 상단 바 */}
             <header className="sticky top-0 z-30 bg-white dark:bg-surface-900 border-b border-surface-100 dark:border-surface-700 px-4 h-14 flex items-center justify-between safe-top">
@@ -135,7 +137,7 @@ export default function EmployeeLayout() {
             <IOSInstallPrompt />
 
             {/* 메인 콘텐츠 */}
-            <main className="flex-1 p-4 overflow-y-auto" style={{ paddingBottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))' }}>
+            <main id="main-content" tabIndex={-1} className="flex-1 p-4 overflow-y-auto" style={{ paddingBottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))' }}>
                 <ErrorBoundary>
                 <Suspense fallback={<div className="flex items-center justify-center py-20"><div className="w-8 h-8 spinner" /></div>}>
                     <Routes>
