@@ -15,12 +15,10 @@ import { useConfirmStore } from '../store/useConfirmStore';
 import { toast } from '../lib/notify';
 import { logger } from '../lib/logger';
 
-/** 신규 등록/편집 폼 상태 — 이력 기록 필드(appliedYearMonth, changeReason)를 포함한다. */
-export type BeneficiaryFormState = BeneficiaryFormData & {
-  assignedStaffUids: string[];
-  appliedYearMonth: string;
-  changeReason: string;
-};
+// 폼 상태·편집 모드는 이 훅에서 떼어냈다 — 규칙(동시 편집 금지·유효 월 기준 그룹형태)은
+// 그 파일 헤더에 있다. 타입은 소비부 호환을 위해 여기서 그대로 재수출한다.
+import { useBeneficiaryForms } from './beneficiary/useBeneficiaryForms';
+export type { BeneficiaryFormState } from './beneficiary/useBeneficiaryForms';
 
 /**
  * 종결일자와 이용 상태(isActive)의 정합성을 한 곳에서 맞춘다.
@@ -77,54 +75,24 @@ export function useBeneficiaryManager() {
 
   // Panel & Form state
   const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showAddForm, setShowAddForm] = useState(false);
   
   // 구획별 수정 상태 추가
-  const [editingBasicId, setEditingBasicId] = useState<string | null>(null);
-  const [editingAdditionalId, setEditingAdditionalId] = useState<string | null>(null);
-
   const now = new Date();
   const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const today = toLocalDateStr(now);
 
-  const [basicFormData, setBasicFormData] = useState<BeneficiaryBasicFormData>({
-    name: '',
-    birthDate: '',
-    gender: '남',
-    disabilityType: '지적',
-    emoji: undefined,
-    note: '',
-  });
-
-  const [additionalFormData, setAdditionalFormData] = useState<BeneficiaryAdditionalFormData>({
-    allottedHours: 132,
-    cityHours: null,
-    cityGroupType: null,
-    isActive: true,
-    registrationDate: today,
-    terminationDate: '',
-    appliedYearMonth: currentYM,
-    changeReason: '',
-  });
-
-  const [formData, setFormData] = useState<BeneficiaryFormState>({
-    name: '',
-    birthDate: '',
-    gender: '남',
-    allottedHours: 132,
-    cityGroupType: null,
-    disabilityType: '지적',
-    group: '',
-    emoji: undefined,
-    note: '',
-    registrationDate: today,
-    terminationDate: '',
-    isActive: true,
-    assignedStaffUids: [],
-    appliedYearMonth: currentYM,
-    changeReason: '',
-  });
+  const {
+    editingId, setEditingId,
+    showAddForm, setShowAddForm,
+    editingBasicId, setEditingBasicId,
+    editingAdditionalId, setEditingAdditionalId,
+    formData, setFormData,
+    basicFormData, setBasicFormData,
+    additionalFormData, setAdditionalFormData,
+    startEdit, startAddNew, cancelEdit,
+    startEditBasic, cancelEditBasic,
+    startEditAdditional, cancelEditAdditional,
+  } = useBeneficiaryForms({ currentYM, today });
 
   const confirm = useConfirmStore(state => state.confirm);
 
@@ -163,74 +131,17 @@ export function useBeneficiaryManager() {
     fetchData();
   }, [fetchData]);
 
-  const handleEditBeneficiary = (b: Beneficiary) => {
-    setEditingId(b.id);
-    setFormData({
-      name: b.name,
-      birthDate: b.birthDate,
-      gender: b.gender,
-      allottedHours: b.allottedHours,
-      cityHours: b.cityHours,
-      // 조회 월 기준 유효 그룹형태를 폼에 실어 준다. 비워 두면 저장 시 이력·문서에서 지워진다.
-      cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
-      disabilityType: b.disabilityType,
-      group: b.group || '',
-      emoji: b.emoji || undefined,
-      note: b.note || '',
-      registrationDate: b.registrationDate || today,
-      terminationDate: b.terminationDate || '',
-      isActive: b.isActive,
-      assignedStaffUids: b.assignedStaffUids || [],
-      appliedYearMonth: currentYM,
-      changeReason: '정책/배정 정보 수정',
-    });
-    setShowAddForm(false);
-  };
-
+  // 폼 열기·닫기는 useBeneficiaryForms 로 옮겼다. 이름은 소비부 호환을 위해 유지한다.
+  const handleEditBeneficiary = startEdit;
   const handleAddNew = () => {
-    setEditingId(null);
     setSelectedBeneficiaryId(null);
-    setFormData({
-      name: '',
-      birthDate: '',
-      gender: '남',
-      allottedHours: 132,
-      cityGroupType: null,
-      disabilityType: '지적',
-      group: '',
-      emoji: undefined,
-      note: '',
-      registrationDate: today,
-      terminationDate: '',
-      isActive: true,
-      assignedStaffUids: [],
-      appliedYearMonth: currentYM,
-      changeReason: '',
-    });
-    setShowAddForm(true);
+    startAddNew();
   };
-
-  const handleCancelEdit = () => {
-    setEditingId(null);
-    setShowAddForm(false);
-  };
-
-  const handleEditBasic = (b: Beneficiary) => {
-    setEditingBasicId(b.id);
-    setEditingAdditionalId(null); // 다른 편집 모드는 닫기
-    setBasicFormData({
-      name: b.name,
-      birthDate: b.birthDate,
-      gender: b.gender,
-      disabilityType: b.disabilityType,
-      emoji: b.emoji || undefined,
-      note: b.note || '',
-    });
-  };
-
-  const handleCancelBasic = () => {
-    setEditingBasicId(null);
-  };
+  const handleCancelEdit = cancelEdit;
+  const handleEditBasic = startEditBasic;
+  const handleCancelBasic = cancelEditBasic;
+  const handleEditAdditional = startEditAdditional;
+  const handleCancelAdditional = cancelEditAdditional;
 
   const handleSaveBasic = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,24 +165,6 @@ export function useBeneficiaryManager() {
     }
   };
 
-  const handleEditAdditional = (b: Beneficiary) => {
-    setEditingAdditionalId(b.id);
-    setEditingBasicId(null); // 다른 편집 모드는 닫기
-    setAdditionalFormData({
-      allottedHours: b.allottedHours,
-      cityHours: b.cityHours || null,
-      cityGroupType: getBeneficiaryHoursForMonth(b, currentYM).cityGroupType ?? null,
-      isActive: b.isActive,
-      registrationDate: b.registrationDate || today,
-      terminationDate: b.terminationDate || '',
-      appliedYearMonth: currentYM,
-      changeReason: '정책 및 배정 정보 변경',
-    });
-  };
-
-  const handleCancelAdditional = () => {
-    setEditingAdditionalId(null);
-  };
 
   const handleSaveAdditional = async (e: React.FormEvent) => {
     e.preventDefault();
