@@ -125,3 +125,18 @@ function ActivityList({ orgId }: { orgId: string }) {
 - 데이터 패칭 코드를 작성하거나 수정할 때, **절대 에러 블록 내에서 `window.location.href = '/login'` 등 강제 이동 로직을 삽입하지 마세요.**
 - 인증 및 권한 에러는 상태(state)로 관리하여 컴포넌트가 적절한 Fallback UI를 렌더링하도록 작성하세요.
 - 토큰 갱신 코드를 새로 작성해야 한다면 먼저 `src/lib/tokenRefresh.ts`를 읽고 그 유틸을 사용하세요. `getIdToken(true)` 직접 호출을 추가하는 diff는 잘못된 것입니다.
+
+## callable 호출은 `callWithTokenRefresh` 로 (2026-09-02)
+
+`src/lib/callable.ts` 의 `callWithTokenRefresh(name, data, options?)` 는 `httpsCallable` 을 감싸,
+로그인 상태에서 `functions/unauthenticated` 가 오면 `refreshToken` 으로 갱신한 뒤 **한 번만** 다시 부른다.
+
+- **왜**: Auth SDK 는 토큰 만료를 기기 시계로 판정한다. 시계가 뒤로 밀린 기기(또는 잠자기에서 깬 탭)는
+  서버 기준으로 만료된 토큰을 유효하다고 믿고 보내고, 서버는 `auth/id-token-expired` 로 거부한다.
+  Firestore 는 스트림이 끊기면 스스로 갱신·재연결하지만 callable 은 한 번 거부되면 끝이다.
+  실사례: 직원 '오늘' 화면의 `listOrgMembers` 가 `FirebaseError: Unauthenticated` 로 Sentry 에 올라왔다.
+- **적용 위치**: `src/lib/firestore/users.ts`(listOrgMembers) · `src/lib/auditSession.ts`(recordAuditSession).
+  새 callable 호출은 이 유틸을 쓴다. 기존 `httpsCallable` 직접 호출 20여 곳은 같은 결함을 안고 있으니
+  손댈 때 함께 바꾼다.
+- **하지 않는 것**: 로그아웃과 겹친 거부(currentUser 없음)는 재시도하지 않고 원래 오류를 던진다 —
+  호출부의 "예상된 취소" 처리(info 로그)를 유지하기 위해서다. 갱신 실패도 원래 오류를 던진다.
