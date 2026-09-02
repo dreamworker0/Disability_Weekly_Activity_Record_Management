@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { useAuditView } from './useAuditView';
 import { useToast } from './useToast';
@@ -10,6 +10,9 @@ import {
   getBeneficiaryMonthlyActivitiesByMonth,
   saveDailyPlanTemplateAssignments,
 } from '../lib/firestore/beneficiaryMonthlyActivities';
+// 월 선택과 계획틀 초안은 이 훅에서 떼어냈다 — 아래 두 파일의 헤더에 각각의 규칙이 있다.
+import { useMonthSelection } from './classMatching/useMonthSelection';
+import { useTemplateDrafts } from './classMatching/useTemplateDrafts';
 import { getDailyPlanTemplates } from '../lib/firestore/dailyPlanTemplates';
 import { getGroupsForYearMonth } from '../lib/groupHistory';
 import { isMeaningfulClassMatching } from '../lib/classMatchingUtils';
@@ -69,10 +72,10 @@ export function useClassMatchingManager() {
    */
   const [carriedOverIds, setCarriedOverIds] = useState<Set<string>>(new Set());
 
-  const today = new Date();
-  const [selectedYear, setSelectedYear] = useState(today.getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(today.getMonth() + 1);
-  const yearMonth = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`;
+  // setSelectedYear/Month 는 노출하지 않는다 — 화면은 prevMonth·nextMonth·setYearMonth 만 쓴다.
+  const {
+    selectedYear, selectedMonth, yearMonth, prevMonth, nextMonth, setYearMonth,
+  } = useMonthSelection();
 
   // 접속기록 — 반 편성은 이용자·직원 명단을 함께 연다. 월을 바꾸면 다른 열람으로 본다.
   useAuditView({
@@ -95,13 +98,21 @@ export function useClassMatchingManager() {
   const [templates, setTemplates] = useState<DailyPlanTemplate[]>([]);
   const [monthlyActivities, setMonthlyActivities] = useState<BeneficiaryMonthlyActivity[]>([]);
 
-  // 하루 계획틀 배정 초안 — { beneficiaryId: templateId }. '' 는 '미지정으로 되돌림'.
-  // 반 배정과 동일하게 상단 '저장' 버튼 하나로 함께 커밋한다(저장 개념을 둘로 나누지 않기 위함).
-  const [templateDrafts, setTemplateDrafts] = useState<Record<string, string>>({});
-  // 비동기 작업(전월 승계)이 await 후에도 **최신** 초안을 볼 수 있게 하는 거울.
-  // 클로저에 잡힌 templateDrafts 는 그 사이 사용자가 고른 값을 반영하지 못한다.
-  const templateDraftsRef = useRef(templateDrafts);
-  templateDraftsRef.current = templateDrafts;
+  /**
+   * 하루 계획틀 배정 초안. 저장은 이 훅의 `commitAll` 이 하고, 초안 관리만 위임한다 —
+   * 사용자에게는 상단 '저장' 버튼 하나로 보여야 하므로 커밋 지점을 나누지 않는다.
+   */
+  const {
+    templateDrafts, clearDrafts: clearTemplateDrafts, carryingOver,
+    getTemplateId, isTemplateDraft, setBeneficiaryTemplate,
+    applyTemplateToGroup, templateMissingCount, carryOverTemplatesFromPrevMonth,
+  } = useTemplateDrafts({
+    matchings,
+    monthlyActivities,
+    templates,
+    orgId: userData?.organizationId,
+    yearMonth,
+  });
 
   // 반별 일정 입력 패널
   const [selectedGroupForPlan, setSelectedGroupForPlan] = useState<string | null>(null);
@@ -196,7 +207,7 @@ export function useClassMatchingManager() {
       setSavedMatchings(JSON.parse(JSON.stringify(matchingData)));
       setCarriedOverIds(carriedOver);
       setDeletedMatchingIds([]);
-      setTemplateDrafts({}); // 월 전환·재조회 시 계획틀 초안도 함께 초기화
+      clearTemplateDrafts(); // 월 전환·재조회 시 계획틀 초안도 함께 초기화
       return true;
     } catch (error) {
       logger.error('Error in ClassMatching fetchData', error);
@@ -413,159 +424,8 @@ export function useClassMatchingManager() {
     [beneficiaryNameMap]
   );
 
-  // === 하루 계획틀 배정 ===
+  // 하루 계획틀 배정 초안은 useTemplateDrafts 가 맡는다 (위 훅 호출 참고).
 
-  /** Firestore에 저장돼 있는 계획틀 (초안 반영 전) */
-  const savedTemplateIdMap = useMemo(
-    () => new Map(monthlyActivities.map(a => [a.beneficiaryId, a.dailyPlanTemplateId ?? ''])),
-    [monthlyActivities]
-  );
-
-  /** 화면에 표시할 계획틀 — 초안이 있으면 초안, 없으면 저장값 */
-  const getTemplateId = useCallback(
-    (beneficiaryId: string): string =>
-      templateDrafts[beneficiaryId] ?? savedTemplateIdMap.get(beneficiaryId) ?? '',
-    [templateDrafts, savedTemplateIdMap]
-  );
-
-  /** 미저장 초안 여부 (칩에 미저장 표시를 띄우기 위함) */
-  const isTemplateDraft = useCallback(
-    (beneficiaryId: string): boolean => templateDrafts[beneficiaryId] !== undefined,
-    [templateDrafts]
-  );
-
-  /**
-   * 초안 맵을 갱신한다. 저장값과 같아지면 초안에서 빼서 isDirty가 정확히 유지되게 한다.
-   * useCallback 으로 참조를 고정해 두어야 이 함수를 쓰는 콜백들이 deps 를 정직하게 적을 수 있다
-   * (매 렌더 새 함수면 exhaustive-deps 를 disable 로 가려야 하고, 그러면 진짜 누락도 함께 가려진다).
-   */
-  const putDraft = useCallback(
-    (drafts: Record<string, string>, beneficiaryId: string, templateId: string) => {
-      if (templateId === (savedTemplateIdMap.get(beneficiaryId) ?? '')) delete drafts[beneficiaryId];
-      else drafts[beneficiaryId] = templateId;
-    },
-    [savedTemplateIdMap]
-  );
-
-  const setBeneficiaryTemplate = useCallback((beneficiaryId: string, templateId: string) => {
-    setTemplateDrafts(prev => {
-      const next = { ...prev };
-      putDraft(next, beneficiaryId, templateId);
-      return next;
-    });
-  }, [putDraft]);
-
-  /**
-   * 반 전체에 계획틀을 적용한다.
-   * @param fillEmptyOnly true면 아직 미지정인 멤버만 채운다(기존 지정은 보존).
-   * @returns 실제로 값이 바뀐 인원 수
-   */
-  const applyTemplateToGroup = useCallback(
-    (group: string, templateId: string, fillEmptyOnly: boolean): number => {
-      // 대상은 setState 콜백 밖에서 확정한다 — 콜백은 StrictMode에서 두 번 실행될 수 있어
-      // 그 안에서 카운트를 누적하면 값이 부풀려진다.
-      const targetIds = matchings
-        .filter(m => m.group === group)
-        .map(m => m.beneficiaryId)
-        .filter(id => {
-          const current = templateDrafts[id] ?? savedTemplateIdMap.get(id) ?? '';
-          if (fillEmptyOnly && current) return false;
-          return current !== templateId;
-        });
-      if (targetIds.length === 0) return 0;
-      setTemplateDrafts(prev => {
-        const next = { ...prev };
-        targetIds.forEach(id => putDraft(next, id, templateId));
-        return next;
-      });
-      return targetIds.length;
-    },
-    [matchings, savedTemplateIdMap, templateDrafts, putDraft]
-  );
-
-  /** 반에 배정된 이용자 중 계획틀 미지정 인원 — 실제로 조치가 필요한 대상만 센다 */
-  const templateMissingCount = useMemo(
-    () => matchings.filter(m => m.group && !getTemplateId(m.beneficiaryId)).length,
-    [matchings, getTemplateId]
-  );
-
-  const [carryingOver, setCarryingOver] = useState(false);
-
-  /**
-   * 전월에 지정돼 있던 계획틀을 이번 달 **미지정자에게만** 채운다.
-   *
-   * 반 배정과 달리 자동 이월하지 않는다 — (1) 매 월 조회가 늘고, (2) 그 사이 삭제된 계획틀 id가
-   * 조용히 들어오며, (3) 화면에는 보이는데 저장은 안 된 상태가 생긴다. 명시적 버튼 + 초안으로 처리한다.
-   *
-   * @returns filled 채운 인원 / skippedDeleted 전월 계획틀이 삭제돼 제외된 인원 / prevCount 전월 지정 인원
-   */
-  const carryOverTemplatesFromPrevMonth = useCallback(async () => {
-    if (!userData?.organizationId) return { filled: 0, skippedDeleted: 0, prevCount: 0 };
-    setCarryingOver(true);
-    try {
-      const prev = await getBeneficiaryMonthlyActivitiesByMonth(
-        userData.organizationId,
-        getPrevYearMonth(yearMonth)
-      );
-      const prevTemplateByBen = new Map(
-        prev
-          .filter(a => a.dailyPlanTemplateId)
-          .map(a => [a.beneficiaryId, a.dailyPlanTemplateId as string])
-      );
-      const validTemplateIds = new Set(templates.map(t => t.id));
-
-      // 조회를 기다리는 동안 사용자가 칩에서 계획틀을 골랐을 수 있다. 이 함수의 `getTemplateId`는
-      // 버튼을 누른 시점 렌더의 클로저라 그 변경을 보지 못하므로, **초안 판정에는 ref의 최신값**을
-      // 쓴다(초안이 바뀔 때마다 갱신됨).
-      const currentTemplateId = (beneficiaryId: string) =>
-        templateDraftsRef.current[beneficiaryId] ?? savedTemplateIdMap.get(beneficiaryId) ?? '';
-
-      let filled = 0;
-      let skippedDeleted = 0;
-      const nextDrafts: Record<string, string> = {};
-      matchings.forEach(m => {
-        if (!m.group) return;                                    // 반 미배정자는 아직 대상이 아니다
-        if (currentTemplateId(m.beneficiaryId)) return;           // 이미 지정·초안이면 건드리지 않는다
-        const prevTemplateId = prevTemplateByBen.get(m.beneficiaryId);
-        if (!prevTemplateId) return;
-        if (!validTemplateIds.has(prevTemplateId)) { skippedDeleted += 1; return; }
-        nextDrafts[m.beneficiaryId] = prevTemplateId;
-        filled += 1;
-      });
-
-      if (filled > 0) {
-        setTemplateDrafts(prevState => {
-          const next = { ...prevState };
-          Object.entries(nextDrafts).forEach(([id, tid]) => {
-            // 최종 방어선: 이 업데이터가 실행되는 시점의 상태에도 값이 있으면 덮어쓰지 않는다.
-            // (ref를 읽은 뒤 이 콜백이 실행되기까지 칩 변경이 큐에 들어갈 여지를 없앤다)
-            if (next[id] ?? savedTemplateIdMap.get(id) ?? '') return;
-            putDraft(next, id, tid);
-          });
-          return next;
-        });
-      }
-      return { filled, skippedDeleted, prevCount: prevTemplateByBen.size };
-    } catch (err) {
-      logger.error('[ClassMatching] 전월 계획틀 조회 실패', err);
-      throw err;
-    } finally {
-      setCarryingOver(false);
-    }
-    // getTemplateId 는 이 안에서 쓰지 않는다(ref 기반 currentTemplateId 로 대체) — deps 에 남기면
-    // 초안이 바뀔 때마다 콜백이 새로 만들어진다. putDraft 는 참조가 고정돼 있다.
-    // deps 에 `userData?.organizationId` 대신 `userData` 를 적는 이유: React Compiler 가 추론하는
-    // 의존성과 어긋나면 이 컴포넌트의 메모이제이션 최적화가 통째로 건너뛰어진다.
-  }, [userData, yearMonth, matchings, templates, savedTemplateIdMap, putDraft]);
-
-  const prevMonth = () => { if (selectedMonth === 1) { setSelectedYear(y => y - 1); setSelectedMonth(12); } else setSelectedMonth(m => m - 1); };
-  const nextMonth = () => { if (selectedMonth === 12) { setSelectedYear(y => y + 1); setSelectedMonth(1); } else setSelectedMonth(m => m + 1); };
-  /** input type="month" 에서 직접 'YYYY-MM' 값을 받아 세팅 */
-  const setYearMonth = (ym: string) => {
-    const [y, m] = ym.split('-');
-    setSelectedYear(parseInt(y, 10));
-    setSelectedMonth(parseInt(m, 10));
-  };
 
   const unassigned = useMemo(() => matchings.filter(m => !m.group), [matchings]);
   const filteredUnassigned = useMemo(
