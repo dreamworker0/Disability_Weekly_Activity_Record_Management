@@ -46,6 +46,11 @@ git checkout -- public/firebase-messaging-sw.js
 > `* text=auto eol=lf` 를 담은 `.gitattributes` 로 막았다. **매니페스트를 절대 CRLF 환경에서
 > 재생성해 커밋하지 말 것** — CRLF 해시가 기록되면 이번에는 Linux·CI 가 매번 재생성하는
 > 쪽으로 뒤집힌다. 어느 쪽이든 안정되지 않으므로 정규화가 전제다.
+>
+> **이미 체크아웃된 작업 트리는 `.gitattributes` 추가만으로 바뀌지 않는다.** 2026-09-02 실측: 정규화 커밋
+> 이후에도 로컬 src 518개 파일 전부 CRLF 가 남아 `zodConfig.test` 가 로컬에서만 실패했다(CI 는 초록).
+> Windows 에서 한 번 `git rm --cached -r . && git reset --hard` 로 재체크아웃하면 LF 로 맞춰진다.
+> `git ls-files --eol` 로 확인한다.
 
 `git status` 로 확인하는 습관을 들일 것 — 커밋 직전에야 발견하면 스테이징을 되돌려야 한다.
 

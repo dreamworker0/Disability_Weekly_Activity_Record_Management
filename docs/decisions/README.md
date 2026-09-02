@@ -20,9 +20,9 @@
 | [0003](0003-voucherpayments-parallel-paths.md) | voucherPayments 평행 조회 경로·타입 미통합 | 부채 |
 | [0004](0004-city-group-type-settlement.md) | 시비 그룹형태(단가) 설정 + 통계 시비 정산표 | Accepted |
 | [0005](0005-monthly-delta-cache-phased.md) | 월 데이터 델타 캐시 단계적 도입 (Phase 0-1 적용) | 진행 중 |
-| [0006](0006-personal-data-audit-logging.md) | 개인정보 접속기록·변경 로그 (법정 요건 미충족 — 단계적 도입 설계) | 부채 |
-| [0007](0007-dashboard-full-scan-cost.md) | 슈퍼관리자 대시보드 통계의 전체 기간 풀스캔 | 부채 |
-| [0008](0008-appcheck-auth-unknown-origin.md) | App Check — Authentication 미확인 요청 62% (원인 미규명) + enforce 보류 | 부채 |
+| [0006](0006-personal-data-audit-logging.md) | 개인정보 접속기록·변경 로그 (단계적 도입) | 완료 (Phase 0~3, 2026-08-03) |
+| [0007](0007-dashboard-full-scan-cost.md) | 슈퍼관리자 대시보드 통계의 전체 기간 풀스캔 | 안 A 완료 (2026-08-22) · 안 B 부채 |
+| [0008](0008-appcheck-auth-unknown-origin.md) | App Check — Authentication 미확인 요청 62% (원인 미규명) + enforce 보류 | 부분 해소 (Firestore enforce 2026-08-19) |
 | [0009](0009-billing-basis-first-of-month.md) | 서비스 이용료 과금 기준 — 매월 1일 재적 인원 | Accepted |
 | [0010](0010-activity-composition-ratio-denominator.md) | 활동 구성비(내부·외부·협력기관)의 분모 — 총 활동시간 | Accepted |
 | [0011](0011-weekend-exclusion-single-source.md) | 주말·공휴일 제외 설정의 단일 진실 — scheduleSettings 이력 | Accepted |

@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { organizationSchema } from '../../schemas/organization';
 import { SA_TEST_ROLE_KEY } from '../../config/sessionKeys';
 import NotificationBell from '../common/NotificationBell';
 import WhatsNewButton from '../common/WhatsNewButton';
@@ -70,7 +71,11 @@ export default function EmployeeLayout() {
     useEffect(() => {
         if (!userData?.organizationId) return;
         getDoc(doc(db, 'organizations', userData.organizationId))
-            .then(snap => snap.exists() && setOrgName((snap.data() as Record<string, string>).name || ''))
+            .then(snap => {
+                if (!snap.exists()) return;
+                const parsed = organizationSchema.safeParse({ ...snap.data(), id: snap.id });
+                setOrgName(parsed.success ? parsed.data.name : '');
+            })
             .catch(() => { });
     }, [userData?.organizationId]);
 

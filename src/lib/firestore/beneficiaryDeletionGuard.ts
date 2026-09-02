@@ -125,7 +125,7 @@ async function scanContentChecked(
   const disposableIds: string[] = [];
   let count = 0;
   snap.docs.forEach(d => {
-    if (hasContent(d.data() as Record<string, unknown>)) count += 1;
+    if (hasContent(d.data())) count += 1;
     else disposableIds.push(d.id);
   });
   return { count, disposableIds };

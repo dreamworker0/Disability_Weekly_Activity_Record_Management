@@ -68,7 +68,7 @@ export async function getBeneficiaryMonthlyActivity(
     const snap = await getDocs(q);
     if (snap.empty) return null;
     const d = snap.docs[0];
-    return fromDoc(d.id, d.data() as Record<string, unknown>);
+    return fromDoc(d.id, d.data());
   } catch (err) {
     logger.error('[beneficiaryMonthlyActivities] getBeneficiaryMonthlyActivity error', err);
     return null;
@@ -89,7 +89,7 @@ export async function getBeneficiaryMonthlyActivitiesByMonth(
       where('yearMonth', '==', yearMonth)
     );
     const snap = await getDocs(q);
-    return snap.docs.map(d => fromDoc(d.id, d.data() as Record<string, unknown>));
+    return snap.docs.map(d => fromDoc(d.id, d.data()));
   } catch (err) {
     logger.error('[beneficiaryMonthlyActivities] getBeneficiaryMonthlyActivitiesByMonth error', err);
     return [];
@@ -111,7 +111,7 @@ export async function getBeneficiaryMonthlyActivitiesByBeneficiary(
       where('beneficiaryId', '==', beneficiaryId)
     );
     const snap = await getDocs(q);
-    return snap.docs.map(d => fromDoc(d.id, d.data() as Record<string, unknown>));
+    return snap.docs.map(d => fromDoc(d.id, d.data()));
   } catch (err) {
     logger.error('[beneficiaryMonthlyActivities] getBeneficiaryMonthlyActivitiesByBeneficiary error', err);
     return [];
@@ -172,7 +172,7 @@ export async function upsertBeneficiaryMonthlyActivity(
   const snap = await getDoc(ref);
   if (!snap.exists()) return;   // 빈 문서를 새로 만들지 않는다
 
-  const existing = fromDoc(snap.id, snap.data() as Record<string, unknown>);
+  const existing = fromDoc(snap.id, snap.data());
   const merged: MonthlyActivityContent = {
     dailyPlanTemplateId: written.dailyPlanTemplateId ?? existing.dailyPlanTemplateId,
     note: data.note ?? existing.note,
@@ -233,7 +233,7 @@ export async function saveDailyPlanTemplateAssignments(
     snaps.forEach((snap, i) => {
       if (!snap.exists()) return;   // 만들지 않는다
       const { beneficiaryId } = cleared[i];
-      const current = fromDoc(snap.id, snap.data() as Record<string, unknown>);
+      const current = fromDoc(snap.id, snap.data());
       const remaining: MonthlyActivityContent = { ...current, dailyPlanTemplateId: undefined };
       writes.push(
         isMeaningfulMonthlyActivity(remaining)
