@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getAllFeedbacks, updateFeedback, deleteFeedback, getOrganization } from '../lib/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { Feedback } from '../types';
 import { useToast } from './useToast';
 import { logger } from '../lib/logger';
+import { callWithTokenRefresh } from '../lib/callable';
 
 function getTime(fb: Feedback) {
     if (!fb.createdAt) return 0;
@@ -167,9 +167,10 @@ export default function useFeedbackManagement() {
     const handleRegenerateDraft = useCallback(async (feedbackId: string) => {
         setRegeneratingDraftId(feedbackId);
         try {
-            const fns = getFunctions(undefined, 'asia-northeast3');
-            const fn = httpsCallable<unknown, { success: boolean; faqId: string | null; confidence: number; draft: string }>(fns, 'regenerateFeedbackDraft');
-            const response = await fn({ feedbackId });
+            const response = await callWithTokenRefresh<
+                { feedbackId: string },
+                { success: boolean; faqId: string | null; confidence: number; draft: string }
+            >('regenerateFeedbackDraft', { feedbackId });
             
             if (response.data && response.data.success) {
                 // 로컬 상태 업데이트
@@ -197,9 +198,7 @@ export default function useFeedbackManagement() {
         setSendingReply(feedbackId);
         setReplyError(null);
         try {
-            const fns = getFunctions(undefined, 'asia-northeast3');
-            const fn = httpsCallable(fns, 'sendFeedbackReply');
-            await fn({ feedbackId, replyText });
+            await callWithTokenRefresh('sendFeedbackReply', { feedbackId, replyText });
             // 로컬 상태 즉시 업데이트
             setFeedbacks(prev =>
                 prev.map(f => f.id === feedbackId

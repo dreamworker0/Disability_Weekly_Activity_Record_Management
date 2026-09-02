@@ -3,8 +3,8 @@
  * 폼 상태, 파일 처리(검증/압축/드래그), 제출(익명로그인+업로드+OCR) 관리
  */
 import { useState, useRef, useCallback } from 'react';
-import { auth as firebaseAuth, firebaseFunctions } from '../lib/firebase';
-import { httpsCallable } from 'firebase/functions';
+import { auth as firebaseAuth } from '../lib/firebase';
+import { callWithTokenRefresh } from '../lib/callable';
 
 // 허용 파일 타입
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
@@ -165,9 +165,7 @@ export default function useOrgApplication() {
 
             // 2. Cloud Functions Callable 호출 (기관 생성 + Storage 업로드)
             setOcrStatus('uploading');
-            const submitAppFn = httpsCallable(firebaseFunctions, 'submitOrgApplication');
-            
-            await submitAppFn({
+            await callWithTokenRefresh('submitOrgApplication', {
                 orgName: form.orgName.trim(),
                 applicantName: form.applicantName.trim(),
                 applicantEmail: form.applicantEmail.trim(),

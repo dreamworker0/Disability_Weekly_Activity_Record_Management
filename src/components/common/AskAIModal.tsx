@@ -4,9 +4,9 @@
  * FAQ + 사용 설명서 기반으로 Gemini가 답변하는 간단한 질의응답 UI
  */
 import React, { useState, useRef, useEffect } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useNavigate } from 'react-router-dom';
 import { FAQ_ITEMS } from '../../lib/faqData';
+import { callWithTokenRefresh } from '../../lib/callable';
 
 interface AskAIModalProps {
     isOpen: boolean;
@@ -135,9 +135,11 @@ const AskAIModal: React.FC<AskAIModalProps> = ({ isOpen, onClose }) => {
         setLoading(true);
 
         try {
-            const functions = getFunctions(undefined, 'asia-northeast3');
-            const askAI = httpsCallable<{ question: string }, { answer: string }>(functions, 'askAI', { timeout: 30000 });
-            const result = await askAI({ question: trimmed });
+            const result = await callWithTokenRefresh<{ question: string }, { answer: string }>(
+                'askAI',
+                { question: trimmed },
+                { timeout: 30000 },
+            );
             setMessages(prev => [...prev, { role: 'ai', text: result.data.answer }]);
         } catch (err: unknown) {
             const error = err as { code?: string; message?: string };
