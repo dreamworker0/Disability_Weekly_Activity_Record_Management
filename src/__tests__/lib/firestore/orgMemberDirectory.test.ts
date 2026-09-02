@@ -40,6 +40,9 @@ vi.mock('firebase/functions', () => ({
   httpsCallable: () => (data: unknown) => callable(data),
 }));
 
+const refreshToken = vi.fn();
+vi.mock('@/lib/tokenRefresh', () => ({ refreshToken: (...args: unknown[]) => refreshToken(...args) }));
+
 vi.mock('@/lib/sentry', () => ({ captureError: vi.fn() }));
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
@@ -166,6 +169,53 @@ describe('getOrgMemberDirectory', () => {
   });
 
   /**
+   * 2026-09-02 실사례(Sentry ba4accfe): 서버가 `auth/id-token-expired` 로 거부했다 — 기기 시계가
+   * 밀려 SDK 는 유효하다고 믿은 토큰이 서버에서는 만료였다. callable 은 Firestore 처럼 스스로
+   * 재연결하지 않으므로 갱신 후 한 번 다시 불러야 한다.
+   */
+  describe('만료 토큰으로 거부된 조회', () => {
+    const expired = () => Object.assign(new Error('Unauthenticated'), { code: 'functions/unauthenticated' });
+
+    it('토큰을 갱신하고 한 번 다시 불러 목록을 얻는다 — Sentry 에는 남기지 않는다', async () => {
+      signedInAs('employee');
+      refreshToken.mockResolvedValue(undefined);
+      callable
+        .mockRejectedValueOnce(expired())
+        .mockResolvedValueOnce({ data: { members: [{ id: 'u6', name: '복구됨', role: 'employee' }] } });
+
+      const members = await getOrgMemberDirectory(ORG);
+
+      expect(refreshToken).toHaveBeenCalledTimes(1);
+      expect(callable).toHaveBeenCalledTimes(2);
+      expect(members[0].name).toBe('복구됨');
+      expect(vi.mocked(logger.error)).not.toHaveBeenCalled();
+      expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
+    });
+
+    it('갱신 뒤에도 거부되면 그때는 진짜 실패다 — 한 번만 재시도하고 Sentry 에 남긴다', async () => {
+      signedInAs('employee');
+      refreshToken.mockResolvedValue(undefined);
+      callable.mockRejectedValue(expired());
+
+      await expect(getOrgMemberDirectory(ORG)).resolves.toEqual([]);
+
+      expect(callable).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(logger.error)).toHaveBeenCalled();
+    });
+
+    it('갱신 자체가 실패하면 원래 오류로 처리한다 — 재호출하지 않는다', async () => {
+      signedInAs('employee');
+      refreshToken.mockRejectedValue(Object.assign(new Error('offline'), { code: 'auth/network-request-failed' }));
+      callable.mockRejectedValue(expired());
+
+      await expect(getOrgMemberDirectory(ORG)).resolves.toEqual([]);
+
+      expect(callable).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(logger.error)).toHaveBeenCalled();
+    });
+  });
+
+  /**
    * 로그아웃과 겹쳐 끊긴 조회는 오류가 아니라 예상된 취소다. logger.error 로 남기면
    * Sentry 에 'FirebaseError: 로그인이 필요합니다.' 가 쌓여 진짜 실패가 묻힌다.
    */
@@ -179,6 +229,7 @@ describe('getOrgMemberDirectory', () => {
       expect(vi.mocked(logger.error)).not.toHaveBeenCalled();
       expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();   // warn 도 Sentry 로 간다
       expect(vi.mocked(logger.info)).toHaveBeenCalled();
+      expect(refreshToken).not.toHaveBeenCalled();             // 로그아웃 뒤에는 갱신할 사용자가 없다
     });
 
     it('permission-denied 로 끊겨도 마찬가지다', async () => {
