@@ -7,8 +7,12 @@
  * 비활성화된 사용자가 기존 토큰으로 계속 접근할 수 있다(무기한). restoreUser 가 대칭 복구한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { z } from "zod";
+import { parseInput, docId } from "../utils/validateInput";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeUserAccess } from "../utils/authRevocation";
+
+const inputSchema = z.object({ uid: docId("비활성화할 사용자 UID가 필요합니다.") });
 
 export const disableUser = onCall(
     {
@@ -20,10 +24,7 @@ export const disableUser = onCall(
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
 
-        const { uid } = request.data;
-        if (!uid) {
-            throw new HttpsError("invalid-argument", "비활성화할 사용자 UID가 필요합니다.");
-        }
+        const { uid } = parseInput(inputSchema, request.data);
 
         // 자기 자신 비활성화 방지
         if (uid === request.auth.uid) {

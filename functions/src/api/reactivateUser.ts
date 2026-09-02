@@ -11,8 +11,12 @@
  *    (삭제된 문서 복원 전용) admin 의 직원 재활성화에는 쓸 수 없다 — 그래서 별도 함수로 분리.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { z } from "zod";
+import { parseInput, docId } from "../utils/validateInput";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+
+const inputSchema = z.object({ uid: docId("재활성화할 사용자 UID가 필요합니다.") });
 
 export const reactivateUser = onCall(
     {
@@ -24,10 +28,7 @@ export const reactivateUser = onCall(
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
 
-        const { uid } = request.data;
-        if (!uid) {
-            throw new HttpsError("invalid-argument", "재활성화할 사용자 UID가 필요합니다.");
-        }
+        const { uid } = parseInput(inputSchema, request.data);
         if (uid === request.auth.uid) {
             throw new HttpsError("failed-precondition", "자기 자신은 처리할 수 없습니다.");
         }

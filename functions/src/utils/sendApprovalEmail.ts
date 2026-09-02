@@ -11,6 +11,8 @@ import { getRateLimits } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { cleanSecret } from "./cleanSecret";
 import { maskEmail } from "./maskPii";
+import { z } from "zod";
+import { boundedString, parseInput, trimmed } from "./validateInput";
 
 const SERVICE_URL = "https://disability-record-app.web.app";
 
@@ -82,6 +84,14 @@ export async function sendApprovalEmailHelper(
     }
 }
 
+const REQUIRED = "recipientEmail, orgName, inviteCode는 필수입니다.";
+const inputSchema = z.object({
+    recipientEmail: trimmed(REQUIRED, 320),
+    orgName: trimmed(REQUIRED, 200),
+    inviteCode: trimmed(REQUIRED, 32),
+    applicantName: boundedString("applicantName 이 올바르지 않습니다.", 100).optional(),
+});
+
 export const sendApprovalEmail = onCall(
     { region: "asia-northeast3", secrets: [GMAIL_APP_PASSWORD] },
     async (request) => {
@@ -104,10 +114,8 @@ export const sendApprovalEmail = onCall(
         );
 
         // 파라미터 검증
-        const { recipientEmail, orgName, inviteCode, applicantName } = request.data;
-        if (!recipientEmail || !orgName || !inviteCode) {
-            throw new HttpsError("invalid-argument", "recipientEmail, orgName, inviteCode는 필수입니다.");
-        }
+        const { recipientEmail, orgName, inviteCode, applicantName } =
+            parseInput(inputSchema, request.data);
 
         const result = await sendApprovalEmailHelper(recipientEmail, orgName, inviteCode, applicantName);
         if (!result.success) {

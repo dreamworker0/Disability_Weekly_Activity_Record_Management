@@ -15,6 +15,8 @@ import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { sendRejectionAlimtalk } from "./sendAlimtalk";
 import { captureWarning } from "./sentry";
 import { ALIMTALK_PROXY_TOKEN } from "./secretParams";
+import { z } from "zod";
+import { parseInput, docId } from "./validateInput";
 
 /** 신청일자 표기 — 알림톡 #{신청일자} 변수. 서버는 UTC 라 반드시 KST 로 변환한다. */
 function formatAppliedDate(createdAt: unknown): string {
@@ -34,6 +36,9 @@ function formatAppliedDate(createdAt: unknown): string {
     return `${get("year")}.${get("month")}.${get("day")}`;
 }
 
+// 승인 알림톡과 같은 이유로 슬래시를 막는다(문서 경로를 템플릿으로 조립한다).
+const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
+
 export const sendManualRejectionAlimtalk = onCall(
     { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN] },
     async (request) => {
@@ -44,10 +49,7 @@ export const sendManualRejectionAlimtalk = onCall(
             throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
         }
 
-        const { orgId } = request.data as { orgId: string };
-        if (!orgId) {
-            throw new HttpsError("invalid-argument", "orgId가 필요합니다.");
-        }
+        const { orgId } = parseInput(inputSchema, request.data);
 
         const db = getFirestore();
         const orgDoc = await db.doc(`organizations/${orgId}`).get();
