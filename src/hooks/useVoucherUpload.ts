@@ -7,6 +7,13 @@ import { useAuth } from './useAuth';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';
 import { deleteVoucherPaymentsByIds } from '../lib/firestore/voucherPayments';
+import { z } from 'zod';
+
+// 전체 기간 통계에 필요한 두 필드만 검증한다. 형태가 어긋난 문서는 이름 없는 1건으로 세어 건수는 유지한다.
+const voucherStatRowSchema = z.object({
+    approvedAt: z.string().optional().catch(undefined),
+    beneficiaryName: z.string().catch(''),
+});
 
 export interface SavedVoucher extends VoucherRow {
     id: string;
@@ -133,7 +140,10 @@ export function useVoucherUpload() {
                     `voucherAllTimeStats_${orgId}`,
                     async () => {
                         const s = await getDocs(query(collection(db, 'voucherPayments'), where('orgId', '==', orgId)));
-                        const docs = s.docs.map(d => d.data() as { approvedAt?: string, beneficiaryName: string });
+                        const docs = s.docs.map(d => {
+                            const parsed = voucherStatRowSchema.safeParse(d.data());
+                            return parsed.success ? parsed.data : { approvedAt: undefined, beneficiaryName: '' };
+                        });
 
                         if (docs.length === 0) {
                             return { startDate: '-', endDate: '-', totalCount: 0, uniqueBeneficiaries: 0 };

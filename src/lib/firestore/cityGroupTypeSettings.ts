@@ -43,7 +43,7 @@ export const getCityGroupTypeSettings = async (
             orderBy('effectiveFrom', 'desc')
         );
         const snap = await getDocs(q);
-        return snap.docs.map(d => fromDoc(d.id, d.data() as Record<string, unknown>));
+        return snap.docs.map(d => fromDoc(d.id, d.data()));
     } catch (error) {
         captureError(error as Error, { context: 'getCityGroupTypeSettings', orgId });
         throw error;
