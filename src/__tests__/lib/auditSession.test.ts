@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
     callable: vi.fn(),
     warn: vi.fn(),
     error: vi.fn(),
+    refreshToken: vi.fn(),
 }));
 
 vi.mock('firebase/functions', () => ({
@@ -23,6 +24,15 @@ vi.mock('firebase/functions', () => ({
 
 vi.mock('../../lib/logger', () => ({
     logger: { warn: h.warn, error: h.error, info: vi.fn() },
+}));
+
+// 로그인 상태를 흉내낸다 — 만료 토큰 복구는 currentUser 가 있을 때만 시도한다
+vi.mock('../../lib/firebase', () => ({
+    auth: { currentUser: { uid: 'u-1' } },
+    firebaseFunctions: {},
+}));
+vi.mock('../../lib/tokenRefresh', () => ({
+    refreshToken: (...args: unknown[]) => h.refreshToken(...args),
 }));
 
 import {
@@ -36,6 +46,8 @@ import {
 /** 콜러블 SDK 는 서버에 닿지 못한 실패를 'internal' 로 보고한다 */
 const transient = () => Object.assign(new Error('internal'), { code: 'functions/internal' });
 const permanent = () => Object.assign(new Error('denied'), { code: 'functions/permission-denied' });
+/** 서버가 만료 토큰을 거부했다(auth/id-token-expired) — 시계가 밀린 기기에서 실제로 났다(2026-09-02) */
+const expired = () => Object.assign(new Error('Unauthenticated'), { code: 'functions/unauthenticated' });
 const ok = (sessionId: string) => ({ data: { sessionId } });
 
 beforeEach(() => {
@@ -43,6 +55,7 @@ beforeEach(() => {
     h.callable.mockReset();
     h.warn.mockReset();
     h.error.mockReset();
+    h.refreshToken.mockReset().mockResolvedValue(undefined);
     sessionStorage.clear();
     __resetAuditSessionForTests();
 });
@@ -81,6 +94,17 @@ describe('startAuditSession — 로그인 기록', () => {
 
         expect(h.warn).not.toHaveBeenCalled();
         expect(h.error).not.toHaveBeenCalled();
+    });
+
+    it('만료 토큰으로 거부되면 갱신 후 한 번 다시 불러 기록을 남긴다 — 시계가 밀린 기기에서 로그인 기록을 잃지 않는다', async () => {
+        h.callable.mockRejectedValueOnce(expired()).mockResolvedValueOnce(ok('sess-7'));
+
+        await startAuditSession();
+
+        expect(h.refreshToken).toHaveBeenCalledTimes(1);
+        expect(h.callable).toHaveBeenCalledTimes(2);
+        expect(currentAuditSessionId()).toBe('sess-7');
+        expect(h.warn).not.toHaveBeenCalled();
     });
 
     it('권한 오류는 다시 시도하지 않는다 — 같은 결과가 나온다', async () => {
