@@ -14,7 +14,7 @@ describe('Zod JIT 비활성화', () => {
         // ES 모듈은 본문보다 import 가 먼저 평가된다. 다른 import 가 앞서면
         // 그 모듈이 만든 스키마가 설정 적용 전에 탐침을 돌릴 수 있다.
         const main = readFileSync('src/main.tsx', 'utf8');
-        const firstImport = main.split('\n').find((line) => line.startsWith('import '));
+        const firstImport = main.split(/\r?\n/).find((line) => line.startsWith('import '));
         expect(firstImport).toBe("import './lib/zodConfig';");
     });
 });

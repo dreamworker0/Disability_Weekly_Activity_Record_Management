@@ -35,7 +35,7 @@ export const getScheduleSettings = async (orgId: string): Promise<ScheduleSettin
             orderBy('effectiveFrom', 'desc')
         );
         const snap = await getDocs(q);
-        return snap.docs.map(d => fromDoc(d.id, d.data() as Record<string, unknown>));
+        return snap.docs.map(d => fromDoc(d.id, d.data()));
     } catch (error) {
         captureError(error as Error, { context: 'getScheduleSettings', orgId });
         throw error;
