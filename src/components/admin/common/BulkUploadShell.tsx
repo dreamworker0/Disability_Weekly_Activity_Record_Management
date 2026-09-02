@@ -38,10 +38,10 @@ export default function BulkUploadShell({
   if (!isOpen) return null;
 
   return (
-    <ModalShell isOpen={isOpen} maxWidthClass="max-w-lg">
+    <ModalShell isOpen={isOpen} maxWidthClass="max-w-lg" ariaLabelledBy="bulk-upload-modal-title">
       {/* 헤더 */}
       <div className="px-6 py-4 bg-primary-600 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
+        <h2 id="bulk-upload-modal-title" className="text-lg font-bold text-white flex items-center gap-2">
           <FileSpreadsheet className="w-5 h-5" />
           {title}
         </h2>

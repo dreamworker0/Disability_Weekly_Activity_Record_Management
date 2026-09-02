@@ -34,15 +34,16 @@ export default function ReleaseNotesModal({ isOpen, onClose }: Props) {
             containerClassName="max-h-[85vh]"
             closeOnBackdrop
             closeOnEsc
+            ariaLabelledBy="release-notes-modal-title"
         >
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="업데이트 소식"
-                className="flex flex-col min-h-0"
-            >
+            {/*
+                다이얼로그 시맨틱(role·aria-modal·라벨)은 ModalShell 이 카드에 단다.
+                여기에 또 role="dialog" 를 두면 다이얼로그가 중첩돼 스크린리더가
+                "다이얼로그 안의 다이얼로그" 로 읽는다 — 그래서 순수 레이아웃 div 로 남긴다.
+            */}
+            <div className="flex flex-col min-h-0">
                 <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-surface-100 dark:border-surface-800">
-                    <h2 className="text-lg font-bold text-surface-900 dark:text-surface-50">
+                    <h2 id="release-notes-modal-title" className="text-lg font-bold text-surface-900 dark:text-surface-50">
                         📋 업데이트 소식
                     </h2>
                     <button
