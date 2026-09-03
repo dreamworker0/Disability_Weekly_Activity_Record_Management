@@ -14,11 +14,11 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeManyUserAccess } from "../utils/authRevocation";
 import { z } from "zod";
-import { boundedString, parseInput, trimmed } from "../utils/validateInput";
+import { boundedString, parseInput, trimmed, optionalInput } from "../utils/validateInput";
 
 const inputSchema = z.object({
     reason: trimmed("탈퇴 사유를 선택해주세요.", 200),
-    reasonDetail: boundedString("상세 사유가 올바르지 않습니다.", 2000).optional(),
+    reasonDetail: optionalInput(boundedString("상세 사유가 올바르지 않습니다.", 2000)),
 });
 
 export const withdrawOrganization = onCall(

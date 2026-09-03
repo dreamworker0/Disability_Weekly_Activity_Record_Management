@@ -28,7 +28,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
-import { parseInput, docId } from "../utils/validateInput";
+import { parseInput, docId, optionalInput } from "../utils/validateInput";
 
 /**
  * 클라이언트로 내보내는 필드.
@@ -54,7 +54,7 @@ function toMillis(value: unknown): number | null {
 }
 
 const inputSchema = z.object({
-    orgId: docId("orgId 가 올바르지 않습니다.").optional(),
+    orgId: optionalInput(docId("orgId 가 올바르지 않습니다.")),
 });
 
 export const listOrgMembers = onCall(
