@@ -31,10 +31,10 @@ import { getRateLimits } from "../utils/constants";
 import { log } from "../utils/helpers";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
 import { z } from "zod";
-import { parseInput, docId } from "../utils/validateInput";
+import { parseInput, docId, optionalInput } from "../utils/validateInput";
 
 const inputSchema = z.object({
-    orgId: docId("orgId 가 올바르지 않습니다.").optional(),
+    orgId: optionalInput(docId("orgId 가 올바르지 않습니다.")),
 });
 
 export const regenerateInviteCode = onCall(

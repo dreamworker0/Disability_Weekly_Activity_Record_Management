@@ -9,7 +9,7 @@ import { analyzeOrgDocument, isRegistrationDocument } from "../utils/orgDocument
 import { GEMINI_API_KEY } from "../utils/secretParams";
 import { maskEmail } from "../utils/maskPii";
 import { z } from "zod";
-import { boundedString, parseInput, trimmed } from "../utils/validateInput";
+import { boundedString, parseInput, trimmed, optionalInput } from "../utils/validateInput";
 
 const REQUIRED = "필수 입력 항목이 누락되었습니다.";
 const IMAGE_REQUIRED = "증빙서류 이미지 데이터가 누락되었습니다.";
@@ -22,7 +22,7 @@ const inputSchema = z.object({
     applicantEmail: trimmed(REQUIRED, 320),
     applicantPhone: trimmed(REQUIRED, 40),
     // 신청 메시지는 예전에도 필수가 아니었다(위 검증 목록에 없었다).
-    message: boundedString("신청 메시지가 올바르지 않습니다.", 2000).optional(),
+    message: optionalInput(boundedString("신청 메시지가 올바르지 않습니다.", 2000)),
     imageBase64: z.string({ error: IMAGE_REQUIRED })
         .min(1, IMAGE_REQUIRED)
         .max(MAX_BASE64_SIZE, "이미지 크기가 너무 큽니다 (최대 5MB)."),

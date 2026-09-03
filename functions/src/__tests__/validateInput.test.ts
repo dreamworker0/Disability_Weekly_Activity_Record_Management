@@ -9,7 +9,7 @@
  */
 import { HttpsError } from "firebase-functions/v2/https";
 import { z } from "zod";
-import { boundedString, docId, parseInput, trimmed } from "../utils/validateInput";
+import { boundedString, docId, optionalInput, parseInput, trimmed } from "../utils/validateInput";
 
 /** parseInput 이 던진 HttpsError 의 code·message 를 뽑는다 */
 function caught(fn: () => unknown): { code: string; message: string } {
@@ -99,9 +99,9 @@ describe("docId", () => {
         expect(parseInput(schema, { orgId: "a".repeat(1500) }).orgId).toHaveLength(1500);
     });
 
-    it(".optional() 로 선택 입력이 되고, 그때도 잘못된 값은 막는다", () => {
-        const opt = z.object({ orgId: docId("orgId 가 올바르지 않습니다.").optional() });
-        expect(parseInput(opt, {})).toEqual({});
+    it("optionalInput 으로 선택 입력이 되고, 그때도 잘못된 값은 막는다", () => {
+        const opt = z.object({ orgId: optionalInput(docId("orgId 가 올바르지 않습니다.")) });
+        expect(parseInput(opt, {})).toEqual({ orgId: undefined });
         expect(caught(() => parseInput(opt, { orgId: 1 })).message)
             .toBe("orgId 가 올바르지 않습니다.");
     });
@@ -130,11 +130,41 @@ describe("trimmed", () => {
     });
 });
 
+describe("optionalInput", () => {
+    /**
+     * 이 헬퍼가 있는 이유는 **콜러블 SDK 의 직렬화** 때문이다 — `{ a: undefined }` 가
+     * 서버에는 `{ a: null }` 로 도착한다. `.optional()` 만 쓰면 그 null 이 거절돼
+     * 2026-09-03 에 로그인 접속기록이 전건 실패했다.
+     */
+    const schema = z.object({ sessionId: optionalInput(docId("sessionId 가 올바르지 않습니다.")) });
+
+    it("null 을 '없음'으로 받는다 — 콜러블 SDK 가 undefined 를 null 로 직렬화한다", () => {
+        expect(parseInput(schema, { sessionId: null })).toEqual({ sessionId: undefined });
+    });
+
+    it("키가 아예 없어도 통과한다", () => {
+        expect(parseInput(schema, {})).toEqual({ sessionId: undefined });
+    });
+
+    it("값이 있으면 원래 검사를 그대로 받는다 — null 허용이 검증을 푼 것은 아니다", () => {
+        expect(parseInput(schema, { sessionId: "log-1" })).toEqual({ sessionId: "log-1" });
+        expect(caught(() => parseInput(schema, { sessionId: "a/b" })).message)
+            .toBe("sessionId 가 올바르지 않습니다.");
+        expect(caught(() => parseInput(schema, { sessionId: 1 })).message)
+            .toBe("sessionId 가 올바르지 않습니다.");
+    });
+
+    it("빈 문자열은 null 과 다르다 — 값을 보낸 것이므로 원래 규칙대로 막는다", () => {
+        expect(caught(() => parseInput(schema, { sessionId: "" })).message)
+            .toBe("sessionId 가 올바르지 않습니다.");
+    });
+});
+
 describe("boundedString", () => {
-    const schema = z.object({ note: boundedString("비고가 올바르지 않습니다.", 5).optional() });
+    const schema = z.object({ note: optionalInput(boundedString("비고가 올바르지 않습니다.", 5)) });
 
     it("선택 입력이라 없어도 통과한다", () => {
-        expect(parseInput(schema, {})).toEqual({});
+        expect(parseInput(schema, {})).toEqual({ note: undefined });
     });
 
     it("상한을 넘으면 **한국어** 문구로 거부한다 — 기본 영문이 새지 않는다", () => {

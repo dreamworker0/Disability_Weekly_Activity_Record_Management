@@ -46,6 +46,25 @@ export function parseInput<T>(schema: z.ZodType<T>, data: unknown): T {
 }
 
 /**
+ * "있어도 되고 없어도 되는" 입력. **`.optional()` 을 직접 쓰면 안 된다.**
+ *
+ * 콜러블 SDK 는 요청 본문을 JSON.stringify 로 만들지 않고 자체 인코더로 만드는데,
+ * 그 인코더가 `{ a: undefined }` 의 키를 **살려 둔 채 값만 `null` 로 바꾼다**
+ * (`@firebase/functions` 의 `encode`: `data == null → null`, 객체는 `mapValues`).
+ * 그래서 클라이언트가 `{ sessionId: undefined }` 를 넘기면 서버에는 `{ sessionId: null }`
+ * 이 도착하고, `.optional()` 은 undefined 만 받으므로 `invalid-argument` 로 거절된다.
+ *
+ * 실제로 그렇게 샜다 — Zod 전환 직후 `recordAuditSession` 이 로그인·로그아웃 **전건**
+ * 실패했다(2026-09-03 Sentry). 접속기록은 법정 보관 의무라 조용한 누락이 곧 손실이다.
+ * 단위 테스트는 `{ action: "login" }` 처럼 키를 아예 빼고 부르므로 이 차이를 못 잡는다.
+ *
+ * 서버에서 null 을 "없음"으로 받아 준다 — 이미 배포된 클라이언트(캐시된 번들)까지
+ * 함께 고쳐지는 쪽이 이 경로에 맞다.
+ */
+export const optionalInput = <T extends z.ZodType>(schema: T) =>
+    z.preprocess((v) => (v === null ? undefined : v), schema.optional());
+
+/**
  * Firestore 문서 ID 로 쓸 문자열. `/` 를 막는 것이 핵심이다 —
  * 템플릿으로 조립한 경로(`organizations/${orgId}`)에 슬래시가 섞이면 전혀 다른 문서를
  * 가리킨다. 그 외 제약은 Firestore 자체 규칙(`.`·`..` 단독 금지, 1500바이트 상한)을 따른다.

@@ -8,18 +8,19 @@ import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits, MAX_BASE64_SIZE } from "../utils/constants";
 import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath } from "../utils/orgDocumentOcr";
 import { z } from "zod";
-import { boundedString, parseInput } from "../utils/validateInput";
+import { boundedString, parseInput, optionalInput } from "../utils/validateInput";
 
 // storagePath 와 imageBase64 는 둘 중 하나만 있으면 된다 — 그 "둘 중 하나" 조건은
 // 필드 검증이 아니라 객체 수준 refine 이라, 예전 순서(존재 → 크기)와 같게 보이려면
 // 크기 상한을 필드에 달아 두고 존재 조건을 뒤에 붙인다.
 const inputSchema = z.object({
-    storagePath: boundedString("storagePath 가 올바르지 않습니다.", 1024).optional(),
-    imageBase64: z.string({ error: "imageBase64 가 올바르지 않습니다." })
-        .max(MAX_BASE64_SIZE, "이미지 크기가 너무 큽니다 (최대 5MB).")
-        .optional(),
-    mimeType: boundedString("mimeType 이 올바르지 않습니다.", 100).optional(),
-    orgName: boundedString("orgName 이 올바르지 않습니다.", 200).optional(),
+    storagePath: optionalInput(boundedString("storagePath 가 올바르지 않습니다.", 1024)),
+    imageBase64: optionalInput(
+        z.string({ error: "imageBase64 가 올바르지 않습니다." })
+            .max(MAX_BASE64_SIZE, "이미지 크기가 너무 큽니다 (최대 5MB)."),
+    ),
+    mimeType: optionalInput(boundedString("mimeType 이 올바르지 않습니다.", 100)),
+    orgName: optionalInput(boundedString("orgName 이 올바르지 않습니다.", 200)),
 }).refine(
     (v) => Boolean(v.storagePath) || Boolean(v.imageBase64),
     { error: "storagePath 또는 imageBase64가 필요합니다." },
