@@ -24,8 +24,15 @@ import { getFirestore, FieldValue, Timestamp, QueryDocumentSnapshot } from "fire
 import { getStorage } from "firebase-admin/storage";
 import { log } from "../utils/helpers";
 
-/** 상태별 (기준 필드, 보존일수). 새 상태를 추가하면 여기만 늘리면 된다. */
-const RETENTION_RULES = [
+/**
+ * 상태별 (기준 필드, 보존일수). 새 상태를 추가하면 여기만 늘리면 된다.
+ *
+ * **내보내는 이유는 인덱스 검사 때문이다** — 규칙이 늘 때마다
+ * `firestore.indexes.json` 에 `status + <기준필드>` ASC 가 따라 붙어야 하고,
+ * 빠뜨리면 매일 04:00 에만 FAILED_PRECONDITION 으로 드러난다.
+ * `schedulerIndexCoverage.test.ts` 가 이 표를 읽어 그 짝을 강제한다.
+ */
+export const RETENTION_RULES = [
     { status: "approved", dateField: "approvedAt", days: 30 },
     { status: "rejected", dateField: "rejectedAt", days: 30 },
     { status: "pending", dateField: "createdAt", days: 90 },
