@@ -7,6 +7,7 @@ import { VoucherPaymentSchema, VoucherPaymentRowSchema } from '../../types/vouch
 import { type VoucherRow, getRowYearMonth } from '../../utils/voucherParserUtils';
 import { logger } from '../logger';
 import { createDocParser } from './parseDoc';
+import { AUDIT_BULK_FIELD, newAuditBulkId, type AuditBulkMarker } from '../auditBulk';
 
 const COL = 'voucherPayments';
 const BATCH_LIMIT = 450; // Firestore writeBatch 상한(500) 여유
@@ -31,6 +32,10 @@ export async function uploadVoucherPayments(
   }
 
   const now = serverTimestamp();
+  // 감사 트리거(auditDataWrite)가 문서마다 깨어나 accessLogs 를 폭증시키지 않게 배치 마커를
+  // 심는다 — 업로드 한 번이 로그 1건으로 요약된다. 청크가 나뉘어도 같은 마커를 공유하므로
+  // 배치 전체가 1건이다.
+  const auditBulk: AuditBulkMarker = { id: newAuditBulkId(), n: validRows.length };
   let count = 0;
   for (let i = 0; i < validRows.length; i += BATCH_LIMIT) {
     const batch = writeBatch(db);
@@ -40,6 +45,7 @@ export async function uploadVoucherPayments(
         orgId,
         uploadedBy: uid,
         uploadedAt: now,
+        [AUDIT_BULK_FIELD]: auditBulk,
       });
       count++;
     }
@@ -60,6 +66,8 @@ export async function saveVoucherRows(
   opts: { uploadedBy: string; fallbackYearMonth: string }
 ): Promise<number> {
   let count = 0;
+  // 위 uploadVoucherPayments 와 같은 이유 — 업로드 한 번을 감사 로그 1건으로 요약한다.
+  const auditBulk: AuditBulkMarker = { id: newAuditBulkId(), n: rows.length };
   const totalChunks = Math.ceil(rows.length / UPLOAD_BATCH_SIZE);
   for (let i = 0; i < rows.length; i += UPLOAD_BATCH_SIZE) {
     const batch = writeBatch(db);
@@ -72,6 +80,7 @@ export async function saveVoucherRows(
         yearMonth: getRowYearMonth(row, opts.fallbackYearMonth),
         uploadedBy: opts.uploadedBy,
         createdAt: serverTimestamp(),
+        [AUDIT_BULK_FIELD]: auditBulk,
       });
       count++;
     }

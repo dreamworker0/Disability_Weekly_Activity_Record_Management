@@ -33,18 +33,37 @@ describe('saveVoucherRows', () => {
 
     expect(count).toBe(1);
     expect(mockSet).toHaveBeenCalledTimes(1);
+    // `_auditBulk` 는 감사 요약용 배치 마커라 값(uuid)이 매번 달라진다 — 형상 대조에서는
+    // objectContaining 으로 빼고, 아래 별 테스트가 마커 자체를 검증한다.
     expect(mockSet).toHaveBeenCalledWith(
       { id: 'doc-id' },
-      {
+      expect.objectContaining({
         orgId: 'org-1',
         yearMonth: '2026-06',
         recipientName: '홍길동',
         usedHours: 10,
         uploadedBy: '김관리',
         createdAt: 'ts',
-      },
+      }),
     );
+    // 형상에 예상 밖 필드가 새로 끼어드는 것은 계속 잡는다(마커 1개만 추가 허용).
+    expect(Object.keys(mockSet.mock.calls[0][1]).sort()).toEqual([
+      '_auditBulk', 'createdAt', 'orgId', 'recipientName', 'uploadedBy', 'usedHours', 'yearMonth',
+    ]);
     expect(mockCommit).toHaveBeenCalledTimes(1);
+  });
+
+  // 감사 트리거(functions/src/triggers/auditDataWrite.ts)가 문서마다 깨어나 accessLogs 를
+  // 폭증시키지 않게, 업로드 전체가 **하나의 배치 id** 를 공유해야 한다. 청크가 나뉘어도
+  // 같은 id 여야 배치당 1건으로 요약된다.
+  it('업로드 전체가 같은 감사 배치 마커를 공유한다 (청크가 나뉘어도)', async () => {
+    const rows = Array.from({ length: 300 }, (_, i) => ({ recipientName: `u${i}` } as never));
+    await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+
+    const markers = mockSet.mock.calls.map(([, data]) => data._auditBulk);
+    const ids = new Set(markers.map((m: { id: string }) => m.id));
+    expect(ids.size).toBe(1);
+    expect(markers[0]).toEqual({ id: [...ids][0], n: 300 });
   });
 
   it('250건 초과 시 청크 배치로 나눠 커밋한다', async () => {
