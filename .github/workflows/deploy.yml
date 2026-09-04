@@ -132,6 +132,9 @@ jobs:
       - name: Security audit
         run: npm run audit
 
+      # `storage` 가 여기 없으면 firebase.json 이 storage.rules 를 선언해도 **자동 배포되지
+      # 않는다**. 2026-09 까지 실제로 빠져 있어서 "master 푸시 = 배포" 가 Storage 규칙에는
+      # 거짓이었다 — 머지된 storage.rules 변경이 조용히 프로덕션에 나가지 않았다.
       - name: Deploy Functions & Rules & Indexes
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -139,7 +142,7 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
-          npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes --force --project disability-record-app
+          npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes,storage --force --project disability-record-app
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
 

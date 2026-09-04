@@ -20,7 +20,7 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "test:rules": "vitest run --config tests/firestore-rules/vitest.config.ts",
-    "test:rules:ci": "firebase emulators:exec --only firestore \"npm run test:rules\"",
+    "test:rules:ci": "firebase emulators:exec --only firestore,storage \"npm run test:rules\"",
     "analyze": "vite build --mode analyze",
     "audit": "tsx scripts/security-audit.ts",
     "health": "tsx scripts/check-functions-health.ts",

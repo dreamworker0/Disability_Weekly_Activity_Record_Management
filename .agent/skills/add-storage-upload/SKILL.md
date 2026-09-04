@@ -87,8 +87,10 @@ match /myFeature/{userId}/{fileName} {
 ```
 
 - **①②는 생략 금지** — 클라이언트 검증은 우회 가능하므로 rules가 최종 방어선.
-- 기관 단위 경로면 `/organizations/{orgId}/...` 블록처럼 `isOrgMember(orgId)`로 격리.
-- 배포: `firebase deploy --only firestore:rules,storage` (Storage rules는 코드 배포와 별도).
+- 기관 단위 경로면 `isOrgMember(orgId)`로 격리한다. 단 `/organizations/{orgId}/**` 는 **read 전용**이다 — 그 경로의 증빙은 서버(`submitOrgApplication`)만 Admin SDK 로 쓰고, 예전에 write 가 `isOrgMember` 였을 때 같은 기관 employee 가 심사 대상 파일을 교체할 수 있었다(`storage.rules` 주석 참고).
+- 헬퍼는 `request.auth.token.get('role', '')` 처럼 **`.get(키, 기본값)`** 으로 읽는다. 직접 읽으면 그 클레임이 없는 사용자(신규 신청자)에서 평가 예외가 나고 `||` 뒤쪽 조건까지 통째로 거부된다.
+- 배포: master 머지로 **자동 배포된다**(`deploy.yml` 의 `--only functions,firestore:rules,firestore:indexes,storage`). 2026-09 이전에는 `storage` 가 빠져 있어 수동 배포가 필요했다 — 지금은 아니다. 긴급 수동 배포는 `firebase deploy --only firestore:rules,storage`.
+- 테스트: `tests/firestore-rules/storage.test.ts` 에 허용·거부 짝을 추가한다(`npm run test:rules:ci` 가 storage 에뮬레이터를 함께 띄운다). ⚠️ Storage 에뮬레이터는 **크로스서비스 `firestore.get()` 을 구현하지 않는다** — 신청자 fallback 같은 경로는 자동 검증할 수 없다.
 - Claims 기반 검증이므로 역할/기관이 갓 바뀐 사용자는 토큰 갱신(`getIdToken(true)`) 전까지 거부될 수 있다 — permission-denied 처리 원칙은 [handle-firebase-auth-stability](../handle-firebase-auth-stability/SKILL.md).
 
 ---
