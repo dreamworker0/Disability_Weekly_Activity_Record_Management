@@ -61,6 +61,7 @@ describe('notifications — create authorization', () => {
       setDoc(doc(ctx.firestore(), 'notifications', 'n1'), {
         targetUid: 'recipient-A',
         organizationId: ORG_A,
+        senderUid: EMP_A.uid,
         title: 'hi',
         message: 'same-org',
       }),
@@ -75,6 +76,7 @@ describe('notifications — create authorization', () => {
       setDoc(doc(ctx.firestore(), 'notifications', 'n2'), {
         targetUid: 'recipient-B',
         organizationId: ORG_A,
+        senderUid: EMP_A.uid,
         title: 'phish',
         message: 'cross-org delivery attempt',
       }),
@@ -87,6 +89,7 @@ describe('notifications — create authorization', () => {
       setDoc(doc(ctx.firestore(), 'notifications', 'n3'), {
         targetUid: 'ghost-uid',
         organizationId: ORG_A,
+        senderUid: EMP_A.uid,
         title: 'x',
         message: 'no such user',
       }),
@@ -100,6 +103,7 @@ describe('notifications — create authorization', () => {
       setDoc(doc(ctx.firestore(), 'notifications', 'n4'), {
         targetUid: 'recipient-B',
         organizationId: ORG_B,
+        senderUid: EMP_A.uid,
         title: 'x',
         message: 'foreign org tag',
       }),
@@ -119,6 +123,49 @@ describe('notifications — create authorization', () => {
     );
   });
 
+  // 발신자 위장 — 같은 기관 안에서도 "관리자가 보낸 공지" 로 꾸며 링크를 누르게 하는 경로다.
+  it('org member CANNOT spoof senderUid as another user', async () => {
+    await seedUser('recipient-A', ORG_A);
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'notifications', 'n7'), {
+        targetUid: 'recipient-A',
+        organizationId: ORG_A,
+        senderUid: ADMIN_A.uid, // 남의 이름
+        title: '[관리자] 확인 요청',
+        message: 'spoofed sender',
+      }),
+    );
+  });
+
+  it('org member CANNOT omit senderUid (흔적 없는 발신 차단)', async () => {
+    await seedUser('recipient-A', ORG_A);
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'notifications', 'n8'), {
+        targetUid: 'recipient-A',
+        organizationId: ORG_A,
+        title: 'x',
+        message: 'no sender',
+      }),
+    );
+  });
+
+  it('org member CANNOT inject fields outside the schema', async () => {
+    await seedUser('recipient-A', ORG_A);
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'notifications', 'n9'), {
+        targetUid: 'recipient-A',
+        organizationId: ORG_A,
+        senderUid: EMP_A.uid,
+        title: 'x',
+        message: 'y',
+        isSystem: true, // 허용 목록 밖
+      }),
+    );
+  });
+
   it('admin can create notification for a recipient in own org', async () => {
     await seedUser('recipient-A', ORG_A);
     const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
@@ -126,6 +173,7 @@ describe('notifications — create authorization', () => {
       setDoc(doc(ctx.firestore(), 'notifications', 'n6'), {
         targetUid: 'recipient-A',
         organizationId: ORG_A,
+        senderUid: ADMIN_A.uid,
         title: 'notice',
         message: 'team announcement',
       }),

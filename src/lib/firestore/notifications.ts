@@ -6,16 +6,24 @@ import {
     collection, query, where, getDocs, addDoc, deleteDoc,
     orderBy, limit, serverTimestamp, onSnapshot,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 import { captureError } from '../sentry';
 import { NotificationSchema, type Notification } from '../../types/notification';
 import { fromFirestore } from '../../schemas/common';
 
-// 알림 생성
+/**
+ * 알림 생성.
+ *
+ * `senderUid` 는 호출부가 넘기지 않고 여기서 현재 사용자로 채운다 —
+ * `firestore.rules` 가 `senderUid == request.auth.uid` 를 요구하므로 값이 토큰과 어긋나면
+ * 애초에 저장되지 않는다. 즉 "누가 보냈는가" 가 위조 불가능한 사실로 남는다.
+ * 서버 발신(functions/src/utils/sendNotification.ts 등)은 Admin SDK 라 이 경로를 타지 않는다.
+ */
 export const createNotification = async (data: Record<string, unknown>) => {
     try {
         return await addDoc(collection(db, 'notifications'), {
             ...data,
+            senderUid: auth.currentUser?.uid ?? '',
             read: false,
             createdAt: serverTimestamp(),
         });
