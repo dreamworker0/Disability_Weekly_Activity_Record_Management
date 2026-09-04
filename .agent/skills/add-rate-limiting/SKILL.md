@@ -21,12 +21,69 @@ checkRateLimitByUid(functionName, uid, max, windowSec)
     │   트랜잭션으로 읽고 카운트 +1 (windowKey = 윈도우 시작 타임스탬프)
     ├─ 한도 초과 → HttpsError("resource-exhausted") throw
     ├─ 통과 → 비즈니스 로직 진행
-    └─ Firestore 오류 → 경고 로그만 남기고 통과 (fail-open: 장애 시 기능 차단 방지)
+    └─ Firestore 오류 → 기본은 경고 로그만 남기고 통과 (fail-open)
+                        `{ failClosed: true }` 를 준 호출부는 HttpsError("unavailable") 로 거부
 ```
 
 - `checkRateLimitByUid`: 초과 시 **throw** — 호출부는 그냥 `await`만 하면 된다.
 - `checkRateLimitByIp`: 초과 여부를 **boolean으로 반환** — 호출부가 직접 분기해야 한다.
+- `checkGlobalRateLimit`: 호출자와 무관한 **전역** 카운터. 키를 갈아 끼울 수 있는 비인증 엔드포인트의 최종 방어선(§ 키 선택).
 - 한도 값은 **반드시** `await getRateLimits(name)` 으로 가져온다. 리터럴로 박으면 조이려는 순간 재배포가 필요해진다(아래 참고).
+
+---
+
+## 키 선택 — "그 키를 공격자가 정할 수 있는가"
+
+레이트리밋은 **키가 곧 상한의 단위**다. 호출자가 키를 마음대로 바꿀 수 있으면 상한이 없는 것과 같다.
+
+| 엔드포인트 유형 | 키 | 비고 |
+|---|---|---|
+| 인증된 onCall | `request.auth.uid` | uid 는 Auth 가 정하므로 안전 |
+| onRequest(프록시 등) | 클라이언트 IP | `checkRateLimitByIp` |
+| **비인증 onCall** | 입력 식별자 **+ IP + 전역** | 아래 참고 |
+
+> **실제 사례**: `submitOrgApplication` 은 비인증 공개 엔드포인트인데 키가 `applicantEmail`
+> **하나**였다. 그 값은 공격자가 정하므로 이메일만 갈아 끼우면 상한이 없었고, 호출 1건이
+> Gemini OCR 2회(신청 + 자동승인 트리거) + Storage 5MB 쓰기 + `organizations` 문서 1건이었다.
+> 지금은 ① 이메일 ② `clientIpOf(request.rawRequest)` ③ `checkGlobalRateLimit` 세 겹이다.
+
+```ts
+import { checkGlobalRateLimit, checkRateLimitByUid, clientIpOf } from "../utils/rateLimit";
+
+const failClosed = { failClosed: true } as const;
+
+const g = await getRateLimits("myFnGlobal");
+await checkGlobalRateLimit("myFn", g.max, g.windowSec, failClosed);
+
+const i = await getRateLimits("myFnIp");
+await checkRateLimitByUid("myFnIp", clientIpOf(request.rawRequest), i.max, i.windowSec, failClosed);
+
+const u = await getRateLimits("myFn");
+await checkRateLimitByUid("myFn", email, u.max, u.windowSec, failClosed);
+```
+
+`clientIpOf` 는 `x-forwarded-for` 의 **첫 항목**만 쓰고(뒤쪽은 우리 인프라가 붙인 것), IP 모양이
+아니면 `"unknown"` 으로 접는다 — 문자를 걸러 잔재를 남기면 서로 다른 입력이 같은 키로 뭉쳐
+카운트가 뒤섞인다.
+
+---
+
+## fail-open vs fail-closed
+
+기본은 **fail-open** 이다: Firestore 접근이 실패하면 통과시킨다. 레이트리밋 저장소 장애가 곧
+기능 전면 중단이 되지 않게 하는 의도된 선택이다.
+
+그 트레이드오프가 성립하지 않는 곳이 있다 — **호출 한 번이 곧 돈**인 엔드포인트에서는 리밋이
+꺼진 창이 곧 비용 남용 창이다. 그런 곳은 `{ failClosed: true }` 로 거부(`unavailable`)를 택한다.
+
+| 현재 fail-closed 인 함수 | 호출 1건의 비용 |
+|---|---|
+| `ocrDocument` | Gemini OCR 1회 (R4 로 상시 워밍을 끈 512MiB 함수) |
+| `askAI` | Gemini 토큰 |
+| `submitOrgApplication` (3개 키 전부) | Gemini OCR 2회 + Storage 5MB + 문서 생성 |
+
+새로 켤 때 판단 기준: **거부되면 사용자가 재시도할 수 있는가**. 일회성·재시도 가능 작업은
+fail-closed 로 둘 수 있고, 상시 화면이 의존하는 조회는 fail-open 을 유지한다.
 
 ---
 
@@ -75,17 +132,18 @@ await checkRateLimitByUid("newFunctionName", uid, rl.max, rl.windowSec);
 
 ```ts
 import { checkRateLimitByUid } from "../utils/rateLimit";
+import { getRateLimits } from "../utils/constants";
 
-// 패턴 A: 리터럴 한도 (예: functions/src/api/askAI.ts)
-await checkRateLimitByUid("askAI", uid, 5, 60);
-
-// 패턴 B: 상수 참조 (예: functions/src/api/ocrDocument.ts)
-import { RATE_LIMITS } from "../utils/constants";
-await checkRateLimitByUid("ocrDocument", request.auth.uid,
-    RATE_LIMITS.ocrDocument.max, RATE_LIMITS.ocrDocument.windowSec);
+const rl = await getRateLimits("askAI");
+// 비용이 드는 함수는 fail-closed (위 § fail-open vs fail-closed)
+await checkRateLimitByUid("askAI", uid, rl.max, rl.windowSec, { failClosed: true });
 ```
 
-> 비인증이지만 이메일 등 식별자가 있으면 uid 자리에 그 값을 넣어 재사용한다 (예: `functions/src/api/submitOrgApplication.ts`는 이메일 기반).
+리터럴 한도(`5, 60`)나 제거된 동기 alias(`RATE_LIMITS.askAI.max`)를 쓰지 않는다 — 둘 다
+Remote Config 조정 경로 밖이다. alias 는 2026-08 에 제거됐고 컴파일도 되지 않는다.
+
+> 비인증이지만 이메일 등 식별자가 있으면 uid 자리에 그 값을 넣어 재사용한다. 단 **그 값만으로는
+> 부족하다** — 위 § "키 선택" 의 3겹 패턴을 쓴다.
 
 **IP 기반 (onRequest, boolean 반환)** — 반환값을 반드시 분기 (예: `functions/src/utils/createAuthenticatedProxy.ts`):
 
@@ -139,7 +197,7 @@ grep -rn "checkRateLimit" functions/src/
 ## 주의사항
 
 1. **Firestore 비용**: 체크마다 트랜잭션 1회(read + write). 대량 트래픽 함수는 비용 고려. 만료 문서 정리는 스케줄러가 아니라 GCP 콘솔의 `_rateLimits` 컬렉션 `expiresAt` 필드 TTL 정책으로 처리한다 (정리 스케줄러는 비용 문제로 해제됨 — rateLimit.ts 주석 참고).
-2. **fail-open**: Firestore 장애 시 Rate Limit은 무시되고 요청이 통과한다(기능 차단 방지). 절대 차단이 필요한 곳엔 추가 방어를 둔다.
+2. **fail-open**: Firestore 장애 시 Rate Limit은 기본적으로 무시되고 요청이 통과한다(기능 차단 방지). 비용이 드는 엔드포인트는 `{ failClosed: true }` 로 거부한다 — 위 § "fail-open vs fail-closed" 참고.
 3. **한도 설정 시**: 정상 사용 패턴을 분석한 뒤 여유를 두고 설정 (너무 낮으면 UX 저하).
 4. **에러 메시지**: `resource-exhausted` 코드가 반환되면 프론트엔드에서 "잠시 후 다시 시도해주세요" 안내.
-5. **테스트**: 단위 테스트는 `functions/src/__tests__/rateLimit.test.ts` 참고. 에뮬레이터에서도 카운트가 실제로 누적되므로 반복 테스트 시 한도에 걸릴 수 있다 — `_rateLimits` 컬렉션 문서를 지우거나 윈도우 경과를 기다린다.
+5. **테스트**: 단위 테스트는 `functions/src/__tests__/rateLimit.test.ts`(정리 스케줄러)와 `rateLimitFailClosed.test.ts`(fail-open/closed 경계·전역 상한·`clientIpOf`) 참고. 에뮬레이터에서도 카운트가 실제로 누적되므로 반복 테스트 시 한도에 걸릴 수 있다 — `_rateLimits` 컬렉션 문서를 지우거나 윈도우 경과를 기다린다.

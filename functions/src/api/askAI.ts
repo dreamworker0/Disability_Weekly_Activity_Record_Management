@@ -68,7 +68,9 @@ export const askAI = onCall(
 
         // Rate limit: 1분에 5회
         const rl = await getRateLimits("askAI");
-        await checkRateLimitByUid("askAI", uid, rl.max, rl.windowSec);
+        // failClosed — 호출 1건이 Gemini 토큰 비용이다. 레이트리밋 저장소 장애가
+        // 무제한 호출 창이 되지 않게 가용성보다 비용 차단을 택한다.
+        await checkRateLimitByUid("askAI", uid, rl.max, rl.windowSec, { failClosed: true });
 
         try {
             const faqText = buildFaqPromptText();
