@@ -47,19 +47,28 @@ checkRateLimitByUid(functionName, uid, max, windowSec)
 > Gemini OCR 2회(신청 + 자동승인 트리거) + Storage 5MB 쓰기 + `organizations` 문서 1건이었다.
 > 지금은 ① 이메일 ② `clientIpOf(request.rawRequest)` ③ `checkGlobalRateLimit` 세 겹이다.
 
+**순서는 좁은 키 → 넓은 키다.** 전역을 먼저 세면 좁은 키에서 거부될 요청도 전역 카운터를
+소비한다 — 한 사람이 한 IP 로 전역 상한만큼 두드리면(중간부터는 IP 키가 거부해도) 그날의
+전역 상한이 바닥나 **정상 사용자가 전면 차단**된다. 상한이 방어가 아니라 서비스 거부 수단이
+되는 것이다. 좁은 키를 통과한 요청만 전역을 소비하게 하면, 한 IP 가 전역에 넣을 수 있는 양이
+IP 한도로 묶인다.
+
 ```ts
 import { checkGlobalRateLimit, checkRateLimitByUid, clientIpOf } from "../utils/rateLimit";
 
 const failClosed = { failClosed: true } as const;
 
-const g = await getRateLimits("myFnGlobal");
-await checkGlobalRateLimit("myFn", g.max, g.windowSec, failClosed);
+// ① 가장 좁은 키부터
+const u = await getRateLimits("myFn");
+await checkRateLimitByUid("myFn", email, u.max, u.windowSec, failClosed);
 
+// ② IP
 const i = await getRateLimits("myFnIp");
 await checkRateLimitByUid("myFnIp", clientIpOf(request.rawRequest), i.max, i.windowSec, failClosed);
 
-const u = await getRateLimits("myFn");
-await checkRateLimitByUid("myFn", email, u.max, u.windowSec, failClosed);
+// ③ 전역은 **마지막** — 여기까지 온 요청만 전역 카운터를 소비한다
+const g = await getRateLimits("myFnGlobal");
+await checkGlobalRateLimit("myFn", g.max, g.windowSec, failClosed);
 ```
 
 `clientIpOf` 는 `x-forwarded-for` 의 **첫 항목**만 쓰고(뒤쪽은 우리 인프라가 붙인 것), IP 모양이
@@ -200,4 +209,4 @@ grep -rn "checkRateLimit" functions/src/
 2. **fail-open**: Firestore 장애 시 Rate Limit은 기본적으로 무시되고 요청이 통과한다(기능 차단 방지). 비용이 드는 엔드포인트는 `{ failClosed: true }` 로 거부한다 — 위 § "fail-open vs fail-closed" 참고.
 3. **한도 설정 시**: 정상 사용 패턴을 분석한 뒤 여유를 두고 설정 (너무 낮으면 UX 저하).
 4. **에러 메시지**: `resource-exhausted` 코드가 반환되면 프론트엔드에서 "잠시 후 다시 시도해주세요" 안내.
-5. **테스트**: 단위 테스트는 `functions/src/__tests__/rateLimit.test.ts`(정리 스케줄러)와 `rateLimitFailClosed.test.ts`(fail-open/closed 경계·전역 상한·`clientIpOf`) 참고. 에뮬레이터에서도 카운트가 실제로 누적되므로 반복 테스트 시 한도에 걸릴 수 있다 — `_rateLimits` 컬렉션 문서를 지우거나 윈도우 경과를 기다린다.
+5. **테스트**: 단위 테스트는 `functions/src/__tests__/rateLimit.test.ts`(정리 스케줄러), `rateLimitFailClosed.test.ts`(fail-open/closed 경계·전역 상한·`clientIpOf`), `submitOrgApplicationRateLimitOrder.test.ts`(**검사 순서** — 좁은 키가 거부되면 전역을 소비하지 않는다) 참고. 에뮬레이터에서도 카운트가 실제로 누적되므로 반복 테스트 시 한도에 걸릴 수 있다 — `_rateLimits` 컬렉션 문서를 지우거나 윈도우 경과를 기다린다.
