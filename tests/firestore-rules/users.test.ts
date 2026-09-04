@@ -144,6 +144,59 @@ describe('users — role/orgId immutability for self-edit', () => {
     );
   });
 
+  // 기관 admin ↔ 같은 기관 superAdmin. addSuperAdmin(src/lib/firestore/superAdmin.ts)이 기존
+  // 기관 멤버를 **제자리 승격**하므로 superAdmin 문서에도 organizationId 가 남아 있고, admin
+  // 분기의 isOrgAdmin(resource.data.organizationId) 가 그대로 성립한다. role 화이트리스트는
+  // 'employee'/'admin' 을 허용하므로 **강등**을 막지 못했고, status 는 admin 이 쓸 수 있어
+  // (재직 상태의 정본이 users.status 인 설계상 의도된 것) 한 줄로 setCustomClaims 트리거가
+  // claims 를 지우고 Auth 계정까지 disable 했다.
+  describe('orgAdmin vs same-org superAdmin (privilege escalation)', () => {
+    const seedSuperAdminInOrgA = () =>
+      seedUser(SUPER.uid, {
+        email: 's@x.com', role: 'superAdmin', organizationId: ORG_A, status: 'active',
+      });
+
+    it('orgAdmin CANNOT demote a same-org superAdmin to employee', async () => {
+      await seedSuperAdminInOrgA();
+      const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+      await assertFails(
+        updateDoc(doc(ctx.firestore(), 'users', SUPER.uid), { role: 'employee' }),
+      );
+    });
+
+    it('orgAdmin CANNOT demote a same-org superAdmin to admin', async () => {
+      await seedSuperAdminInOrgA();
+      const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+      await assertFails(
+        updateDoc(doc(ctx.firestore(), 'users', SUPER.uid), { role: 'admin' }),
+      );
+    });
+
+    it('orgAdmin CANNOT disable a same-org superAdmin (status write revokes claims)', async () => {
+      await seedSuperAdminInOrgA();
+      const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+      await assertFails(
+        updateDoc(doc(ctx.firestore(), 'users', SUPER.uid), { status: 'disabled' }),
+      );
+    });
+
+    it('orgAdmin CANNOT edit any field of a same-org superAdmin', async () => {
+      await seedSuperAdminInOrgA();
+      const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+      await assertFails(
+        updateDoc(doc(ctx.firestore(), 'users', SUPER.uid), { name: '바뀐이름' }),
+      );
+    });
+
+    it('superAdmin CAN still edit their own document (platform path intact)', async () => {
+      await seedSuperAdminInOrgA();
+      const ctx = authed(env, SUPER.uid, SUPER.claims);
+      await assertSucceeds(
+        updateDoc(doc(ctx.firestore(), 'users', SUPER.uid), { name: '본인수정' }),
+      );
+    });
+  });
+
   it('superAdmin can delete user', async () => {
     await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
     const ctx = authed(env, SUPER.uid, SUPER.claims);
