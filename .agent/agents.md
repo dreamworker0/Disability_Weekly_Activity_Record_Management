@@ -16,6 +16,11 @@
 > **D1~D3**: `window.alert` / `window.confirm` / `window.prompt` 사용 금지 (ESLint `no-restricted-globals` — 대안: `useToast()` / `useConfirm()`)
 > **D4**: `any` 타입 금지 · **D5**: 미사용 변수/import 금지 · **D6**: 클래스 컴포넌트 금지
 > ESLint/TypeScript가 자동 감지하며, §2 자동 교정 루프에서 수정됨. 컨벤션 전반은 [coding-conventions](rules/coding-conventions.md) 참고.
+>
+> D4·D5 는 ESLint 에서 **warning** 이라, `npm run lint` 가 `--max-warnings=0` 이어야 실제로 실패한다
+> (2026-09 이전에는 그 옵션이 lint-staged 에만 있어 `npm run lint` 는 경고를 두고도 초록이었다).
+> 검사 범위도 그때까지 `src/` 뿐이었다 — `functions/` 가 통째로 무시 대상이어서 Cloud Functions
+> 에는 이 자동 검출이 **적용되지 않았다**. 지금은 `functions/src/**` 도 같은 게이트를 지난다.
 
 ### 1.2 에이전트 판단 필요 (자동 감지 불가)
 

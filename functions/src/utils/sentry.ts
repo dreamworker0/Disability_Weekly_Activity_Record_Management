@@ -28,6 +28,9 @@ function getSentry(): SentryLike | null {
     
     if (DSN && !IS_TEST) {
         try {
+            // 지연 require 는 **의도**다 — 정적 import 로 바꾸면 모든 함수 인스턴스가
+            // 콜드스타트마다 @sentry/node 를 로드한다(DSN 이 없어도). 유지할 것.
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
             _sentry = require("@sentry/node");
             _sentry?.init({
                 dsn: DSN,
@@ -74,7 +77,7 @@ export function captureError(error: unknown, context: Record<string, unknown> = 
     if (!sentry) return;
 
     const safeContext = scrubPiiObject(context);
-    let errorMessage = "Unknown Error";
+    let errorMessage: string;
 
     if (error instanceof Error) {
         errorMessage = scrubPiiString(error.message);
