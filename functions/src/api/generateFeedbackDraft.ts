@@ -12,6 +12,7 @@ import { cleanSecret } from "../utils/cleanSecret";
 import { buildFaqPromptText } from "../utils/faqData";
 import { sendDiscordAlert } from "../utils/discord";
 import { maskEmail } from "../utils/maskPii";
+import { FeedbackImagePart, loadFeedbackImageParts } from "../utils/feedbackImage";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
@@ -162,26 +163,14 @@ ${pastExamples}
 매칭되는 FAQ가 없다면 faqId를 null로 설정하세요.`;
 
             // 4. 첨부 이미지 처리 및 Gemini API 호출
-            const imageUrls = Array.isArray(data.imageUrls) ? data.imageUrls : [];
-            const parts: any[] = [{ text: prompt }];
-
-            for (const url of imageUrls) {
-                try {
-                    const res = await fetch(url);
-                    if (res.ok) {
-                        const arrayBuffer = await res.arrayBuffer();
-                        const mimeType = res.headers.get("content-type") || "image/jpeg";
-                        parts.push({
-                            inlineData: {
-                                data: Buffer.from(arrayBuffer).toString("base64"),
-                                mimeType,
-                            },
-                        });
-                    }
-                } catch (imgErr) {
-                    console.warn("[generateFeedbackDraft] 이미지 불러오기 실패:", imgErr);
-                }
-            }
+            // imageUrls 는 로그인한 누구나 임의 문자열을 넣을 수 있는 필드다. URL 을 fetch 하지
+            // 않고 우리 버킷의 작성자 본인 폴더 경로로만 파싱해 Admin SDK 로 읽는다 → SSRF 표면 없음.
+            const imageParts = await loadFeedbackImageParts(
+                data.imageUrls,
+                data.authorUid,
+                "[generateFeedbackDraft]",
+            );
+            const parts: Array<{ text?: string } | FeedbackImagePart> = [{ text: prompt }, ...imageParts];
 
             const ai = new GoogleGenAI({ apiKey: cleanSecret(geminiApiKey.value()) });
             const response = await ai.models.generateContent({

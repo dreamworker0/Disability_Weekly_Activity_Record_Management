@@ -6,6 +6,7 @@ import { cleanSecret } from "../utils/cleanSecret";
 import { buildFaqPromptText } from "../utils/faqData";
 import { z } from "zod";
 import { parseInput, docId } from "../utils/validateInput";
+import { loadFeedbackImageParts } from "../utils/feedbackImage";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
@@ -123,30 +124,18 @@ ${pastExamples}
 매칭되는 FAQ가 없다면 faqId를 null로 설정하세요.`;
 
             // 4. 첨부 이미지 처리 및 Gemini API 호출
-            const imageUrls = Array.isArray(data.imageUrls) ? data.imageUrls : [];
+            // imageUrls 는 로그인한 누구나 임의 문자열을 넣을 수 있는 필드다. URL 을 fetch 하지
+            // 않고 우리 버킷의 작성자 본인 폴더 경로로만 파싱해 Admin SDK 로 읽는다 → SSRF 표면 없음.
+            const imageParts = await loadFeedbackImageParts(
+                data.imageUrls,
+                data.authorUid,
+                "[regenerateFeedbackDraft]",
+            );
             interface GeminiPart {
                 text?: string;
                 inlineData?: { data: string; mimeType: string };
             }
-            const parts: GeminiPart[] = [{ text: prompt }];
-
-            for (const url of imageUrls) {
-                try {
-                    const res = await fetch(url);
-                    if (res.ok) {
-                        const arrayBuffer = await res.arrayBuffer();
-                        const mimeType = res.headers.get("content-type") || "image/jpeg";
-                        parts.push({
-                            inlineData: {
-                                data: Buffer.from(arrayBuffer).toString("base64"),
-                                mimeType,
-                            },
-                        });
-                    }
-                } catch (imgErr) {
-                    console.warn("[regenerateFeedbackDraft] 이미지 불러오기 실패:", imgErr);
-                }
-            }
+            const parts: GeminiPart[] = [{ text: prompt }, ...imageParts];
 
             const ai = new GoogleGenAI({ apiKey: cleanSecret(geminiApiKey.value()) });
             const response = await ai.models.generateContent({
@@ -175,7 +164,8 @@ ${pastExamples}
         } catch (err: unknown) {
             const error = err as Error;
             console.error("[regenerateFeedbackDraft] 오류:", error.message);
-            throw new HttpsError("internal", "답변 초안을 재생성하는 데 실패했습니다.", error.message);
+            // 내부 예외 문자열은 시스템 정보가 섞일 수 있어 details 로 클라이언트에 노출하지 않는다.
+            throw new HttpsError("internal", "답변 초안을 재생성하는 데 실패했습니다.");
         }
     }
 );
