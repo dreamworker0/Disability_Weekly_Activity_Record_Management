@@ -26,12 +26,26 @@ import {
     type AuditLogEntry,
 } from "../utils/auditLog";
 
-/** 감사 대상 — 개인정보(민감정보 포함)를 담는 컬렉션 */
+/**
+ * 감사 대상 — 개인정보(민감정보 포함)를 담는 컬렉션.
+ *
+ * ADR-0006 T1 은 "모든 쓰기" 다. 2026-09 점검에서 아래 넷이 빠져 있는 것을 확인해 채웠다:
+ *  - `beneficiaryMonthlyActivities` — 특이사항(`note`)·축소사유(`reducedHoursReason`)가 있다
+ *  - `voucherPayments`              — 이용자 성명·결제 이력(엑셀 원본)
+ *  - `hourHistories`                — 이용자별 급여량 변경 이력(서브컬렉션)
+ *  - `classMatchings`               — 이용자↔담당인력 배정
+ */
 const AUDITED_COLLECTIONS = [
     "beneficiaries",
     "activityRecords",
     "activityPlans",
     "users",
+    "beneficiaryMonthlyActivities",
+    "voucherPayments",
+    "classMatchings",
+    // 서브컬렉션 `beneficiaries/{beneficiaryId}/hourHistories/{docId}`.
+    // 정보주체는 문서 id 가 아니라 **부모 이용자**라, 트리거가 params 로 넘겨 준다.
+    "hourHistories",
     // 기관 문서 자체는 개인정보가 아니지만 **직원 메뉴 권한 위임**이 여기 있어
     // 접근권한 변경(고시 제5조, 3년 보관) 대상이다. 권한 필드가 바뀔 때만 기록한다.
     "organizations",
@@ -95,7 +109,7 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
         yearMonth: toYearMonthKst(now),
         action,
         resource,
-        subjectIds: resolveSubjectIds(resource, docId, before, after),
+        subjectIds: subjectIdsFor(resource, docId, before, after, event.params),
         changedFields,
         source: "trigger",
         // 접근권한 변경은 3년 트랙(고시 제5조) — 접속기록 2년보다 길다.
@@ -111,6 +125,26 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
         // 감사 로그 실패가 업무 기능을 막지 않게 한다. 대신 반드시 눈에 띄게 남긴다.
         console.error(`[auditDataWrite] 로그 기록 실패 (${resource}/${docId}):`, err);
     }
+}
+
+/**
+ * 정보주체 식별자.
+ *
+ * 서브컬렉션 `hourHistories` 는 문서 id 가 적용 연월(`2026-04`)이고 정보주체는 **부모 이용자**라,
+ * 트리거 경로의 `{beneficiaryId}` 를 쓴다. 나머지는 공용 규칙(`resolveSubjectIds`)이 처리한다.
+ */
+function subjectIdsFor(
+    resource: AuditedCollection,
+    docId: string,
+    before: Record<string, unknown> | undefined,
+    after: Record<string, unknown> | undefined,
+    params: Record<string, string>,
+): string[] {
+    if (resource === "hourHistories") {
+        const parent = params.beneficiaryId;
+        return typeof parent === "string" && parent ? [parent] : [];
+    }
+    return resolveSubjectIds(resource, docId, before, after);
 }
 
 /**
@@ -164,9 +198,25 @@ async function writeBulkCreateSummary(
     }
 }
 
+/**
+ * 트리거 문서 경로. 서브컬렉션은 부모 와일드카드가 필요하므로 컬렉션명 = 경로가 아니다.
+ * `{docId}` 이름은 handleAuditWrite 가 `event.params.docId` 로 읽는 것과 맞춰 둔다.
+ */
+const TRIGGER_DOCUMENT: Record<AuditedCollection, string> = {
+    beneficiaries: "beneficiaries/{docId}",
+    activityRecords: "activityRecords/{docId}",
+    activityPlans: "activityPlans/{docId}",
+    users: "users/{docId}",
+    beneficiaryMonthlyActivities: "beneficiaryMonthlyActivities/{docId}",
+    voucherPayments: "voucherPayments/{docId}",
+    classMatchings: "classMatchings/{docId}",
+    hourHistories: "beneficiaries/{beneficiaryId}/hourHistories/{docId}",
+    organizations: "organizations/{docId}",
+};
+
 function createTrigger(resource: AuditedCollection) {
     return onDocumentWrittenWithAuthContext(
-        { document: `${resource}/{docId}`, region: "asia-northeast3" },
+        { document: TRIGGER_DOCUMENT[resource], region: "asia-northeast3" },
         async (event) => {
             await handleAuditWrite(resource, event as unknown as WrittenEvent);
         },
@@ -177,4 +227,8 @@ export const auditBeneficiaryWrite = createTrigger("beneficiaries");
 export const auditActivityRecordWrite = createTrigger("activityRecords");
 export const auditActivityPlanWrite = createTrigger("activityPlans");
 export const auditUserWrite = createTrigger("users");
+export const auditBeneficiaryMonthlyActivityWrite = createTrigger("beneficiaryMonthlyActivities");
+export const auditVoucherPaymentWrite = createTrigger("voucherPayments");
+export const auditClassMatchingWrite = createTrigger("classMatchings");
+export const auditHourHistoryWrite = createTrigger("hourHistories");
 export const auditOrgPermissionWrite = createTrigger("organizations");
