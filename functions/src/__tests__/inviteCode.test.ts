@@ -115,7 +115,7 @@ describe("allocateInviteCode", () => {
         } as unknown as Parameters<typeof allocateInviteCode>[1];
         const tx = {
             // 첫 조회만 선점된 것으로 응답한다
-            get: async (q: { value: string }) => ({
+            get: async (_q: { value: string }) => ({
                 docs: ++call === 1 ? [{ id: "org-other" }] : [],
             }),
         } as unknown as Parameters<typeof allocateInviteCode>[0];

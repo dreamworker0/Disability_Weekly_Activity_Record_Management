@@ -1,7 +1,6 @@
 /**
  * backupFirestore — 매주 일요일 03:00(KST) Firestore 전체 자동 백업
  */
-import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { log } from "../utils/helpers";
 

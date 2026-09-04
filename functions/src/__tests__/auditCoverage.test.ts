@@ -18,7 +18,7 @@ jest.mock("firebase-admin/firestore", () => ({
 }));
 
 import { getFirestore } from "firebase-admin/firestore";
-import { handleAuditWrite } from "../triggers/auditDataWrite";
+import { AUDITED_COLLECTIONS, handleAuditWrite } from "../triggers/auditDataWrite";
 
 type Entry = Record<string, unknown>;
 
@@ -228,7 +228,9 @@ describe("배선 — 감사 트리거가 index.ts 에서 재수출된다", () =>
         const exported = [...trigger.matchAll(/^export const (audit\w+) = createTrigger\(/gm)]
             .map((m) => m[1]);
 
-        expect(exported.length).toBeGreaterThanOrEqual(9);
+        // 감사 대상 컬렉션 수와 트리거 수가 1:1 이어야 한다 — 목록에만 넣고 트리거를
+        // 안 만들면 그 컬렉션은 감사되지 않는데 아무것도 실패하지 않는다.
+        expect(exported).toHaveLength(AUDITED_COLLECTIONS.length);
         for (const name of exported) {
             expect(index).toContain(name);
         }
