@@ -7,12 +7,12 @@ importScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js'
 importScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: '',
+    apiKey: 'AIzaSyClyO8L4aUeAJWLX_JDlo7TfF9EAVfY9vo',
+    authDomain: 'disability-record-app.firebaseapp.com',
+    projectId: 'disability-record-app',
+    storageBucket: 'disability-record-app.firebasestorage.app',
+    messagingSenderId: '530851143280',
+    appId: '1:530851143280:web:9a455eb1836271617a1eb5',
 });
 
 const messaging = firebase.messaging();

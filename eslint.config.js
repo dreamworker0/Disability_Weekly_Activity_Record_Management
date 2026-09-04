@@ -76,11 +76,30 @@ export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'io
       { object: 'globalThis', property: 'alert', message: 'globalThis.alert 금지 → useToast() 훅을 사용하세요.' },
       { object: 'globalThis', property: 'prompt', message: 'globalThis.prompt 금지 → useConfirm() 또는 커스텀 입력 UI를 사용하세요.' },
     ],
+    // 재도입 금지 목록(.agent/rules/do-not-reintroduce.md)의 기계 집행분.
+    // 산문 규칙은 읽는 사람에게만 작동한다 — 실제로 2026-07 리팩터가 R4 를, 문서 지침이
+    // R11 을 계속 재생산했다. import 로 잡을 수 있는 것은 여기서 막는다.
     'no-restricted-imports': ['error', {
       paths: [
         {
           name: 'firebase',
           message: 'firebase 루트 import 금지 → firebase/app, firebase/firestore, firebase/auth 등 sub-path 를 사용하세요. 트리쉐이킹 손실 방지.',
+        },
+        {
+          name: 'html2canvas',
+          message: '⛔ R1 — DOM 캡처 PDF 는 2026-06-27 제거됨(수십 MB 비트맵·oklch 색 깨짐·rowSpan 잘림). 네이티브 인쇄(window.print() + PrintViewShell)를 쓰세요 → .agent/skills/add-print-view/SKILL.md',
+        },
+        {
+          name: 'html2pdf.js',
+          message: '⛔ R1 — DOM 캡처 PDF 는 2026-06-27 제거됨. 네이티브 인쇄(window.print() + PrintViewShell)를 쓰세요 → .agent/skills/add-print-view/SKILL.md',
+        },
+        {
+          name: 'react-hot-toast',
+          message: '⛔ R11 — <Toaster /> 를 마운트하지 않아 호출이 **무음 no-op** 이었다(32곳 방치). 컴포넌트·훅은 useToast(), React 트리 밖은 src/lib/notify.ts 의 toast 를 쓰세요.',
+        },
+        {
+          name: 'xlsx',
+          message: '⛔ R6 — 원본 xlsx 는 SheetJS 가 npm 발행을 중단해 보안 패치가 없다. 패치된 미러 @e965/xlsx 를 쓰세요(API 동일).',
         },
       ],
     }],
