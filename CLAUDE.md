@@ -18,7 +18,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 |---|---|
 | `npm run dev` | Vite dev server at localhost:5173 |
 | `npm run build` | Production build (pre: `generate-sw-config.ts`; then `npx cap copy` for Capacitor; post: `check-bundle-size.ts`) |
-| `npm run lint` | ESLint (flat config in `eslint.config.js`); enforces `no-explicit-any` and `no-restricted-globals` for `alert`/`confirm`/`prompt` |
+| `npm run lint` | ESLint (flat config in `eslint.config.js`) with `--max-warnings=0`, so warnings fail too. Covers **both** `src/` and `functions/src/` (only `functions/lib` is ignored). Enforces `no-explicit-any`, `no-restricted-globals` for `alert`/`confirm`/`prompt`, and `no-restricted-imports` for the do-not-reintroduce list |
 | `npm run type-check` | `tsc --noEmit` |
 | `npm test` | Vitest unit tests (jsdom) |
 | `npm run test:e2e` | Playwright (mock 인증, 비로그인 화면 위주) |

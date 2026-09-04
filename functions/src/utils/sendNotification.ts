@@ -26,8 +26,9 @@ export async function sendPushToUser(uid: string, notification: Notification, da
 
         // data.link가 있으면 커스텀 URL 사용, 없으면 기본 URL
         const clickUrl = data.link || "https://disability-record-app.web.app";
-        // link는 FCM data payload에서 제거 (fcmOptions에서 사용)
-        const { link, ...restData } = data;
+        // link는 FCM data payload에서 제거 (위 clickUrl 로 이미 뽑았다). 구조분해로 버리는
+        // 값이므로 이름에 _ 를 붙여 '미사용이 의도' 임을 린터에도 알린다.
+        const { link: _link, ...restData } = data;
 
         await getMessaging().send({
             token: fcmToken,

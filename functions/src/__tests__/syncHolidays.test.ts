@@ -15,7 +15,7 @@ jest.mock("firebase-admin/firestore", () => ({
     },
 }));
 jest.mock("firebase-functions/v2/scheduler", () => ({
-    onSchedule: (_opts: unknown, handler: Function) => handler,
+    onSchedule: (_opts: unknown, handler: (...args: unknown[]) => unknown) => handler,
 }));
 jest.mock("firebase-functions/params", () => ({
     defineString: () => ({ value: () => "TEST_KEY" }),
