@@ -345,12 +345,15 @@ Nearline·Coldline 으로 전환해도 절감액이 월 ₩1 미만이다. 반�
 
 ### 5.2 Firebase 보안 규칙
 
+규칙은 **master 머지로 자동 배포된다** — `deploy.yml` 의 `--only functions,firestore:rules,firestore:indexes,storage`.
+(2026-09 이전에는 `storage` 가 빠져 있어 Storage 규칙만 수동 배포가 필요했다.)
+
 ```bash
 # 현재 규칙 확인
 cat firestore.rules
 cat storage.rules
 
-# 규칙만 배포
+# 긴급 수동 배포 (자동 경로가 막혔을 때만)
 firebase deploy --only firestore:rules,storage
 ```
 

@@ -95,8 +95,10 @@ jobs:
       # rules 테스트는 전용 config(tests/firestore-rules/vitest.config.ts)가 필요하므로 반드시
       # npm run test:rules 를 경유한다. vitest 를 직접 호출하면 셸별 인자 파싱 차이로 리눅스에서
       # rules 대신 단위 테스트 전체를 중복 실행하고도 통과하는 false-green 이 된다.
+      # storage 에뮬레이터도 함께 띄운다 — tests/firestore-rules/storage.test.ts 가
+      # storage.rules 를 검증한다(같은 vitest config 안에 있다).
       - name: Firestore Rules tests (emulator)
-        run: npx firebase-tools emulators:exec --only firestore "npm run test:rules"
+        run: npx firebase-tools emulators:exec --only firestore,storage "npm run test:rules"
 
       # ══════════════════════════════════════════════════════════════
       # 아래부터는 master push(=머지 완료 시점)에서만 실행.

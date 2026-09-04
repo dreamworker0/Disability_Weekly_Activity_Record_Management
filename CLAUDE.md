@@ -28,7 +28,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 | `npm run audit` / `health` / `db-export` / `db-seed` | Custom `tsx scripts/*.ts` utilities |
 | `cd functions && npm test` | Jest (ts-jest) for Cloud Functions; emulator tests run separately via `npm run test:emulator` |
 | `cd functions && npm run build` | Compile Functions TS → `functions/lib/` (also copies `src/lib/faqData.ts` into functions tree) |
-| `firebase deploy` / `--only functions` / `--only firestore:rules,storage` | Deploy |
+| `firebase deploy` / `--only functions` / `--only firestore:rules,storage` | Deploy (긴급 수동 경로 — 정식 경로는 master 머지) |
 
 Single test: `npx vitest run path/to/file.test.ts` (frontend) or `cd functions && npx jest path/to/file.test.ts` (backend).
 
