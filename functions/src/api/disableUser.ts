@@ -41,13 +41,28 @@ export const disableUser = onCall(
                 throw new HttpsError("permission-denied", "관리자만 직원을 비활성화할 수 있습니다.");
             }
 
-            // 2. 대상 사용자 존재 확인 + 교차 기관 검증
+            // 2. 대상 사용자 존재 확인 + 교차 기관 검증 (reactivateUser 와 같은 가드를 쓴다)
             const targetDoc = await db.collection("users").doc(uid).get();
             if (!targetDoc.exists) {
                 throw new HttpsError("not-found", "사용자를 찾을 수 없습니다.");
             }
-            if (callerRole === "admin" && callerDoc.data()?.organizationId !== targetDoc.data()?.organizationId) {
-                throw new HttpsError("permission-denied", "다른 기관의 직원을 비활성화할 수 없습니다.");
+            const target = targetDoc.data() || {};
+            if (callerRole === "admin") {
+                // 호출자 orgId 가 유효한 문자열인지 먼저 검증 — 빈 값끼리 !== 비교를 통과해
+                // 기관 격리가 뚫리는 것을 방지한다(anonymized 사용자는 orgId 가 null).
+                const callerOrgId = callerDoc.data()?.organizationId;
+                if (typeof callerOrgId !== "string" || !callerOrgId) {
+                    throw new HttpsError("permission-denied", "유효한 기관 정보가 없습니다.");
+                }
+                if (callerOrgId !== target.organizationId) {
+                    throw new HttpsError("permission-denied", "다른 기관의 직원을 비활성화할 수 없습니다.");
+                }
+            }
+            // 권한 상승 방지: admin 은 superAdmin 계정을 건드릴 수 없다.
+            // addSuperAdmin 이 기존 기관 멤버를 제자리 승격하므로 superAdmin 도 같은 기관 소속일 수 있고,
+            // 이 가드가 없으면 기관 admin 이 superAdmin 의 claims·refresh token·Auth 계정을 회수한다.
+            if (callerRole === "admin" && target.role === "superAdmin") {
+                throw new HttpsError("permission-denied", "권한이 없습니다.");
             }
 
             // 3. 접근 권한 즉시 회수 (claims 초기화 + refresh token 폐기 + Auth 계정 disable)
