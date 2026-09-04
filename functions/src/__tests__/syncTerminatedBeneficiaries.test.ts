@@ -34,7 +34,7 @@ jest.mock('firebase-admin/firestore', () => ({
     FieldValue: { serverTimestamp: () => 'mock-server-timestamp' },
 }));
 jest.mock('firebase-functions/v2/scheduler', () => ({
-    onSchedule: (_opts: unknown, handler: Function) => handler,
+    onSchedule: (_opts: unknown, handler: (...args: unknown[]) => unknown) => handler,
 }));
 const mockLog = jest.fn();
 jest.mock('../utils/helpers', () => ({ log: (...args: unknown[]) => mockLog(...args) }));

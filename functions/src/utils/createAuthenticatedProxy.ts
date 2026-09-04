@@ -37,7 +37,8 @@ export function createAuthenticatedProxy(
     return onRequest(
         {
             region: "asia-northeast3",
-            cors: [...CORS_ORIGINS] as any,
+            // onRequest 의 cors 타입이 string[] 을 받지만 as const 배열은 readonly 라 좁혀 준다.
+            cors: [...CORS_ORIGINS] as string[],
         },
         wrapHttps(name, async (req: Request, res: Response) => {
             // 1. Firebase Auth 인증 검증

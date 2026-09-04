@@ -35,7 +35,7 @@ import {
  *  - `hourHistories`                — 이용자별 급여량 변경 이력(서브컬렉션)
  *  - `classMatchings`               — 이용자↔담당인력 배정
  */
-const AUDITED_COLLECTIONS = [
+export const AUDITED_COLLECTIONS = [
     "beneficiaries",
     "activityRecords",
     "activityPlans",

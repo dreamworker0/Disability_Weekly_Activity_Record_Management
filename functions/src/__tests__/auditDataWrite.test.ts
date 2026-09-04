@@ -62,7 +62,6 @@ describe("auditDataWrite — 대량 생성 요약", () => {
 
     it("배치 마커가 있는 create 는 문서마다 남기지 않고 결정적 문서 1건으로 접는다", async () => {
         const after = { orgId: "org-a", beneficiaryId: "ben-1", _auditBulk: { id: "batch-9", n: 50 } };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await handleAuditWrite("activityRecords" as any, createEvent(after) as any);
 
         // 개별 per-doc 로그(collection.add)는 호출되지 않는다
@@ -85,7 +84,6 @@ describe("auditDataWrite — 대량 생성 요약", () => {
         const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
 
         const after = { orgId: "org-a", beneficiaryId: "ben-1", _auditBulk: { id: "batch-9", n: 50 } };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await expect(handleAuditWrite("activityRecords" as any, createEvent(after) as any)).resolves.toBeUndefined();
 
         // 정상 경합이므로 에러 로그를 남기지 않는다
@@ -95,7 +93,6 @@ describe("auditDataWrite — 대량 생성 요약", () => {
 
     it("마커 없는 단건 create 는 기존대로 문서 단위 로그를 남긴다", async () => {
         const after = { orgId: "org-a", beneficiaryId: "ben-2" };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await handleAuditWrite("activityRecords" as any, createEvent(after, "rec-2") as any);
 
         expect(addMock).toHaveBeenCalledTimes(1);

@@ -6,7 +6,13 @@ import tseslint from 'typescript-eslint'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
-export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'ios', 'android', 'public', 'scripts/print-css-repro']), {
+export default defineConfig([globalIgnores([
+  'dist', 'coverage', 'ios', 'android', 'public', 'scripts/print-css-repro',
+  // functions/ 는 **더 이상 통째로 무시하지 않는다** — 빌드 산출물만 제외한다.
+  // 2026-09 이전에는 'functions' 전체가 무시 대상이라 CLAUDE.md 의 "enforces no-explicit-any"
+  // 와 agents.md §1.1 의 "D4~D6 자동 검출" 이 Cloud Functions 에는 거짓이었다.
+  'functions/lib', 'functions/node_modules',
+]), {
   files: ['**/*.{js,jsx}'],
   extends: [
     js.configs.recommended,
@@ -118,6 +124,28 @@ export default defineConfig([globalIgnores(['dist', 'coverage', 'functions', 'io
   files: ['scripts/**/*.js', '*.config.js', '*.config.ts'],
   languageOptions: {
     globals: globals.node,
+  },
+}, {
+  // ── Cloud Functions (Node 22, CJS 빌드) ─────────────────────────────────
+  // 프론트 블록은 브라우저 전역·React 규칙을 전제하므로 별 블록으로 둔다.
+  files: ['functions/src/**/*.ts'],
+  extends: [tseslint.configs.recommended],
+  languageOptions: {
+    globals: globals.node,
+    parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
+  },
+  rules: {
+    '@typescript-eslint/no-explicit-any': 'warn',
+    '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    'no-restricted-imports': ['error', {
+      paths: [
+        {
+          // ⛔ R7 — 미사용으로 제거됐다(전이 취약점·번들 비대).
+          name: 'googleapis',
+          message: '⛔ R7 — functions 에 googleapis 를 다시 넣지 마세요. 필요한 개별 @google-cloud/* 클라이언트만 추가합니다.',
+        },
+      ],
+    }],
   },
 }, {
   files: ['**/*.test.{js,jsx,ts,tsx}', '**/__tests__/**/*.{js,jsx,ts,tsx}'],

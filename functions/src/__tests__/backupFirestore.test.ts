@@ -9,7 +9,7 @@
 jest.mock('firebase-admin/firestore', () => ({ getFirestore: jest.fn() }));
 jest.mock('firebase-admin/storage', () => ({ getStorage: jest.fn() }));
 jest.mock('firebase-functions/v2/scheduler', () => ({
-    onSchedule: (_opts: unknown, handler: Function) => handler,
+    onSchedule: (_opts: unknown, handler: (...args: unknown[]) => unknown) => handler,
 }));
 jest.mock('../utils/helpers', () => ({ log: jest.fn() }));
 

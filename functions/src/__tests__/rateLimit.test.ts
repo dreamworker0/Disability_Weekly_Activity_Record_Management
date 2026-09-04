@@ -1,9 +1,9 @@
 import { cleanupExpiredRateLimits } from '../utils/rateLimit';
 
 // Firestore mock
+// 이 파일은 `cleanupExpiredRateLimits` 만 본다 — 카운팅 경로(uid/IP/전역·fail-closed)는
+// rateLimitFailClosed.test.ts 가 맡는다.
 const mockGet = jest.fn();
-const mockSet = jest.fn();
-const mockDelete = jest.fn();
 const mockRunTransaction = jest.fn();
 const mockBatchCommit = jest.fn();
 const mockBatchDelete = jest.fn();
