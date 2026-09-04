@@ -13,6 +13,12 @@ on:
       - '**.md'
       - 'docs/**'
 
+# 최소 권한. 이 워크플로는 GitHub 에 아무것도 쓰지 않는다(체크런·코멘트·커밋 없음) —
+# 코드를 읽어 검증만 한다. permissions 블록이 없으면 리포/조직 기본값을 그대로 물려받아
+# 필요 이상으로 넓은 토큰이 러너에 들어간다.
+permissions:
+  contents: read
+
 # 같은 브랜치/PR에서 새 푸시가 들어오면 진행 중인 옛 CI 실행을 취소해 분(minute) 낭비 방지
 concurrency:
   group: ci-${{ github.ref }}
