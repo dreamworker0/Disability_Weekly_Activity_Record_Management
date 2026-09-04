@@ -19,7 +19,7 @@
 | [0002](0002-activityplans-unify-per-beneficiary.md) | activityPlans 이용자 단위 모델 통일 | 진행 중 |
 | [0003](0003-voucherpayments-parallel-paths.md) | voucherPayments 평행 조회 경로·타입 미통합 | 부채 |
 | [0004](0004-city-group-type-settlement.md) | 시비 그룹형태(단가) 설정 + 통계 시비 정산표 | Accepted |
-| [0005](0005-monthly-delta-cache-phased.md) | 월 데이터 델타 캐시 단계적 도입 (Phase 0-1 적용) | 진행 중 |
+| [0005](0005-monthly-delta-cache-phased.md) | 월 데이터 델타 캐시 단계적 도입 (Phase 0~3 완료 — 하이브리드 리스너) | 채택 |
 | [0006](0006-personal-data-audit-logging.md) | 개인정보 접속기록·변경 로그 (단계적 도입) | 완료 (Phase 0~3, 2026-08-03) |
 | [0007](0007-dashboard-full-scan-cost.md) | 슈퍼관리자 대시보드 통계의 전체 기간 풀스캔 | 안 A 완료 (2026-08-22) · 안 B 부채 |
 | [0008](0008-appcheck-auth-unknown-origin.md) | App Check — Authentication 미확인 요청 62% (원인 미규명) + enforce 보류 | 부분 해소 (Firestore enforce 2026-08-19) |
