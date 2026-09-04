@@ -490,12 +490,24 @@ service cloud.firestore {
       allow read: if isSuperAdmin();
       // 작성자(authorUid)를 본인 uid로 고정하고 허용 필드만 받아
       // 타인 사칭/임의 필드 주입을 차단한다. (읽기는 superAdmin 전용)
+      //
+      // imageUrls: 서버(generateFeedbackDraft·regenerateFeedbackDraft)가 이 값을 읽어 첨부
+      // 이미지를 Gemini 요청에 싣는다. rules 로는 원소 패턴 검사가 제한적이라 **주 방어는
+      // 서버**(utils/feedbackImage.ts — 우리 버킷 + 작성자 본인 폴더 경로만 허용)이고,
+      // 여기서는 개수·타입만 막아 저장 단계에서 비용을 제한한다.
       allow create: if isSignedIn()
                     && request.resource.data.authorUid == request.auth.uid
                     && request.resource.data.keys().hasOnly([
                          'message', 'imageUrls', 'userEmail', 'userName',
                          'organizationId', 'authorUid', 'type', 'status', 'createdAt'
-                       ]);
+                       ])
+                    && (
+                        !request.resource.data.keys().hasAny(['imageUrls'])
+                        || (
+                            request.resource.data.imageUrls is list
+                            && request.resource.data.imageUrls.size() <= 5
+                           )
+                       );
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
     }

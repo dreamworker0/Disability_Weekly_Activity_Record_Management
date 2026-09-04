@@ -70,6 +70,48 @@ describe('feedbacks — create authorization', () => {
     );
   });
 
+  // imageUrls 는 서버가 읽어 Gemini 요청에 싣는 값이다. 원소 패턴 검사는 rules 로는 한계가
+  // 있어 주 방어가 서버(functions/src/utils/feedbackImage.ts)에 있지만, 개수 상한만은 저장
+  // 단계에서 막아 한 문서로 첨부 수백 개를 밀어 넣는 비용 남용을 끊는다.
+  it('user CAN attach up to 5 imageUrls', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'f5'), {
+        authorUid: EMP_A.uid,
+        message: '첨부 5개',
+        imageUrls: ['a', 'b', 'c', 'd', 'e'],
+        status: 'unread',
+        createdAt: new Date(),
+      }),
+    );
+  });
+
+  it('user CANNOT attach more than 5 imageUrls', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'f6'), {
+        authorUid: EMP_A.uid,
+        message: '첨부 6개',
+        imageUrls: ['a', 'b', 'c', 'd', 'e', 'f'],
+        status: 'unread',
+        createdAt: new Date(),
+      }),
+    );
+  });
+
+  it('imageUrls must be a list', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'f7'), {
+        authorUid: EMP_A.uid,
+        message: '리스트 아님',
+        imageUrls: 'https://evil.example.com/a.jpg',
+        status: 'unread',
+        createdAt: new Date(),
+      }),
+    );
+  });
+
   it('anonymous (unauthenticated) cannot create feedback', async () => {
     const ctx = env.unauthenticatedContext();
     await assertFails(
