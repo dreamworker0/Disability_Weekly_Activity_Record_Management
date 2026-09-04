@@ -7,6 +7,7 @@ import { parseInput, docId, trimmed } from "./validateInput";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendPushToOrg, createInAppNotificationForOrg } from "./sendNotification";
 import { checkRateLimitByUid } from "./rateLimit";
+import { getRateLimits } from "./constants";
 
 const db = getFirestore();
 
@@ -29,7 +30,8 @@ export const sendAdminNotice = onCall(
         const uid = request.auth.uid;
 
         // Rate Limiting: 사용자당 시간당 20회 (스팸 방지)
-        await checkRateLimitByUid("sendAdminNotice", uid, 20, 3600);
+        const rl = await getRateLimits("sendAdminNotice");
+        await checkRateLimitByUid("sendAdminNotice", uid, rl.max, rl.windowSec);
 
         const { orgId, title, message } = parseInput(inputSchema, request.data);
 

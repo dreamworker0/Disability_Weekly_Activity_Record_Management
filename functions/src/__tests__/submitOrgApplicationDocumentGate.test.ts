@@ -47,7 +47,13 @@ jest.mock("firebase-admin/storage", () => ({
 // uuid 는 ESM 만 배포한다 — ts-jest 변환 대상이 아니라 그대로 두면 파싱에서 죽는다.
 jest.mock("uuid", () => ({ v4: () => "test-token" }));
 
-jest.mock("../utils/rateLimit", () => ({ checkRateLimitByUid: jest.fn().mockResolvedValue(undefined) }));
+// 레이트리밋은 이 파일의 관심사가 아니다(경계는 rateLimitFailClosed.test.ts 가 고정한다).
+// 세 겹 키 전부 통과시켜 서류 게이트만 본다.
+jest.mock("../utils/rateLimit", () => ({
+    checkRateLimitByUid: jest.fn().mockResolvedValue(undefined),
+    checkGlobalRateLimit: jest.fn().mockResolvedValue(undefined),
+    clientIpOf: () => "203.0.113.9",
+}));
 jest.mock("../utils/helpers", () => ({
     log: jest.fn(),
     wrapHandler: (_name: string, handler: CallHandler) => handler,
