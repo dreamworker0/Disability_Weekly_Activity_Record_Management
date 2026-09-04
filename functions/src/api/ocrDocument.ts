@@ -90,7 +90,9 @@ export const ocrDocument = onCall(
 
         // Rate Limiting: 사용자당 분당 3회
         const rl = await getRateLimits("ocrDocument");
-        await checkRateLimitByUid("ocrDocument", request.auth.uid, rl.max, rl.windowSec);
+        // failClosed — 호출 1건이 Gemini OCR 비용이다. 레이트리밋 저장소가 죽은 창을
+        // 무제한 호출 창으로 열어 두지 않는다(R4 로 상시 워밍을 끈 함수라 비용 민감도가 높다).
+        await checkRateLimitByUid("ocrDocument", request.auth.uid, rl.max, rl.windowSec, { failClosed: true });
 
         // 존재·크기 검증은 inputSchema 가 한다 (~5MB 원본 = ~6.67MB base64).
         const { storagePath, imageBase64, mimeType, orgName } = parseInput(inputSchema, request.data);

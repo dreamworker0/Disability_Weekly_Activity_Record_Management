@@ -3,7 +3,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { v4 as uuidv4 } from "uuid";
 import { log, wrapHandler } from "../utils/helpers";
-import { checkRateLimitByUid } from "../utils/rateLimit";
+import { checkGlobalRateLimit, checkRateLimitByUid, clientIpOf } from "../utils/rateLimit";
 import { getRateLimits, MAX_BASE64_SIZE } from "../utils/constants";
 import { analyzeOrgDocument, isRegistrationDocument } from "../utils/orgDocumentOcr";
 import { GEMINI_API_KEY } from "../utils/secretParams";
@@ -52,10 +52,41 @@ export const submitOrgApplication = onCall(
 
         const email = payload.applicantEmail.toLowerCase();
 
-        // 2. Rate Limit 검사: 동일 이메일로 1시간에 3회 이상 신청 불가 (무단 반복 요청 방지)
-        // checkRateLimitByUid는 원래 uid 기반이지만, 이메일을 uid처럼 활용하여 제한
+        // 2. Rate Limit 검사 — 키를 세 겹으로 둔다.
+        //
+        // 이 함수는 비인증 공개 엔드포인트이고 호출 1건이 곧 비용이다: Gemini OCR 1회(§4-1) +
+        // Storage 5MB 쓰기 + organizations 문서 생성(→ autoApproveOrgApplication 트리거가
+        // OCR 을 **한 번 더** 돈다). 그런데 예전 키는 `applicantEmail` **하나**였고 그 값은
+        // 공격자가 정한다 — 이메일만 갈아 끼우면 상한이 없는 것과 같았다.
+        //
+        //  ① 이메일   — 정상 사용자의 오조작·연타 방지(사람이 쓰는 키)
+        //  ② IP       — 같은 회선에서 이메일만 바꾸는 반복 제출 차단
+        //  ③ 전역     — ①②를 모두 우회하는 분산 남용의 최종 방어선(일 상한)
+        //
+        // **순서가 좁은 키 → 넓은 키다.** 전역을 먼저 세면 좁은 키에서 거부될 요청도 전역
+        // 카운터를 소비한다 — 한 사람이 한 IP 로 200번 두드리면(6번째부터는 ②가 거부해도)
+        // 그날의 전역 상한이 바닥나 **정상 신청이 24시간 전면 차단**된다. 상한이 방어가 아니라
+        // 서비스 거부 수단이 되는 것이다. 좁은 키를 먼저 통과한 요청만 전역을 소비하게 해서,
+        // 한 IP 가 하루에 전역에 넣을 수 있는 양을 ②의 한도(시간당 5회)로 묶는다.
+        //
+        // 세 검사 모두 `failClosed` 다. 레이트리밋 저장소가 죽은 창이 곧 무제한 Gemini 비용
+        // 창이 되므로, 여기서는 가용성보다 비용 차단을 택한다(기관 신청은 재시도가 가능한
+        // 일회성 작업이라 트레이드오프가 성립한다).
+        const failClosed = { failClosed: true } as const;
         const rl = await getRateLimits("submitOrgApplication");
-        await checkRateLimitByUid("submitOrgApplication", email, rl.max, rl.windowSec);
+        await checkRateLimitByUid("submitOrgApplication", email, rl.max, rl.windowSec, failClosed);
+
+        const ipRl = await getRateLimits("submitOrgApplicationIp");
+        await checkRateLimitByUid(
+            "submitOrgApplicationIp",
+            clientIpOf(request.rawRequest),
+            ipRl.max,
+            ipRl.windowSec,
+            failClosed,
+        );
+
+        const globalRl = await getRateLimits("submitOrgApplicationGlobal");
+        await checkGlobalRateLimit("submitOrgApplication", globalRl.max, globalRl.windowSec, failClosed);
 
         try {
             const db = getFirestore();
