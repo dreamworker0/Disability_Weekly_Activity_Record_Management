@@ -33,8 +33,20 @@ export const DEFAULT_RATE_LIMITS = {
     regenerateFeedbackDraft: { max: 20, windowSec: 3600 },   // uid당 시간당 20회 (superAdmin 전용)
 
     // 미인증 제출 — uid 가 없어 이메일을 키로 쓴다(호출부 주석 참고).
+    // **이메일은 공격자가 정하는 값**이라 이 키만으로는 상한이 없는 것과 같다. 그래서
+    // submitOrgApplication 은 IP 키와 전역 상한을 함께 쓴다(아래 두 항목).
     submitOrgApplication: { max: 3, windowSec: 3600 },   // 이메일당 시간당 3회
+    // 같은 회선에서 이메일만 갈아 끼우는 반복 제출을 막는다. 기관 담당자 여러 명이 같은
+    // 사무실 회선에서 신청하는 경우를 감당할 여유는 둔다.
+    submitOrgApplicationIp: { max: 5, windowSec: 3600 },       // IP당 시간당 5회
+    // 최종 방어선 — 호출 1건이 Gemini OCR 2회(신청 + 자동승인 트리거) + Storage 5MB 쓰기 +
+    // organizations 문서 1건이다. 실사용은 하루 한 자릿수라 200 은 충분히 넉넉하다.
+    submitOrgApplicationGlobal: { max: 200, windowSec: 86400 }, // 전역 일 200회
     submitPublicFeedback: { max: 5, windowSec: 3600 },   // 이메일당 시간당 5회
+
+    // 관리자 공지 발송 — 예전엔 호출부가 리터럴(20, 3600)을 넘겨 Remote Config 조정 경로
+    // 밖에 있었다. 이 표를 거치게 해 스파이크를 재배포 없이 조일 수 있게 한다.
+    sendAdminNotice: { max: 20, windowSec: 3600 },       // uid당 시간당 20회
 } as const;
 
 export type RateLimitKey = keyof typeof DEFAULT_RATE_LIMITS;
