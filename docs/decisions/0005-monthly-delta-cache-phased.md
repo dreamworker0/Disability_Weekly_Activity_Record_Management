@@ -1,7 +1,8 @@
-# ADR-0005: 월 데이터 델타 캐시 단계적 도입 (Phase 0-1 적용, 이후 확장 보류)
+# ADR-0005: 월 데이터 델타 캐시 단계적 도입
 
-- **상태**: 진행 중 (Phase 0-1 적용 완료, 추가 확장은 관찰 후 재확인)
-- **날짜**: Phase 0-1 2026-06-12 (`76b89b3`), activityRecords 연결 2026-07-01 (`c6d33ef`)
+- **상태**: 채택 (Phase 0~3 적용 완료)
+- **날짜**: Phase 0-1 2026-06-12 (`76b89b3`), activityRecords 연결 2026-07-01 (`c6d33ef`),
+  Phase 2-3(하이브리드 리스너) 2026-07-07 (PR #88)
 
 ## 맥락
 
@@ -34,9 +35,20 @@ Firestore SDK의 `persistentLocalCache`로는 해결할 수 없다 — 일회성
   [src/lib/prefetchMonthlyData.ts](../../src/lib/prefetchMonthlyData.ts) — 대시보드 체류 중 유휴
   시점에 당월 데이터를 미리 받아 메모리 스냅샷(SWR)을 데워두는 프리페치 (세션당 기관×월 1회).
 
+**Phase 2-3 (적용 완료, 2026-07-07 PR #88)** — 실시간 구독까지 델타로:
+[src/lib/firestore/activityRecordsSubscription.ts](../../src/lib/firestore/activityRecordsSubscription.ts)
+가 월 전체를 구독하는 대신 **워터마크 이후 변경분만 보는 좁은 리스너**를 붙인다
+(`orgId` + `date` 범위 + `updatedAt >` 워터마크). 초기화·재동기화가 실패하면 레거시 풀
+리스너로 폴백하므로 기능은 유지되고 비용만 회귀한다. 읽기 훅은
+[src/hooks/firestore/useActivityRecords.ts](../../src/hooks/firestore/useActivityRecords.ts).
+
+> **트레이드오프**: 좁은 리스너는 `updatedAt` 이 갱신되지 않는 변경을 보지 못한다 —
+> **다른 기기에서의 삭제**가 최대 5분(재동기화 주기) 늦게 반영된다. 오프라인 낙관적 UI 를
+> 전제로 한 이 앱에서 그 지연은 허용 범위로 판단했다. 되돌리려면 킬 스위치
+> `MONTH_DELTA_SYNC_ENABLED = false`.
+
 **이후 단계 (보류)** — 나머지 월 데이터 블록(beneficiaries·classMatchings·vouchers 등
-`fetchMonthlyOrgData`의 다른 컬렉션)으로의 델타 확장. 프로덕션 read 그래프에서 Phase 0-1 효과를
-관찰한 뒤 재확인하기로 하고 의도적으로 멈췄다.
+`fetchMonthlyOrgData`의 다른 컬렉션)으로의 델타 확장. 이건 여전히 보류다.
 
 ## 현재 상태
 
@@ -48,8 +60,9 @@ Firestore SDK의 `persistentLocalCache`로는 해결할 수 없다 — 일회성
 
 ## 남은 작업 / 주의
 
-- **확장 재개 조건**: 프로덕션 Firestore Usage 그래프에서 Phase 0-1 절감 효과 확인 후, 나머지
-  월 데이터 블록 확장 여부를 재평가한다.
+- **확장 재개 조건**: 프로덕션 Firestore Usage 그래프에서 절감 효과 확인 후, 나머지
+  월 데이터 블록(beneficiaries·classMatchings·vouchers 등) 확장 여부를 재평가한다.
+  `activityPlans`·`activityRecords` 는 이미 Phase 0~3 이 적용되어 있다.
 - 새 컬렉션을 `syncMonth`에 연결할 때는 ① 복합 인덱스 추가, ② 해당 컬렉션의 모든 쓰기 경로에
   캐시 퇴거 훅, ③ 문서에 서버 `updatedAt` 세팅이 빠짐없이 되는지(워터마크의 전제)를 확인할 것.
 - 문제 발생 시 `MONTH_DELTA_SYNC_ENABLED = false`로 즉시 전체 페치 동작으로 되돌릴 수 있다.
