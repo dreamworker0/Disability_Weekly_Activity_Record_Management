@@ -85,10 +85,18 @@
 | B. 민감 읽기를 전부 callable 경유 | **채택 불가** — 실시간 구독·오프라인 퍼시스턴스·[델타 캐시(ADR-0005)](0005-monthly-delta-cache-phased.md)가 무너지고 Cloud Run 비용이 되살아난다([R4](../../.agent/rules/do-not-reintroduce.md)) |
 | **C. 하이브리드** | **채택** |
 
-- **쓰기 = `onDocumentWritten` 트리거**로 `beneficiaries`·`activityRecords`·`activityPlans`·`users`
-  before/after diff 기록. Admin SDK 경유라 **위조·누락 불가**, 클라이언트 계측 0줄. "변경사항 로그"
-  요건은 이것만으로 사실상 완결된다. 자기재작성 루프는 `syncSource` 패턴으로 차단
+- **쓰기 = `onDocumentWritten` 트리거**로 개인정보 컬렉션의 before/after diff 기록.
+  Admin SDK 경유라 **위조·누락 불가**, 클라이언트 계측 0줄. "변경사항 로그" 요건은 이것만으로
+  사실상 완결된다. 자기재작성 루프는 `syncSource` 패턴으로 차단
   (`.agent/rules/cloud-functions.md`).
+
+  대상 목록의 정본은 `functions/src/triggers/auditDataWrite.ts` 의 `AUDITED_COLLECTIONS` 다
+  (여기 나열하면 드리프트한다 — 실제로 2026-09 점검에서 넷이 빠져 있었다).
+  **2026-09-05 추가**: `beneficiaryMonthlyActivities`(특이사항·축소사유) ·
+  `voucherPayments`(이용자 성명·결제 이력) · `beneficiaries/{id}/hourHistories`(급여량 변경
+  이력) · `classMatchings`(이용자↔담당인력 배정). 그때까지 T1("모든 쓰기")이 실제로는
+  네 컬렉션을 비워 두고 있었다. 짝은 `functions/src/__tests__/auditCoverage.test.ts` 가
+  고정하고, 같은 파일의 배선 테스트가 `index.ts` 재수출 누락(= 조용한 감사 공백)을 막는다.
 - **읽기 = 클라이언트 계측 + 세션 로그로 IP 보강.** 클라이언트는 자기 공인 IP를 알 수 없으므로:
   1. 로그인 직후 callable `startAuditSession` **1회** → 서버가 `rawRequest`에서 IP·UA 추출,
      `sessionId` 발급

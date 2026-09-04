@@ -57,6 +57,12 @@ export {
     auditActivityRecordWrite,
     auditActivityPlanWrite,
     auditUserWrite,
+    // 특이사항·축소사유가 있는 월별 활동, 이용자 성명이 있는 바우처 결제,
+    // 급여량 변경 이력(서브컬렉션), 이용자↔담당인력 배정
+    auditBeneficiaryMonthlyActivityWrite,
+    auditVoucherPaymentWrite,
+    auditClassMatchingWrite,
+    auditHourHistoryWrite,
     // 접근권한 변경(직원 메뉴 위임)만 골라 기록 — 3년 보관 트랙(고시 제5조)
     auditOrgPermissionWrite,
 } from "./triggers/auditDataWrite";

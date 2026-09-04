@@ -222,6 +222,7 @@ Disability_Weekly_Activity_Record_Management/
 | `backupFirestore` | (스케줄) 매주 일요일 03:00 KST Firestore 전체 백업 |
 | `autoPurgeOrgs` | (스케줄) 매주 일요일 04:00 KST soft delete 30일 경과 기관 영구 삭제 |
 | `auditOrphanReferences` | (스케줄) 매주 일요일 05:00 KST 삭제된 이용자를 가리키는 고아 문서 탐지 — 알림만, 삭제하지 않음 (ADR-0013) |
+| `audit*Write` 9개 | (트리거) 개인정보 쓰기 감사 로그 — 대상 컬렉션 정본은 `functions/src/triggers/auditDataWrite.ts` 의 `AUDITED_COLLECTIONS` (ADR-0006) |
 
 ---
 
