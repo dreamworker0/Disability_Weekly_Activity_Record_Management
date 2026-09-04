@@ -1,28 +1,45 @@
 rules_version = '2';
 
 // === 헬퍼 함수 (Custom Claims 기반 — Firestore get() 호출 최소화) ===
+//
+// `.get(키, 기본값)` 으로 읽는다. `request.auth.token.role` 로 직접 읽으면 그 클레임이
+// **없는** 사용자(=아직 어느 기관에도 속하지 않은 신규 신청자)에서 평가 예외
+// ("Property role is undefined on object")가 나고, `||` 로 이어진 **뒤쪽 조건까지 통째로
+// 거부**된다. 아래 organizations read 의 신청자 fallback 이 그 뒤에 있어 실제로 막힌다.
+// firestore.rules 는 토큰에 두 클레임이 항상 있는 경로만 타므로 같은 문제가 없다.
 function isSuperAdmin() {
-  return request.auth != null && request.auth.token.role == 'superAdmin';
+  return request.auth != null && request.auth.token.get('role', '') == 'superAdmin';
 }
 
 function isOrgMember(orgId) {
-  return request.auth != null && request.auth.token.orgId == orgId;
+  return request.auth != null && request.auth.token.get('orgId', '') == orgId;
 }
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // 기관 고유번호증 사본 업로드
-    // 신청자는 아직 Custom Claims가 없으므로 Firestore fallback 유지
+    // 기관 증빙서류(고유번호증 등) — **읽기 전용**이다.
+    //
+    // 이 경로의 파일은 superAdmin 이 승인 심사에 쓰고 autoApproveOrgApplication 트리거가
+    // OCR 하는 **증빙**이다. 예전에는 write 가 `isOrgMember(orgId)` 여서 그 기관 employee 가
+    // 심사 대상 파일을 자기 파일로 교체할 수 있었다(승인 우회는 아니다 — 트리거는 onCreate
+    // 뿐이다. 증빙 위조·검토 자료 오염 문제다).
+    //
+    // 클라이언트 쓰기 경로를 좁히는 대신 **닫았다**. 실제로 이 경로에 쓰는 코드는
+    //   - `functions/src/api/submitOrgApplication.ts` (`organizations/{orgId}/uniqueNumberImage.{ext}`)
+    //   - 삭제는 `functions/src/scheduler/cleanupCertificateImages.ts`
+    // 둘뿐이고 **양쪽 다 Admin SDK** 라 이 규칙을 통과하지 않는다. 프론트에서
+    // `firebase/storage` 를 import 하는 파일은 `src/lib/firebase.ts`(초기화)와
+    // `src/components/common/FeedbackForm.tsx`(feedbacks 경로) 둘뿐이므로 — 즉 클라이언트가
+    // 이 경로에 쓰는 정상 경로는 **없다** — 닫아도 잃는 기능이 없고, 좁히는 것보다
+    // 확실하다. 신청 화면이 다시 직접 업로드를 하게 된다면 그때 조건을 명시적으로 되살린다.
     match /organizations/{orgId}/{allPaths=**} {
+      // 읽기는 유지 — superAdmin 심사 화면(OrgAppCard/OrgCard 의 DocumentViewer)과
+      // 신청자 본인이 쓴다. 신청자는 아직 Custom Claims 가 없어 Firestore fallback 이 필요하다.
       allow read: if isOrgMember(orgId)
                   || isSuperAdmin()
                   || (request.auth != null
                       && firestore.get(/databases/(default)/documents/organizations/$(orgId)).data.applicantUid == request.auth.uid);
-      allow write: if request.auth != null
-                   && request.resource.size < 5 * 1024 * 1024
-                   && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf')
-                   && (isOrgMember(orgId)
-                       || firestore.get(/databases/(default)/documents/organizations/$(orgId)).data.applicantUid == request.auth.uid);
+      allow write: if false;
     }
 
     // OCR 인식 오류 신고 이미지 업로드 (본인 폴더만)
