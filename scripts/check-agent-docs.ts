@@ -55,6 +55,8 @@ const AGENTS_SHARED_MD = path.join(root, 'AGENTS_SHARED.md');
 const README_MD = path.join(root, 'README.md');
 const ROOT_OPS_MDS = ['OPERATIONS.md', 'ROLLBACK.md', 'AI_RULES.md'].map(f => path.join(root, f));
 const DECISIONS_DIR = path.join(root, 'docs', 'decisions');
+const WORKFLOWS_YML_DIR = path.join(root, '.github', 'workflows');
+const CLAUDE_DIR = path.join(root, '.claude');
 
 /** 디렉터리 하위의 직속 스킬 폴더명 목록 (_archive 등 _ 접두 폴더 제외) */
 function listSkillDirs(dir: string): string[] {
@@ -328,6 +330,23 @@ checkDoc(CLAUDE_MD);
 checkDoc(AGENTS_SHARED_MD);
 checkDoc(README_MD);
 for (const f of ROOT_OPS_MDS) checkDoc(f);
+
+// 규칙 번호는 .md 밖에서도 낡는다. 실제 사례: pr-review-gemini.yml 의 리뷰 프롬프트가
+// "do-not-reintroduce.md(R1~R9)" 라고 적어, 목록이 R17 까지 늘어난 뒤에도 리뷰어에게는
+// 절반만 보였다. 워크플로 yml 과 Claude 용 문서도 같은 검사를 태운다.
+// (참조·링크 검사는 .md 전용이라 규칙 번호만 본다.)
+walkRuleIds(WORKFLOWS_YML_DIR, /\.ya?ml$/);
+walkRuleIds(CLAUDE_DIR, /\.md$/);
+
+function walkRuleIds(dir: string, pattern: RegExp): void {
+    if (!fs.existsSync(dir)) return;
+    for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (d.name.startsWith('_')) continue;
+        const p = path.join(dir, d.name);
+        if (d.isDirectory()) walkRuleIds(p, pattern);
+        else if (pattern.test(d.name)) scanRuleIds(p, path.relative(root, p));
+    }
+}
 
 // ── 리포트 ────────────────────────────────────────────────────────────────
 console.log(`🔍 에이전트 문서 동기화 검사 — 활성 스킬 ${activeSkills.length}개, 표 참조 ${referenced.size}개\n`);
