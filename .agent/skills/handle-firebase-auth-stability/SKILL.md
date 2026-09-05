@@ -143,3 +143,14 @@ function ActivityList({ orgId }: { orgId: string }) {
   다시 부를 때 이미 발송·승인된 것이 없다. 알림톡·`confirmPayment` 호출부에 그 근거를 주석으로 남겼다.
 - **하지 않는 것**: 로그아웃과 겹친 거부(currentUser 없음)는 재시도하지 않고 원래 오류를 던진다 —
   호출부의 "예상된 취소" 처리(info 로그)를 유지하기 위해서다. 갱신 실패도 원래 오류를 던진다.
+
+## 검증
+
+```bash
+npm run type-check && npx vitest run src/__tests__/lib/callable
+npm run test:e2e:emulator   # 실제 Auth·rules 로 로그인·역할 리다이렉트 확인
+grep -rn "httpsCallable" src   # 유틸 두 파일만 나와야 한다
+```
+
+마지막 grep 이 핵심이다 — 새 callable 호출부가 유틸을 우회하면 만료 토큰 재시도가 빠지고,
+그 사실이 **정상 동작으로 보인다**(토큰이 살아 있는 동안은 잘 된다).

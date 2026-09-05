@@ -56,3 +56,20 @@ lint-staged         ← 프리커밋 훅
 - **라이브러리**: `package.json`에는 있지만 직접 import하지 않는 경우 → 빌드 도구 체인에서 쓰이는지 확인
 - **export 함수**: 현재 미사용이지만 향후 확장 예정인 경우 → 사용자에게 확인
 - **타입 정의**: 사용처가 없어 보이는 interface → re-export 체인을 추적
+
+## 검증
+
+```bash
+npm run lint && npm run type-check && npm run build && npm test
+npm run check:circular   # 제거로 import 그래프가 꼬이지 않았는지
+npm run check:agent-docs # 문서가 지운 파일을 계속 가리키지 않는지
+```
+
+**제거 전에 반드시 [do-not-reintroduce.md](../../rules/do-not-reintroduce.md) 와 대조한다.**
+"쓰이지 않는 것 같은 코드" 가 실은 과거 사고로 남겨 둔 것일 수 있다 —
+2026-07 리팩터가 정확히 그렇게 R4 를 되살렸다. 반대로 **무언가를 제거했다면** 그것이 사고
+때문이었을 경우 같은 PR 에서 그 표에 행을 추가하고, 검증 열에 기계 검사를 링크한다
+(`src/__tests__/doNotReintroduce.test.ts`).
+
+빌드가 통과해도 안심하지 않는다 — 죽은 코드 제거의 전형적 사고는 **런타임에만 드러나는**
+동적 참조(문자열 키·`export *` 체인) 삭제다.

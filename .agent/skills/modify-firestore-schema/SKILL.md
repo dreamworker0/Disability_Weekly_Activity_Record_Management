@@ -62,6 +62,47 @@ export const createOrganization = async (data: Record<string, unknown>) => {
 
 규칙을 수정했다면 `npm run test:rules`(에뮬레이터 포함은 `npm run test:rules:ci`)로 검증하고, 상세 패턴은 [firestore-rules 룰](../../rules/firestore-rules.md)을 따릅니다.
 
+## 3-1. 복합 색인 — 쿼리를 바꿨다면 색인도 같은 PR 에서
+
+**이 저장소에서 반복되는 실패 유형이다.** 색인 없는 복합 쿼리는 개발 중에는 잘 돌고
+(데이터가 적으면 Firestore 가 그냥 처리한다) **프로덕션에서만 `FAILED_PRECONDITION` 으로
+터진다.** 게다가 그 쿼리가 `try` 안에 있으면 기능 전체가 조용히 실패한다.
+
+### 색인이 필요한 조건
+
+- `where` 등호 필드 2개 이상
+- `where` + 다른 필드의 `orderBy`
+- 범위 필터(`>`, `<`, `>=`, `<=`) + 다른 필드의 `orderBy`
+
+### 절차
+
+1. `firestore.indexes.json` 에 항목을 추가한다. 필드 순서는 **등호 → 범위 → 정렬** 이다.
+
+   ```json
+   {
+     "collectionGroup": "feedbacks",
+     "queryScope": "COLLECTION",
+     "fields": [
+       { "fieldPath": "status", "order": "ASCENDING" },
+       { "fieldPath": "repliedAt", "order": "DESCENDING" }
+     ]
+   }
+   ```
+
+2. **짝 테스트를 만든다.** 색인은 코드가 아니라 설정이라 타입 검사·린트가 잡지 못한다.
+   쿼리 형상과 색인 정의를 대조하는 테스트를 둔다 —
+   `functions/src/__tests__/schedulerIndexCoverage.test.ts` 가 스케줄러 쿼리에 대해 하는 일이
+   그것이다(누락 색인으로 대기 신청 파기가 실패한 사고 이후 생겼다).
+
+3. `npm run test:rules:ci` 로 에뮬레이터에서 실제 쿼리를 돌려 본다. 에뮬레이터는 색인 없이도
+   통과시키는 경우가 있으므로 **테스트가 색인 정의 자체를 확인**하게 하는 것이 안전하다.
+
+4. 배포 후 Firebase Console → Firestore → 색인에서 **빌드 완료** 를 확인한다.
+   색인 생성은 데이터 양에 따라 수 분~수십 분 걸리고, 그동안 쿼리는 실패한다.
+
+> **콘솔에서 손으로 만든 색인은 저장소에 없다.** 그러면 재현이 불가능하고 프로젝트를 새로
+> 만들 때 되살아나지 않는다. 손으로 만들었다면 반드시 `firestore.indexes.json` 에도 적는다.
+
 ## 4. UI 적용 및 하위 호환성 렌더링
 
 UI에서 새로 추가된 필드를 그릴 때, 해당 값이 없는 기존 데이터를 위한 방어 코드를 작성합니다.
