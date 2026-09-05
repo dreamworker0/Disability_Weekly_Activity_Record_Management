@@ -2,7 +2,7 @@
   "name": "functions",
   "description": "Cloud Functions for 장애인 주간 활동 지원 관리",
   "scripts": {
-    "prebuild": "node -e \"const fs=require('fs');fs.copyFileSync('../src/lib/faqData.ts','./src/utils/faqData.ts');fs.copyFileSync('../src/lib/firestore/beneficiaryReferences.ts','./src/utils/beneficiaryReferences.ts')\"",
+    "prebuild": "node ../scripts/copy-shared-to-functions.mjs",
     "build": "tsc",
     "build:watch": "tsc --watch",
     "test": "jest --verbose --testPathIgnorePatterns=emulator",
