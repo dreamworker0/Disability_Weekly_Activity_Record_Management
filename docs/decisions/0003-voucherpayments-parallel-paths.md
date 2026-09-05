@@ -1,7 +1,7 @@
 # ADR-0003: voucherPayments 평행 조회 경로·타입 미통합
 
-- **상태**: 부채 (미해결, 의식적으로 안고 감)
-- **날짜**: 기록 2026-06-18
+- **상태**: 부채 (**조회 경로는 2026-09-05 일원화**, 타입·필드명 통합은 남음)
+- **날짜**: 기록 2026-06-18, 조회 경로 통합 2026-09-05
 
 ## 맥락
 
@@ -10,15 +10,16 @@
 ### 조회 경로 2종
 1. **공식 경로** — [src/lib/firestore/voucherPayments.ts](../../src/lib/firestore/voucherPayments.ts) `getVoucherPaymentsByYearMonth`.
    Zod(`VoucherPaymentSchema`) 검증 + 에러 처리. `monthlyOrgData`·월간보고서 훅에서 사용.
-2. **직접 쿼리 경로** — [src/hooks/useVoucherUpload.ts](../../src/hooks/useVoucherUpload.ts) 내부에서
-   `getDocs(query(collection(db,'voucherPayments'), …))` 후 `as` 캐스트(스키마 미적용). 업로드 화면 통계용.
+2. ~~**직접 쿼리 경로** — [src/hooks/useVoucherUpload.ts](../../src/hooks/useVoucherUpload.ts) 내부에서
+   `getDocs(query(collection(db,'voucherPayments'), …))` 후 `as` 캐스트(스키마 미적용). 업로드 화면 통계용.~~
+   → **2026-09-05 제거.** 공식 경로(`getVoucherPaymentsByYearMonth`)로 교체했다. `as` 캐스트도 사라졌다(AI_RULES Rule 1).
 
 ### 타입 3종
 | 타입 | 위치 | 검증 | 용도 |
 |------|------|------|------|
 | `VoucherPayment` | [src/types/voucherPayment.ts](../../src/types/voucherPayment.ts) | Zod | Firestore 저장 구조(정본) |
 | `VoucherRow` | [src/utils/voucherParserUtils.ts](../../src/utils/voucherParserUtils.ts) | 없음 | 엑셀 파서 중간 구조 |
-| `SavedVoucher` | [src/hooks/useVoucherUpload.ts](../../src/hooks/useVoucherUpload.ts) | 없음 | 업로드 UI 상태 |
+| ~~`SavedVoucher`~~ | [src/hooks/useVoucherUpload.ts](../../src/hooks/useVoucherUpload.ts) | — | **2026-09-05 `VoucherPayment` 의 별칭으로 축소**(별도 형상 소멸) |
 
 필드명도 어긋난다(예: `serviceType` ↔ `businessType`, `retroReason` ↔ `retroactiveReason`).
 
@@ -34,8 +35,37 @@
   필드명 불일치로 리팩터링 시 사일런트 버그 위험이 있다.
 - 통합은 엑셀 파서→저장 파이프라인 전반을 건드려야 해 범위가 커서, 우선순위에서 밀려 부채로 남았다.
 
+## 갱신 (2026-09-05) — 조회 경로 통합 + 새로 알게 된 사실
+
+### 한 것
+
+- `useVoucherUpload.fetchSaved` 의 직접 쿼리를 `getVoucherPaymentsByYearMonth` 로 교체.
+  이제 업로드 화면도 Zod `safeParse`(`createDocParser`)를 거친 값을 받는다 — **`as` 캐스트 소멸**.
+- `SavedVoucher` 를 `VoucherPayment` 의 **별칭**으로 축소. 타입 3종 → 2종.
+
+### 새로 알게 된 사실 — 이게 이 부채의 핵심이다
+
+**`uploadVoucherPayments` 는 호출부가 하나도 없었다.** 같은 날 제거했다.
+즉 이 컬렉션에 쓰는 코드는 `saveVoucherRows` **하나**뿐이고, 그것은 엑셀 파서 산출물
+(`VoucherRow`)을 그대로 펼쳐 저장한다. 따라서:
+
+> **저장된 문서의 필드명은 정본(`VoucherPayment`)이 아니라 `VoucherRow` 쪽이다.**
+> (`providerName`·`usedHours`·`retroactiveReason`·`businessType`·`targetPersonnel`)
+
+그런데 `VoucherPaymentSchema` 에는 그 이름들이 **없었다**. 모든 필드에 `.catch()` 폴백이
+있어 파싱은 성공하지만 값이 조용히 빈 문자열·0 이 된다 — 읽는 쪽에서는 "데이터가 없는 것" 과
+구분되지 않는다. `ActivityRecordModal` 의 시간 비교가
+`v.totalMinutes || (v.usedHours ?? 0) * 60` 로 **폴백을 갖고 있어서** 드러나지 않았다.
+
+그래서 스키마에 실제 저장 필드명을 **함께** 선언했다. 지금은 어느 형상으로 저장된 문서든
+손실 없이 읽는다. [`src/__tests__/types/voucherPaymentSchema.test.ts`](../../src/__tests__/types/voucherPaymentSchema.test.ts)
+가 양쪽 형상을 모두 고정한다.
+
 ## 남은 작업
 
-- `useVoucherUpload`의 직접 쿼리를 `getVoucherPaymentsByYearMonth`(+ 누적용 쿼리 헬퍼 신설)로 교체.
-- `VoucherRow` 필드명을 `VoucherPayment` 에 맞춰 정규화하고, 파서 출력 → 정본 변환 지점을 한 곳으로.
-- 교체 후 `as` 캐스트 제거(Rule 1 준수).
+- **필드명 통일** — 이게 남은 전부다. `VoucherRow` 를 정본 이름으로 정규화하려면
+  **이미 저장된 문서의 마이그레이션**이 필요하다(수년치). 데이터 마이그레이션 스크립트
+  ([data-migration-script](../../.agent/skills/data-migration-script/SKILL.md))로 별도 수행할 일이고,
+  그때까지는 스키마가 양쪽을 모두 읽는 현재 상태가 안전하다.
+- 통일 시 함께 지울 것: 스키마의 "엑셀 업로드가 실제로 저장하는 필드명" 블록,
+  `ActivityRecordModal` 의 `usedHours` 폴백, 위 테스트의 두 번째 케이스.

@@ -19,6 +19,19 @@ export const VoucherPaymentSchema = z.object({
   paymentMethod: z.string().catch(''),    // 결제방식 (예: '전용단말기')
   retroReason: z.string().nullish(), // 소급사유
   remarks: z.string().nullish(),     // (정상결제+소급결제)-승인취소-매입취소-인정결제 비고
+
+  // ── 엑셀 업로드가 실제로 저장하는 필드명 (ADR-0003) ──────────────────────
+  // 이 컬렉션에 쓰는 코드는 `saveVoucherRows` **하나**뿐이고, 그것은 파서 산출물
+  // (`VoucherRow`)을 그대로 펼쳐 저장한다. 그래서 저장된 문서의 필드명은 위쪽 정본이
+  // 아니라 아래 이름들이다. 스키마가 실제 데이터를 기술하지 않으면 `.catch` 폴백이
+  // 조용히 빈 값을 내주고, 읽는 쪽은 데이터가 없는 것으로 오해한다.
+  //
+  // ⚠️ 이름 통일은 저장된 문서 마이그레이션이 필요해 아직 하지 않았다(ADR-0003 참고).
+  //    지금은 **양쪽 다 선언**해 어느 쪽으로 저장된 문서든 손실 없이 읽는다.
+  providerName: z.string().optional().catch(undefined),        // = staffName
+  businessType: z.string().optional().catch(undefined),        // 사업구분(정본에 대응 필드 없음)
+  targetPersonnel: z.string().optional().catch(undefined),     // = headcount
+  retroactiveReason: z.string().optional().catch(undefined),   // = retroReason
   uploadedBy: z.string().catch(''),       // uid
   uploadedAt: dateStringOrTimestamp.catch(''),       // 업로드일시 (Timestamp/문자열 모두 허용)
   yearMonth: z.string().optional().catch(undefined), // 'YYYY-MM' (업로드 시 행별로 계산되어 저장됨)
