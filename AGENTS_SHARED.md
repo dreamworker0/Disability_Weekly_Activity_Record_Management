@@ -34,8 +34,8 @@
 | Styling | TailwindCSS | v4 | CSS-first, `@theme` in `index.css` |
 | State | Zustand | v5 | 전역 UI 상태만, 도메인 데이터는 훅 |
 | Routing | React Router | v7 | — |
-| Backend | Firebase | v9+ Modular SDK | Auth, Firestore, Functions, Storage |
-| Functions | Cloud Functions | v7 (2nd gen, ESM) | Node 22, 리전 `asia-northeast3` |
+| Backend | Firebase JS SDK | v12 (Modular) | Auth, Firestore, Functions, Storage |
+| Functions | Cloud Functions | v7 (2nd gen) | Node 22, 리전 `asia-northeast3`, **CommonJS 빌드** |
 | Build | Vite | — | HMR, ESM, 분할 엔트리 (`build`가 `npx cap copy` 포함) |
 | Native | Capacitor | v8 | Android/iOS 래퍼 (`capacitor.config.ts`) |
 | Test | Vitest + Playwright | — | jsdom, E2E emulator 지원 |
@@ -118,6 +118,6 @@ Step 3: npm run build      (프로덕션 빌드)
 Step 4: npm test           (변경 관련 테스트)
 ```
 
-- `.md`, `.agent/`, 데이터성 `.json` 변경은 검증 생략
+- `.md`, `.agent/`, 데이터성 `.json` 변경은 lint/build/test 생략. 단 `.md`·`.agent/` 를 건드렸으면 **`npm run check:agent-docs`** 는 실행한다(문서↔디스크 정합성).
 - **설정 `.json`은 생략 대상이 아니다** — `package.json`·`tsconfig.json`·`firebase.json`·`firestore.indexes.json` 등 빌드·배포에 영향을 주는 파일은 type-check + build 필수 (애매하면 설정으로 취급)
 - 2회 재시도 후 실패 시 사용자에게 보고

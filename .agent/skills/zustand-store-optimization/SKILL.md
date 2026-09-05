@@ -5,7 +5,7 @@ description: "Zustand v5 스토어 작성·렌더링 성능 최적화(useShallow
 
 # 🚀 Zustand v5 상태 관리 및 성능 최적화 패턴 (zustand-store-optimization)
 
-이 가이드는 Zustand v5 (`^5.0.12`)를 **React 19** + PWA 환경에서 사용할 때의 코딩 패턴을 담고 있습니다.
+이 가이드는 Zustand v5를 **React 19** + PWA 환경에서 사용할 때의 코딩 패턴을 담고 있습니다.
 
 **대전제 — Zustand는 전역 UI 상태 전용이다.** 이 프로젝트의 실제 스토어는 `src/store/`에 있고 전부 UI 상태다: `useThemeStore`, `useToastStore`, `useConfirmStore`, `useFontSizeStore`. 도메인 데이터(활동기록·이용자·계획 등)는 커스텀 훅 + `src/lib/firestore/`가 담당한다 (§2 참고).
 

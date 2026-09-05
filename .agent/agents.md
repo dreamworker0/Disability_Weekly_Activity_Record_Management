@@ -140,7 +140,8 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 ### 2.5 예외 상황
 
 - **문서만 수정** (`.md`, 주석 변경): 검증 생략
-- **에이전트 설정만 수정** (`.agent/` 내부): 검증 생략
+- **에이전트 설정만 수정** (`.agent/` 내부): 빌드·테스트는 생략하되 **`npm run check:agent-docs` 는 실행한다**.
+  이 검사가 문서↔디스크 정합성(죽은 링크·규칙 번호 드리프트·스킬 표 누락)을 잡는다 — 생략하면 프리커밋에서 막힌다.
 - **사용자가 "검증 생략"을 명시적으로 요청**: 생략 가능
 
 ---
@@ -191,7 +192,7 @@ Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 
 - [ ] Git 스테이징 → 커밋 → 푸시 (원격 백업)
 - [ ] Node.js 22 확인: `fnm use 22 && node --version`
 - [ ] 자동 교정 루프 전체 통과 → §2
-- [ ] `/deploy` 워크플로우 실행 (빌드 + 배포 자동화)
+- [ ] PR → master 머지 → GitHub Actions 감시 (CI → Deploy 두 런). **master 푸시가 곧 프로덕션 배포**다 → [deploy-guard §2](rules/deploy-guard.md)
 
 ---
 
