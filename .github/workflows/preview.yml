@@ -7,10 +7,11 @@ on:
       - '**.md'
       - 'docs/**'
 
+# 최소 권한. 아래 Deploy 스텝은 **repoToken 을 일부러 생략**한다(체크런/코멘트를 만들면
+# 무해한 400 으로 빨갛게 표시되기 때문 — 그 스텝 주석 참고). 그래서 checks·pull-requests
+# 쓰기 권한이 실제로 쓰이지 않는다.
 permissions:
-  checks: write
   contents: read
-  pull-requests: write
 
 concurrency:
   group: preview-${{ github.ref }}

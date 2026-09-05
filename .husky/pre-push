@@ -1,3 +1,24 @@
+# master 로 직접 푸시하는 것을 막는다.
+#
+# **master 푸시 = 프로덕션 배포**다(deploy.yml). 그런데 이 저장소는 프라이빗 무료 플랜이라
+# GitHub 브랜치 보호 규칙을 걸 수 없다 — 즉 서버 쪽 그물이 없다. 실수로 master 에 푸시하면
+# PR 리뷰·CI 게이트를 전부 건너뛴 코드가 그대로 라이브로 나간다.
+#
+# 의도적인 직접 푸시(핫픽스 등)는 `ALLOW_MASTER_PUSH=1 git push` 로 명시한다.
+current_branch=$(git rev-parse --abbrev-ref HEAD)
+if [ "$current_branch" = "master" ] && [ -z "$ALLOW_MASTER_PUSH" ]; then
+  echo ""
+  echo "⛔ master 로 직접 푸시하려 합니다 — master 푸시는 곧 프로덕션 배포입니다."
+  echo ""
+  echo "   정상 경로: 브랜치 → PR → CI 통과 → 머지"
+  echo "   의도한 것이라면: ALLOW_MASTER_PUSH=1 git push"
+  echo ""
+  exit 1
+fi
+
 npm run type-check
 npm run build
 npm run audit
+# 순환 의존성 검사 — 어떤 게이트에도 걸려 있지 않아 실질적으로 죽어 있었다.
+# 순환 import 는 빌드를 깨지 않고 런타임 초기화 순서 문제로만 드러나 진단이 비싸다.
+npm run check:circular

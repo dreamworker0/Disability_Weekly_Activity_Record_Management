@@ -118,6 +118,10 @@
     "*.{ts,tsx,js,jsx}": [
       "eslint --fix --max-warnings=0 --no-warn-ignored",
       "vitest related --run"
+    ],
+    "functions/src/**/*.ts": [
+      "bash -c 'cd functions && npx tsc --noEmit'",
+      "bash -c 'cd functions && npx jest --passWithNoTests --testPathIgnorePatterns=emulator --findRelatedTests \"$@\"' --"
     ]
   }
 }

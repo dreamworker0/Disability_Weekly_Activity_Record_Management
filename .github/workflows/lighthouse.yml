@@ -39,4 +39,7 @@ jobs:
         with:
           configPath: ./lighthouserc.cjs
           uploadArtifacts: true
+          # 리포트를 Google 의 임시 공개 저장소에 올린다(링크를 아는 사람은 열람 가능).
+          # 측정 대상이 **비로그인 공개 랜딩**뿐이고 리포트에 로그인 세션·개인정보가 담기지
+          # 않으므로 허용한다. 로그인 화면을 측정 대상에 추가하면 이 값을 다시 판단할 것.
           temporaryPublicStorage: true
