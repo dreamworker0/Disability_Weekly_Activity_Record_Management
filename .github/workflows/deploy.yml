@@ -121,8 +121,41 @@ jobs:
             grep -q "^${key}=.\+" .env || { echo "::error::.env에 ${key}가 없습니다 — ENV_FILE 시크릿을 확인하세요"; exit 1; }
           done
 
-      - name: Build
-        run: npm run build
+      # ── 프런트 산출물: CI 가 만든 것을 그대로 쓴다 ────────────────────────────
+      #
+      # 예전에는 여기서 다시 빌드했다. 같은 커밋을 두 번 빌드하는 낭비이기도 했지만, 더
+      # 나쁜 것은 **CI 가 검증한 번들과 배포되는 번들이 다른 산출물**이었다는 점이다
+      # (같은 입력이면 같아야 하지만, 보장이 아니라 기대였다).
+      #
+      # `run-id` 로 **이 배포를 통과시킨 바로 그 CI 실행**의 아티팩트만 받는다. 다른 실행의
+      # 산출물이 섞이면 검증하지 않은 코드가 나갈 수 있다.
+      - name: Download CI build output
+        id: dist
+        if: github.event_name == 'workflow_run'
+        continue-on-error: true            # 없으면 아래에서 직접 빌드한다 (아티팩트 만료·구버전 CI 등)
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: web-dist
+          path: dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # 아티팩트가 없을 때만 빌드한다 — 수동 배포(workflow_dispatch)와 아티팩트 만료가
+      # 이 경로로 온다. 조용히 건너뛰지 않고 로그에 이유를 남긴다.
+      - name: Build (아티팩트가 없을 때만)
+        if: steps.dist.outcome != 'success'
+        run: |
+          echo "::notice::CI 빌드 산출물을 받지 못해 직접 빌드합니다 (수동 배포이거나 아티팩트 만료)."
+          npm run build
+
+      # ⚠️ 마지막 방어선. dist 가 비었는데 그대로 hosting 배포로 넘어가면 **라이브 사이트가
+      # 빈 화면이 된다** — 배포는 성공으로 끝나고, 아무 에러도 남지 않는다.
+      - name: Verify dist
+        run: |
+          test -f dist/index.html || { echo "::error::dist/index.html 이 없습니다 — 빈 사이트 배포를 막습니다"; exit 1; }
+          COUNT=$(find dist -type f | wc -l)
+          echo "dist 파일 ${COUNT}개"
+          [ "$COUNT" -gt 10 ] || { echo "::error::dist 파일이 ${COUNT}개뿐입니다 — 산출물이 온전하지 않습니다"; exit 1; }
 
       # 배포가 하나라도 나가기 전에 컴파일을 끝낸다. 예전에는 Hosting 배포 뒤에 있어서,
       # functions 빌드가 깨지면 프런트만 배포된 반쪽 상태로 멈췄다(롤백 단계도 없다).
@@ -130,7 +163,10 @@ jobs:
         run: cd functions && npm run build
 
 
-      - name: Unit tests
+      # 정상 경로(workflow_run)에서는 같은 커밋의 CI 가 이미 돌렸다 — 여기서 또 돌리면
+      # 배포가 그만큼 늦어지기만 한다. 수동 배포에는 그 관문이 없으므로 그때만 돌린다.
+      - name: Unit tests (수동 배포일 때만)
+        if: github.event_name == 'workflow_dispatch'
         run: npx vitest run
 
       - name: Security audit
