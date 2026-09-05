@@ -15,10 +15,12 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist', 'assets');
 
-// 예산 설정 (gzip 바이트). 현재 합계(~1.3MB gz)보다 여유를 두되 회귀를 잡는 실효 상한.
+// 예산 설정 (gzip 바이트). **실측치에 여유를 조금만** 둔다 —
+// 여유가 지나치게 크면(예전 JS 1800 vs 실측 1468) 회귀가 예산 안에서 조용히 누적된다.
+// 실측이 상한에 가까워지면 무엇이 늘었는지 확인한 뒤 근거와 함께 올린다.
 const BUDGETS = {
-    js: 1800 * 1024,  // JS 전체 gzip: 1800KB (code-split 청크 포함)
-    css: 60 * 1024,   // CSS 전체 gzip: 60KB
+    js: 1550 * 1024,  // JS 전체 gzip (2026-09-05 실측 1468KB)
+    css: 35 * 1024,   // CSS 전체 gzip (2026-09-05 실측 25.9KB)
 };
 
 // 청크별 개별 예산 (gzip 바이트). 총량만 보면 특정 대형 청크가 슬금슬금 커져도
@@ -26,9 +28,12 @@ const BUDGETS = {
 // 키는 청크 파일명 접두사(`<prefix>-<hash>.js`). 접두사가 바뀌면 아래 경고로 드러난다.
 const CHUNK_BUDGETS: Record<string, number> = {
     'excel': 270 * 1024,                 // 현재 ~250.7KB
-    'firebase-db': 175 * 1024,           // 현재 ~160.2KB
-    'xlsx': 165 * 1024,                  // 현재 ~155.6KB
-    'voucherParser.worker': 130 * 1024,  // 현재 ~119.9KB
+    'firebase-db': 175 * 1024,           // 현재 ~156.8KB
+    'xlsx': 165 * 1024,                  // 현재 ~155.5KB
+    'voucherParser.worker': 130 * 1024,  // 현재 ~119.3KB
+    'recharts': 135 * 1024,              // 현재 ~120KB — 관리자 차트 전용, 지연 로드
+    'sentry': 60 * 1024,                 // 현재 ~50KB — 지연 로드 유지 확인용
+    'firebase-auth': 60 * 1024,          // 현재 ~50KB — 랜딩 클로저에 들어가는 유일한 firebase 청크
 };
 
 interface FileInfo {
@@ -140,11 +145,52 @@ function main(): void {
     console.log(`\n📊 총 번들 크기(gzip): ${formatSize(total)}`);
     console.log('─'.repeat(60));
 
+    if (!checkServiceWorkerPrecache()) overBudget = true;
+
     if (overBudget) {
-        console.error('❌ gzip 예산을 초과했습니다. 번들 최적화 후 다시 시도하세요.\n');
+        console.error('❌ 번들 검사에 실패했습니다. 위 항목을 확인하세요.\n');
         process.exit(1);
     }
     console.log('✅ 모든 번들 크기가 gzip 예산 이내입니다.\n');
+}
+
+/**
+ * SW 프리캐시 매니페스트 검사 — **중복 항목이 있으면 SW 가 아예 뜨지 않는다.**
+ *
+ * 2026-06-12 에 실제로 그랬다(R2): `includeAssets` 와 `globPatterns` 가 같은 파일을 서로
+ * 다른 리비전으로 이중 등록해 `add-to-cache-list-conflicting-entries` 로 SW 평가가 실패했고,
+ * 앱 전체가 뜨지 않았다. **빌드는 초록이었다** — 런타임에만 드러난다.
+ *
+ * 그래서 빌드 후처리 플러그인을 추가하거나 프리캐시 설정을 바꾼 뒤에는 반드시 확인해야
+ * 하는데, 그걸 사람 기억에 맡기고 있었다(do-not-reintroduce R2 의 "빌드 후 dist/sw.js
+ * 중복 검사"). 여기서 자동으로 본다.
+ */
+function checkServiceWorkerPrecache(): boolean {
+    const swPath = path.resolve(DIST_DIR, '..', 'sw.js');
+    if (!fs.existsSync(swPath)) {
+        console.log('\n🧩 SW 프리캐시: dist/sw.js 없음 — 검사 생략');
+        return true;
+    }
+
+    const source = fs.readFileSync(swPath, 'utf8');
+    const urls = [...source.matchAll(/"([^"]*\.(?:js|css|html|png|svg|woff2|webp))"/g)].map(m => m[1]);
+    const duplicates = [...new Set(urls.filter((u, i) => urls.indexOf(u) !== i))];
+
+    let bytes = 0;
+    for (const url of urls) {
+        const file = path.resolve(DIST_DIR, '..', url);
+        if (fs.existsSync(file)) bytes += fs.statSync(file).size;
+    }
+    console.log(`\n🧩 SW 프리캐시: ${urls.length}개 항목 / ${(bytes / 1024 / 1024).toFixed(2)} MB (raw)`);
+
+    if (duplicates.length > 0) {
+        console.error('   ❌ 중복 프리캐시 항목 — SW 가 뜨지 않습니다 (R2, 2026-06-12 장애):');
+        for (const dup of duplicates.slice(0, 10)) console.error(`      - ${dup}`);
+        console.error('   vite.config.js 의 globPatterns/globIgnores 와 빌드 후처리 플러그인을 확인하세요.');
+        return false;
+    }
+    console.log('   ✅ 중복 항목 없음');
+    return true;
 }
 
 main();
