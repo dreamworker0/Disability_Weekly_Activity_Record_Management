@@ -56,4 +56,9 @@ export const SHARED_FILES = [
         target: 'functions/src/utils/billingDate.ts',
         why: '청구 경계 판정 — 하루라도 다르게 보면 한 달치 요금이 달라진다. 프론트 미리보기와 서버 청구액이 같아야 한다',
     },
+    {
+        source: 'src/lib/hhmm.ts',
+        target: 'functions/src/utils/hhmm.ts',
+        why: 'HH:mm 구간 길이 — 프론트 기록지와 서버 대시보드가 같은 활동기록에서 다른 시간을 내면 안 된다',
+    },
 ];

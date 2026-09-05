@@ -106,7 +106,8 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
 
   useEffect(() => {
     if (isOpen && organizationId) {
-      getPrograms(organizationId).then(setPrograms).catch(console.error);
+      getPrograms(organizationId).then(setPrograms)
+        .catch(err => logger.error('[useActivityRecordModal] 프로그램 목록 조회 실패', err));
     }
   }, [isOpen, organizationId]);
 

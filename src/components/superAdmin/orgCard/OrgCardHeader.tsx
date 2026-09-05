@@ -3,7 +3,7 @@
  * 기관명, 뱃지(직원 수, 등록일, 경과일, 초대코드), 삭제 버튼
  */
 import { memo } from 'react';
-import { formatTimestampFull } from '../../../lib/dateUtils';
+import { formatTimestampFull, toDateSafe } from '../../../lib/dateUtils';
 import type { Organization } from '../../../types';
 
 interface Props {
@@ -23,11 +23,11 @@ function getDaysBadgeStyle(days: number) {
 
 export default memo(function OrgCardHeader({ org, memberCount, isExpanded, editing, onToggle, onDelete }: Props) {
     const daysSinceApproval = (() => {
-        if (memberCount > 0 || !org.approvedAt) return null;
-        const approved = 'toDate' in org.approvedAt
-            ? (org.approvedAt as { toDate: () => Date }).toDate()
-            : new Date(org.approvedAt as unknown as string);
-        return Math.floor((new Date().getTime() - approved.getTime()) / (1000 * 60 * 60 * 24));
+        if (memberCount > 0) return null;
+        const approved = toDateSafe(org.approvedAt);
+        // 날짜를 못 읽으면 뱃지를 아예 숨긴다 — 예전에는 NaN 일이 그대로 찍혔다.
+        if (!approved) return null;
+        return Math.floor((Date.now() - approved.getTime()) / (1000 * 60 * 60 * 24));
     })();
 
     const appliedDate = formatTimestampFull(org.createdAt);
