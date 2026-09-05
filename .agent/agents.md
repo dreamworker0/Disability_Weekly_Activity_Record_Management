@@ -110,6 +110,30 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 > 훅은 in-session 그물일 뿐이며 **Step 2~4(tsc·build·test)를 대신하지 않는다** — 그건 여전히
 > 에이전트가 §2.2 표에 따라 돌린다.
 
+### 2.2.2 사전 차단 — `pre-edit-guard` · `pre-bash-guard` 훅 (2026-09-05)
+
+`PostToolUse` 가 "한 뒤에 검사" 라면 `PreToolUse` 는 **하기 전에 막는다**. 되돌리기 비싼
+일만 대상으로 한다.
+
+| 훅 | 매처 | 막는 것 |
+|---|---|---|
+| [`pre-edit-guard.mjs`](../scripts/agent-hooks/pre-edit-guard.mjs) | Edit·Write·MultiEdit·NotebookEdit | **빌드가 덮어쓰는 사본**(`functions/src/utils/faqData.ts`·`beneficiaryReferences.ts`), 생성물(`public/firebase-messaging-sw.js` — D21), 산출물(`functions/lib/**`·`dist/**`·`coverage/**`) |
+| [`pre-bash-guard.mjs`](../scripts/agent-hooks/pre-bash-guard.mjs) | Bash | **master 직접 푸시**(= 프로덕션 배포), **훅 우회**(`--no-verify`), **직접 배포**(`firebase deploy`) |
+
+두 훅 모두 **완전 차단이 아니다.** 정당한 예외가 있으므로(핫픽스, 자동 배포 경로 장애)
+환경변수로 명시하면 통과한다 — `ALLOW_MASTER_PUSH` · `ALLOW_NO_VERIFY` · `ALLOW_MANUAL_DEPLOY`.
+우회 자체를 의도적인 행위로 만드는 것이 목적이다.
+
+차단 메시지는 **왜 막는지와 대신 무엇을 할지**를 함께 준다. 막기만 하고 대안이 없으면
+에이전트가 같은 시도를 반복하거나 더 나쁜 우회를 찾는다.
+
+> 이 게이트들의 고장 방식도 "조용한 통과" 다(정규식 하나가 어긋나면 계속 exit 0 을 낸다).
+> [`preToolGuards.test.ts`](../src/__tests__/config/preToolGuards.test.ts) 가 판정을 고정한다.
+> 특히 두 가지 오탐을 막는다 — 브랜치 이름 안의 `master`(`chore/master-cleanup-docs`)와,
+> **히어독·문자열 안의 위험 명령 텍스트**(문서에 "`firebase deploy`" 라고 쓰는 것).
+> 후자는 이 훅을 만들면서 실제로 겪었다: 정규식을 명령 전체에 걸었더니 문서 작성이 막혔고,
+> 조각의 맨 앞만 보도록 고쳤다.
+
 ### 2.3 재시도 규칙
 
 | 규칙 | 내용 |
@@ -149,7 +173,8 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 ## §3. 프리커밋 훅 (Pre-commit Hook)
 
 Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 동기화 검사) → lint-staged(ESLint --fix + `vitest related`)**를 자동 실행한다.
-푸시 시에는 `pre-push` 훅이 **type-check + build + `npm run audit`**, 커밋 메시지는 `commit-msg` 훅(commitlint)이 검증한다.
+푸시 시에는 `pre-push` 훅이 **master 직접 푸시 차단 → type-check + build + `npm run audit` + `check:circular`**,
+커밋 메시지는 `commit-msg` 훅(commitlint)이 검증한다.
 상세 설정은 [pre-commit](rules/pre-commit.md) 참고, 설치/재설치는 `/pre-commit` 워크플로우 참고.
 
 ---
