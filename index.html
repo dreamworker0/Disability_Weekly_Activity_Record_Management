@@ -64,8 +64,12 @@
   <meta name="twitter:image:alt" content="장애인 주간활동 기록관리 서비스" />
   <!-- 서비스 워커 강제 퍼지 (외부 스크립트) -->
   <script src="/sw-purge.js" defer></script>
-  <!-- 토스페이먼츠 결제 SDK V2 -->
-  <script src="https://js.tosspayments.com/v2/standard" defer></script>
+  <!--
+    토스페이먼츠 SDK 는 **여기서 로드하지 않는다.**
+    쓰는 화면은 `src/components/payment/PaymentPage.tsx` 하나뿐인데 여기 두면 랜딩을 포함한
+    **모든 방문자**가 외부 도메인에서 스크립트를 받는다(비로그인 방문자도). PaymentPage 가
+    결제 가능 상태일 때만 주입한다 — CSP `script-src` 의 js.tosspayments.com 허용은 그대로다.
+  -->
 </head>
 
 <body>
