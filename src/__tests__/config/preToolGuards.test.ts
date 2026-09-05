@@ -68,9 +68,23 @@ describe('pre-edit-guard — 생성물', () => {
     });
 
     it('저장소 밖 경로·빈 값은 조용히 통과한다 (훅이 작업을 막아선 안 된다)', () => {
-        expect(toRepoRelative('C:/somewhere/else/x.ts', ROOT)).toBeNull();
+        // 플랫폼 무관하게 확실히 바깥인 경로
+        expect(toRepoRelative(path.resolve(ROOT, '..', 'somewhere-else', 'x.ts'), ROOT)).toBeNull();
         expect(editVerdict('').blocked).toBe(false);
         expect(checkEdit(null).blocked).toBe(false);
+    });
+
+    // 이 저장소는 Windows 와 리눅스(클라우드 세션) 양쪽에서 작업된다. 리눅스의
+    // `path.resolve` 는 `C:/x` 를 절대경로로 보지 않아 저장소 **안** 상대경로로 접어 버린다 —
+    // 그러면 저장소 밖 파일이 검사 대상이 되고, 최악의 경우 엉뚱한 경로를 막는다.
+    // (CI 가 리눅스라 이 차이를 잡아 줬다.)
+    it('드라이브 문자 절대경로를 플랫폼 무관하게 판정한다', () => {
+        expect(toRepoRelative('C:/somewhere/else/x.ts', 'D:/repo')).toBeNull();
+        expect(toRepoRelative('D:\\repo\\src\\lib\\x.ts', 'D:\\repo')).toBe('src/lib/x.ts');
+        // 드라이브 문자 대소문자는 무시한다(Windows 는 구분하지 않는다)
+        expect(toRepoRelative('d:/repo/src/x.ts', 'D:/repo')).toBe('src/x.ts');
+        // 접두어만 같고 다른 디렉터리인 경우를 저장소 안으로 오인하지 않는다
+        expect(toRepoRelative('D:/repo-other/src/x.ts', 'D:/repo')).toBeNull();
     });
 });
 
