@@ -45,6 +45,10 @@ export const auth = getAuth(app);
 if (import.meta.env.VITE_USE_EMULATORS === 'true' && typeof window !== 'undefined') {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
 }
+// ⚠️ E2E 로그인 훅(`window.__E2E__`)과 Firestore 에뮬레이터 연결은 `firebase.ts` 의
+//    부수효과다. 그 모듈을 깨우는 일은 **여기서 하지 않는다** — 여기서 import 하면
+//    firebaseAuth → firebase → firebaseAuth 순환이 생긴다(`npm run check:circular`).
+//    진입점(`src/main.tsx`)이 에뮬레이터 모드에서만 깨운다.
 // setPersistence 완료를 기다려야 새 탭에서 IndexedDB 세션 복원이 보장됨
 export const authReady = setPersistence(auth, browserLocalPersistence).catch((err) => {
     console.warn('[Auth] persistence 설정 실패:', err);
