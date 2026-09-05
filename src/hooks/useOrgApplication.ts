@@ -3,7 +3,8 @@
  * 폼 상태, 파일 처리(검증/압축/드래그), 제출(익명로그인+업로드+OCR) 관리
  */
 import { useState, useRef, useCallback } from 'react';
-import { auth as firebaseAuth } from '../lib/firebase';
+// 비인증 경로(기관 신청)라 경량 모듈을 쓴다 — 같은 Auth 인스턴스다.
+import { auth as firebaseAuth } from '../lib/firebaseAuth';
 import { callWithTokenRefresh } from '../lib/callable';
 
 // 허용 파일 타입

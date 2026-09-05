@@ -25,6 +25,13 @@ vi.mock('@/lib/firebase', () => ({
   firebaseFunctions: {},
 }));
 
+// lib/callable 은 Firestore SDK 를 랜딩으로 끌어오지 않기 위해 경량 모듈에서 auth·functions 를
+// 가져온다(scripts/check-light-entry.ts 참고). 목도 그 경로를 덮어야 한다.
+vi.mock('@/lib/firebaseAuth', () => ({
+  auth: { get currentUser() { return currentUser; } },
+  firebaseFunctions: {},
+}));
+
 vi.mock('firebase/firestore', async () => {
   const actual = await vi.importActual<Record<string, unknown>>('firebase/firestore');
   return {
@@ -37,6 +44,7 @@ vi.mock('firebase/firestore', async () => {
 });
 
 vi.mock('firebase/functions', () => ({
+  getFunctions: () => ({}),
   httpsCallable: () => (data: unknown) => callable(data),
 }));
 
