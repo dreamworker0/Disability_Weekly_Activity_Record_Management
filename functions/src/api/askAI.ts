@@ -8,10 +8,9 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { z } from "zod";
 import { parseInput } from "../utils/validateInput";
 import { defineSecret } from "firebase-functions/params";
-import { GoogleGenAI } from "@google/genai";
-import { cleanSecret } from "../utils/cleanSecret";
 import { buildFaqPromptText } from "../utils/faqData";
 import { checkRateLimitByUid } from "../utils/rateLimit";
+import { createGenAI } from "../utils/lazyDeps";
 import { getRateLimits } from "../utils/constants";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
@@ -105,7 +104,9 @@ ${MANUAL_SUMMARY}
 
 답변:`;
 
-            const ai = new GoogleGenAI({ apiKey: cleanSecret(geminiApiKey.value()) });
+            // 지연 로드 — @google/genai 는 11 MB 라 최상위 import 하면 모든 함수의
+            // 콜드스타트 비용이 된다(utils/lazyDeps.ts 참고).
+            const ai = await createGenAI(geminiApiKey.value());
             const response = await ai.models.generateContent({
                 model: "gemini-3.1-flash-lite",
                 contents: [{ role: "user", parts: [{ text: prompt }] }],
