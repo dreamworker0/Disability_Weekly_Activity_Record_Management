@@ -7,7 +7,7 @@
     "dev": "vite",
     "prebuild": "npm run generate:brand-assets && tsx scripts/generate-sw-config.ts",
     "build": "vite build && npx cap copy",
-    "postbuild": "tsx scripts/check-bundle-size.ts",
+    "postbuild": "tsx scripts/check-bundle-size.ts && tsx scripts/check-light-entry.ts",
     "generate:brand-assets": "tsx scripts/generate-brand-assets.ts",
     "verify:brand-assets": "tsx scripts/verify-brand-assets.ts",
     "lint": "eslint . --max-warnings=0",

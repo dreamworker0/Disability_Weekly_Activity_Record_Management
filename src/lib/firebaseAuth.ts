@@ -1,8 +1,19 @@
 /**
- * firebaseAuth.ts — Auth 전용 경량 모듈
+ * firebaseAuth.ts — **Firestore 를 끌어오지 않는** 경량 Firebase 모듈
  *
- * main.tsx와 lightEntry.tsx에서 사용하는 최소한의 Firebase Auth 초기화.
- * firebase.ts와 달리 Firestore, Storage, Analytics, AppCheck를 로드하지 않음.
+ * main.tsx·lightEntry.tsx 와, 비인증 경로에서도 쓰이는 유틸(`lib/auth.ts`·`lib/callable.ts`)이
+ * 여기서 가져간다. firebase.ts와 달리 Firestore, Storage, Analytics, AppCheck를 로드하지 않음.
+ *
+ * ## 왜 auth 말고 googleProvider·functions 까지 여기 있나
+ *
+ * `lib/firebase.ts` 는 `firebase/firestore` 를 **정적 import** 한다(오프라인 퍼시스턴스를
+ * `initializeFirestore` 로 켜야 해서 지연시킬 수 없다). 그래서 그 파일에서 무엇 하나라도
+ * 가져오면 **Firestore SDK 전체(537 KB raw / 157 KB gzip)가 그 청크로 끌려온다**.
+ *
+ * 로그인 화면(`lib/auth.ts` → googleProvider)과 기관 신청 화면(`lib/callable.ts` →
+ * firebaseFunctions)이 정확히 그 경로였다 — **로그인도 하지 않은 방문자**가 Firestore SDK 를
+ * 통째로 내려받고 있었다. 둘 다 Firestore 와 무관한 값이라 이 경량 모듈로 옮겼다.
+ * `firebase.ts` 는 하위 호환을 위해 그대로 재수출한다.
  *
  * ⚠️ 이 모듈은 경량 경로(비인증 사용자)에서만 사용해야 함.
  * 인증 후 전체 앱에서는 반드시 firebase.ts의 auth를 사용할 것.
@@ -14,7 +25,8 @@
  * iOS Safari ITP 대응도 이 호출로 처리된다.
  */
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, browserLocalPersistence, setPersistence, connectAuthEmulator } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence, connectAuthEmulator } from 'firebase/auth';
+import { getFunctions } from 'firebase/functions';
 import { firebaseConfig } from './firebaseConfig';
 
 // ⚠️ 아래 getAuth 는 모듈 평가 시점에 동기적으로 실행된다. config 가 비어 있으면
@@ -37,4 +49,8 @@ if (import.meta.env.VITE_USE_EMULATORS === 'true' && typeof window !== 'undefine
 export const authReady = setPersistence(auth, browserLocalPersistence).catch((err) => {
     console.warn('[Auth] persistence 설정 실패:', err);
 });
+
+// Firestore 와 무관한 값들 — 위 주석 참고. firebase.ts 가 재수출한다.
+export const googleProvider = new GoogleAuthProvider();
+export const firebaseFunctions = getFunctions(app, 'asia-northeast3');
 

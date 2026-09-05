@@ -23,7 +23,9 @@
  *    헛돌 뿐 해를 끼치지는 않는다.
  */
 import type { Functions, HttpsCallableOptions, HttpsCallableResult } from 'firebase/functions';
-import { auth, firebaseFunctions } from './firebase';
+// ⚠️ './firebase' 가 아니라 경량 모듈에서 가져온다 — 기관 신청 화면이 이 유틸을 쓰는데,
+// 그건 비인증 경로다(firebaseAuth.ts 상단 주석 참고).
+import { auth, firebaseFunctions } from './firebaseAuth';
 import { refreshToken } from './tokenRefresh';
 import { logger } from './logger';
 

@@ -2,11 +2,13 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence, terminate, connectFirestoreEmulator, doc as fsDoc, getDoc as fsGetDoc } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
-import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
+import { connectFunctionsEmulator } from 'firebase/functions';
 import { initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'firebase/app-check';
 // firebase/analytics, firebase/messaging은 동적 import (번들 최적화)
 import { logger } from './logger';
 import { firebaseConfig } from './firebaseConfig';
+import { setAnalyticsInstance } from './firebaseAnalytics';
+import { firebaseFunctions } from './firebaseAuth';
 
 // === E2E 에뮬레이터 모드 ===
 // playwright.emulator.config.ts 의 dev 서버에서만 'true' — 프로덕션 빌드에서는
@@ -33,7 +35,9 @@ if (import.meta.env.DEV) {
 const app = initializeApp(firebaseConfig);
 
 // === Analytics 지연 초기화 (초기 번들에서 ~20KB 제외) ===
-let _analytics: ReturnType<typeof import('firebase/analytics').getAnalytics> | null = null;
+// 인스턴스 보관·접근은 lib/firebaseAnalytics.ts 가 한다 — 이 파일은 firebase/firestore 를
+// 정적 import 하므로, 여기서 인스턴스를 내보내면 그것을 쓰는 청크마다 Firestore SDK 전체가
+// 끌려온다(랜딩의 InstallPrompt 가 실제로 그랬다). 초기화만 여기서 하고 값은 넘겨준다.
 function initAnalyticsLazy() {
     if (typeof window === 'undefined') return;
     // measurementId 미설정(GA 미연동) 시 gtag/js?id=undefined 요청이 나가므로 초기화하지 않음
@@ -41,7 +45,7 @@ function initAnalyticsLazy() {
     import('firebase/analytics').then(({ getAnalytics, isSupported }) => {
         isSupported().then(supported => {
             if (supported) {
-                _analytics = getAnalytics(app);
+                setAnalyticsInstance(getAnalytics(app));
             }
         }).catch(() => {});
     }).catch(() => { /* Analytics 로드 실패 무시 */ });
@@ -330,8 +334,10 @@ checkIndexedDBAvailability().then((available) => {
 
 export { db };
 export const storage = getStorage(app);
-export const googleProvider = new GoogleAuthProvider();
-export const firebaseFunctions = getFunctions(app, 'asia-northeast3');
+// 이 둘은 Firestore 와 무관하므로 경량 모듈(firebaseAuth.ts)이 만든다 — 여기서 만들면
+// 비인증 경로의 소비자(lib/auth.ts·lib/callable.ts)가 Firestore SDK 를 통째로 끌어온다.
+// 같은 app 인스턴스에서 나오므로 동작은 동일하다.
+export { googleProvider, firebaseFunctions } from './firebaseAuth';
 
 // === E2E 에뮬레이터 연결 (storage/functions) + 테스트 전용 로그인 헬퍼 ===
 // 어떤 서비스도 운영 백엔드에 닿지 않도록 전부 로컬 에뮬레이터로 돌린다.
@@ -376,5 +382,4 @@ export async function getMessagingInstance() {
     return _messaging;
 }
 
-export function getAnalyticsInstance() { return _analytics; }
 export default app;
