@@ -12,12 +12,12 @@ export const DEFAULT_TEMPLATE = [
 /**
  * "HH:mm" 두 개 사이의 **시간**(소수). 역순이거나 형식이 어긋나면 0.
  *
- * 자정을 넘기는 구간은 0 이다 — 주간활동 서비스는 자정을 넘지 않으므로 역순 입력은
- * 사실상 오타이고, 0 이 그 사실을 총계에서 숨기지 않는다. 서버 대시보드
- * (`computeDuration`)는 같은 입력에 1440분을 더한다는 점에 유의 (`src/lib/hhmm.ts` 참고).
+ * 자정을 넘기는 구간도 0 이다 — 주간활동 서비스는 자정을 넘지 않으므로 역순 입력은
+ * 사실상 오타이고, 0 이 그 사실을 총계에서 숨기지 않는다. 2026-09-05 부터 서버
+ * 대시보드(`computeDuration`)도 같은 규칙을 쓴다 (`src/lib/hhmm.ts` · ADR-0019).
  */
 export const calculateDurationHours = (start: string, end: string) =>
-  durationMinutes(start, end, { wrapPastMidnight: false }) / 60;
+  durationMinutes(start, end) / 60;
 
 /**
  * 출력용 텍스트 줄("HH:MM~HH:MM 프로그램")에서 시간이 인접·중복하고 프로그램명이 같은
