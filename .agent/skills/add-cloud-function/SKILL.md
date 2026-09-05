@@ -220,7 +220,7 @@ API 키/토큰류는 `.env`가 아니라 **Secret Manager**로 관리한다 ([cl
 
 ## 주의사항
 
-1. **TypeScript ESM**: `import/export` 사용 (CommonJS 아님)
+1. **문법은 `import`/`export`**: 다만 빌드 산출물은 **CommonJS** 다(`tsconfig.json` 의 `module: "commonjs"`). 동적 `import()` 는 `require` 로 컴파일된다.
 2. **리전**: `asia-northeast3` (서울) 고정
 3. **Node 버전**: 22 (package.json `engines.node`로 지정)
 4. **Firebase Admin**: `index.ts`에서 한 번만 `initializeApp()`. 개별 모듈에서는 `getFirestore()`, `getAuth()` 등만 호출

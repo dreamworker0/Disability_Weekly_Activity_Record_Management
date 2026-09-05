@@ -17,8 +17,11 @@
  *            코드 파일 경로가 실재하는지(죽은 링크 탐지). 예시/플레이스홀더는 제외.
  *            (예시 경로 오탐 가능성 때문에 경고로만 — exit 0)
  *  [ERROR] 4. md→md 상대링크 실재성 — 문서가 링크하는 .md 파일이 실제로 존재하는지.
- *            (과거 사례: 존재한 적 없는 구현계획서.md 를 3개 문서가 참조,
+ *            (과거 사례: 한때 없던 구현계획서.md 를 3개 문서가 참조,
  *             OPERATIONS.md 가 삭제된 docs/API_FALLBACK.md 링크 유지)
+ *            ※ `장애인활동지원앱_구현계획서.md` 는 **지금은 루트에 추적 중인 살아 있는 문서**다.
+ *              (한글 경로는 `git ls-files` 기본 출력에서 8진수로 이스케이프되므로
+ *               확인할 때 `git -c core.quotepath=false ls-files` 를 쓴다.)
  *  [ERROR] 5. 규칙 ID(D/S/R) 참조 검증 — 정의 문서(D: agents.md, S: AGENTS_SHARED.md,
  *            R: rules/do-not-reintroduce.md)에 없는 번호를 참조하면 실패.
  *            R 은 범위 표기 자체를 금지(목록이 늘 때마다 낡는다 — "R 목록"으로 쓴다),
@@ -286,9 +289,56 @@ function scanRefs(file: string, label: string): void {
 // 링크는 링크를 담은 파일의 디렉터리 기준 상대 경로로 해석한다.
 const MD_LINK_RE = /\[[^\]]*\]\(([^()\s]+?\.md)(?:#[^()\s]*)?\)/g;
 
+/**
+ * 백틱으로 감싼 `.md` 파일명 — 링크가 아니라 이름으로만 부르는 참조.
+ * 예: "`장애인활동지원앱_구현계획서.md` 를 갱신한다". 링크 문법이 아니라 check 4 가 놓쳤다.
+ * 경로 없이 이름만 있는 경우 저장소 어디에 있어도 통과시킨다(이름이 유일하다는 전제).
+ */
+const BACKTICK_MD_RE = /`([^`\n]{1,120}\.md)`/g;
+
+/** 저장소 전체의 .md 파일명 집합 (basename) — 한 번만 만든다. */
+let mdBasenames: Set<string> | null = null;
+function allMdBasenames(): Set<string> {
+    if (mdBasenames) return mdBasenames;
+    const out = new Set<string>();
+    const skip = new Set(['node_modules', '.git', 'dist', 'coverage', 'ios', 'android', 'lib']);
+    const walk = (dir: string): void => {
+        for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (skip.has(d.name)) continue;
+            const p = path.join(dir, d.name);
+            if (d.isDirectory()) walk(p);
+            else if (d.name.endsWith('.md')) out.add(d.name);
+        }
+    };
+    walk(root);
+    mdBasenames = out;
+    return out;
+}
+
 function scanMdLinks(file: string, label: string): void {
     const text = fs.readFileSync(file, 'utf8');
     const seen = new Set<string>();
+
+    for (const m of text.matchAll(BACKTICK_MD_RE)) {
+        const name = m[1];
+        if (seen.has(name)) continue;
+        seen.add(name);
+        // 글롭·중괄호 확장·자리표시자는 실제 파일명이 아니다.
+        //   `.agent/rules/{a,b}.md` · `docs/**.md` · `NNNN-kebab-제목.md` · `{name}/SKILL.md`
+        if (/[{}*?]/.test(name) || /\bNNNN\b/.test(name)) continue;
+        // 경로가 붙어 있으면 아래 링크 검사와 같은 방식으로 실재를 확인한다.
+        if (name.includes('/')) {
+            const resolved = name.startsWith('/')
+                ? path.join(root, name)
+                : path.resolve(path.dirname(file), name);
+            if (!fs.existsSync(resolved) && !fs.existsSync(path.join(root, name))) {
+                errors.push(`백틱으로 참조한 md 파일이 없음: ${name}  (${label})`);
+            }
+        } else if (!allMdBasenames().has(path.basename(name))) {
+            errors.push(`백틱으로 참조한 md 파일이 없음: ${name}  (${label})`);
+        }
+    }
+
     for (const m of text.matchAll(MD_LINK_RE)) {
         const target = m[1];
         if (seen.has(target)) continue;

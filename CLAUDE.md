@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-장애인 주간 활동 지원 관리 PWA — multi-tenant web app for social welfare organizations to manage disability activity support records, weekly/monthly plans, OCR-driven org verification, and Kakao alimtalk/FCM notifications. Frontend is Vite + React 19 + TS; backend is Firebase (Firestore, Auth, Cloud Functions ESM on Node 22, Storage, Hosting).
+장애인 주간 활동 지원 관리 PWA — multi-tenant web app for social welfare organizations to manage disability activity support records, weekly/monthly plans, OCR-driven org verification, and Kakao alimtalk/FCM notifications. Frontend is Vite + React 19 + TS; backend is Firebase (Firestore, Auth, Cloud Functions on Node 22, Storage, Hosting).
 
 ## Commands
 
@@ -45,7 +45,7 @@ RBAC is the central design constraint (`.agent/rules/role-based-access.md`):
 UI lives in `src/components/{superAdmin,admin,employee,common,auth}/`. Role gating is enforced **twice**: conditionally in React via `useAuth`, AND again in `firestore.rules` + every Cloud Function. Never rely on hidden UI for security.
 
 ### Multi-tenant data isolation
-Every org-scoped Firestore doc carries an org-isolation field — but the **field name differs by collection**: `orgId` for most collections (`activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, …) and `organizationId` for a few (`organizations`, `users`, `classMatchings`). Check `.agent/rules/coding-conventions.md` §3.3 for the mapping before writing a query. All CRUD helpers in `src/lib/firestore/*.ts` take the org ID as their first parameter (named `orgId`). `firestore.rules` enforces this via Custom Claims(`request.auth.token.orgId/role`) 기반 helpers — `isOrgMember(orgId)` / `isOrgAdmin(orgId)` / `isSuperAdmin()` / `canWriteMenu(orgId, menuKey)`; `orgFieldUnchanged()` keeps the org-isolation field immutable on update (see `.agent/rules/firestore-rules.md`). There is **no** superAdmin wildcard rule — include `isSuperAdmin()` explicitly where intended. When adding a collection: write the rule with these helpers, **never** put subcollection rules at the top level — nest them inside the parent `match` block and use the parent wildcard as the orgId.
+Every org-scoped Firestore doc carries an org-isolation field — but the **field name differs by collection**: `orgId` for most collections (`activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `voucherPayments`, …; `groups` still has rules/indexes but its client module was removed as dead code — see R12 in `.agent/rules/do-not-reintroduce.md`) and `organizationId` for a few (`organizations`, `users`, `classMatchings`). Check `.agent/rules/coding-conventions.md` §3.3 for the mapping before writing a query. All CRUD helpers in `src/lib/firestore/*.ts` take the org ID as their first parameter (named `orgId`). `firestore.rules` enforces this via Custom Claims(`request.auth.token.orgId/role`) 기반 helpers — `isOrgMember(orgId)` / `isOrgAdmin(orgId)` / `isSuperAdmin()` / `canWriteMenu(orgId, menuKey)`; `orgFieldUnchanged()` keeps the org-isolation field immutable on update (see `.agent/rules/firestore-rules.md`). There is **no** superAdmin wildcard rule — include `isSuperAdmin()` explicitly where intended. When adding a collection: write the rule with these helpers, **never** put subcollection rules at the top level — nest them inside the parent `match` block and use the parent wildcard as the orgId.
 
 ### Data flow
 - React components consume **custom hooks** in `src/hooks/` (domain folders for complex features: `activityRecord/`, `auth/`, `firestore/`, `monthlyActivityReport/`, `programManager/`, `serviceDashboard/`).
@@ -58,7 +58,7 @@ Every org-scoped Firestore doc carries an org-isolation field — but the **fiel
 - **Never** auto-redirect or `signOut()` on `permission-denied` / 401 / 403. First try `auth.currentUser.getIdToken(true)` to refresh; otherwise surface a toast with an explicit user action. See `.agent/skills/handle-firebase-auth-stability/SKILL.md`.
 
 ### State management
-- **Zustand v5** (`^5.0.12`) for global UI state only (theme, sidebar, toast, modal). Domain data stays in hooks + Firestore.
+- **Zustand v5** for global UI state only (theme, sidebar, toast, modal). Domain data stays in hooks + Firestore.
 - Always use individual selectors or `useShallow` — never destructure the entire store (`const { a, b } = useStore()` is banned).
 - `persist` middleware requires `version` + `migrate` for offline cache stores.
 - Full guide: `.agent/rules/state-management.md`, optimization: `.agent/skills/zustand-store-optimization/SKILL.md`.
@@ -71,11 +71,11 @@ Every org-scoped Firestore doc carries an org-isolation field — but the **fiel
 - **Accessibility**: All interactive elements need `aria-label`/`role` attributes. This is a disability service app — accessibility is non-negotiable.
 
 ### Cloud Functions (`functions/src/`)
-TypeScript ESM, `firebase-functions` v7 (2nd gen). Layout: `api/` (callable/HTTP), `triggers/` (Firestore triggers), `scheduler/` (scheduled), `utils/` (shared helpers, e.g. `sendNotification.ts`, `notifyNewApplication.ts`), `caching/`, `scripts/` (one-shot ops). `index.ts` only re-exports — keep business logic in dedicated modules.
+TypeScript with `import`/`export` syntax compiled to **CommonJS** (`functions/tsconfig.json` sets `module: "commonjs"`; there is no `"type": "module"`), `firebase-functions` v7 (2nd gen). Don't switch the build to ESM — `utils/sentry.ts` relies on a lazy `require()`. Layout: `api/` (callable/HTTP), `triggers/` (Firestore triggers), `scheduler/` (scheduled), `utils/` (shared helpers, e.g. `sendNotification.ts`, `notifyNewApplication.ts`), `caching/`, `scripts/` (one-shot ops). `index.ts` only re-exports — keep business logic in dedicated modules.
 
-Standard config: `region: "asia-northeast3"`, `cors: true` for HTTP, `timeZone: "Asia/Seoul"` + `retryCount: 0` for schedules. Bump `memory`/`timeoutSeconds` only for OCR/AI (512MiB/120s) or backup (1GiB/540s). For triggers that may rewrite their own doc, gate with a `syncSource` flag or before/after field comparison to avoid loops. For race-prone writes (e.g. duplicate reservations, mileage counters), use `db.runTransaction` and re-read inside the transaction.
+Standard config: `region: "asia-northeast3"`, `cors: true` for HTTP, `timeZone: "Asia/Seoul"` + `retryCount: 0` for schedules. For triggers that may rewrite their own doc, gate with a `syncSource` flag or before/after field comparison to avoid loops. For race-prone writes, use `db.runTransaction` and re-read inside the transaction. **Memory/timeout figures live in `.agent/rules/cloud-functions.md`** — don't restate them here; two copies means one goes stale.
 
-Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Requires `ALIMTALK_PROXY_URL`, `ALIMTALK_PROXY_TOKEN`, `X-API-Token` header; template body must match the registered Aligo template character-for-character (LF newlines).
+Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Details (env vars, the character-for-character template matching rule) are in `.agent/skills/add-alimtalk-template/SKILL.md`.
 
 ### Build entry points
 `src/main.tsx` is the standard entry. `src/lightEntry.tsx` and `src/appEntry.tsx` exist for split entries (lighter bundle for landing vs full app) — check `vite.config.js` before changing entry behavior.
