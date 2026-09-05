@@ -10,6 +10,7 @@ import { db, auth } from '../firebase';
 import { captureError } from '../sentry';
 import { NotificationSchema, type Notification } from '../../types/notification';
 import { fromFirestore } from '../../schemas/common';
+import { logger } from '../logger';
 
 /**
  * 알림 생성.
@@ -75,7 +76,7 @@ export const subscribeNotifications = (uid: string, callback: (notifications: No
         const notifications = snap.docs.map(d => fromFirestore(d, NotificationSchema));
         callback(notifications);
     }, (error) => {
-        console.error('[Notifications] Snapshot error:', error);
+        logger.error('[Notifications] 실시간 구독 오류', error);
     });
 };
 

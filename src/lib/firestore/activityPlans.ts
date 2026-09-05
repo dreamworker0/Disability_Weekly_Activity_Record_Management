@@ -84,7 +84,11 @@ async function assertPlanEditable(id: string, patch: Partial<ActivityPlanFormDat
     const snap = await getDoc(doc(db, COL, id));
     if (!snap.exists()) return;
     prev = snap.data();
-  } catch {
+  } catch (err) {
+    // fail-open 은 의도지만 **조용한** fail-open 은 아니다 — 여기서 빠져나가면 종결일
+    // 가드가 통째로 건너뛰어진다. 어떤 이유로 얼마나 자주 그런지 보이지 않으면
+    // "가드가 돌고 있다"는 잘못된 안심만 남는다.
+    logger.warn('[activityPlans] 기존 계획을 못 읽어 종결일 가드를 건너뜁니다', { id, err });
     return;
   }
   await assertNotTerminated(String(prev.orgId ?? ''), [{

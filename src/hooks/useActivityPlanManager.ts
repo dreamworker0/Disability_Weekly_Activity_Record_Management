@@ -420,7 +420,7 @@ export function useActivityPlanManager() {
       setIsGroupEditing(false);
       refetchDates([dateStr]);
     } catch (err) {
-      console.error('Group clear error:', err);
+      logger.error('[useActivityPlanManager] 반 계획 일괄 삭제 실패', err);
       toast.error('일정 초기화 중 오류가 발생했습니다.');
     }
   };

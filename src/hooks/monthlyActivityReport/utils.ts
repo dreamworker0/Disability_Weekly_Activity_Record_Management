@@ -1,4 +1,4 @@
-import { differenceInMinutes, parse } from 'date-fns';
+import { durationMinutes, parseHHmm, formatHHmm } from '../../lib/hhmm';
 
 export const DEFAULT_TEMPLATE = [
   { name: '오전송영', startTime: '09:00', endTime: '09:30' },
@@ -9,17 +9,15 @@ export const DEFAULT_TEMPLATE = [
   { name: '오후송영', startTime: '17:30', endTime: '18:00' }
 ];
 
-export const calculateDurationHours = (start: string, end: string) => {
-  if (!start || !end) return 0;
-  try {
-    const s = parse(start, 'HH:mm', new Date());
-    const e = parse(end, 'HH:mm', new Date());
-    const diff = differenceInMinutes(e, s);
-    return diff > 0 ? diff / 60 : 0;
-  } catch {
-    return 0;
-  }
-};
+/**
+ * "HH:mm" 두 개 사이의 **시간**(소수). 역순이거나 형식이 어긋나면 0.
+ *
+ * 자정을 넘기는 구간은 0 이다 — 주간활동 서비스는 자정을 넘지 않으므로 역순 입력은
+ * 사실상 오타이고, 0 이 그 사실을 총계에서 숨기지 않는다. 서버 대시보드
+ * (`computeDuration`)는 같은 입력에 1440분을 더한다는 점에 유의 (`src/lib/hhmm.ts` 참고).
+ */
+export const calculateDurationHours = (start: string, end: string) =>
+  durationMinutes(start, end, { wrapPastMidnight: false }) / 60;
 
 /**
  * 출력용 텍스트 줄("HH:MM~HH:MM 프로그램")에서 시간이 인접·중복하고 프로그램명이 같은
@@ -72,15 +70,10 @@ export interface CitySplitSlot {
   hours: number;
 }
 
-const toMinutes = (hhmm: string): number => {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-};
-const fromMinutes = (mins: number): string => {
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-};
+// 자정 기준 분 ↔ "HH:mm". 파싱 실패는 0(자정)으로 떨어뜨린다 — 통합 전 지역 구현
+// (`split(':').map(Number)`)이 NaN 을 그대로 흘려보내던 것보다 좁다.
+const toMinutes = (hhmm: string): number => parseHHmm(hhmm) ?? 0;
+const fromMinutes = formatHHmm;
 
 /**
  * 시간순으로 정렬한 슬롯들을 누적하면서 국비 한도(nationalCap)까지는 '국',
