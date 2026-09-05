@@ -17,7 +17,7 @@ vi.mock('../../lib/firestore/monthlyOrgData', () => ({
 }));
 vi.mock('../../lib/logger', () => ({ logger: { error: vi.fn() } }));
 
-import ActivityCompositionSection from '../../components/admin/ActivityCompositionSection';
+import ActivityCompositionSection from '../../components/admin/ActivityComposition';
 import {
     buildActivityCompositionResult,
     emptyActivityCompositionResult,

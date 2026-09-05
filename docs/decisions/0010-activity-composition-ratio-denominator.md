@@ -75,7 +75,7 @@
 | 카테고리별 시간 집계 (기록지와 공용) | `computeActivityBreakdownByBeneficiary` — [`monthlyReportCalculations.ts`](../../src/hooks/monthlyActivityReport/monthlyReportCalculations.ts) |
 | 프로그램명 → 카테고리 분류 (기록지·통계 공용) | [`src/lib/slotCategory.ts`](../../src/lib/slotCategory.ts) |
 | 기간(여러 달) 조회 | [`useActivityCompositionRange.ts`](../../src/hooks/useActivityCompositionRange.ts) |
-| 화면 | [`ActivityCompositionSection.tsx`](../../src/components/admin/ActivityCompositionSection.tsx) |
+| 화면 | [`ActivityComposition/`](../../src/components/admin/ActivityComposition/index.tsx) — 2026-09 폴더로 분리(523줄 한 파일이었다) |
 
 ### 분류 규칙을 한 곳으로 모은 이유
 
