@@ -79,8 +79,36 @@ jobs:
       - name: Create .env file
         run: echo "${{ secrets.ENV_FILE }}" > .env
 
+      # ENV_FILE 시크릿이 비거나 훼손된 채로 빌드되면 auth/invalid-api-key 번들이 만들어진다
+      # (2026-06-10 장애). 예전에는 이 검사가 deploy.yml 에만 있었는데, 이제 **배포가 여기서
+      # 만든 산출물을 그대로 쓰므로** 검사도 여기 있어야 한다 — 없으면 깨진 번들이 CI 를
+      # 통과해 그대로 라이브로 나간다.
+      #
+      # VITE_RECAPTCHA_V3_SITE_KEY 를 함께 막는 이유: 없으면 src/lib/firebase.ts 가 경고만
+      # 남기고 App Check 를 **조용히 비활성화**한 채 빌드가 통과한다.
+      # (배경: docs/decisions/0008-appcheck-auth-unknown-origin.md)
+      - name: Validate .env
+        run: |
+          for key in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID VITE_RECAPTCHA_V3_SITE_KEY ALIMTALK_PROXY_URL; do
+            grep -q "^${key}=.\+" .env || { echo "::error::.env에 ${key}가 없습니다 — ENV_FILE 시크릿을 확인하세요"; exit 1; }
+          done
+
       - name: Build
         run: npm run build
+
+      # master push 의 빌드 산출물을 deploy.yml 이 그대로 내려받아 쓴다(재빌드 제거).
+      # PR 에서는 올리지 않는다 — 배포에 쓰이지 않는데 저장 용량만 먹는다.
+      #
+      # ⚠️ 이걸 지우거나 이름을 바꾸면 deploy 는 조용히 "직접 빌드" 경로로 되돌아간다.
+      # 배포가 실패하지는 않지만 C-4 의 목적(같은 산출물 보장·시간 절약)이 사라진다.
+      - name: Upload build output for deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: web-dist
+          path: dist
+          retention-days: 1
+          if-no-files-found: error
 
       # 커버리지 게이트는 외부 SaaS 없이 로컬에서만 강제한다.
       # --coverage 가 vitest.config.js 의 임계치(래칫)를 실제 게이트로 강제하며, 커버리지
