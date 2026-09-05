@@ -26,7 +26,7 @@ description: Firebase Auth 토큰 만료 및 갱신, 세션 유지와 관련된 
 호출부는 반드시 [`src/lib/callable.ts`](../../src/lib/callable.ts) 의 `callWithTokenRefresh` 를
 쓴다(만료 토큰 1회 갱신 후 재시도). 확인: `grep -rn "httpsCallable" src` 가 그 유틸 파일들만 내야 한다.
 
-> 예전에는 `src/lib/authFetch.ts`(생 `fetch` + Bearer 주입 래퍼)를 안내했다.
+> 예전에는 `authFetch` 래퍼(생 `fetch` + Bearer 주입, `src/lib/` 에 있었다)를 안내했다.
 > **2026-09-05 제거** — 호출부가 하나도 없었다. 유일한 소비자였던 `holidayProxy` 는 공휴일을
 > 스케줄러(`syncHolidays`)가 Firestore `system/holidays` 에 써 두고 클라이언트는 그 문서를
 > 읽는 방식으로 바뀌어, 클라이언트가 프록시를 직접 부를 일이 없어졌다.
