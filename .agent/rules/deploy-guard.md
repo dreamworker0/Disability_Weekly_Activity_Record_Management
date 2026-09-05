@@ -27,6 +27,35 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
   CI(`ci.yml`) 완료를 `workflow_run`으로 받아 `gate` 잡이 diff를 보고 배포 여부를 정한다.
   즉 **감시할 실행이 두 개**다 (CI → Deploy). CI만 초록인 것을 배포 완료로 착각하지 말 것.
 
+### ⚠️ 연속 머지는 배포를 조용히 건너뛴다 (2026-09-05 실측)
+
+`ci.yml` 은 `concurrency: ci-${{ github.ref }}` + `cancel-in-progress: true` 다.
+master 에서도 마찬가지라, **앞 머지의 CI 가 끝나기 전에 다음 PR 을 머지하면 앞 CI 가
+취소된다.** 그리고 `deploy.yml` 의 gate 는
+
+```yaml
+github.event.workflow_run.conclusion == 'success'
+```
+
+이므로 **취소된 CI 는 배포를 트리거하지 않는다.** 마지막 머지의 CI 만 성공하고 배포되므로
+"어차피 master HEAD 를 배포하니 괜찮다" 고 생각하기 쉬운데, **마지막 머지가 문서 전용이면
+그것도 배포되지 않는다** — `ci.yml` 의 `paths-ignore` 가 CI 자체를 건너뛰어
+`workflow_run` 이벤트가 아예 없다. 그러면 그 앞의 코드 변경들이 전부 미배포로 남는다.
+
+실제로 2026-09-05 에 PR 7건을 연속 머지한 뒤 마지막이 문서 PR 이라 **코드 변경 5건이
+프로덕션에 나가지 않은 채로 남았다.** 화면상 아무 문제가 없어(빌드도 테스트도 초록)
+Actions 목록에서 `Deploy: skipped` 를 직접 보기 전까지 알 수 없었다.
+
+**규칙**:
+1. **머지는 한 번에 하나.** 앞 CI 가 `completed success` 가 된 뒤 다음을 머지한다.
+2. 여러 건을 몰아 머지했다면 **마지막에 반드시 코드 변경 머지**가 오게 하거나,
+   `gh run list --workflow=deploy.yml` 로 최근 배포가 `success` 인지 확인한다.
+3. 배포가 누락됐으면 `workflow_dispatch` 로 수동 실행한다(gate 가 diff 판정 없이 배포한다):
+   `gh workflow run deploy.yml --ref master`
+4. **`Deploy: skipped` 를 성공으로 읽지 말 것.** 문서 전용 푸시의 정상 skip 과,
+   CI 취소로 인한 비정상 skip 이 같은 문자열로 보인다. 구분하려면 그 커밋의 CI 결론을 본다
+   (`gh run list --workflow=ci.yml --branch master`).
+
 ### 2.1 Actions 감시 — 로컬 vs 클라우드 세션
 
 | 환경 | 감시 수단 |
