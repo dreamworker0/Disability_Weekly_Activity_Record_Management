@@ -1,0 +1,178 @@
+/**
+ * `scripts/agent-hooks/pre-edit-guard.mjs` · `pre-bash-guard.mjs` 의 판정 계약 테스트.
+ *
+ * ## 왜 필요한가
+ *
+ * 형제 훅(`post-edit-check.mjs`)과 같은 이유다 — **이 게이트들의 고장 방식은 "실패" 가 아니라
+ * "조용한 통과"** 다. 정규식 하나가 어긋나거나 경로 하나를 놓치면 훅은 계속 exit 0 을 내고,
+ * 아무도 그것을 알아채지 못한 채 막으려던 일이 그대로 일어난다.
+ *
+ * 두 훅이 막는 것은 **되돌리기 비싼 일**이다:
+ *  - 빌드가 덮어쓰는 사본을 고쳐서 변경이 조용히 사라지거나 두 사본이 어긋나는 것
+ *  - master 직접 푸시(= 프로덕션 배포), 훅 우회, 손 배포
+ *
+ * 실제 파일 시스템이나 git 을 건드리지 않고 판정 함수만 본다 — 빠르고, 회귀만 잡는다.
+ */
+import { describe, expect, it } from 'vitest';
+import path from 'node:path';
+import { check as checkEdit, toRepoRelative } from '../../../scripts/agent-hooks/pre-edit-guard.mjs';
+import { check as checkBash } from '../../../scripts/agent-hooks/pre-bash-guard.mjs';
+
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+
+const editVerdict = (rel: string) => checkEdit(rel) as { blocked: boolean; why?: string };
+
+describe('pre-edit-guard — 빌드가 덮어쓰는 사본', () => {
+    it.each([
+        ['functions/src/utils/faqData.ts', 'src/lib/faqData.ts'],
+        ['functions/src/utils/beneficiaryReferences.ts', 'src/lib/firestore/beneficiaryReferences.ts'],
+    ])('%s 편집을 막고 정본(%s)을 안내한다', (copy, origin) => {
+        const v = editVerdict(copy);
+        expect(v.blocked).toBe(true);
+        // 안내가 정본을 실제로 가리켜야 한다 — 막기만 하고 어디를 고칠지 없으면 무용하다.
+        expect(v.why ?? '').toBeTruthy();
+        expect(checkEdit(copy).instead).toContain(origin);
+    });
+
+    it('정본은 자유롭게 편집할 수 있다', () => {
+        expect(editVerdict('src/lib/faqData.ts').blocked).toBe(false);
+        expect(editVerdict('src/lib/firestore/beneficiaryReferences.ts').blocked).toBe(false);
+    });
+});
+
+describe('pre-edit-guard — 생성물', () => {
+    it('public/firebase-messaging-sw.js 를 막는다 (D21 — CI 가 ENV_FILE 로 채운다)', () => {
+        const v = editVerdict('public/firebase-messaging-sw.js');
+        expect(v.blocked).toBe(true);
+        expect(v.why).toContain('D21');
+    });
+
+    it.each([
+        'functions/lib/index.js',
+        'functions/lib/utils/helpers.js',
+        'dist/assets/index-abc123.js',
+        'coverage/index.html',
+    ])('%s 를 막는다', (rel) => {
+        expect(editVerdict(rel).blocked).toBe(true);
+    });
+
+    it('비슷한 이름의 소스는 막지 않는다 (접두어 오탐 방지)', () => {
+        for (const rel of [
+            'functions/src/index.ts',
+            'src/lib/dist-helpers.ts',
+            'public/manifest.webmanifest',
+            'public/firebase-messaging-sw.template.js',
+        ]) {
+            expect(editVerdict(rel).blocked).toBe(false);
+        }
+    });
+
+    it('저장소 밖 경로·빈 값은 조용히 통과한다 (훅이 작업을 막아선 안 된다)', () => {
+        expect(toRepoRelative('C:/somewhere/else/x.ts', ROOT)).toBeNull();
+        expect(editVerdict('').blocked).toBe(false);
+        expect(checkEdit(null).blocked).toBe(false);
+    });
+});
+
+describe('pre-bash-guard — master 직접 푸시', () => {
+    it.each([
+        'git push origin master',
+        'git push -u origin master',
+        'git push --force origin master',
+        'git push origin HEAD:master',
+        'git push origin main',
+    ])('%s 를 막는다', (cmd) => {
+        expect(checkBash(cmd, {}).blocked).toBe(true);
+    });
+
+    it('ALLOW_MASTER_PUSH 로 명시하면 통과한다 (환경변수·셸 프리픽스 둘 다)', () => {
+        expect(checkBash('git push origin master', { ALLOW_MASTER_PUSH: '1' }).blocked).toBe(false);
+        expect(checkBash('ALLOW_MASTER_PUSH=1 git push origin master', {}).blocked).toBe(false);
+    });
+
+    it('브랜치 푸시는 막지 않는다', () => {
+        for (const cmd of [
+            'git push -u origin fix/some-branch',
+            'git push origin chore/master-cleanup-docs',
+            'git push',
+        ]) {
+            expect(checkBash(cmd, {}).blocked).toBe(false);
+        }
+    });
+});
+
+describe('pre-bash-guard — 훅 우회', () => {
+    it.each([
+        'git commit --no-verify -m "x"',
+        'git commit -n -m "x"',
+        'git push --no-verify',
+    ])('%s 를 막는다', (cmd) => {
+        expect(checkBash(cmd, {}).blocked).toBe(true);
+    });
+
+    it('ALLOW_NO_VERIFY 로 명시하면 통과한다', () => {
+        expect(checkBash('git commit --no-verify -m "x"', { ALLOW_NO_VERIFY: '1' }).blocked).toBe(false);
+    });
+
+    it('-n 이 다른 뜻인 명령은 막지 않는다', () => {
+        // `git log -n 5` 등 — 규칙은 commit/push/merge/rebase 에만 걸린다.
+        expect(checkBash('git log -n 5', {}).blocked).toBe(false);
+    });
+});
+
+describe('pre-bash-guard — 직접 배포', () => {
+    it.each([
+        'firebase deploy',
+        'firebase deploy --only hosting',
+        'npx firebase-tools deploy --only functions',
+    ])('%s 를 막는다', (cmd) => {
+        expect(checkBash(cmd, {}).blocked).toBe(true);
+    });
+
+    it('ALLOW_MANUAL_DEPLOY 로 명시하면 통과한다', () => {
+        expect(checkBash('firebase deploy --only hosting', { ALLOW_MANUAL_DEPLOY: '1' }).blocked).toBe(false);
+    });
+
+    it('에뮬레이터·조회 명령은 막지 않는다 (일상 개발 경로)', () => {
+        for (const cmd of [
+            'firebase emulators:exec --only firestore "npm run test:rules"',
+            'npx firebase emulators:start',
+            'firebase functions:log',
+            'firebase projects:list',
+        ]) {
+            expect(checkBash(cmd, {}).blocked).toBe(false);
+        }
+    });
+});
+
+describe('pre-bash-guard — 일반 명령', () => {
+    it('평범한 명령은 통과한다', () => {
+        for (const cmd of ['npm test', 'npm run build', 'git status', 'gh pr checks 1', '']) {
+            expect(checkBash(cmd, {}).blocked).toBe(false);
+        }
+    });
+
+    it('명령을 이어 붙여도 잡는다 (&& 뒤에 숨겨도)', () => {
+        expect(checkBash('npm test && git push origin master', {}).blocked).toBe(true);
+        expect(checkBash('npm run build; firebase deploy', {}).blocked).toBe(true);
+    });
+
+    // 이 훅을 만들면서 실제로 겪은 오탐이다 — 문서에 "직접 배포(`firebase deploy`)" 라고
+    // 쓰는 히어독이 배포 명령으로 오인돼 문서 작성이 막혔다. 조각의 **맨 앞**만 보게 고쳤다.
+    it('문자열·히어독 안의 텍스트를 명령으로 오인하지 않는다', () => {
+        const heredoc = [
+            "cat > doc.md <<'EOF'",
+            '- 직접 배포(`firebase deploy`)는 정식 경로가 아니다',
+            '- master 에 `git push origin master` 하지 말 것',
+            '- `git commit --no-verify` 로 게이트를 건너뛰지 말 것',
+            'EOF',
+        ].join('\n');
+        expect(checkBash(heredoc, {}).blocked).toBe(false);
+    });
+
+    it('환경변수 프리픽스와 npx 를 벗기고도 판정한다', () => {
+        expect(checkBash('CI=1 firebase deploy --only hosting', {}).blocked).toBe(true);
+        expect(checkBash('npx firebase deploy', {}).blocked).toBe(true);
+        expect(checkBash('CI=1 npx firebase-tools deploy', {}).blocked).toBe(true);
+    });
+});
