@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { getAnalyticsInstance } from '../../lib/firebase';
+import { logAnalyticsEvent } from '../../lib/firebaseAnalytics';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 
 // BeforeInstallPromptEvent·Navigator.standalone 타입은 src/vite-env.d.ts 에 있다.
@@ -23,15 +23,15 @@ import { usePwaInstall } from '../../hooks/usePwaInstall';
 const DISMISS_KEY = 'pwa-install-dismissed-at';
 const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000; // 2주(밀리초)
 
-/** Analytics에 이벤트를 안전하게 전송 (인스턴스 미초기화 시 무시) */
+/**
+ * Analytics에 이벤트를 안전하게 전송 (인스턴스 미초기화 시 무시).
+ *
+ * ⚠️ `lib/firebase` 가 아니라 `lib/firebaseAnalytics` 에서 가져온다. 전자는
+ * `firebase/firestore` 를 정적 import 하므로, 이 컴포넌트(랜딩 경로)가 그것을 참조하면
+ * **비로그인 방문자에게 Firestore SDK 전체가 내려간다**(537 KB raw / 157 KB gzip).
+ */
 function logPwaEvent(name: string) {
-    try {
-        const analytics = getAnalyticsInstance();
-        if (!analytics) return;
-        import('firebase/analytics').then(({ logEvent }) => {
-            logEvent(analytics, name);
-        });
-    } catch { /* Analytics 미사용 환경 무시 */ }
+    logAnalyticsEvent(name);
 }
 
 /** 이미 설치돼 앱처럼 실행 중이면 배너를 띄울 이유가 없다. */
