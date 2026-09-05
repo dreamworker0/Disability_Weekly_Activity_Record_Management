@@ -39,7 +39,8 @@ function makeParsed(): ParsedData {
         { id: "r2", orgId: "org-a", createdBy: "u-emp-a", date: "2026-07-30", startTime: "13:00", endTime: "14:00" },
         { id: "r3", orgId: "org-a", createdBy: "u-emp-a2", date: "2026-07-15", startTime: "10:00", endTime: "12:00" },
         { id: "r4", orgId: "org-b", createdBy: "u-emp-b", date: "2026-07-29", startTime: "14:00", endTime: "17:00" },
-        // 자정을 넘는(역순) 기록 — computeDuration 만 1440 을 더하는 경로
+        // 역순 시각 기록 — 2026-09-05 이전에는 이 경로만 1440 을 더해 240분으로 잡혔다.
+        // 지금은 0 이다(ADR-0019). 전체 합계가 945 → 705 로 줄어든 것이 그 차이다.
         { id: "r5", orgId: "org-b", createdBy: "u-emp-b", date: "2026-07-28", startTime: "22:00", endTime: "02:00" },
         // 전월
         { id: "r6", orgId: "org-a", createdBy: "u-emp-a", date: "2026-06-10", startTime: "09:00", endTime: "10:00" },

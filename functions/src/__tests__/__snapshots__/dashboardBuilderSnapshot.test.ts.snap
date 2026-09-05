@@ -2303,7 +2303,7 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
     ],
     "monthlyStats": {
       "activeUsers": 3,
-      "activityMinutes": 810,
+      "activityMinutes": 570,
       "monthLabel": "2026년 7월",
       "prevActiveUsers": 2,
       "prevActivityMinutes": 105,
@@ -2966,7 +2966,7 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
         "date": "2026-07-27",
       },
       {
-        "avg": 240,
+        "avg": 0,
         "date": "2026-07-28",
       },
       {
@@ -3225,7 +3225,7 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
         "hour": "21시",
       },
       {
-        "avg": 240,
+        "avg": 0,
         "hour": "22시",
       },
       {
@@ -3359,14 +3359,14 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
         "totalDuration": 420,
       },
       "org-b": {
-        "activityMinutes": 465,
-        "durationCount": 3,
+        "activityMinutes": 225,
+        "durationCount": 2,
         "lastRecordDate": "2026-07-29T00:00:00.000Z",
         "records": 3,
-        "totalDuration": 465,
+        "totalDuration": 225,
       },
     },
-    "totalActivityMinutes": 945,
+    "totalActivityMinutes": 705,
     "totalRecords": 10,
   },
   "dashboardOrgRankings": {
@@ -3430,17 +3430,17 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
         "users": 3,
       },
       {
-        "activityMinutes": 465,
+        "activityMinutes": 225,
         "address": "",
         "beneficiaries": 1,
-        "durationCount": 3,
+        "durationCount": 2,
         "id": "org-b",
         "lastRecordDate": "2026-07-29T00:00:00.000Z",
         "lat": 0,
         "lng": 0,
         "name": "나 센터",
         "records": 3,
-        "totalDuration": 465,
+        "totalDuration": 225,
         "users": 2,
       },
     ],
@@ -3514,7 +3514,7 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
     ],
     "monthlyStats": {
       "activeUsers": 3,
-      "activityMinutes": 810,
+      "activityMinutes": 570,
       "monthLabel": "2026년 7월",
       "prevActiveUsers": 2,
       "prevActivityMinutes": 105,
@@ -3550,7 +3550,7 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
       "light": 1,
       "none": 3,
     },
-    "totalActivityMinutes": 945,
+    "totalActivityMinutes": 705,
     "totalRecords": 10,
     "totalUsers": 6,
     "weeklyActiveRate": {
@@ -4177,7 +4177,7 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
         "date": "2026-07-27",
       },
       {
-        "avg": 240,
+        "avg": 0,
         "date": "2026-07-28",
       },
       {
@@ -4436,7 +4436,7 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
         "hour": "21시",
       },
       {
-        "avg": 240,
+        "avg": 0,
         "hour": "22시",
       },
       {
