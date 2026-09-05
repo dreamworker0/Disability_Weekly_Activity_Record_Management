@@ -25,7 +25,7 @@
 
 **DOM 캡처를 버리고 브라우저 네이티브 인쇄(`window.print()`)로 일원화한다.**
 
-- 인쇄용 화면은 `src/components/common/PrintViewShell.tsx` 가 감싼다 — A4 `@page` 규칙 +
+- 인쇄용 화면은 `src/components/admin/MonthlyActivity/PrintViewShell.tsx` 가 감싼다 — A4 `@page` 규칙 +
   인쇄 전용 CSS.
 - 사용자가 "PDF 로 저장" 하려면 **인쇄 대화상자의 'PDF로 저장'** 을 쓴다. 앱에 별도의
   "PDF 다운로드" 버튼을 두지 않는다.
@@ -65,5 +65,5 @@
 
 ## 관련
 
-- `src/components/common/PrintViewShell.tsx`
+- `src/components/admin/MonthlyActivity/PrintViewShell.tsx`
 - [do-not-reintroduce.md](../../.agent/rules/do-not-reintroduce.md) R1
