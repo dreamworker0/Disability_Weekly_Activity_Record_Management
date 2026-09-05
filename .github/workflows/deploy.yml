@@ -98,7 +98,8 @@ jobs:
           # EMAILJS_PRIVATE_KEY 는 2026-09 제거했다 — src/ 와 functions/src/ 어디서도 읽지
           # 않는 죽은 값인데 **프론트 빌드용 .env** 에까지 들어가고 있었다. Vite 는 VITE_ 접두어가
           # 없는 값을 번들에 넣지 않아 유출은 아니었지만, 쓰지 않는 시크릿을 CI 러너에 내려
-          # 두는 것 자체가 불필요한 노출면이다. 리포 시크릿도 함께 삭제한다.
+          # 두는 것 자체가 불필요한 노출면이다. **리포 시크릿도 2026-09-05 삭제 완료.**
+          # 되살리지 말 것 — 발송은 nodemailer 경로이고 @emailjs 의존성도 없다.
           echo "${{ secrets.ENV_FILE }}" > .env
           echo "HOLIDAY_API_KEY=${{ secrets.HOLIDAY_API_KEY }}" >> .env
           
