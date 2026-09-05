@@ -27,3 +27,6 @@ npm run audit
 # 순환 의존성 검사 — 어떤 게이트에도 걸려 있지 않아 실질적으로 죽어 있었다.
 # 순환 import 는 빌드를 깨지 않고 런타임 초기화 순서 문제로만 드러나 진단이 비싸다.
 npm run check:circular
+# 죽은 파일·미사용 의존성 — 지우지 않으면 리팩터마다 따라다니고 설치·번들 시간을 갉아먹는다.
+# exports 는 오탐이 많아(named/default 혼용) files·dependencies 만 게이트로 삼는다.
+npm run check:dead-code
