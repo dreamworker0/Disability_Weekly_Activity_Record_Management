@@ -7,7 +7,7 @@
 import { useState, useMemo } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useAnalyticsDashboard } from '../../hooks/useAnalyticsDashboard';
-import ActivityCompositionSection from './ActivityCompositionSection';
+import ActivityCompositionSection from './ActivityComposition';
 
 // ─── 유틸리티 ─────────────────────────────────────────────────────────────────
 
