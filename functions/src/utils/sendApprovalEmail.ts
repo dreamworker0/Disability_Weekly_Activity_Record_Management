@@ -5,27 +5,15 @@
  * notifyNewApplication.ts의 nodemailer/Gmail SMTP 패턴을 재활용한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import * as nodemailer from "nodemailer";
 import { checkRateLimitByUid } from "./rateLimit";
 import { getRateLimits } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
-import { cleanSecret } from "./cleanSecret";
 import { maskEmail } from "./maskPii";
 import { z } from "zod";
 import { boundedString, parseInput, trimmed } from "./validateInput";
+import { createMailTransporter } from "./lazyDeps";
 
 const SERVICE_URL = "https://disability-record-app.web.app";
-
-function createTransporter() {
-    return nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-            user: process.env.GMAIL_USER,
-            // cleanSecret: 앱 비밀번호에 BOM·개행이 섞이면 SMTP 인증이 실패한다.
-            pass: cleanSecret(process.env.GMAIL_APP_PASSWORD),
-        },
-    });
-}
 
 export async function sendApprovalEmailHelper(
     recipientEmail: string,
@@ -74,7 +62,8 @@ export async function sendApprovalEmailHelper(
     };
 
     try {
-        const transporter = createTransporter();
+        // 지연 로드 — utils/lazyDeps.ts 참고.
+        const transporter = await createMailTransporter();
         await transporter.sendMail(mailOptions);
         console.log(`승인 이메일 전송 완료: to=${maskEmail(recipientEmail)}, org=${orgName}`);
         return { success: true };
