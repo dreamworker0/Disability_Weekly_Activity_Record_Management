@@ -136,6 +136,39 @@ Step 4: (Functions 포함 시) Functions 빌드 확인
 
 ---
 
+## 5-1. 의존성 업데이트 (Dependabot) 처리
+
+Dependabot PR 은 일반 PR 과 다르게 움직인다. 모르면 초록 CI 를 믿고 낡은 것을 머지하게 된다.
+
+### package.json 을 건드리면 PR 이 자동 폐기·재생성된다
+
+master 의 `package.json`/`package-lock.json` 이 바뀌면 Dependabot 이 **열려 있던 PR 을 닫고
+새 번호로 다시 연다.** 그래서:
+
+- 머지 직전에 **PR 번호를 다시 확인**한다. 아까 보던 번호가 이미 닫혔을 수 있다.
+- **낡은 초록 CI 는 현재 master 기준이 아니다.** 재생성 전 CI 결과는 재생성된 PR 과 무관하다.
+  재생성 후 새로 도는 CI 를 기다려 머지한다.
+
+### 버전 제약 — 올리면 안 되는 것들
+
+[do-not-reintroduce.md](do-not-reintroduce.md) 의 R 목록과 대조한다. 특히 반복해서 올라오는 것:
+
+| 패키지 | 제약 |
+|---|---|
+| `functions/` 의 `firebase-admin` | **v14 불가** — firebase-functions peer 가 `^11||^12||^13` 까지다. 루트(devDependencies)는 14 가능(peer 충돌 없음) |
+| `xlsx` | 원본 패키지 금지 — 패치된 미러 `@e965/xlsx` 를 쓴다 |
+| `googleapis` (functions) | 추가 금지 |
+
+이 셋은 [`src/__tests__/doNotReintroduce.test.ts`](../../src/__tests__/doNotReintroduce.test.ts) 가
+기계로 잡는다 — Dependabot 이 올려도 CI 가 실패한다.
+
+### 그룹핑
+
+`.github/dependabot.yml` 이 관련 패키지를 묶어 PR 수를 줄인다(Actions 분 절감).
+그룹을 쪼개면 PR 수가 늘고 CI 분이 그만큼 더 든다 — 2026-07 에 분 한도에 실제로 도달한 적이 있다.
+
+---
+
 ## 6. 에이전트 체크리스트
 
 - [ ] `npx tsc --noEmit` — 타입 에러 없음 확인
