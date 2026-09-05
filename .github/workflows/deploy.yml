@@ -15,10 +15,12 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
+# 최소 권한. 이 워크플로는 CI 결과를 읽고 Firebase 로 배포할 뿐, GitHub 에 체크런이나
+# 코멘트를 만들지 않는다. actions: read 는 workflow_run 이 가리키는 CI 실행의 결론을
+# 조회하기 위한 것이다.
 permissions:
-  checks: write
   contents: read
-  pull-requests: write
+  actions: read
 
 jobs:
   # CI 성공 판정 + 배포할 변경이 있는지 검사.
