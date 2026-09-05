@@ -1,6 +1,8 @@
 import { signInWithPopup, signOut, getRedirectResult } from 'firebase/auth';
 import type { AuthError } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+// ⚠️ './firebase' 가 아니라 경량 모듈에서 가져온다 — 로그인 화면은 비인증 경로라
+// Firestore SDK 를 내려받게 하면 안 된다(firebaseAuth.ts 상단 주석 참고).
+import { auth, googleProvider } from './firebaseAuth';
 import { logger } from './logger';
 import { isNativeApp } from './env';
 import { endAuditSession } from './auditSession';

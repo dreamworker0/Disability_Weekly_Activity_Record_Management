@@ -31,6 +31,12 @@ vi.mock('../../lib/firebase', () => ({
     auth: { currentUser: { uid: 'u-1' } },
     firebaseFunctions: {},
 }));
+// lib/callable 은 경량 모듈에서 auth·functions 를 가져온다(랜딩이 Firestore SDK 를
+// 내려받지 않게 — scripts/check-light-entry.ts). 목도 그 경로를 덮어야 한다.
+vi.mock('../../lib/firebaseAuth', () => ({
+    auth: { currentUser: { uid: 'u-1' } },
+    firebaseFunctions: {},
+}));
 vi.mock('../../lib/tokenRefresh', () => ({
     refreshToken: (...args: unknown[]) => h.refreshToken(...args),
 }));
