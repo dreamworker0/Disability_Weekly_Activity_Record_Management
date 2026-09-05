@@ -32,7 +32,7 @@ function subscribeFullMonthSnapshot(
     localCache.invalidate(cacheKey);
     onUpdate(records);
   }, error => {
-    console.error('[ActivityRecords] Snapshot error:', error);
+    logger.error('[ActivityRecords] 실시간 구독 오류', error);
   });
   return unsubscribe;
 }

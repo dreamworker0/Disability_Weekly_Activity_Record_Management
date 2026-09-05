@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { getBeneficiaries, getPrograms, getTodayActivities, addActivityRecord } from '../../lib/firestore';
 import { terminationErrorMessage } from '../../lib/firestore/terminationGuard';
+import { logger } from '../../lib/logger';
 
 interface Beneficiary { id: string; name: string; }
 interface Program { id: string; subCategory: string; midCategory: string; }
@@ -47,10 +48,10 @@ export default function ActivityRecordTab() {
         if (!orgId) return;
         getBeneficiaries(orgId)
             .then(res => setBeneficiaries(res.map(b => ({ id: b.id, name: b.name }))))
-            .catch(console.error);
+            .catch(err => logger.error('[ActivityRecordTab] 이용자 목록 조회 실패', err));
         getPrograms(orgId)
             .then(res => setPrograms(res as Program[]))
-            .catch(console.error);
+            .catch(err => logger.error('[ActivityRecordTab] 프로그램 목록 조회 실패', err));
         fetchRecent();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [orgId]);

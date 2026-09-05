@@ -28,7 +28,10 @@ async function getClaimRole(): Promise<string | undefined> {
         const result = await auth.currentUser?.getIdTokenResult();
         const role = result?.claims?.role;
         return typeof role === 'string' ? role : undefined;
-    } catch {
+    } catch (err) {
+        // fail-closed(직원 권한 가정)는 의도지만, 토큰을 못 읽는 상태가 계속되면
+        // 관리자에게 목록이 비어 보인다. 원인을 남겨야 그 신고를 진단할 수 있다.
+        logger.warn('[users] 토큰 claims 를 읽지 못해 최소 권한으로 가정합니다', err);
         return undefined;
     }
 }
