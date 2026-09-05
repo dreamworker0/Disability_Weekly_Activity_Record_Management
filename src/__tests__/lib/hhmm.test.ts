@@ -30,45 +30,39 @@ describe('parseHHmm', () => {
 
 describe('durationMinutes', () => {
     it('보통 구간의 분을 센다', () => {
-        expect(durationMinutes('09:00', '12:00', { wrapPastMidnight: false })).toBe(180);
-        expect(durationMinutes('09:30', '09:45', { wrapPastMidnight: false })).toBe(15);
+        expect(durationMinutes('09:00', '12:00')).toBe(180);
+        expect(durationMinutes('09:30', '09:45')).toBe(15);
     });
 
-    it('파싱 실패·같은 시각은 어느 모드에서도 0', () => {
-        for (const wrap of [true, false]) {
-            expect(durationMinutes('', '12:00', { wrapPastMidnight: wrap })).toBe(0);
-            expect(durationMinutes('12:00', 'xx:xx', { wrapPastMidnight: wrap })).toBe(0);
-            expect(durationMinutes(undefined, undefined, { wrapPastMidnight: wrap })).toBe(0);
-            expect(durationMinutes('09:00', '09:00', { wrapPastMidnight: wrap })).toBe(0);
-        }
+    it('파싱 실패·같은 시각은 0', () => {
+        expect(durationMinutes('', '12:00')).toBe(0);
+        expect(durationMinutes('12:00', 'xx:xx')).toBe(0);
+        expect(durationMinutes(undefined, undefined)).toBe(0);
+        expect(durationMinutes('09:00', '09:00')).toBe(0);
     });
 
-    // ⚠️ 이 저장소의 실제 분기점. 통합 전에는 이 차이가 **암묵적**이었다 —
-    // functions/caching/dashboard/utils.ts 만 1440 을 더했고 프론트는 전부 0 이었다.
-    // 즉 역순 시각이 든 활동기록 하나가 대시보드 통계에는 시간으로, 월별 기록지에는
-    // 0 으로 잡혔다. 통계 값이 바뀌는 결정이라 통합하면서 맞추지 않았고,
-    // 이 테스트가 "둘이 다르다"는 사실 자체를 고정한다.
-    describe('자정 넘김 — 두 동작이 실제로 다르다', () => {
-        it('wrapPastMidnight:false 는 역순을 0 으로 본다 (프론트 전역)', () => {
-            expect(durationMinutes('13:00', '09:00', { wrapPastMidnight: false })).toBe(0);
-            expect(durationMinutes('22:00', '02:00', { wrapPastMidnight: false })).toBe(0);
+    /**
+     * ⚠️ 이 저장소가 실제로 갈라져 있던 지점. 통합 전에는
+     * `functions/caching/dashboard/utils.ts` 만 1440 을 더해, 역순 시각이 든 활동기록
+     * 하나가 **대시보드 통계에는 시간으로, 월별 기록지에는 0 으로** 잡혔다.
+     *
+     * 2026-09-05 에 **0 으로 통일**했다(ADR-0019). 이 테스트가 그 규칙을 고정한다 —
+     * 어디선가 다시 1440 을 더하기 시작하면 여기서 걸린다.
+     */
+    describe('자정 넘김은 0 이다 (ADR-0019)', () => {
+        it('역순 시각은 0', () => {
+            expect(durationMinutes('13:00', '09:00')).toBe(0);
+            expect(durationMinutes('22:00', '02:00')).toBe(0);
         });
 
-        it('wrapPastMidnight:true 는 1440 을 더한다 (대시보드 캐시)', () => {
-            expect(durationMinutes('22:00', '02:00', { wrapPastMidnight: true })).toBe(240);
-            // 오타로 보이는 역순도 20시간짜리 활동이 된다 — 이게 부풀림의 정체다.
-            expect(durationMinutes('13:00', '09:00', { wrapPastMidnight: true })).toBe(1200);
-        });
-
-        it('같은 입력에 두 모드가 다른 값을 낸다', () => {
-            const front = durationMinutes('13:00', '09:00', { wrapPastMidnight: false });
-            const dashboard = durationMinutes('13:00', '09:00', { wrapPastMidnight: true });
-            expect(front).not.toBe(dashboard);
+        it('오타 하나가 20시간짜리 활동이 되지 않는다', () => {
+            // 통합 전 대시보드 경로는 이 입력에 1200(20시간)을 줬다.
+            expect(durationMinutes('13:00', '09:00')).not.toBe(1200);
         });
     });
 
-    it('24시간 이상은 0 (1440 을 더해도 마찬가지)', () => {
-        expect(durationMinutes('00:00', '23:59', { wrapPastMidnight: true })).toBe(1439);
+    it('하루 미만의 최대 구간은 그대로 센다', () => {
+        expect(durationMinutes('00:00', '23:59')).toBe(1439);
     });
 });
 

@@ -7,12 +7,9 @@ interface MyStatsSummaryProps {
     lastMonthRecords: ActivityRecord[];
 }
 
-/**
- * HH:mm 시작/종료 차이(분). 자정 넘김은 0 — 프론트 다른 합계와 같은 규칙이다
- * (`src/lib/hhmm.ts`).
- */
+/** HH:mm 시작/종료 차이(분). 역순은 0 (`src/lib/hhmm.ts` · ADR-0019). */
 const getDurationMinutes = (start?: string, end?: string): number =>
-    durationMinutes(start, end, { wrapPastMidnight: false });
+    durationMinutes(start, end);
 
 /** 이번 달/지난 달 기간 계산 */
 function getMonthLabel(offset = 0) {
