@@ -51,7 +51,7 @@
 2. soft delete 적용 (status: 'deleted')
 3. 소속 직원은 즉시 로그인 불가 (실시간 감지)
 4. 30일 이내: "삭제된 기관" 탭에서 복구 가능
-5. 30일 경과: autoPurgeOrgs 함수가 자동 영구 삭제 (매주 일요일 04:00 KST 실행)
+5. 30일 경과: `weeklyMaintenance` 의 autoPurgeOrgs 단계가 자동 영구 삭제 (매주 일요일 03:00 KST — 같은 실행의 백업 다음 순서)
 ```
 
 ### 2.3 기관 복구
