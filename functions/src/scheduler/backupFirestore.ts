@@ -58,7 +58,10 @@ export async function getRuntimeServiceAccount(): Promise<string | undefined> {
 }
 
 export async function runBackupFirestore(): Promise<void> {
-        const projectId = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
+        // gen-2(Cloud Run) 런타임이 넣어 주는 변수는 GCLOUD_PROJECT 하나다.
+        // GCP_PROJECT 는 gen-1 시절 변수라 여기서는 절대 설정되지 않는다 — 폴백이 아니라
+        // "값이 있을 수도 있다"는 착각만 남기는 죽은 코드여서 걷어냈다.
+        const projectId = process.env.GCLOUD_PROJECT;
 
         const dateStr = getKSTDateString(new Date());
         const outputUri = buildBackupUri(getStorage().bucket().name, dateStr);
