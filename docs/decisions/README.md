@@ -33,3 +33,4 @@
 | [0016](0016-access-revocation-requires-claims-and-token.md) | 접근 회수 = claims 삭제 + refresh token 폐기 + Auth disable (status 는 권한이 아니다) | Accepted |
 | [0017](0017-native-print-over-dom-capture-pdf.md) | 인쇄·PDF 를 네이티브 인쇄로 일원화 (DOM 캡처 폐기) | Accepted |
 | [0018](0018-invite-code-server-only-lifecycle.md) | 초대코드는 서버만 발급하고, 가입이 권한을 주지 않는다 | Accepted |
+| [0019](0019-midnight-crossover-counts-as-zero.md) | 역순 시각(자정 넘김) 활동기록은 0시간 — 계산 정본 하나, 플래그 없음 | Accepted |
