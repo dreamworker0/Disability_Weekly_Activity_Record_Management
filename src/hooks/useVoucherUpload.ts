@@ -6,7 +6,8 @@ import { toast } from '../lib/notify';
 import { useAuth } from './useAuth';
 import { logger } from '../lib/logger';
 import { localCache } from '../lib/localCache';
-import { deleteVoucherPaymentsByIds } from '../lib/firestore/voucherPayments';
+import { deleteVoucherPaymentsByIds, getVoucherPaymentsByYearMonth } from '../lib/firestore/voucherPayments';
+import type { VoucherPayment } from '../types/voucherPayment';
 import { z } from 'zod';
 
 // 전체 기간 통계에 필요한 두 필드만 검증한다. 형태가 어긋난 문서는 이름 없는 1건으로 세어 건수는 유지한다.
@@ -15,10 +16,15 @@ const voucherStatRowSchema = z.object({
     beneficiaryName: z.string().catch(''),
 });
 
-export interface SavedVoucher extends VoucherRow {
-    id: string;
-    yearMonth: string;
-}
+/**
+ * 업로드 화면이 다루는 저장된 바우처 1건.
+ *
+ * 예전에는 `VoucherRow`(엑셀 파서 중간 구조)를 확장한 **별도 타입**이었고, 조회도
+ * `getDocs` + `as` 캐스트였다(AI_RULES Rule 1 위반 · ADR-0003 의 "직접 쿼리 경로").
+ * 지금은 도메인 정본 타입을 그대로 쓴다 — 조회는 `getVoucherPaymentsByYearMonth` 가
+ * Zod `safeParse` 로 검증해 돌려준다.
+ */
+export type SavedVoucher = VoucherPayment;
 
 export interface AllTimeStats {
     startDate: string;
@@ -107,15 +113,10 @@ export function useVoucherUpload() {
         setLoadingSaved(true);
         setSavedList([]);
         try {
-            const s = await getDocs(query(
-                collection(db, 'voucherPayments'),
-                where('orgId', '==', orgId),
-                where('yearMonth', '==', ym)
-            ));
-            
-            const rawList = s.docs.map(d => ({ id: d.id, ...d.data() } as SavedVoucher));
+            // 도메인 CRUD 경유 — Zod safeParse 로 검증된 값이 온다(ADR-0003 의 공식 경로).
+            const rawList = await getVoucherPaymentsByYearMonth(orgId, ym);
             rawList.sort((a, b) => a.seq - b.seq);
-            
+
             setSavedList(rawList);
         } catch (err) {
             logger.error('[VoucherUpload] 조회 실패:', err);
