@@ -57,6 +57,18 @@ lint-staged         ← 프리커밋 훅
 - **export 함수**: 현재 미사용이지만 향후 확장 예정인 경우 → 사용자에게 확인
 - **타입 정의**: 사용처가 없어 보이는 interface → re-export 체인을 추적
 
+## 자동 검출 — 손으로 찾지 말 것
+
+`npm run check:dead-code`(knip)가 **미사용 파일과 미사용 의존성**을 찾아 준다. CI·pre-push
+게이트이므로 새 죽은 코드는 들어오는 즉시 막힌다. 설정은 `knip.json`.
+
+- **exports 는 게이트에서 제외했다** — 같은 심볼을 named/default 양쪽으로 내보내는 파일이
+  많아 오탐이 잦다. 필요하면 `npx knip --include exports` 로 참고용으로만 본다.
+- **오탐을 만나면 `knip.json` 의 `ignore` 에 넣되 이유를 PR 본문에 남긴다.** 지금 들어 있는
+  것: 빌드 생성 사본(`faqData`·`beneficiaryReferences`), 그리고
+  `src/hooks/useAdminBadges.ts`(참조가 없지만 개선 프롬프트 §6 이 "의도적으로 최적화된 것"
+  으로 지목해 판단을 보류했다 — 되살릴 계획이 없으면 지울 것).
+
 ## 검증
 
 ```bash

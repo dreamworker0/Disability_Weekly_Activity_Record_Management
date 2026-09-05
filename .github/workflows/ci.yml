@@ -66,6 +66,11 @@ jobs:
       - name: Check agent docs sync
         run: npm run check:agent-docs
 
+      # 죽은 파일·미사용 의존성. exports 는 오탐이 많아(named/default 혼용) 게이트에서 제외하고
+      # files·dependencies 만 본다 — 그 둘은 신호가 확실하다.
+      - name: Check dead code
+        run: npm run check:dead-code
+
       - name: Create .env file
         run: echo "${{ secrets.ENV_FILE }}" > .env
 
