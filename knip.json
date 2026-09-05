@@ -1,0 +1,35 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/lightEntry.tsx",
+        "src/appEntry.tsx",
+        "scripts/*.{ts,mjs}",
+        "e2e/**/*.spec.ts",
+        "tests/**/*.test.ts",
+        "src/__tests__/**/*.{ts,tsx}"
+      ],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{ts,mjs}"],
+      "ignoreDependencies": [
+        "@capacitor/.*",
+        "eslint-plugin-.*",
+        "@commitlint/.*",
+        "tailwindcss",
+        "knip"
+      ]
+    },
+    "functions": {
+      "entry": ["src/__tests__/**/*.ts"],
+      "project": ["src/**/*.ts"]
+    }
+  },
+  "ignore": [
+    "functions/lib/**",
+    "scripts/print-css-repro/**",
+    "functions/src/utils/faqData.ts",
+    "functions/src/utils/beneficiaryReferences.ts",
+    "src/hooks/useAdminBadges.ts"
+  ],
+  "ignoreBinaries": ["firebase"]
+}
