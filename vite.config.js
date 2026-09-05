@@ -54,11 +54,19 @@ export default defineConfig(({ mode }) => ({
           '**/recharts-*.js',
           '**/xlsx-*.js',
           '**/image-*.js',
+          // 바우처 업로드 화면에서만 쓰는 파서 워커(VoucherUploadModal 한 곳).
+          // 프리캐시에 있으면 모든 사용자가 설치 시 받는다 — 아래 sw.ts 런타임 라우트가
+          // 'worker' destination 을 함께 매칭하므로 첫 사용 시 받아 캐시한다.
+          '**/voucherParser.worker-*.js',
         ],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),
   ],
+  // 워커를 ES 모듈로 빌드해 메인 번들과 청크를 **공유**하게 한다.
+  // 기본값(iife)은 워커가 쓰는 의존성을 워커 파일 안에 통째로 인라인한다 —
+  // `@e965/xlsx` 가 메인 `xlsx-*.js` 와 `voucherParser.worker-*.js` 안에 **두 번** 실려 있었다.
+  worker: { format: 'es' },
   server: {
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',

@@ -80,9 +80,12 @@ registerRoute(
 // 이후 오프라인에서도 재사용 — 초기 SW 설치 다운로드 용량(모바일/종량제)을 크게 줄인다.
 registerRoute(
     ({ url, request }) =>
-        request.destination === 'script' &&
+        // 워커는 destination 이 'worker' 다 — 'script' 만 보면 바우처 파서 워커가 이 라우트에
+        // 걸리지 않아, 프리캐시에서 뺀 뒤 오프라인에서 못 쓰게 된다.
+        ['script', 'worker'].includes(request.destination) &&
         url.origin === self.location.origin &&
-        /\/assets\/(pdf|excel|recharts|xlsx|image)-[^/]+\.js$/.test(url.pathname),
+        // 'pdf' 는 네이티브 인쇄 전환(R1)으로 사라진 청크라 뺐다.
+        /\/assets\/(excel|recharts|xlsx|image|voucherParser\.worker)-[^/]+\.js$/.test(url.pathname),
     new StaleWhileRevalidate({
         cacheName: 'heavy-chunks',
         plugins: [
