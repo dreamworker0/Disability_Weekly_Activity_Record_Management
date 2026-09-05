@@ -338,3 +338,43 @@ import { TIME_SLOTS, PROGRAM_MAIN_CATEGORIES } from '../../lib/constants';
 4. **JSX 중복 최소화**: 반복되는 UI 패턴은 함수 또는 서브 컴포넌트로 추출
 5. **하드코딩 금지**: 역할명(`'admin'`, `'employee'`), 이메일(`'ehsheh@gmail.com'`) 등은 상수로 관리
 6. **외부 API (Rate Limit & 캐싱)**: 공휴일 API(`lib/holidayApi.ts`) 등 외부 API를 호출할 때는 `429 Too Many Requests` 에러를 방지하고 비용을 절감하기 위해 불필요한 호출을 최소화해야 한다. `localStorage`, 인메모리 캐싱 또는 큐(Queue) 패턴을 적용하여 안정성을 확보한다.
+
+---
+
+## 12. 프론트 ↔ Cloud Functions 공유 코드
+
+Firebase 배포는 `functions/` 디렉터리만 업로드한다. 그래서 **Cloud Functions 는 `src/` 를
+import 할 수 없고**, 양쪽이 같아야 하는 코드는 빌드 시 복사로 옮긴다.
+
+### 새 공유 파일을 추가할 때
+
+목록은 [`scripts/shared-files.mjs`](../../scripts/shared-files.mjs) **한 곳**이다.
+거기에 `{ source, target, why }` 한 줄을 넣으면 복사(`functions/prebuild`)와
+드리프트 검사(`npm run check:shared-drift`)가 둘 다 따라온다.
+
+`why` 를 반드시 채운다 — "왜 같아야 하는가" 가 없으면 나중에 누군가 목록에서 지워도
+근거를 알 수 없다.
+
+### 이 방식의 고장 방식 — **조용하다**
+
+사본은 git 에 추적되므로 다음 두 가지가 아무 에러 없이 일어난다:
+
+| 실수 | 결과 |
+|---|---|
+| 사본을 직접 고친다 | 다음 빌드가 원본으로 덮어써 **변경이 사라진다** |
+| 원본만 고치고 functions 를 재빌드하지 않는다 | 어긋난 채 커밋되고 **서버가 낡은 코드로 돈다** |
+
+FAQ 라면 `askAI` 가 옛 답을 내고, 청구 경계라면 프론트 미리보기와 서버 청구액이 달라진다.
+둘 다 화면상 정상이라 사람이 알아채지 못한다.
+
+**세 겹으로 막는다**: 사본 상단의 생성물 배너 · `.claude` PreToolUse 훅(에이전트 세션) ·
+`check:shared-drift`(CI · pre-push — 모두에게 적용).
+
+> ⚠️ **드리프트 검사는 functions 빌드보다 먼저 돌려야 한다.** `functions/prebuild` 가 사본을
+> 다시 복사하므로, 뒤에 두면 드리프트가 치유된 뒤라 항상 통과한다. 같은 이유로 검사기는
+> 복사 스크립트를 import 하지 않는다(import 만으로 복사가 실행된다 — 도입 시 실제로
+> 그래서 검사가 무력했다). 그 계약은 `src/__tests__/config/sharedFileDrift.test.ts` 가 고정한다.
+
+### 고치는 법
+
+**정본을 고친 뒤** `cd functions && npm run build` 로 사본을 갱신해 **함께 커밋**한다.
