@@ -108,6 +108,21 @@ if (missingConfigKeys.length > 0) {
     // persistence 설정 완료를 기다린 뒤 Auth 상태 확인
     import('./lib/firebaseAuth')
         .then(async ({ auth, authReady }) => {
+            // ⚠️ E2E 에뮬레이터 모드에서만 `lib/firebase` 를 미리 깨운다.
+            //
+            // 테스트 로그인 훅(`window.__E2E__`)과 Firestore 에뮬레이터 연결은 그 모듈의
+            // **부수효과**로 설치된다. 2026-09-05 에 랜딩 번들에서 Firestore SDK 를 걷어내며
+            // `lib/auth`·`lib/callable` 을 경량 모듈로 옮겼는데, 그 둘이 초기 경로에서
+            // `firebase.ts` 를 import 하던 **마지막 두 곳**이었다 — 즉 번들 최적화가 성공한
+            // 바로 그 이유로 훅이 설치되지 않아 인증 E2E 22건 중 21건이 로그인에서 죽었다.
+            //
+            // 이 조건은 프로덕션 빌드에서 상수 false 라 import 자체가 제거된다(랜딩 클로저 무영향).
+            // `firebaseAuth.ts` 안이 아니라 **여기**에 두는 이유: 그쪽에 두면
+            // firebaseAuth → firebase → firebaseAuth 순환이 생긴다(`npm run check:circular`).
+            if (import.meta.env.VITE_USE_EMULATORS === 'true') {
+                await import('./lib/firebase');
+            }
+
             const { onAuthStateChanged } = await import('firebase/auth');
             await authReady;
 
