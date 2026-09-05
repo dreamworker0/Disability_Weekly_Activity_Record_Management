@@ -212,7 +212,10 @@ export async function uploadActivityRecordsBatch(
       return {
         ...parsedData,
         orgId,
-        // yearMonth: 목록형 뷰(getActivityRecordsPaginated)의 쿼리 키로도 사용된다
+        // yearMonth: 'YYYY-MM' 파생 필드. 이 값을 쓰던 목록형 페이지네이션 쿼리
+        // (getActivityRecordsPaginated)는 호출부가 없어 2026-09-05 제거했다. 필드는 남긴다 —
+        // 이미 저장된 문서에 들어 있고, 월 단위 조회를 다시 만들 때 쓸 수 있다.
+        // ⚠️ 다시 쿼리로 쓰려면 firestore.indexes.json 에 복합 색인부터 넣을 것(그때도 없었다).
         yearMonth: parsedData.date ? parsedData.date.substring(0, 7) : '',
         createdBy: uid,
         createdAt: serverTimestamp(),
