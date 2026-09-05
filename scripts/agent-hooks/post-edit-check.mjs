@@ -20,21 +20,14 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repoRoot as root, toRepoRelative } from './repoPath.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
-const root = path.resolve(path.dirname(__filename), '..', '..');
 
-/**
- * 저장소 루트 기준 상대경로를 정규화한다. 저장소 밖이면 null.
- *
- * Claude Code 는 윈도우에서 `D:\...` 꼴 절대경로를 넘긴다. 구분자를 `/` 로 통일해
- * 아래 판정이 OS 에 무관하게 같은 답을 내게 한다.
- */
-export function toRepoRelative(filePath, repoRoot = root) {
-    if (!filePath) return null;
-    const rel = path.relative(repoRoot, path.resolve(repoRoot, filePath)).replace(/\\/g, '/');
-    return rel.startsWith('..') || path.isAbsolute(rel) ? null : rel;
-}
+// 형제 훅(pre-edit-guard)과 **같은 판정**을 쓴다. 예전에는 각자 복사본을 갖고 있어
+// 한쪽만 고쳐지면 "한 훅은 막는데 다른 훅은 통과시키는" 상태가 조용히 생겼다.
+export { toRepoRelative };
+
 
 /**
  * 이 파일을 편집했을 때 무엇을 검증할지 정한다 (agents.md §2.2 표와 같은 구분).

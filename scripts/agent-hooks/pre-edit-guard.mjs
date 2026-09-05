@@ -21,9 +21,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toRepoRelative } from './repoPath.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
-const root = path.resolve(path.dirname(__filename), '..', '..');
+
+// 형제 훅과 같은 판정을 쓰기 위해 재수출한다(테스트가 여기서 가져간다).
+export { toRepoRelative };
 
 /**
  * 차단 규칙. 정확한 경로 또는 접두어로 매칭하고, **왜** 막는지와 **대신 무엇을 할지**를 준다.
@@ -61,13 +64,6 @@ export const BLOCKED = [
         instead: '편집 대상이 아닙니다.',
     },
 ];
-
-/** 저장소 루트 기준 상대경로로 정규화한다. 저장소 밖이면 null. */
-export function toRepoRelative(filePath, repoRoot = root) {
-    if (!filePath) return null;
-    const rel = path.relative(repoRoot, path.resolve(repoRoot, filePath)).replace(/\\/g, '/');
-    return rel.startsWith('..') || path.isAbsolute(rel) ? null : rel;
-}
 
 /**
  * 이 경로를 편집해도 되는가.
