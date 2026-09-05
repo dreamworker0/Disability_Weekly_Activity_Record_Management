@@ -95,3 +95,14 @@ description: 랜딩 페이지·FAQ·업데이트 소식(릴리스노트) 등 서
 - [ ] 경량 엔트리에 무거운 의존성 미추가 (번들 사이즈 게이트 통과)
 - [ ] `npm run type-check` + 로컬에서 `/`·`/faq`·`/release-notes` 눈으로 확인 (비로그인 화면이므로 mock E2E/로컬 dev로 충분)
 - [ ] push 후 Actions 감시 (로컬 `gh run list`·`gh run watch` / 클라우드 세션 GitHub MCP) — 콘텐츠 커밋도 배포를 돌린다
+
+## 검증
+
+```bash
+npm run type-check && npm run build
+npm run dev   # /·/faq·/release-notes 를 눈으로 확인 (비로그인 화면)
+```
+
+FAQ(`src/lib/faqData.ts`)를 고쳤으면 **functions 까지 배포돼야** AI 답변에 반영된다 —
+prebuild 가 그 파일을 functions 트리로 복사하기 때문이다. 프런트만 배포하면 `askAI` 가
+낡은 FAQ 를 낸다. 머지 후 Actions 두 런(CI → Deploy)을 끝까지 확인한다.

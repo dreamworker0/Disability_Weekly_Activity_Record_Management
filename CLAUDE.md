@@ -99,6 +99,7 @@ Alimtalk: Kakao messages go through a Cafe24 PHP proxy → Aligo. Details (env v
 | Dark mode audit | `.agent/skills/dark-mode-audit/SKILL.md` |
 | Settings UI pattern | `.agent/skills/settings-ui/SKILL.md` |
 | Data migration script | `.agent/skills/data-migration-script/SKILL.md` |
+| Personal-data retention/purge job | `.agent/skills/add-retention-job/SKILL.md` |
 | Firestore query optimization | `.agent/skills/firestore-query-optimization/SKILL.md` |
 | Zustand store optimization | `.agent/skills/zustand-store-optimization/SKILL.md` |
 | Write tests (Vitest/Playwright) | `.agent/skills/write-test/SKILL.md` |

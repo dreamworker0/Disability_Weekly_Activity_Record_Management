@@ -156,3 +156,17 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 5. [ ] 필터 적용 후 Sentry Issues에서 노이즈 감소를 확인하되, 실제 버그 리포트가 사라지지 않았는지도 확인했는가?
 6. [ ] App Check 프로바이더나 `firebase.json` CSP를 건드렸다면, 배포본 콘솔에 `Refused to connect ... recaptcha` 가 없는지 확인했는가? (`script-src`·`frame-src`·`connect-src` 에 `https://www.google.com` 이 모두 있어야 한다)
    — 단 이 로그는 **토큰 발급 실패의 증거가 아니다.** 발급 여부는 Firebase Console → App Check 의 제품별 verified 비율로만 판단한다.
+
+## 검증
+
+```bash
+npm run type-check && npm run build
+```
+
+코드 게이트만으로는 부족한 항목이 둘 있다:
+
+- **App Check 토큰 발급**: Firebase Console → App Check 의 **제품별 verified 비율**로만 판단한다.
+  콘솔의 `Refused to connect ... recaptcha` 로그는 토큰 발급 실패의 증거가 아니다.
+  Firestore 는 enforce 가 켜져 있어(2026-08-19~) 발급이 깨지면 전면 `permission-denied` 가 된다.
+- **필터 효과**: Sentry Issues 에서 노이즈가 줄었는지, 그리고 **실제 버그 리포트가 함께
+  사라지지 않았는지**를 둘 다 본다.
