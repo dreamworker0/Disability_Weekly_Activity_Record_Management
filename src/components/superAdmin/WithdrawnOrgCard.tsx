@@ -8,6 +8,7 @@
 import { memo } from 'react';
 import type { Organization } from '../../types';
 import { getWithdrawalReasonLabel } from '../../lib/constants';
+import { toDateSafe } from '../../lib/dateUtils';
 
 interface WithdrawnOrgCardProps {
     org: Organization;
@@ -16,16 +17,9 @@ interface WithdrawnOrgCardProps {
     onPermanentDelete: (org: Organization) => void;
 }
 
-function toDate(value: Organization['deletedAt']): Date | null {
-    if (!value) return null;
-    if (typeof (value as unknown as { toDate?: () => Date }).toDate === 'function') {
-        return (value as unknown as { toDate: () => Date }).toDate();
-    }
-    return new Date(value as string | Date);
-}
-
 function getDaysInfo(deletedAt: Organization['deletedAt']): { elapsed: number; remaining: number } {
-    const d = toDate(deletedAt);
+    // 지역 toDate 는 Invalid Date 를 그대로 돌려줘 경과일이 NaN 이 될 수 있었다.
+    const d = toDateSafe(deletedAt);
     if (!d) return { elapsed: 0, remaining: 30 };
     const elapsed = Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
     return { elapsed, remaining: Math.max(0, 30 - elapsed) };
@@ -33,7 +27,7 @@ function getDaysInfo(deletedAt: Organization['deletedAt']): { elapsed: number; r
 
 export default memo(function WithdrawnOrgCard({ org, isDeleting, onRestore, onPermanentDelete }: WithdrawnOrgCardProps) {
     const { elapsed, remaining } = getDaysInfo(org.deletedAt);
-    const withdrawnDate = toDate(org.withdrawnAt);
+    const withdrawnDate = toDateSafe(org.withdrawnAt);
 
     return (
         <div className={`glass-card overflow-hidden border-l-4 border-l-orange-300 dark:border-l-orange-700 transition-opacity ${isDeleting ? 'opacity-60' : ''}`}>

@@ -6,6 +6,7 @@ import { useState, useRef, useCallback } from 'react';
 // 비인증 경로(기관 신청)라 경량 모듈을 쓴다 — 같은 Auth 인스턴스다.
 import { auth as firebaseAuth } from '../lib/firebaseAuth';
 import { callWithTokenRefresh } from '../lib/callable';
+import { logger } from '../lib/logger';
 
 // 허용 파일 타입
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
@@ -27,7 +28,7 @@ async function compressImage(file: File): Promise<File> {
             fileType: 'image/jpeg'
         });
     } catch (e) {
-        console.error('이미지 압축 실패, 원본 반환:', e);
+        logger.warn('[useOrgApplication] 이미지 압축 실패 — 원본으로 진행', e);
         return file;
     }
 }
@@ -196,7 +197,7 @@ export default function useOrgApplication() {
             } else {
                 setError('원인을 알 수 없는 오류가 발생했습니다.');
             }
-            console.error(err);
+            logger.error('[useOrgApplication] 기관 신청 제출 실패', err);
         } finally {
             setLoading(false);
             setOcrStatus('');

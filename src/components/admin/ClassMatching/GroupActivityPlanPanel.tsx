@@ -10,6 +10,7 @@ import type { DailyPlanTemplate, DailyPlanTemplateSlot } from '../../../types/da
 import { getSlotsForDate } from '../../../types/dailyPlanTemplate';
 import { getPrograms } from '../../../lib/firestore/programs';
 import type { Program } from '../../../types/program';
+import { logger } from '../../../lib/logger';
 
 export default function GroupActivityPlanPanel({
   group,
@@ -45,7 +46,7 @@ export default function GroupActivityPlanPanel({
     if (!orgId) return;
     getPrograms(orgId)
       .then(setProgramObjects)
-      .catch(console.error);
+      .catch(err => logger.error('[GroupActivityPlanPanel] 프로그램 목록 조회 실패', err));
   }, [orgId]);
 
   useEffect(() => {

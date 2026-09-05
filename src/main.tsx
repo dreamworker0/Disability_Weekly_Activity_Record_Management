@@ -23,6 +23,7 @@ import './lib/zodConfig';
 import { getMissingFirebaseConfigKeys } from './lib/firebaseConfig';
 import { initInstallPromptCapture } from './lib/pwaInstall';
 import './index.css';
+import { logger } from './lib/logger';
 
 // PWA 설치 이벤트 전역 캡처. beforeinstallprompt 는 페이지당 한 번뿐이고 아래의
 // Auth 확인이 끝나야 React 가 뜨므로, 화면이 아니라 여기서 붙잡아 둔다.
@@ -102,7 +103,7 @@ const missingConfigKeys = getMissingFirebaseConfigKeys();
 
 if (missingConfigKeys.length > 0) {
     // 배포 시 .env 가 비어 있으면(예: ENV_FILE 시크릿 누락) 여기로 온다.
-    console.error('[main] Firebase 설정 누락:', missingConfigKeys.join(', '));
+    logger.error('[main] Firebase 설정 누락', missingConfigKeys.join(', '));
     renderStartupError(`환경 설정 누락: ${missingConfigKeys.join(', ')}`);
 } else {
     // persistence 설정 완료를 기다린 뒤 Auth 상태 확인
@@ -141,7 +142,7 @@ if (missingConfigKeys.length > 0) {
             });
         })
         .catch((err) => {
-            console.error('[main] Firebase 초기화 실패:', err);
+            logger.error('[main] Firebase 초기화 실패', err);
             renderStartupError(err instanceof Error ? err.message : String(err));
         });
 }

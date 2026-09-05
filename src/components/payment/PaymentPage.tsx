@@ -10,6 +10,7 @@
  * 실제 차단은 서버(createOrder)가 하며, 여기 가드는 불필요한 호출을 줄이기 위한 것이다.
  */
 import { useEffect, useRef, useState } from 'react';
+import { logger } from '../../lib/logger';
 import { useAuth } from '../../hooks/useAuth';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 import { ArrowLeft, CreditCard, Building2, Smartphone, Users, Gift } from 'lucide-react';
@@ -105,7 +106,7 @@ export default function PaymentPage() {
         paymentRef.current = tossPayments.payment({ customerKey: user.uid });
         setSdkReady(true);
       } catch (err) {
-        console.error('[PaymentPage] SDK 초기화 실패:', err);
+        logger.error('[PaymentPage] 토스 SDK 초기화 실패', err);
       }
     };
 
@@ -168,7 +169,7 @@ export default function PaymentPage() {
       });
     } catch (err) {
       // 주문 생성 실패 / 사용자 취소 등
-      console.error('[PaymentPage] 결제 요청 실패:', err);
+      logger.error('[PaymentPage] 결제 요청 실패', err);
       const message = err instanceof Error ? err.message : '';
       // 토스 SDK 의 사용자 취소(코드: USER_CANCEL 등)는 토스트 생략, 그 외만 안내
       if (message && !/cancel/i.test(message)) {
