@@ -1,3 +1,6 @@
+// ⚠️ 이 파일은 생성된 사본입니다 — 직접 고치지 마세요. 다음 빌드가 덮어씁니다.
+// 정본: src/lib/faqData.ts
+// 복사: functions/prebuild → scripts/copy-shared-to-functions.mjs
 /**
  * faqData — 자주 하는 질문 데이터 (프론트엔드 + Cloud Functions 공용 정본)
  *
