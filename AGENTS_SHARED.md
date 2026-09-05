@@ -97,6 +97,7 @@ React 컴포넌트
 | | 설정 UI 패턴 | `settings-ui` |
 | | 인쇄 뷰 추가 | `add-print-view` |
 | **데이터** | 데이터 마이그레이션 | `data-migration-script` |
+| | 개인정보 보존·파기 잡 | `add-retention-job` |
 | | Excel 내보내기 | `add-export-feature` |
 | | Storage 파일 업로드 | `add-storage-upload` |
 | **인프라** | Sentry/AppCheck 필터 | `handle-sentry-and-appcheck` |

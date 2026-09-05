@@ -29,3 +29,7 @@
 | [0012](0012-scheduled-termination-and-entry-block.md) | 예정 종결일 허용과 종결일 이후 입력 차단 | Accepted |
 | [0013](0013-beneficiary-hard-delete-guard.md) | 이용자 하드 삭제 차단 — 캐스케이드 대신 종결 처리로 유도 | Accepted |
 | [0014](0014-backup-retention-90-days.md) | Firestore 백업 보존기간 90일 — 파기 의무가 기준 | Accepted |
+| [0015](0015-org-auto-approval-strict-criteria.md) | 기관 신청 자동승인 — 엄격 기준, 미통과는 pending 유지(자동 반려 없음) | Accepted |
+| [0016](0016-access-revocation-requires-claims-and-token.md) | 접근 회수 = claims 삭제 + refresh token 폐기 + Auth disable (status 는 권한이 아니다) | Accepted |
+| [0017](0017-native-print-over-dom-capture-pdf.md) | 인쇄·PDF 를 네이티브 인쇄로 일원화 (DOM 캡처 폐기) | Accepted |
+| [0018](0018-invite-code-server-only-lifecycle.md) | 초대코드는 서버만 발급하고, 가입이 권한을 주지 않는다 | Accepted |

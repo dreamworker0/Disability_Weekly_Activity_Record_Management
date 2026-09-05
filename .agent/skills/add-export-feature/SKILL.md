@@ -68,3 +68,13 @@ PDF·A4 양식 출력은 **브라우저 네이티브 인쇄**(`window.print()` +
 - [ ] 컴포넌트 레벨에서 `onError`를 주입해 에러 시 Toast 알림 연결
 - [ ] **개인정보가 담긴 파일이면 접속기록에 남긴다** — 파일 생성 성공 직후 `logAuditExport({ resource, screen, subjectIds, queryCond })` (`src/lib/auditLog.ts`). '다운로드'는 접속기록 법정 필수 항목이다(ADR-0006). 대상이 많으면 ID 대신 `queryCond`(기간·반)로 갈음한다
 - [ ] PDF/인쇄 요청이면 이 스킬이 아니라 [add-print-view](../add-print-view/SKILL.md)로 전환
+
+## 검증
+
+```bash
+npm run type-check && npm run lint && npx vitest run src/__tests__/lib/excel
+npm run build   # 동적 import 가 별 청크로 갈라졌는지 (postbuild 번들 예산 게이트 포함)
+```
+
+번들 예산(`scripts/check-bundle-size.ts`)이 통과해야 한다 — 엑셀 라이브러리를 정적으로
+import 하면 여기서 걸린다. 개인정보가 담긴 파일이면 `logAuditExport` 호출까지 테스트로 고정한다.

@@ -131,3 +131,18 @@ export async function deleteActivityRecords(ids: string[]) {
 3. [ ] 비싼 목록/통계 조회라면 `localCache.getOrFetch`로 감쌌고, 관련 뮤테이션이 `invalidate`를 호출하는가?
 4. [ ] `activityPlans`/`activityRecords` 뮤테이션이라면 monthCache 정리 훅(`removeIds`/`dropMonths`)을 호출했는가?
 5. [ ] 스케줄러/트리거의 실행 빈도를 올리는 변경이라면 [do-not-reintroduce.md](../../rules/do-not-reintroduce.md)와 대조했는가?
+
+## 검증
+
+```bash
+npm run type-check && npx vitest run src/__tests__/lib/firestore
+npm run build
+```
+
+**복합 인덱스가 필요한 쿼리를 추가했다면 `firestore.indexes.json` 에 함께 넣고 짝 테스트를 만든다.**
+색인 누락은 개발 중에는 안 보이고 프로덕션에서만 `FAILED_PRECONDITION` 으로 터진다 —
+이 저장소에서 반복된 실패 유형이다(`functions/src/__tests__/schedulerIndexCoverage.test.ts` 가
+스케줄러 쿼리에 대해 그 짝을 고정하는 예다).
+
+읽기 비용을 바꾸는 변경이면 배포 후 Firebase Console → Firestore Usage 그래프로 실제
+절감/증가를 확인한다. 코드만 보고 판단하지 않는다(ADR-0007).

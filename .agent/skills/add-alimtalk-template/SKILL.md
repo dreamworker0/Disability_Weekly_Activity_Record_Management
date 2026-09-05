@@ -116,3 +116,14 @@ export async function sendXxxAlimtalk(
 - [ ] 헬퍼를 (간접) 호출하는 모든 배포 함수 옵션에 `secrets: [ALIMTALK_PROXY_TOKEN]` 선언 (`functions/src/utils/secretParams.ts`에서 import)
 - [ ] `index.ts`는 export만, 로직은 모듈에 (D13)
 - [ ] 자동 교정 루프 실행 (functions tsc/lint/build)
+
+## 검증
+
+```bash
+cd functions && npm run build && npx jest --testPathIgnorePatterns=emulator sendAlimtalk
+```
+
+템플릿 본문은 **등록된 Aligo 템플릿과 글자 하나까지 같아야** 발송된다(LF 줄바꿈).
+`sendAlimtalkPayload.test.ts` 가 페이로드 형상을, `sendAlimtalk.test.ts` 가 실패 처리를 고정한다.
+새 템플릿을 추가했으면 그 짝도 함께 추가한다 — 문자 하나가 틀려도 코드는 정상으로 보이고
+발송만 조용히 실패한다.

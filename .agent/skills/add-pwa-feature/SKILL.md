@@ -64,3 +64,14 @@ grep -oE '"?url"?:"[^"]*"' dist/sw.js | sort | uniq -d
 - [ ] 빌드 후처리 플러그인을 추가했다면 `dist/sw.js` 중복 프리캐시 검사 (§2)
 - [ ] 네트워크 실패 경로에 `useRetry().runWithRetry` 적용, UI는 OfflineBanner/토스트로 표시
 - [ ] `e2e/offline-pwa.spec.ts` 등 관련 E2E가 깨지지 않는지 확인
+
+## 검증
+
+```bash
+npm run build
+node -e "const s=require('fs').readFileSync('dist/sw.js','utf8');const m=[...s.matchAll(/\"url\":\"([^\"]+)\"/g)].map(x=>x[1]);const dup=m.filter((u,i)=>m.indexOf(u)!==i);console.log(dup.length?'중복 프리캐시: '+dup:'중복 없음')"
+npm run test:e2e   # 오프라인·설치 프롬프트 등 비로그인 경로
+```
+
+**`dist/sw.js` 중복 프리캐시 검사는 생략하지 않는다** — 2026-06-12 에 중복 리비전으로
+SW 평가가 실패해 앱 전체가 뜨지 않은 적이 있다(R2). 빌드 후처리 플러그인을 추가했다면 특히.
