@@ -2,22 +2,10 @@
  * notifyNewApplication — 기관 신청 시 슈퍼관리자에게 이메일 알림 및 디스코드 알림
  */
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
-import * as nodemailer from "nodemailer";
 import { sendDiscordAlert } from "./discord";
 import { maskEmail, maskPhone } from "./maskPii";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
-import { cleanSecret } from "./cleanSecret";
-
-function createTransporter() {
-    return nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-            user: process.env.GMAIL_USER,
-            // cleanSecret: 앱 비밀번호에 BOM·개행이 섞이면 SMTP 인증이 실패한다.
-            pass: cleanSecret(process.env.GMAIL_APP_PASSWORD),
-        },
-    });
-}
+import { createMailTransporter } from "./lazyDeps";
 
 export const notifyNewApplication = onDocumentWritten(
     { document: "organizations/{orgId}", secrets: [GMAIL_APP_PASSWORD] },
@@ -129,7 +117,9 @@ export const notifyNewApplication = onDocumentWritten(
             };
 
             try {
-                const transporter = createTransporter();
+                // 지연 로드 — nodemailer 를 최상위 import 하면 모든 함수의 콜드스타트
+                // 비용이 된다(utils/lazyDeps.ts 참고).
+                const transporter = await createMailTransporter();
                 await transporter.sendMail(mailOptions);
                 console.log(`신청 알림 이메일 전송 완료: org=${orgId}, name=${orgName}, to=${maskEmail(adminEmail)}`);
             } catch (err: unknown) {

@@ -7,12 +7,11 @@
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
-import { GoogleGenAI } from "@google/genai";
-import { cleanSecret } from "../utils/cleanSecret";
 import { buildFaqPromptText } from "../utils/faqData";
 import { sendDiscordAlert } from "../utils/discord";
 import { maskEmail } from "../utils/maskPii";
 import { FeedbackImagePart, loadFeedbackImageParts } from "../utils/feedbackImage";
+import { createGenAI } from "../utils/lazyDeps";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
@@ -172,7 +171,9 @@ ${pastExamples}
             );
             const parts: Array<{ text?: string } | FeedbackImagePart> = [{ text: prompt }, ...imageParts];
 
-            const ai = new GoogleGenAI({ apiKey: cleanSecret(geminiApiKey.value()) });
+            // 지연 로드 — @google/genai 는 11 MB 라 최상위 import 하면 모든 함수의
+            // 콜드스타트 비용이 된다(utils/lazyDeps.ts 참고).
+            const ai = await createGenAI(geminiApiKey.value());
             const response = await ai.models.generateContent({
                 model: "gemini-3.1-flash-lite",
                 contents: [{ role: "user", parts }],
