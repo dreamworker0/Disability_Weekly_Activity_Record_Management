@@ -26,7 +26,10 @@ GitHub Actions 서버는 로컬 컴퓨터의 `.env` 파일이나 Firebase 로그
 ### 3. ENV_FILE 등록
 * **Name:** `ENV_FILE`
 * **Secret:** 로컬 프로젝트 최상단에 있는 `.env` 파일의 전체 내용을 복사하여 붙여넣습니다.
-  * (주의: VITE_FIREBASE_API_KEY, TOSS_SECRET_KEY, EMAILJS_PRIVATE_KEY 등이 모두 포함되어 있어야 합니다.)
+  * (주의: VITE_FIREBASE_API_KEY 등 VITE_ 키가 모두 포함되어 있어야 합니다.)
+  * ⚠️ `EMAILJS_PRIVATE_KEY` 는 넣지 마세요 — 2026-09 코드에서 제거했고 리포 시크릿도 삭제했습니다.
+    `TOSS_SECRET_KEY`·`GEMINI_API_KEY`·`GMAIL_APP_PASSWORD`·`ALIMTALK_PROXY_TOKEN` 은 Secret Manager 를
+    쓰므로 `ENV_FILE` 에 함께 있으면 함수 배포가 400 으로 실패합니다.
 
 ## 🚀 검증 및 재배포
 시크릿 등록이 완료되었다면 다음 방법으로 배포를 재시도합니다.
