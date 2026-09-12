@@ -108,7 +108,7 @@
 | **필수 파라미터** | `orgName` (string), `applicantName` (string), `applicantEmail` (string), `applicantPhone` (string), `imageBase64` (string), `imageMimeType` (string). 선택: `message` (string) |
 | **응답 형식** | `{ success: true, orgId, uniqueNumberImageUrl }` |
 | **권한 요구사항** | **인증 불요** (공개 엔드포인트) |
-| **비고** | `memory: 512MiB`, `timeout: 60s`, `enforceAppCheck: true`. Rate Limit: 동일 이메일로 시간당 3회. 파일 크기 5MB 제한. Storage에 증빙서류 업로드 후 Firestore `organizations` 컬렉션에 `pending` 상태 문서 생성 |
+| **비고** | `memory: 512MiB`, `timeout: 120s`, `enforceAppCheck: true`. Rate Limit 3중(좁은 키 → 넓은 키, 모두 fail-closed): 이메일 시간당 3회 → IP 시간당 5회 → 전역 일 200회. 파일 크기 5MB 제한. Storage에 증빙서류 업로드 후 Firestore `organizations` 컬렉션에 `pending` 상태 문서 생성 |
 
 ---
 
@@ -121,7 +121,7 @@
 | **필수 파라미터** | `userName` (string), `userEmail` (string), `message` (string) |
 | **응답 형식** | `{ success: true }` |
 | **권한 요구사항** | **인증 불요** (공개 엔드포인트) |
-| **비고** | `timeout: 30s`, `enforceAppCheck: true`. Rate Limit: 동일 이메일로 시간당 5회. Firestore `feedbacks` 컬렉션에 `type: 'inquiry'`, `status: 'unread'`로 저장 |
+| **비고** | `timeout: 30s`, `enforceAppCheck: true`. Rate Limit 3중(좁은 키 → 넓은 키, 모두 fail-closed): 이메일 시간당 5회 → IP 시간당 5회 → 전역 일 200회. **이메일은 제출자가 정하는 값이라 그 키만으로는 상한이 되지 않는다.** Firestore `feedbacks` 컬렉션에 `type: 'inquiry'`, `status: 'unread'`로 저장 — 이 생성이 `generateFeedbackDraft`(1.9)를 깨워 Gemini 호출 1회로 이어지므로 호출 1건이 곧 비용이다 |
 
 ---
 
