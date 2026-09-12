@@ -24,9 +24,11 @@ const indexes: CompositeIndex[] = JSON.parse(
 ).indexes;
 
 describe("feedbacks — 과거 답변 사례 쿼리의 복합 인덱스", () => {
-    // 두 함수가 같은 쿼리를 쓴다:
-    //   api/generateFeedbackDraft.ts · api/regenerateFeedbackDraft.ts 의 buildPastExamplesText
+    // 쿼리는 이제 **한 곳**에만 있다: utils/feedbackPrompt.ts 의 buildPastExamplesText
     //   .where("status","==","resolved").orderBy("repliedAt","desc").limit(5)
+    // 예전에는 두 API 파일이 각자 복제하고 있었고, 이 테스트도 그 두 곳을 훑었다.
+    // 프롬프트 인젝션 경계를 세우면서 구현을 합쳤다(2026-09-12) — 복제를 남기면 한쪽만
+    // 고쳐지기 때문이다. 그래서 여기도 합쳐진 위치를 보고, **다시 복제되면 잡도록** 했다.
     it("status ASC + repliedAt DESC 인덱스가 선언돼 있다", () => {
         const found = indexes.find((index) => {
             if (index.collectionGroup !== "feedbacks" || index.queryScope !== "COLLECTION") return false;
@@ -37,13 +39,21 @@ describe("feedbacks — 과거 답변 사례 쿼리의 복합 인덱스", () => 
         expect(found).toBeDefined();
     });
 
-    it("두 함수가 여전히 그 쿼리 형태를 쓴다 (쿼리가 바뀌면 인덱스도 바꿔야 한다)", () => {
+    it("공유 빌더가 여전히 그 쿼리 형태를 쓴다 (쿼리가 바뀌면 인덱스도 바꿔야 한다)", () => {
         // 쿼리를 바꾸고 인덱스를 그대로 두면 위 테스트는 통과하는데 프로덕션은 깨진다.
         // 그래서 쿼리 쪽 형상도 함께 고정한다.
+        const source = readFileSync(join(__dirname, "..", "utils", "feedbackPrompt.ts"), "utf-8");
+        expect(source).toContain('.where("status", "==", "resolved")');
+        expect(source).toContain('.orderBy("repliedAt", "desc")');
+    });
+
+    it("두 API 파일은 쿼리를 직접 들고 있지 않다 (복제가 되살아나면 여기서 잡는다)", () => {
+        // 복제가 되살아나면 이 파일의 위 검사는 여전히 통과하면서, 새로 생긴 사본만
+        // 조용히 인덱스·경계 밖에 놓인다. 그 상태 자체를 막는다.
         for (const file of ["generateFeedbackDraft.ts", "regenerateFeedbackDraft.ts"]) {
             const source = readFileSync(join(__dirname, "..", "api", file), "utf-8");
-            expect(source).toContain('.where("status", "==", "resolved")');
-            expect(source).toContain('.orderBy("repliedAt", "desc")');
+            expect(source).not.toContain('.where("status", "==", "resolved")');
+            expect(source).toContain("buildPastExamplesText");
         }
     });
 });
