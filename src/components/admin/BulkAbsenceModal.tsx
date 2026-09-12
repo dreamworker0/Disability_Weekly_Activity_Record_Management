@@ -231,20 +231,25 @@ export default function BulkAbsenceModal({
      */
     <ModalShell
       isOpen={isOpen}
-      onClose={onClose}
-      closeOnBackdrop
       /*
-       * ⛔ `closeOnEsc` 를 **의도적으로 넘기지 않는다.** 접근성 룰 §3.2 는 트랩이 걸린 모달에
-       *    ESC 탈출구를 주라고 권하지만, 이 모달은 **결석 사유를 자유 입력**받는다. 사유를
-       *    길게 적다 ESC 를 누르면 그대로 날아가고 되돌릴 방법이 없다(초안 보존 없음).
+       * ⛔ `closeOnEsc` 도 `closeOnBackdrop` 도 **의도적으로 넘기지 않는다.**
        *
-       *    WCAG 2.1.2(키보드 함정 없음)는 그대로 만족한다 — 카드 안의 '닫기'·'취소' 버튼이
-       *    Tab 으로 닿고, 트랩은 그 둘을 포함해 순환한다. ESC 는 편의이지 유일한 탈출구가
-       *    아니다. 운영 판단으로 편의보다 입력 보호를 택했다.
+       *    이 모달은 **결석 사유를 자유 입력**받는데 초안 보존 장치가 없다. ESC 한 번이나
+       *    카드 바깥 빈 곳 클릭 한 번으로 입력이 통째로 날아가고 되돌릴 방법이 없다.
+       *    둘 다 "실수로 누르기 쉬운" 경로라 운영 판단으로 편의보다 입력 보호를 택했다.
+       *
+       *    닫는 경로는 **명시적인 것만** 남긴다 — 헤더의 '닫기'(X) 버튼(탭·단계와 무관하게
+       *    항상 있다)과 각 단계의 '취소' 버튼. WCAG 2.1.2(키보드 함정 없음)는 그대로
+       *    만족한다: 그 버튼들이 Tab 으로 닿고 포커스 트랩이 그것을 포함해 순환한다.
+       *
+       *    `onClose` 는 계속 넘긴다 — 지금은 ModalShell 이 쓰지 않지만, 나중에 누군가
+       *    `closeOnEsc` 를 켤 때 핸들러가 없어 **조용히 아무 일도 안 하는** 것보다 낫다.
        *
        *    ⚠️ §3.2 체크리스트만 보고 되살리지 말 것 — `BulkAbsenceModal.a11y.test.tsx` 의
-       *    "ESC 로 닫히지 않는다" 가 막는다. 되살리려면 사유 초안 보존을 먼저 붙일 것.
+       *    "ESC 로는 닫히지 않는다"·"화면 전체를 덮는 backdrop 닫기 버튼이 아예 없다" 가 막는다.
+       *    되살리려면 사유 초안 보존을 먼저 붙일 것.
        */
+      onClose={onClose}
       maxWidthClass="max-w-lg"
       containerClassName="max-h-[90vh] overflow-y-auto"
       ariaLabelledBy="bulk-absence-title"

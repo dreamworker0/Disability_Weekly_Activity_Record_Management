@@ -21,7 +21,7 @@
  *   - 닫힐 때 포커스 복귀 없음 → 포커스가 body 로 떨어진다
  *   - 화면 전체를 덮는 투명 '닫기' 버튼이 **탭 순서 첫 정지점**이었다
  */
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -105,14 +105,55 @@ describe('BulkAbsenceModal — 다이얼로그 시맨틱', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('화면 전체를 덮는 backdrop 은 탭 순서·스크린리더에서 빠진다', () => {
+    /**
+     * ⭐ 배경 클릭으로도 닫지 **않는다** — ESC 와 같은 이유다(결석 사유 자유 입력, 초안 보존
+     * 없음). 카드 바깥 빈 곳을 한 번 잘못 누르면 입력이 통째로 날아간다.
+     *
+     * ModalShell 은 배경 클릭 닫기를 **오직 그 전체화면 투명 버튼 하나로만** 구현한다
+     * (컨테이너에는 클릭 핸들러가 없다 — `ModalShell.tsx` 의 onClose 호출 지점은 ESC 핸들러와
+     * 이 버튼 둘뿐이다). 따라서 **버튼의 부재가 곧 "배경 클릭으로 닫히지 않는다" 의 완전한
+     * 보장**이고, 그것만 단정하면 된다.
+     *
+     * ⚠️ jsdom 에서 "배경을 클릭해 본다" 는 식의 테스트는 **헛돈다.** 레이아웃이 없어
+     *    컨테이너를 클릭해도 형제인 투명 버튼에 닿지 않으므로, `closeOnBackdrop` 이 켜져
+     *    있어도 통과한다(작성 중 실제로 그랬다). 실제 클릭 검증은 레이아웃이 있는
+     *    브라우저에서 한다.
+     */
+    it('화면 전체를 덮는 backdrop 닫기 버튼이 아예 없다', () => {
         const { container } = renderModal();
-        const backdrop = container.querySelector('.absolute.inset-0');
-        // 있어도 되지만, 있다면 반드시 탭 순서 밖이어야 한다.
-        if (backdrop) {
-            expect(backdrop).toHaveAttribute('aria-hidden', 'true');
-            expect(backdrop).toHaveAttribute('tabindex', '-1');
-        }
+        expect(container.querySelector('.absolute.inset-0')).toBeNull();
+    });
+
+    /** 닫는 경로는 남아 있어야 한다 — 이것까지 막히면 진짜 키보드 함정이 된다(WCAG 2.1.2). */
+    it("헤더 '닫기'(X) 버튼으로는 닫힌다", async () => {
+        const user = userEvent.setup();
+        render(<ModalHarness />);
+        const opener = screen.getByRole('button', { name: '결석 일괄 등록' });
+        await user.click(opener);
+
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it("확인 단계에서도 '닫기' 버튼이 남아 있다 (단계마다 탈출구가 있어야 한다)", async () => {
+        const user = userEvent.setup();
+        render(<ModalHarness />);
+        await user.click(screen.getByRole('button', { name: '결석 일괄 등록' }));
+
+        const dialog = screen.getByRole('dialog');
+        // 확인 단계로 넘어가려면 입력이 모두 채워져야 한다.
+        // date 입력은 user.type 으로 채우기 까다로워 change 이벤트를 직접 쏜다.
+        await user.selectOptions(within(dialog).getByLabelText('이용인 선택'), 'b1');
+        fireEvent.change(within(dialog).getByLabelText('결석 시작일'), { target: { value: '2026-09-14' } });
+        fireEvent.change(within(dialog).getByLabelText('결석 종료일'), { target: { value: '2026-09-16' } });
+        await user.type(within(dialog).getByLabelText('결석 사유'), '여행');
+        await user.click(within(dialog).getByRole('button', { name: '다음' }));
+        // 확인 단계에 도착했는지 먼저 확인 (도착 못 했으면 아래 단정은 무의미하다)
+        expect(within(dialog).getByRole('button', { name: '이전' })).toBeInTheDocument();
+
+        expect(within(dialog).getByRole('button', { name: '닫기' })).toBeInTheDocument();
     });
 });
 
