@@ -165,7 +165,7 @@ jobs:
       # 이건 코드 변경마다 검증할 가치가 커서 PR 단계에도 유지
       # firebase-tools 15.x는 Java 21 미만을 지원하지 않는다 (17이면 에뮬레이터 기동 실패)
       - name: Setup Java (Firebase emulator)
-        uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
           java-version: 21
