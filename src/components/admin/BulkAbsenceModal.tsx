@@ -3,6 +3,7 @@ import { X, CalendarX2, AlertTriangle, Undo2, Check } from 'lucide-react';
 import { eachDayOfInterval, format, isWeekend, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { toast } from '../../lib/notify';
+import ModalShell from '../common/ModalShell';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ActivityRecord } from '../../types/activityRecord';
 import { bulkCreateAbsenceRecords, bulkDeleteAbsenceRecords } from '../../lib/firestore/bulkAbsence';
@@ -212,14 +213,25 @@ export default function BulkAbsenceModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in">
-      <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
-      <div
-        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto border border-surface-200 dark:border-surface-700"
-      >
+    /*
+     * 공통 ModalShell 을 쓴다. 예전에는 backdrop·카드 마크업을 직접 그렸는데, 그래서
+     * ModalShell 이 모든 모달에 보장하는 것(role=dialog · aria-modal · 열 때 포커스 이동 ·
+     * 포커스 트랩 · 닫을 때 복귀)을 하나도 갖지 못했다. 화면 전체를 덮는 투명 '닫기' 버튼이
+     * 탭 순서의 첫 정지점이기도 했다 — 스크린리더에는 정체를 알 수 없는 버튼으로 읽힌다.
+     * 회귀는 BulkAbsenceModal.a11y.test.tsx 가 고정한다.
+     */
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnBackdrop
+      closeOnEsc
+      maxWidthClass="max-w-lg"
+      containerClassName="max-h-[90vh] overflow-y-auto"
+      ariaLabelledBy="bulk-absence-title"
+    >
         {/* 헤더 */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-surface-700">
-          <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
+          <h2 id="bulk-absence-title" className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
             <CalendarX2 className="w-5 h-5 text-red-500" />
             연속 결석 등록
           </h2>
@@ -233,8 +245,11 @@ export default function BulkAbsenceModal({
         </div>
 
         {/* 탭 */}
-        <div className="flex border-b border-surface-200 dark:border-surface-700">
+        <div role="tablist" aria-label="결석 처리 방식" className="flex border-b border-surface-200 dark:border-surface-700">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'register'}
             onClick={() => setActiveTab('register')}
             className={`flex-1 py-2.5 text-sm font-semibold transition-colors ${
               activeTab === 'register'
@@ -245,6 +260,9 @@ export default function BulkAbsenceModal({
             결석 등록
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'revert'}
             onClick={() => setActiveTab('revert')}
             className={`flex-1 py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'revert'
@@ -264,10 +282,11 @@ export default function BulkAbsenceModal({
               <div className="space-y-5">
                 {/* 이용인 선택 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <label htmlFor="absence-beneficiary" className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     이용인 선택
                   </label>
                   <select
+                    id="absence-beneficiary"
                     value={selectedBeneficiaryId}
                     onChange={e => setSelectedBeneficiaryId(e.target.value)}
                     className="input w-full text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -281,12 +300,14 @@ export default function BulkAbsenceModal({
 
                 {/* 기간 선택 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <span className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     결석 기간
-                  </label>
+                  </span>
                   <div className="flex items-center gap-2">
+                    {/* 두 입력이 한 레이블을 공유하면 음성 입력·스크린리더가 어느 칸인지 지목할 수 없다 */}
                     <input
                       type="date"
+                      aria-label="결석 시작일"
                       value={startDate}
                       onChange={e => setStartDate(e.target.value)}
                       className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -294,6 +315,7 @@ export default function BulkAbsenceModal({
                     <span className="text-surface-400 font-medium shrink-0">~</span>
                     <input
                       type="date"
+                      aria-label="결석 종료일"
                       value={endDate}
                       onChange={e => setEndDate(e.target.value)}
                       min={startDate}
@@ -315,7 +337,7 @@ export default function BulkAbsenceModal({
 
                 {/* 결석 사유 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <label htmlFor="absence-reason" className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     결석 사유
                   </label>
                   <div className="flex flex-wrap gap-2 mb-2">
@@ -334,6 +356,7 @@ export default function BulkAbsenceModal({
                     ))}
                   </div>
                   <textarea
+                    id="absence-reason"
                     value={reason}
                     onChange={e => setReason(e.target.value)}
                     placeholder="결석 사유를 입력하거나 위 버튼을 선택하세요"
@@ -446,10 +469,11 @@ export default function BulkAbsenceModal({
               </p>
 
               <div>
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                  이용인 선택
+                <label htmlFor="revert-beneficiary" className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  되돌릴 이용인
                 </label>
                 <select
+                  id="revert-beneficiary"
                   value={revertBeneficiaryId}
                   onChange={e => setRevertBeneficiaryId(e.target.value)}
                   className="input w-full text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -462,12 +486,13 @@ export default function BulkAbsenceModal({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                <span className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   되돌릴 기간
-                </label>
+                </span>
                 <div className="flex items-center gap-2">
                   <input
                     type="date"
+                    aria-label="되돌릴 시작일"
                     value={revertStartDate}
                     onChange={e => setRevertStartDate(e.target.value)}
                     className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -475,6 +500,7 @@ export default function BulkAbsenceModal({
                   <span className="text-surface-400 font-medium shrink-0">~</span>
                   <input
                     type="date"
+                    aria-label="되돌릴 종료일"
                     value={revertEndDate}
                     onChange={e => setRevertEndDate(e.target.value)}
                     min={revertStartDate}
@@ -503,7 +529,6 @@ export default function BulkAbsenceModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

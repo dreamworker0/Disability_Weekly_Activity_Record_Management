@@ -47,6 +47,33 @@ description: 장애인 주간 활동 지원 관리 앱 접근성(Accessibility) 
 
 // ❌ label 없이 input만 배치
 <input type="text" className="input" />
+
+// ❌ 레이블이 **보이기만** 하고 연결돼 있지 않다 — 가장 흔한 형태다
+<label className="label">이름</label>
+<input type="text" name="applicantName" placeholder="홍길동" />
+```
+
+#### `placeholder` 는 레이블이 아니다
+
+accname 명세에서 `placeholder` 는 입력 이름 계산의 **최후 폴백**이라, 위의 ❌ 예시도
+접근 가능한 이름은 "홍길동" 으로 계산된다. 그래서 `toHaveAccessibleName()` 같은 검사만으로는
+**통과한다** — 실제로 `/apply` 폼 다섯 칸이 이 상태였고(2026-09 발견), 스크린리더는
+"이름" 대신 예시값을 읽었다. placeholder 는 **입력을 시작하면 사라지므로** 무엇을 적던
+칸인지 다시 확인할 수 없고, 음성 입력 사용자가 필드를 지목할 근거도 못 된다.
+
+이름의 출처는 반드시 넷 중 하나여야 한다: `<label for>` · 조상 `<label>` ·
+`aria-label` · `aria-labelledby`. `e2e/accessibility.spec.ts` 가 이것을 기계로 검사한다.
+
+#### 같은 레이블을 두 입력이 공유하지 않는다
+
+```tsx
+// ❌ 시작·종료가 한 레이블 아래 — 어느 칸인지 지목할 수 없다
+<label>결석 기간</label>
+<input type="date" /> ~ <input type="date" />
+
+// ✅ 묶음 제목은 <span>, 각 칸에 고유한 이름
+<span className="label">결석 기간</span>
+<input type="date" aria-label="결석 시작일" /> ~ <input type="date" aria-label="결석 종료일" />
 ```
 
 ---
@@ -211,6 +238,20 @@ useEffect(() => {
 | `src/__tests__/components/a11y.smoke.test.tsx` | ModalShell·ConfirmModal(확인/입력)·SearchableSelect·SlotTimeInput·YouTubeEmbed·OfflineBanner·Skeleton·MyStatsSummary |
 | `src/__tests__/components/ModalShell.a11y.test.tsx` | 다이얼로그 시맨틱 + **포커스 이동·복귀·트랩** (axe 로는 안 잡히는 항목) |
 | `src/__tests__/components/StaffMultiSelect.a11y.test.tsx` | 반편성 담당인력 선택 |
+| `src/__tests__/components/BulkAbsenceModal.a11y.test.tsx` | 결석 일괄 등록 — 다이얼로그 시맨틱·레이블 연결·탭 역할·**포커스 트랩/복귀** |
+
+### E2E 가 CI 에서 잡는 것 (2026-09 강화)
+
+`e2e/accessibility.spec.ts` 는 **비로그인 화면(랜딩·`/apply`)** 만 다룬다. 옛 검사는
+`id || aria-label || placeholder || name` 중 하나만 있으면 통과시켰는데, `id`·`name` 은
+접근 가능한 이름을 **만들지 않는다**(연결된 `<label for>` 가 있어야 이름이 된다).
+지금은 Playwright 내장 `toHaveAccessibleName()` 으로 브라우저가 계산한 실제 이름을 보고,
+**이름의 출처가 placeholder 뿐인 입력**을 따로 걸러 낸다(§1.3).
+
+> **로그인 뒤 화면은 E2E 에 두지 않는다.** 인증 E2E(`test:e2e:emulator`)는 `ci.yml` 상
+> **master push 에서만** 돌아, 거기 두면 접근성 회귀가 머지된 뒤에야 보인다. 모든 PR 에서
+> 도는 컴포넌트 테스트(위 표)로 검증한다. 새 라이브러리는 쓰지 않는다 —
+> `@axe-core/playwright` 는 설치돼 있지 않고(D15), 컴포넌트 단위는 `jest-axe` 로 충분하다.
 
 - 매처(`toHaveNoViolations`)는 `src/__tests__/setup.ts` 에서 전역 등록돼 있다.
 - **새 공통 컴포넌트를 만들면 `a11y.smoke.test.tsx` 에 한 줄 추가한다.**
