@@ -19,7 +19,8 @@
  * 전제가 정말 바뀌었다면 표의 그 행에 해제 사유·날짜를 남기고(운영 원칙 참고) 여기도 함께 지운다.
  */
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
+import { readFile } from 'fs/promises';
 import { resolve } from 'path';
 
 const root = resolve(__dirname, '../..');
@@ -126,11 +127,29 @@ describe('rules — 닫아 둔 쓰기 경로', () => {
 });
 
 // ── 헬퍼 ──────────────────────────────────────────────────────────────────
-// 파일을 다 읽는 대신 필요한 트리만 훑는다(테스트 시간 유지).
+
+/**
+ * 트리 스캔은 **모듈 로드 시 한 번**, 그리고 **병렬 비동기**로 읽는다.
+ *
+ * 예전에는 각 `it()` 안에서 `readFileSync` 로 트리를 훑었다. `src/` 만 428개 파일이라
+ * 그 한 테스트가 **혼자서도 5.5초**를 썼고(실측), vitest 기본 테스트 타임아웃이 5초라
+ * 그대로 실패했다. 스위트 전체(124개 파일 병렬)에서는 부하가 겹쳐 더 자주 터졌다 —
+ * 통과할 때 2초·실패할 때 13초라는 들쭉날쭉함이 그 신호였고, 원인을 모른 채 "플레이크"로
+ * 넘겼던 빨강의 정체가 이것이다.
+ *
+ * 두 가지를 바꾼다:
+ *  1. **동기 → 병렬 비동기** — 동기 읽기는 워커 스레드를 통째로 붙잡는다. 428번을 줄 세워
+ *     기다리는 대신 Node 의 I/O 스레드풀에 나눠 맡긴다.
+ *  2. **테스트 안 → 모듈 로드 시점** — 테스트 타임아웃은 테스트 함수 실행에만 걸린다.
+ *     스캔을 밖으로 빼면 각 테스트는 메모리 위 정규식 매칭이라 밀리초로 끝나고, 나중에
+ *     스캔 테스트가 늘어도 비용이 더 붙지 않는다.
+ *
+ * 한 번에 여는 파일 수를 제한하는 이유: 428개를 동시에 열면 파일 디스크립터 한도(EMFILE)에
+ * 걸릴 수 있다. 64면 병렬 이득은 거의 다 얻으면서 안전하다.
+ */
+const READ_CONCURRENCY = 64;
 
 function walk(dir: string, out: string[] = []): string[] {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { readdirSync } = require('fs') as typeof import('fs');
   for (const d of readdirSync(dir, { withFileTypes: true })) {
     const p = resolve(dir, d.name);
     if (d.isDirectory()) {
@@ -143,16 +162,36 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/** 한 트리의 (저장소 상대경로, 내용) 목록. */
+type SourceFile = readonly [rel: string, content: string];
+
+async function collect(dir: string): Promise<SourceFile[]> {
+  const paths = walk(resolve(root, dir));
+  const files: SourceFile[] = [];
+  for (let i = 0; i < paths.length; i += READ_CONCURRENCY) {
+    const batch = paths.slice(i, i + READ_CONCURRENCY);
+    const contents = await Promise.all(batch.map((f) => readFile(f, 'utf8')));
+    batch.forEach((f, j) => {
+      files.push([f.slice(root.length + 1).split('\\').join('/'), contents[j]] as const);
+    });
+  }
+  return files;
+}
+
+// 최상위 await — 테스트가 돌기 전에 끝난다(vitest 는 ESM 이라 지원한다).
+const SRC_FILES = await collect('src');
+const FUNCTIONS_FILES = await collect('functions/src');
+
+function grepIn(files: SourceFile[], re: RegExp): string[] {
+  return files.filter(([, content]) => re.test(content)).map(([rel]) => rel);
+}
+
 /** `src/` 에서 패턴에 걸리는 파일 목록(저장소 상대경로). */
 function grepSrc(re: RegExp): string[] {
-  return walk(resolve(root, 'src'))
-    .filter((f) => re.test(readFileSync(f, 'utf8')))
-    .map((f) => f.slice(root.length + 1).replace(/\\/g, '/'));
+  return grepIn(SRC_FILES, re);
 }
 
 /** `functions/src/` 에서 패턴에 걸리는 파일 목록. */
 function grepFunctions(re: RegExp): string[] {
-  return walk(resolve(root, 'functions/src'))
-    .filter((f) => re.test(readFileSync(f, 'utf8')))
-    .map((f) => f.slice(root.length + 1).replace(/\\/g, '/'));
+  return grepIn(FUNCTIONS_FILES, re);
 }
