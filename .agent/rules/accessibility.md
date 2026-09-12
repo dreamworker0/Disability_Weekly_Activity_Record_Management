@@ -136,6 +136,17 @@ useEffect(() => {
 - **제목을 `ariaLabelledBy` 로 연결한다.** 제목 요소에 id 를 달기 어려우면 `ariaLabel`.
 - **`onClose` 가 있으면 `closeOnEsc` 를 함께 넘긴다.** 트랩이 걸린 뒤에는 ESC 가 없으면
   키보드 사용자가 '닫기' 버튼까지 Tab 으로 가야 한다(WCAG 2.1.2 는 만족하지만 번거롭다).
+
+  > **예외 — 자유 입력을 받는 모달은 끈다 (2026-09-12).** 사용자가 길게 타이핑하는 모달에서
+  > ESC 한 번에 내용이 날아가면, 얻는 편의보다 잃는 것이 크다(초안 보존 장치가 없다).
+  > `BulkAbsenceModal`(결석 사유 자유 입력)이 운영 판단으로 이 예외에 해당한다.
+  > **WCAG 2.1.2 는 여전히 만족한다** — 카드 안 '닫기'·'취소' 버튼이 Tab 으로 닿고 트랩이
+  > 그 둘을 포함해 순환한다. ESC 는 편의이지 유일한 탈출구가 아니다.
+  >
+  > 끌 때는 **왜 껐는지를 코드 주석과 테스트로 함께 남긴다.** 아래 체크리스트만 보고
+  > 되살리는 것을 막아야 한다 — `BulkAbsenceModal.a11y.test.tsx` 의 "ESC 로는 닫히지
+  > 않는다"가 그 역할을 한다. ⚠️ 그 테스트에서 `toHaveValue` 만 단정하면 **언마운트된
+  > 분리 노드도 value 를 유지해 통과**한다. `toBeInTheDocument` 를 반드시 함께 볼 것.
 - **ModalShell 안에 또 `role="dialog"` 를 두지 않는다.** 다이얼로그가 중첩돼 스크린리더가
   "다이얼로그 안의 다이얼로그" 로 읽는다(ReleaseNotesModal 이 실제로 그랬다).
 - ModalShell 을 쓰지 않는 모달(`ConfirmModal`·`UserManual`·`StaffHandoverModal`)은 각자
@@ -299,7 +310,8 @@ useEffect(() => {
 - [ ] 폼 요소에 `label` 또는 `aria-label` 있는가?
 - [ ] 클릭 가능한 `<div>`에 `role="button"` + `tabIndex={0}` + 키보드 핸들러 있는가?
 - [ ] 모달을 `ModalShell` 로 감쌌는가? (포커스 트랩·복귀는 그쪽이 한다 — §3.2)
-- [ ] `ModalShell` 에 `ariaLabelledBy`(또는 `ariaLabel`)와, `onClose` 가 있으면 `closeOnEsc` 를 넘겼는가?
+- [ ] `ModalShell` 에 `ariaLabelledBy`(또는 `ariaLabel`)를 넘겼는가?
+- [ ] `closeOnEsc` — 자유 입력을 받는 모달인가? 그렇다면 **끄고 사유를 주석·테스트로 남긴다** (§3.2 예외). 아니면 `onClose` 와 함께 넘긴다
 - [ ] 새 레이아웃이면 스킵 링크 + `id="main-content" tabIndex={-1}` 을 넣었는가? (§3.4)
 - [ ] 새 공통 컴포넌트면 `a11y.smoke.test.tsx` 에 추가했는가? (§5)
 - [ ] 색상만으로 정보를 전달하고 있지 않은가?
