@@ -157,8 +157,9 @@ type OperationProgress = { status: "succeeded" | "failed" | "running"; detail: s
 async function awaitOperation(
     client: { checkExportDocumentsProgress(name: string): Promise<unknown> },
     operationName: string,
-    ctx: { deadline: number; pollIntervalMs: number; now: () => number; sleep: (ms: number) => Promise<void> },
+    ctx: { deadline: number; pollIntervalMs: number; waitBudgetMs: number; now: () => number; sleep: (ms: number) => Promise<void> },
 ): Promise<OperationProgress> {
+    const startedAt = ctx.now();
     for (;;) {
         let op: { done?: boolean; error?: { message?: string; code?: number } | null; latestResponse?: { error?: { message?: string } | null } } | undefined;
         try {
@@ -181,9 +182,11 @@ async function awaitOperation(
         }
 
         if (ctx.now() + ctx.pollIntervalMs > ctx.deadline) {
+            // 예산과 실제 경과를 **둘 다** 싣는다. 남은 시간(deadline - now)을 찍으면 마감
+            // 시점에는 늘 폴링 간격 수준이라, 운영자가 "15초 만에 포기했다"고 오해한다.
             return {
                 status: "running",
-                detail: `백업이 제한 시간(${Math.round((ctx.pollIntervalMs + ctx.deadline - ctx.now()) / 1000)}초 이내) 안에 끝나지 않았습니다.`,
+                detail: `제한 시간 ${Math.round(ctx.waitBudgetMs / 1000)}초(${Math.round((ctx.now() - startedAt) / 1000)}초 대기) 안에 백업이 끝나지 않았습니다.`,
             };
         }
         await ctx.sleep(ctx.pollIntervalMs);
@@ -250,8 +253,9 @@ export async function runBackupFirestore(options: BackupRunOptions = {}): Promis
     const pollIntervalMs = options.pollIntervalMs ?? BACKUP_POLL_INTERVAL_MS;
     const now = options.now ?? Date.now;
     const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-    const deadline = now() + (options.waitBudgetMs ?? BACKUP_WAIT_BUDGET_MS);
-    const ctx = { deadline, pollIntervalMs, now, sleep };
+    const waitBudgetMs = options.waitBudgetMs ?? BACKUP_WAIT_BUDGET_MS;
+    const deadline = now() + waitBudgetMs;
+    const ctx = { deadline, pollIntervalMs, waitBudgetMs, now, sleep };
 
     // gen-2(Cloud Run) 런타임이 넣어 주는 변수는 GCLOUD_PROJECT 하나다.
     // GCP_PROJECT 는 gen-1 시절 변수라 여기서는 절대 설정되지 않는다.

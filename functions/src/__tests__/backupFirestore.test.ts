@@ -260,6 +260,20 @@ describe('runBackupFirestore — 완료까지 확인한다', () => {
         expect(backupSucceeded(result)).toMatch(/확인/);
     });
 
+    /**
+     * 남은 시간(deadline - now)을 찍으면 마감 시점에는 늘 폴링 간격 수준이라, 운영자가
+     * "300초 예산인데 15초 만에 포기했다"고 오해한다. 예산과 실제 경과를 둘 다 싣는다.
+     */
+    it('보류 문구에 예산(60초)과 실제 대기 시간이 함께 들어간다', async () => {
+        mockCheckProgress.mockResolvedValue(RUNNING);
+
+        const result = await runBackupFirestore(fakeClock());   // waitBudgetMs 60_000
+
+        expect(result.detail).toContain('제한 시간 60초');
+        expect(result.detail).toMatch(/\d+초 대기/);
+        expect(result.detail).not.toContain('제한 시간 10초');   // 폴링 간격이 아니다
+    });
+
     it('unknown 이면 진행 중 작업을 남겨 다음 실행이 이어 확인하게 한다', async () => {
         mockCheckProgress.mockResolvedValue(RUNNING);
 
