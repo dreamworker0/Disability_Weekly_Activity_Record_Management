@@ -233,7 +233,18 @@ export default function BulkAbsenceModal({
       isOpen={isOpen}
       onClose={onClose}
       closeOnBackdrop
-      closeOnEsc
+      /*
+       * ⛔ `closeOnEsc` 를 **의도적으로 넘기지 않는다.** 접근성 룰 §3.2 는 트랩이 걸린 모달에
+       *    ESC 탈출구를 주라고 권하지만, 이 모달은 **결석 사유를 자유 입력**받는다. 사유를
+       *    길게 적다 ESC 를 누르면 그대로 날아가고 되돌릴 방법이 없다(초안 보존 없음).
+       *
+       *    WCAG 2.1.2(키보드 함정 없음)는 그대로 만족한다 — 카드 안의 '닫기'·'취소' 버튼이
+       *    Tab 으로 닿고, 트랩은 그 둘을 포함해 순환한다. ESC 는 편의이지 유일한 탈출구가
+       *    아니다. 운영 판단으로 편의보다 입력 보호를 택했다.
+       *
+       *    ⚠️ §3.2 체크리스트만 보고 되살리지 말 것 — `BulkAbsenceModal.a11y.test.tsx` 의
+       *    "ESC 로 닫히지 않는다" 가 막는다. 되살리려면 사유 초안 보존을 먼저 붙일 것.
+       */
       maxWidthClass="max-w-lg"
       containerClassName="max-h-[90vh] overflow-y-auto"
       ariaLabelledBy="bulk-absence-title"
