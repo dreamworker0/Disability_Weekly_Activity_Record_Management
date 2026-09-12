@@ -76,8 +76,46 @@ jobs:
       - name: Check dead code
         run: npm run check:dead-code
 
+      # dependabot PR 은 저장소 시크릿을 받지 못한다(러너 로그의 `Secret source: Dependabot`).
+      # 그래서 예전에는 여기서 .env 가 비어 아래 Validate 가 막고 **빌드까지 가지도 못했다** —
+      # 의존성 올림의 안전성을 CI 가 전혀 말해 주지 못했다는 뜻이고, 실제로 열려 있던 5건이
+      # 모두 같은 이유로 빨강이었다(2026-09-12).
+      #
+      # 의존성 올림에서 확인하고 싶은 것은 **"빌드가 되는가"이지 "키 값이 맞는가"가 아니다.**
+      # 그리고 여기서 만든 산출물은 업로드되지 않으므로(아래 upload 는 master push 한정)
+      # 자리표시자로 빌드해도 배포로 샐 경로가 없다.
+      #
+      # ⚠️ 조건을 `secrets.ENV_FILE == ''` 류로 바꾸지 말 것. 시크릿이 실수로 비었을 때
+      #    조용히 자리표시자로 빌드해 2026-06-10 장애(auth/invalid-api-key 번들 배포)를
+      #    그대로 재현한다. **actor 로만** 판정한다.
+      #
+      # ⚠️ `pull_request` 이벤트로도 한정한다. dependabot 자동 머지를 켜면 **master push 의
+      #    actor 도 dependabot** 이 되는데, master push 는 산출물을 업로드하고 deploy.yml 이
+      #    그걸 그대로 배포한다 → 가짜 키 번들이 라이브로 나간다. 이벤트 조건이 그 경로를 막는다.
       - name: Create .env file
+        if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
         run: echo "${{ secrets.ENV_FILE }}" > .env
+
+      # 값은 전부 가짜다. 도메인은 해석될 수 없는 예약 TLD(.invalid)를 쓴다 — 혹시라도
+      # 이 번들이 실행되면 조용히 동작하는 대신 즉시 실패하는 편이 낫다.
+      - name: Create placeholder .env (dependabot)
+        if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+        run: |
+          echo "::notice::dependabot PR 이라 자리표시자 .env 로 빌드합니다 — 이 초록은 '빌드가 된다'는 뜻이지 '키가 맞다'는 뜻이 아닙니다."
+          cat > .env <<'PLACEHOLDER'
+          VITE_FIREBASE_API_KEY=ci-placeholder-not-a-real-key
+          VITE_FIREBASE_AUTH_DOMAIN=ci-placeholder.invalid
+          VITE_FIREBASE_PROJECT_ID=ci-placeholder
+          VITE_FIREBASE_STORAGE_BUCKET=ci-placeholder.invalid
+          VITE_FIREBASE_MESSAGING_SENDER_ID=000000000000
+          VITE_FIREBASE_APP_ID=1:000000000000:web:ciplaceholder
+          VITE_FIREBASE_MEASUREMENT_ID=G-CIPLACEHOLDER
+          VITE_FIREBASE_VAPID_KEY=ci-placeholder
+          VITE_RECAPTCHA_V3_SITE_KEY=ci-placeholder
+          VITE_TOSS_CLIENT_KEY=ci-placeholder
+          VITE_SENTRY_DSN=
+          ALIMTALK_PROXY_URL=https://ci-placeholder.invalid/
+          PLACEHOLDER
 
       # ENV_FILE 시크릿이 비거나 훼손된 채로 빌드되면 auth/invalid-api-key 번들이 만들어진다
       # (2026-06-10 장애). 예전에는 이 검사가 deploy.yml 에만 있었는데, 이제 **배포가 여기서
@@ -87,6 +125,8 @@ jobs:
       # VITE_RECAPTCHA_V3_SITE_KEY 를 함께 막는 이유: 없으면 src/lib/firebase.ts 가 경고만
       # 남기고 App Check 를 **조용히 비활성화**한 채 빌드가 통과한다.
       # (배경: docs/decisions/0008-appcheck-auth-unknown-origin.md)
+      #
+      # dependabot 의 자리표시자에도 **그대로 돈다** — 위 블록의 오타를 여기서 잡는다.
       - name: Validate .env
         run: |
           for key in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID VITE_RECAPTCHA_V3_SITE_KEY ALIMTALK_PROXY_URL; do
