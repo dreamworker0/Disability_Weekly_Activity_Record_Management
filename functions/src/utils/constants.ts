@@ -42,7 +42,17 @@ export const DEFAULT_RATE_LIMITS = {
     // 최종 방어선 — 호출 1건이 Gemini OCR 2회(신청 + 자동승인 트리거) + Storage 5MB 쓰기 +
     // organizations 문서 1건이다. 실사용은 하루 한 자릿수라 200 은 충분히 넉넉하다.
     submitOrgApplicationGlobal: { max: 200, windowSec: 86400 }, // 전역 일 200회
+    // 비로그인 문의도 같은 성질이다 — 이메일 키 하나만으로는 상한이 없는 것과 같다.
+    // 게다가 호출 1건이 `feedbacks` 문서를 만들고, 그 생성이 generateFeedbackDraft
+    // (onDocumentCreated)를 깨워 **Gemini 호출 1회 + Discord 알림 1건**으로 이어진다.
+    // 그래서 위 신청과 똑같이 세 겹으로 센다.
     submitPublicFeedback: { max: 5, windowSec: 3600 },   // 이메일당 시간당 5회
+    // 같은 회선에서 이메일만 갈아 끼우는 반복 제출을 막는다. 한 사무실에서 여러 명이
+    // 문의하는 경우를 감당할 여유는 둔다(신청 쪽과 같은 값).
+    submitPublicFeedbackIp: { max: 5, windowSec: 3600 },       // IP당 시간당 5회
+    // 최종 방어선 — ①②를 모두 우회하는 분산 남용을 하루 단위로 묶는다. 비로그인 문의의
+    // 실사용은 하루 한 자릿수라 200 은 충분히 넉넉하다(신청 쪽과 같은 근거).
+    submitPublicFeedbackGlobal: { max: 200, windowSec: 86400 }, // 전역 일 200회
 
     // 관리자 공지 발송 — 예전엔 호출부가 리터럴(20, 3600)을 넘겨 Remote Config 조정 경로
     // 밖에 있었다. 이 표를 거치게 해 스파이크를 재배포 없이 조일 수 있게 한다.
