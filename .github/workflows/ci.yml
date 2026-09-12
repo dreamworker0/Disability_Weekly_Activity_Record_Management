@@ -59,18 +59,96 @@ jobs:
         run: npx tsc --noEmit
 
       # ts-jest가 diagnostics:false라 단위테스트가 타입에러를 못 잡으므로 CI에서 별도 검증.
-      # prebuild가 ../src/lib/faqData.ts를 functions/src로 복사한다(임포트 해소에 필요).
+      # ⚠️ 아래 functions type-check 보다 **먼저** 와야 한다. 그 스텝의 prebuild 가
+      # 공유 파일을 다시 복사하므로, 뒤에 두면 드리프트가 치유된 뒤라 항상 통과한다.
+      - name: Check shared file drift (front ↔ functions)
+        run: npm run check:shared-drift
+
+      # prebuild가 공유 파일을 functions/src로 복사한다(임포트 해소에 필요).
       - name: Type check (functions)
         run: cd functions && npm run prebuild && npx tsc --noEmit
 
       - name: Check agent docs sync
         run: npm run check:agent-docs
 
+      # 죽은 파일·미사용 의존성. exports 는 오탐이 많아(named/default 혼용) 게이트에서 제외하고
+      # files·dependencies 만 본다 — 그 둘은 신호가 확실하다.
+      - name: Check dead code
+        run: npm run check:dead-code
+
+      # dependabot PR 은 저장소 시크릿을 받지 못한다(러너 로그의 `Secret source: Dependabot`).
+      # 그래서 예전에는 여기서 .env 가 비어 아래 Validate 가 막고 **빌드까지 가지도 못했다** —
+      # 의존성 올림의 안전성을 CI 가 전혀 말해 주지 못했다는 뜻이고, 실제로 열려 있던 5건이
+      # 모두 같은 이유로 빨강이었다(2026-09-12).
+      #
+      # 의존성 올림에서 확인하고 싶은 것은 **"빌드가 되는가"이지 "키 값이 맞는가"가 아니다.**
+      # 그리고 여기서 만든 산출물은 업로드되지 않으므로(아래 upload 는 master push 한정)
+      # 자리표시자로 빌드해도 배포로 샐 경로가 없다.
+      #
+      # ⚠️ 조건을 `secrets.ENV_FILE == ''` 류로 바꾸지 말 것. 시크릿이 실수로 비었을 때
+      #    조용히 자리표시자로 빌드해 2026-06-10 장애(auth/invalid-api-key 번들 배포)를
+      #    그대로 재현한다. **actor 로만** 판정한다.
+      #
+      # ⚠️ `pull_request` 이벤트로도 한정한다. dependabot 자동 머지를 켜면 **master push 의
+      #    actor 도 dependabot** 이 되는데, master push 는 산출물을 업로드하고 deploy.yml 이
+      #    그걸 그대로 배포한다 → 가짜 키 번들이 라이브로 나간다. 이벤트 조건이 그 경로를 막는다.
       - name: Create .env file
+        if: github.event_name != 'pull_request' || github.actor != 'dependabot[bot]'
         run: echo "${{ secrets.ENV_FILE }}" > .env
+
+      # 값은 전부 가짜다. 도메인은 해석될 수 없는 예약 TLD(.invalid)를 쓴다 — 혹시라도
+      # 이 번들이 실행되면 조용히 동작하는 대신 즉시 실패하는 편이 낫다.
+      - name: Create placeholder .env (dependabot)
+        if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+        run: |
+          echo "::notice::dependabot PR 이라 자리표시자 .env 로 빌드합니다 — 이 초록은 '빌드가 된다'는 뜻이지 '키가 맞다'는 뜻이 아닙니다."
+          cat > .env <<'PLACEHOLDER'
+          VITE_FIREBASE_API_KEY=ci-placeholder-not-a-real-key
+          VITE_FIREBASE_AUTH_DOMAIN=ci-placeholder.invalid
+          VITE_FIREBASE_PROJECT_ID=ci-placeholder
+          VITE_FIREBASE_STORAGE_BUCKET=ci-placeholder.invalid
+          VITE_FIREBASE_MESSAGING_SENDER_ID=000000000000
+          VITE_FIREBASE_APP_ID=1:000000000000:web:ciplaceholder
+          VITE_FIREBASE_MEASUREMENT_ID=G-CIPLACEHOLDER
+          VITE_FIREBASE_VAPID_KEY=ci-placeholder
+          VITE_RECAPTCHA_V3_SITE_KEY=ci-placeholder
+          VITE_TOSS_CLIENT_KEY=ci-placeholder
+          VITE_SENTRY_DSN=
+          ALIMTALK_PROXY_URL=https://ci-placeholder.invalid/
+          PLACEHOLDER
+
+      # ENV_FILE 시크릿이 비거나 훼손된 채로 빌드되면 auth/invalid-api-key 번들이 만들어진다
+      # (2026-06-10 장애). 예전에는 이 검사가 deploy.yml 에만 있었는데, 이제 **배포가 여기서
+      # 만든 산출물을 그대로 쓰므로** 검사도 여기 있어야 한다 — 없으면 깨진 번들이 CI 를
+      # 통과해 그대로 라이브로 나간다.
+      #
+      # VITE_RECAPTCHA_V3_SITE_KEY 를 함께 막는 이유: 없으면 src/lib/firebase.ts 가 경고만
+      # 남기고 App Check 를 **조용히 비활성화**한 채 빌드가 통과한다.
+      # (배경: docs/decisions/0008-appcheck-auth-unknown-origin.md)
+      #
+      # dependabot 의 자리표시자에도 **그대로 돈다** — 위 블록의 오타를 여기서 잡는다.
+      - name: Validate .env
+        run: |
+          for key in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID VITE_RECAPTCHA_V3_SITE_KEY ALIMTALK_PROXY_URL; do
+            grep -q "^${key}=.\+" .env || { echo "::error::.env에 ${key}가 없습니다 — ENV_FILE 시크릿을 확인하세요"; exit 1; }
+          done
 
       - name: Build
         run: npm run build
+
+      # master push 의 빌드 산출물을 deploy.yml 이 그대로 내려받아 쓴다(재빌드 제거).
+      # PR 에서는 올리지 않는다 — 배포에 쓰이지 않는데 저장 용량만 먹는다.
+      #
+      # ⚠️ 이걸 지우거나 이름을 바꾸면 deploy 는 조용히 "직접 빌드" 경로로 되돌아간다.
+      # 배포가 실패하지는 않지만 C-4 의 목적(같은 산출물 보장·시간 절약)이 사라진다.
+      - name: Upload build output for deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: web-dist
+          path: dist
+          retention-days: 1
+          if-no-files-found: error
 
       # 커버리지 게이트는 외부 SaaS 없이 로컬에서만 강제한다.
       # --coverage 가 vitest.config.js 의 임계치(래칫)를 실제 게이트로 강제하며, 커버리지
@@ -87,7 +165,7 @@ jobs:
       # 이건 코드 변경마다 검증할 가치가 커서 PR 단계에도 유지
       # firebase-tools 15.x는 Java 21 미만을 지원하지 않는다 (17이면 에뮬레이터 기동 실패)
       - name: Setup Java (Firebase emulator)
-        uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
           java-version: 21

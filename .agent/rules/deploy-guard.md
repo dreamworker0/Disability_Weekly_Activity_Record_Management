@@ -26,6 +26,47 @@ description: Firebase 배포 전 필수 검증 단계를 강제하는 룰. deplo
 - **배포는 CI 성공 뒤에 돈다**: `deploy.yml`은 master push에 직접 반응하지 않고 같은 커밋의
   CI(`ci.yml`) 완료를 `workflow_run`으로 받아 `gate` 잡이 diff를 보고 배포 여부를 정한다.
   즉 **감시할 실행이 두 개**다 (CI → Deploy). CI만 초록인 것을 배포 완료로 착각하지 말 것.
+- **배포는 CI 가 만든 프런트 산출물을 그대로 쓴다** (2026-09-05~): `ci.yml` 이 master push 에서
+  `dist` 를 `web-dist` 아티팩트로 올리고, `deploy.yml` 이 **그 CI 실행의 `run-id` 로만**
+  내려받는다. 예전에는 배포가 같은 커밋을 다시 빌드했는데, 낭비이기도 했지만 더 나쁜 것은
+  *검증한 번들과 배포되는 번들이 다른 산출물*이었다는 점이다.
+  - 아티팩트를 못 받으면(수동 배포·아티팩트 만료) **직접 빌드로 폴백**한다. 조용히 넘어가지
+    않고 로그에 `::notice::` 를 남긴다.
+  - 그 뒤 `Verify dist` 가 `dist/index.html` 존재와 파일 수를 확인한다. **이게 없으면 빈
+    `dist` 를 그대로 배포해 라이브 사이트가 빈 화면이 되고, 배포는 성공으로 끝난다.**
+  - `.env` 검증(`ENV_FILE` 훼손 감지)이 이제 **CI 에도 있다** — 배포가 CI 산출물을 쓰므로
+    검사도 빌드하는 쪽에 있어야 한다.
+  - 단위 테스트는 정상 경로에서 배포가 다시 돌리지 않는다(같은 커밋의 CI 가 이미 돌렸다).
+    수동 배포(`workflow_dispatch`)에는 그 관문이 없어 그때만 돌린다.
+
+### ⚠️ 연속 머지는 배포를 조용히 건너뛴다 (2026-09-05 실측)
+
+`ci.yml` 은 `concurrency: ci-${{ github.ref }}` + `cancel-in-progress: true` 다.
+master 에서도 마찬가지라, **앞 머지의 CI 가 끝나기 전에 다음 PR 을 머지하면 앞 CI 가
+취소된다.** 그리고 `deploy.yml` 의 gate 는
+
+```yaml
+github.event.workflow_run.conclusion == 'success'
+```
+
+이므로 **취소된 CI 는 배포를 트리거하지 않는다.** 마지막 머지의 CI 만 성공하고 배포되므로
+"어차피 master HEAD 를 배포하니 괜찮다" 고 생각하기 쉬운데, **마지막 머지가 문서 전용이면
+그것도 배포되지 않는다** — `ci.yml` 의 `paths-ignore` 가 CI 자체를 건너뛰어
+`workflow_run` 이벤트가 아예 없다. 그러면 그 앞의 코드 변경들이 전부 미배포로 남는다.
+
+실제로 2026-09-05 에 PR 7건을 연속 머지한 뒤 마지막이 문서 PR 이라 **코드 변경 5건이
+프로덕션에 나가지 않은 채로 남았다.** 화면상 아무 문제가 없어(빌드도 테스트도 초록)
+Actions 목록에서 `Deploy: skipped` 를 직접 보기 전까지 알 수 없었다.
+
+**규칙**:
+1. **머지는 한 번에 하나.** 앞 CI 가 `completed success` 가 된 뒤 다음을 머지한다.
+2. 여러 건을 몰아 머지했다면 **마지막에 반드시 코드 변경 머지**가 오게 하거나,
+   `gh run list --workflow=deploy.yml` 로 최근 배포가 `success` 인지 확인한다.
+3. 배포가 누락됐으면 `workflow_dispatch` 로 수동 실행한다(gate 가 diff 판정 없이 배포한다):
+   `gh workflow run deploy.yml --ref master`
+4. **`Deploy: skipped` 를 성공으로 읽지 말 것.** 문서 전용 푸시의 정상 skip 과,
+   CI 취소로 인한 비정상 skip 이 같은 문자열로 보인다. 구분하려면 그 커밋의 CI 결론을 본다
+   (`gh run list --workflow=ci.yml --branch master`).
 
 ### 2.1 Actions 감시 — 로컬 vs 클라우드 세션
 

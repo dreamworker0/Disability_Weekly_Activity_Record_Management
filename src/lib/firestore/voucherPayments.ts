@@ -16,44 +16,6 @@ const UPLOAD_BATCH_SIZE = 250; // 미리보기 업로드 청크 크기(기존 �
 // 모든 필드 변환·검증·폴백(Timestamp→ISO, 엑셀 시리얼 처리 등)은 VoucherPaymentSchema 가 담당한다.
 const fromDoc = createDocParser(VoucherPaymentSchema, 'VoucherPayment');
 
-/** 엑셀 업로드: 행 배열을 검증 후 청크 배치로 일괄 저장 */
-export async function uploadVoucherPayments(
-  orgId: string, uid: string, rows: VoucherPaymentRow[]
-): Promise<number> {
-  // 각 행을 스키마로 정규화·검증(엑셀 시리얼/타입 보정 포함)한 뒤 저장한다.
-  const validRows = rows.map((row) => {
-    const parsed = VoucherPaymentRowSchema.safeParse(row);
-    return parsed.success ? parsed.data : null;
-  }).filter((r): r is VoucherPaymentRow => r !== null);
-
-  const skipped = rows.length - validRows.length;
-  if (skipped > 0) {
-    logger.warn(`[voucherPayments] uploadVoucherPayments: ${skipped}건 검증 실패로 제외됨`);
-  }
-
-  const now = serverTimestamp();
-  // 감사 트리거(auditDataWrite)가 문서마다 깨어나 accessLogs 를 폭증시키지 않게 배치 마커를
-  // 심는다 — 업로드 한 번이 로그 1건으로 요약된다. 청크가 나뉘어도 같은 마커를 공유하므로
-  // 배치 전체가 1건이다.
-  const auditBulk: AuditBulkMarker = { id: newAuditBulkId(), n: validRows.length };
-  let count = 0;
-  for (let i = 0; i < validRows.length; i += BATCH_LIMIT) {
-    const batch = writeBatch(db);
-    for (const row of validRows.slice(i, i + BATCH_LIMIT)) {
-      batch.set(doc(collection(db, COL)), {
-        ...row,
-        orgId,
-        uploadedBy: uid,
-        uploadedAt: now,
-        [AUDIT_BULK_FIELD]: auditBulk,
-      });
-      count++;
-    }
-    await batch.commit();
-  }
-  return count;
-}
-
 /**
  * 엑셀 미리보기 행(VoucherRow)을 청크 배치로 저장한다.
  * VoucherUploadModal 의 직접 writeBatch 저장을 도메인 계층으로 옮긴 것으로,
@@ -66,7 +28,9 @@ export async function saveVoucherRows(
   opts: { uploadedBy: string; fallbackYearMonth: string }
 ): Promise<number> {
   let count = 0;
-  // 위 uploadVoucherPayments 와 같은 이유 — 업로드 한 번을 감사 로그 1건으로 요약한다.
+  // 감사 트리거(functions/src/triggers/auditDataWrite.ts)가 문서마다 깨어나 accessLogs 를
+  // 폭증시키지 않게 배치 마커를 심는다 — 업로드 한 번이 로그 1건으로 요약된다.
+  // 청크가 나뉘어도 같은 마커를 공유하므로 배치 전체가 1건이다.
   const auditBulk: AuditBulkMarker = { id: newAuditBulkId(), n: rows.length };
   const totalChunks = Math.ceil(rows.length / UPLOAD_BATCH_SIZE);
   for (let i = 0; i < rows.length; i += UPLOAD_BATCH_SIZE) {

@@ -3,9 +3,10 @@ import { X, CalendarX2, AlertTriangle, Undo2, Check } from 'lucide-react';
 import { eachDayOfInterval, format, isWeekend, parseISO } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { toast } from '../../lib/notify';
+import ModalShell from '../common/ModalShell';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ActivityRecord } from '../../types/activityRecord';
-import { bulkCreateAbsenceRecords, bulkDeleteAbsenceRecords } from '../../lib/firestore/bulkAbsence';
+import { bulkCreateAbsenceRecords, bulkDeleteAbsenceRecords, BulkAbsenceOfflineError, absenceRecordId } from '../../lib/firestore/bulkAbsence';
 import { computeBulkAbsenceTargetInfo } from '../../lib/bulkAbsenceDates';
 import { logger } from '../../lib/logger';
 
@@ -96,12 +97,12 @@ export default function BulkAbsenceModal({
       // 간단히 refetch를 트리거하는 대신, 생성된 날짜에 대한 빈 레코드를 추가
       const nowIso = new Date().toISOString();
       const newRecords: ActivityRecord[] = [];
-      let tempIdCounter = 0;
       for (const dateStr of result.createdDates) {
         for (const slot of templateSlots) {
-          tempIdCounter++;
           newRecords.push({
-            id: `bulk_${dateStr}_${slot}_${tempIdCounter}`,
+            // 실제 문서 id 를 그대로 쓴다 — 임의의 임시 id 를 쓰면 바로 이어서 되돌릴 때
+            // (되돌리기는 id 기준으로 화면에서 뺀다) 그 항목이 화면에 남는다.
+            id: absenceRecordId(selectedBeneficiaryId, dateStr, slot),
             orgId: organizationId,
             beneficiaryId: selectedBeneficiaryId,
             beneficiaryName: selectedBeneficiary.name,
@@ -120,9 +121,8 @@ export default function BulkAbsenceModal({
           } as ActivityRecord);
         }
         // absent 레코드
-        tempIdCounter++;
         newRecords.push({
-          id: `bulk_${dateStr}_absent_${tempIdCounter}`,
+          id: absenceRecordId(selectedBeneficiaryId, dateStr, null),
           orgId: organizationId,
           beneficiaryId: selectedBeneficiaryId,
           beneficiaryName: selectedBeneficiary.name,
@@ -175,25 +175,35 @@ export default function BulkAbsenceModal({
 
     setIsReverting(true);
     try {
-      const deletedCount = await bulkDeleteAbsenceRecords(organizationId, revertBeneficiaryId, dateStrings);
-
-      // 로컬 records에서 제거
-      const dateSet = new Set(dateStrings);
-      setRecords(prev =>
-        prev.filter(r => {
-          if (r.beneficiaryId !== revertBeneficiaryId) return true;
-          if (!dateSet.has(r.date)) return true;
-          return r.status !== 'hidden' && r.status !== 'absent';
-        })
+      const { deletedIds, conflicts } = await bulkDeleteAbsenceRecords(
+        organizationId, revertBeneficiaryId, dateStrings
       );
 
-      toast.success(`${deletedCount}건의 결석 기록이 되돌려졌습니다.`);
+      // 로컬 records 에서 **실제로 지워진 id 만** 제거한다. 예전에는 상태(hidden/absent)
+      // 기준으로 걸러서, 서버가 보존한 기록까지 화면에서 사라졌다.
+      const deletedSet = new Set(deletedIds);
+      setRecords(prev => prev.filter(r => !deletedSet.has(r.id)));
+
+      if (conflicts.length > 0) {
+        // 그사이 다른 사용자가 실제 활동을 입력한 날이 있다. 보존했다는 사실을 알린다.
+        const changed = conflicts.filter(c => c.reason === 'changed');
+        const days = [...new Set(changed.map(c => c.date))].sort();
+        toast.error(
+          `${deletedIds.length}건을 되돌렸습니다. ` +
+          (changed.length > 0
+            ? `${changed.length}건은 되돌리는 사이에 내용이 바뀌어 그대로 두었습니다(${days.join(', ')}). 해당 날짜를 확인해주세요.`
+            : `${conflicts.length}건은 이미 삭제되어 있었습니다.`)
+        );
+      } else {
+        toast.success(`${deletedIds.length}건의 결석 기록이 되돌려졌습니다.`);
+      }
       setRevertBeneficiaryId('');
       setRevertStartDate('');
       setRevertEndDate('');
     } catch (err) {
       logger.error('결석 되돌리기 오류:', err);
-      toast.error('되돌리기 중 오류가 발생했습니다.');
+      // 오프라인은 "재시도하면 풀리는" 실패다 — 성공으로 표시하지 않고 안내 문구를 그대로 띄운다.
+      toast.error(err instanceof BulkAbsenceOfflineError ? err.message : '되돌리기 중 오류가 발생했습니다.');
     } finally {
       setIsReverting(false);
     }
@@ -212,14 +222,41 @@ export default function BulkAbsenceModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-fade-in">
-      <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
-      <div
-        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto border border-surface-200 dark:border-surface-700"
-      >
+    /*
+     * 공통 ModalShell 을 쓴다. 예전에는 backdrop·카드 마크업을 직접 그렸는데, 그래서
+     * ModalShell 이 모든 모달에 보장하는 것(role=dialog · aria-modal · 열 때 포커스 이동 ·
+     * 포커스 트랩 · 닫을 때 복귀)을 하나도 갖지 못했다. 화면 전체를 덮는 투명 '닫기' 버튼이
+     * 탭 순서의 첫 정지점이기도 했다 — 스크린리더에는 정체를 알 수 없는 버튼으로 읽힌다.
+     * 회귀는 BulkAbsenceModal.a11y.test.tsx 가 고정한다.
+     */
+    <ModalShell
+      isOpen={isOpen}
+      /*
+       * ⛔ `closeOnEsc` 도 `closeOnBackdrop` 도 **의도적으로 넘기지 않는다.**
+       *
+       *    이 모달은 **결석 사유를 자유 입력**받는데 초안 보존 장치가 없다. ESC 한 번이나
+       *    카드 바깥 빈 곳 클릭 한 번으로 입력이 통째로 날아가고 되돌릴 방법이 없다.
+       *    둘 다 "실수로 누르기 쉬운" 경로라 운영 판단으로 편의보다 입력 보호를 택했다.
+       *
+       *    닫는 경로는 **명시적인 것만** 남긴다 — 헤더의 '닫기'(X) 버튼(탭·단계와 무관하게
+       *    항상 있다)과 각 단계의 '취소' 버튼. WCAG 2.1.2(키보드 함정 없음)는 그대로
+       *    만족한다: 그 버튼들이 Tab 으로 닿고 포커스 트랩이 그것을 포함해 순환한다.
+       *
+       *    `onClose` 는 계속 넘긴다 — 지금은 ModalShell 이 쓰지 않지만, 나중에 누군가
+       *    `closeOnEsc` 를 켤 때 핸들러가 없어 **조용히 아무 일도 안 하는** 것보다 낫다.
+       *
+       *    ⚠️ §3.2 체크리스트만 보고 되살리지 말 것 — `BulkAbsenceModal.a11y.test.tsx` 의
+       *    "ESC 로는 닫히지 않는다"·"화면 전체를 덮는 backdrop 닫기 버튼이 아예 없다" 가 막는다.
+       *    되살리려면 사유 초안 보존을 먼저 붙일 것.
+       */
+      onClose={onClose}
+      maxWidthClass="max-w-lg"
+      containerClassName="max-h-[90vh] overflow-y-auto"
+      ariaLabelledBy="bulk-absence-title"
+    >
         {/* 헤더 */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-surface-700">
-          <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
+          <h2 id="bulk-absence-title" className="text-lg font-bold text-surface-900 dark:text-surface-100 flex items-center gap-2">
             <CalendarX2 className="w-5 h-5 text-red-500" />
             연속 결석 등록
           </h2>
@@ -233,8 +270,11 @@ export default function BulkAbsenceModal({
         </div>
 
         {/* 탭 */}
-        <div className="flex border-b border-surface-200 dark:border-surface-700">
+        <div role="tablist" aria-label="결석 처리 방식" className="flex border-b border-surface-200 dark:border-surface-700">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'register'}
             onClick={() => setActiveTab('register')}
             className={`flex-1 py-2.5 text-sm font-semibold transition-colors ${
               activeTab === 'register'
@@ -245,6 +285,9 @@ export default function BulkAbsenceModal({
             결석 등록
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'revert'}
             onClick={() => setActiveTab('revert')}
             className={`flex-1 py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'revert'
@@ -264,10 +307,11 @@ export default function BulkAbsenceModal({
               <div className="space-y-5">
                 {/* 이용인 선택 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <label htmlFor="absence-beneficiary" className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     이용인 선택
                   </label>
                   <select
+                    id="absence-beneficiary"
                     value={selectedBeneficiaryId}
                     onChange={e => setSelectedBeneficiaryId(e.target.value)}
                     className="input w-full text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -281,12 +325,14 @@ export default function BulkAbsenceModal({
 
                 {/* 기간 선택 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <span className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     결석 기간
-                  </label>
+                  </span>
                   <div className="flex items-center gap-2">
+                    {/* 두 입력이 한 레이블을 공유하면 음성 입력·스크린리더가 어느 칸인지 지목할 수 없다 */}
                     <input
                       type="date"
+                      aria-label="결석 시작일"
                       value={startDate}
                       onChange={e => setStartDate(e.target.value)}
                       className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -294,6 +340,7 @@ export default function BulkAbsenceModal({
                     <span className="text-surface-400 font-medium shrink-0">~</span>
                     <input
                       type="date"
+                      aria-label="결석 종료일"
                       value={endDate}
                       onChange={e => setEndDate(e.target.value)}
                       min={startDate}
@@ -315,7 +362,7 @@ export default function BulkAbsenceModal({
 
                 {/* 결석 사유 */}
                 <div>
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <label htmlFor="absence-reason" className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     결석 사유
                   </label>
                   <div className="flex flex-wrap gap-2 mb-2">
@@ -334,6 +381,7 @@ export default function BulkAbsenceModal({
                     ))}
                   </div>
                   <textarea
+                    id="absence-reason"
                     value={reason}
                     onChange={e => setReason(e.target.value)}
                     placeholder="결석 사유를 입력하거나 위 버튼을 선택하세요"
@@ -446,10 +494,11 @@ export default function BulkAbsenceModal({
               </p>
 
               <div>
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                  이용인 선택
+                <label htmlFor="revert-beneficiary" className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  되돌릴 이용인
                 </label>
                 <select
+                  id="revert-beneficiary"
                   value={revertBeneficiaryId}
                   onChange={e => setRevertBeneficiaryId(e.target.value)}
                   className="input w-full text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -462,12 +511,13 @@ export default function BulkAbsenceModal({
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                <span className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   되돌릴 기간
-                </label>
+                </span>
                 <div className="flex items-center gap-2">
                   <input
                     type="date"
+                    aria-label="되돌릴 시작일"
                     value={revertStartDate}
                     onChange={e => setRevertStartDate(e.target.value)}
                     className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
@@ -475,6 +525,7 @@ export default function BulkAbsenceModal({
                   <span className="text-surface-400 font-medium shrink-0">~</span>
                   <input
                     type="date"
+                    aria-label="되돌릴 종료일"
                     value={revertEndDate}
                     onChange={e => setRevertEndDate(e.target.value)}
                     min={revertStartDate}
@@ -503,7 +554,6 @@ export default function BulkAbsenceModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

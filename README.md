@@ -73,7 +73,8 @@ npm run prepare
 
 ### 환경변수 설정
 
-루트에 `.env` 파일 생성:
+루트에 `.env` 파일 생성 — `.env.example` 을 복사해 값을 채우는 것이 가장 빠르다.
+(아래 목록과 `.env.example` 은 `npm run check:agent-docs` 가 서로 대조한다.)
 
 ```env
 # Firebase (src/lib/firebase.ts)
@@ -101,6 +102,10 @@ VITE_SENTRY_DSN=...
 
 # Firebase 에뮬레이터 연결 (로컬/E2E 전용 — 'true'일 때만)
 VITE_USE_EMULATORS=false
+
+# E2E mock 인증 경로 활성화 (src/hooks/useAuth.tsx) — playwright.config.js 가 주입한다.
+# 배포 빌드에는 넣지 않는다: 값이 없으면 mock 분기가 상수 false 가 되어 번들에서 사라진다.
+VITE_E2E_MOCK=false
 ```
 
 `functions/.env` 파일 — **비밀이 아닌 설정만** 여기에 둔다:
@@ -205,24 +210,78 @@ Disability_Weekly_Activity_Record_Management/
 
 ---
 
-## Cloud Functions 핵심 목록
+## Cloud Functions 카탈로그
 
-전체 함수 목록은 `functions/src/index.ts` 참고. 아래는 핵심 목록:
+**`functions/src/index.ts` 의 export 집합과 1:1로 유지한다 — 총 44개.**
+`npm run check:agent-docs` 가 양쪽을 대조해 누락과 유령 항목을 모두 실패시킨다. 예전에는 이
+표가 손으로 유지돼, 스케줄러 통합(개별 → `nightlyMaintenance`/`weeklyMaintenance`) 이후에도
+옛 구성을 그대로 기술했고 신규 함수 다수가 빠져 있었다.
 
-| 함수명 | 용도 |
-|--------|------|
-| `sendAdminNotice` | 관리자 공지 FCM 전송 |
-| `sendApprovalEmail` | 기관 승인 이메일 발송 (서버사이드) |
-| `sendManualApprovalAlimtalk` | 수동 승인 시 알림톡 발송 |
-| `sendManualRejectionAlimtalk` | 기관 신청 거절 시 반려 사유 안내 알림톡 발송 (이메일 폴백 없음) |
-| `disableUser` / `restoreUser` | 사용자 비활성화 및 복원 로직 |
-| `joinOrganization` | 초대 코드로 기관 가입 (권한 처리) |
+공통 설정: `region: asia-northeast3`, 스케줄은 `timeZone: Asia/Seoul`.
+
+### API — onCall / onRequest (18)
+
+| 함수 | 용도 |
+|---|---|
+| `ocrDocument` | 증빙서류 OCR (Gemini). 512MiB/120s, 레이트리밋 fail-closed |
+| `holidayProxy` | 공공데이터 공휴일 API 프록시 (onRequest, IP 레이트리밋) |
+| `disableUser` `restoreUser` `reactivateUser` | 접근 회수·복구. rules 는 `status` 를 보지 않으므로 claims 삭제 + refresh token 폐기 + Auth disable 이 함께 필요 ([ADR-0016](docs/decisions/0016-access-revocation-requires-claims-and-token.md)) |
+| `joinOrganization` | 초대코드로 기관 가입. 멤버 0명일 때만 admin |
+| `regenerateInviteCode` | 초대코드 재발급 — 값은 서버가 CSPRNG 로 생성 + 트랜잭션 중복 확인. 클라이언트가 값을 정하면 남의 기관 코드를 복제할 수 있어 서버 전용 ([ADR-0018](docs/decisions/0018-invite-code-server-only-lifecycle.md)) |
 | `approveOrganization` | 기관 신청 수동 승인 (superAdmin) — 승인 + 초대코드 발급을 한 트랜잭션으로 |
-| `regenerateInviteCode` | 기관 초대코드 재발급 — 값은 서버가 CSPRNG로 생성 + 중복 확인 (클라이언트가 값을 정하면 남의 기관 코드를 복제할 수 있어 서버 전용) |
-| `backupFirestore` | (스케줄) 매주 일요일 03:00 KST Firestore 전체 백업 |
-| `autoPurgeOrgs` | (스케줄) 매주 일요일 04:00 KST soft delete 30일 경과 기관 영구 삭제 |
-| `auditOrphanReferences` | (스케줄) 매주 일요일 05:00 KST 삭제된 이용자를 가리키는 고아 문서 탐지 — 알림만, 삭제하지 않음 (ADR-0013) |
-| `audit*Write` 9개 | (트리거) 개인정보 쓰기 감사 로그 — 대상 컬렉션 정본은 `functions/src/triggers/auditDataWrite.ts` 의 `AUDITED_COLLECTIONS` (ADR-0006) |
+| `listOrgMembers` | 기관 멤버 목록 (superAdmin 운영 조회) |
+| `withdrawOrganization` | 기관 자진 탈퇴 |
+| `askAI` | 인앱 AI 문의 (Gemini). 레이트리밋 fail-closed |
+| `submitOrgApplication` | 기관 가입 신청 — **비인증** 공개 엔드포인트. 이메일·IP·전역 3겹 레이트리밋(좁은 것부터 소모) |
+| `submitPublicFeedback` | 비로그인 의견 접수 |
+| `generateFeedbackDraft` `regenerateFeedbackDraft` | 의견 답변 AI 초안 생성·재생성 (superAdmin) |
+| `createOrder` `confirmPayment` | 토스페이먼츠 주문 생성·결제 확정 |
+| `recordAuditSession` | 로그인 직후 접속 세션 기록 — IP·UA 는 서버만 신뢰 가능 ([ADR-0006](docs/decisions/0006-personal-data-audit-logging.md)) |
+
+### 트리거 — Firestore (14)
+
+| 함수 | 용도 |
+|---|---|
+| `setCustomClaims` | `users` 변경 → Custom Claims 동기화. rules 권한의 유일한 원천 |
+| `trackFirstEmployee` | 기관 첫 직원 가입 추적 |
+| `onUserDelete` | 계정 삭제 시 `users` 문서 익명화 |
+| `notifyRoleChange` | 역할 변경 알림 |
+| `autoApproveOrgApplication` | 기관 신청 자동승인 — 엄격 4조건(기관명 일치·고유번호·비영리·중복 없음). 미통과는 자동거절이 아니라 `pending` 유지 ([ADR-0015](docs/decisions/0015-org-auto-approval-strict-criteria.md)) |
+| `auditBeneficiaryWrite` `auditActivityRecordWrite` `auditActivityPlanWrite` `auditUserWrite` `auditBeneficiaryMonthlyActivityWrite` `auditVoucherPaymentWrite` `auditClassMatchingWrite` `auditHourHistoryWrite` | 개인정보 쓰기 감사 로그 (2년 보관, 법정의무). 대상 컬렉션 정본은 `functions/src/triggers/auditDataWrite.ts` 의 `AUDITED_COLLECTIONS` |
+| `auditOrgPermissionWrite` | 접근권한 변경만 골라 기록 — 3년 보관 트랙 |
+
+### 스케줄러 (5)
+
+개별 스케줄을 두 개의 묶음으로 통합했다. 스케줄 하나당 Cloud Scheduler 작업 하나라 비용이
+붙고, 무엇보다 **실행 순서를 코드로 고정**할 수 있다(백업이 영구 삭제보다 먼저여야 한다).
+
+| 함수 | 스케줄 | 하는 일 |
+|---|---|---|
+| `nightlyMaintenance` | 매일 00:05 KST | `WEEKLY_TASKS` 와 같은 러너로 순차 실행 — 종결 이용자 반영 → 회수된 접근 정합성 → 인증서 이미지 정리 → 공휴일 동기화. 종결 반영이 맨 앞인 이유는 뒤 작업들이 이용 상태를 읽기 때문 |
+| `weeklyMaintenance` | 매주 일요일 03:00 KST | Firestore 전체 백업 → soft-delete 30일 경과 기관 영구 삭제 → 고아 참조 탐지(알림만, 삭제 안 함 — [ADR-0013](docs/decisions/0013-beneficiary-hard-delete-guard.md)). 백업이 맨 앞인 것이 이 목록의 요점이다 |
+| `archiveAccessLogs` | 매월 2일 03:10 KST | 접속기록 월별 아카이브 (Storage export). 03:00 주간 백업과 겹치지 않게 10분 뒤 |
+| `computeDashboardStats` | 6시간마다 | superAdmin 대시보드 통계 사전 계산. **시간당 → 6시간으로 늦춘 것은 읽기 비용 대응이므로 되돌리지 말 것**(R8) |
+| `snapshotMonthlyBilling` | 매월 1일 01:00 KST | 전월 과금 기준 스냅샷 |
+
+### 발송·알림 (6)
+
+| 함수 | 용도 |
+|---|---|
+| `sendAdminNotice` | 관리자 공지 FCM 전송 (onCall) |
+| `sendApprovalEmail` | 기관 승인 이메일 발송 (onCall, nodemailer) |
+| `sendManualApprovalAlimtalk` | 수동 승인 시 알림톡 발송 (onCall) |
+| `sendManualRejectionAlimtalk` | 신청 거절 사유 안내 알림톡 (onCall). 이메일 폴백 없음 |
+| `notifyNewApplication` | 신규 기관 신청 알림 (트리거) |
+| `sendFeedbackReply` | 의견 답변 발송 (onCall, superAdmin) |
+
+알림톡은 Cafe24 PHP 프록시 → 알리고 경로다. 템플릿 본문은 등록본과 **글자 단위로** 같아야
+한다(LF 개행). 발송 실패 시 자동 재시도를 넣지 않는다 — 알림톡은 멱등이 아니라 중복 발송된다.
+
+### 캐싱 (1)
+
+| 함수 | 용도 |
+|---|---|
+| `refreshDashboardStats` | superAdmin 이 대시보드 통계를 즉시 갱신 (onCall). 6시간 스케줄을 기다리지 않기 위한 수동 트리거 |
 
 ---
 

@@ -8,6 +8,25 @@
 type TimestampLike = { toDate: () => Date } | { seconds: number } | Date | string | number | null | undefined | unknown;
 
 /**
+ * Firestore Timestamp / ISO 문자열 / Date / epoch → `Date`. **유효하지 않으면 null.**
+ *
+ * 세 기관 카드가 각자 이 변환을 손으로 갖고 있었고 셋 다 `new Date(garbage)` 의 결과인
+ * `Invalid Date` 를 그대로 흘려보냈다. 그러면 경과일 계산이 `NaN` 이 되어 화면에
+ * "삭제 NaN일 경과" 가 찍힌다 — 던지지 않으니 아무도 모른다. null 로 돌려주면
+ * 호출자가 대체 표시를 고르게 된다.
+ *
+ * Zod 를 거친 문서는 이미 ISO 문자열이지만, 스키마를 안 거친 경로와 실시간 구독이
+ * 남아 있어 Timestamp 도 함께 받는다.
+ */
+export function toDateSafe(ts: TimestampLike | string | number | Date | null | undefined): Date | null {
+    if (ts === null || ts === undefined || ts === '') return null;
+    const d = (typeof ts === 'object' && ts !== null && 'toDate' in ts && typeof (ts as { toDate: unknown }).toDate === 'function')
+        ? (ts as { toDate: () => Date }).toDate()
+        : new Date(ts as string | number | Date);
+    return isNaN(d.getTime()) ? null : d;
+}
+
+/**
  * 로컬 타임존 기준 오늘 날짜를 'YYYY-MM-DD' 형식으로 반환
  * @param {Date} [date] - 기준 날짜 (기본: 현재 시각)
  * @returns {string} 'YYYY-MM-DD'
@@ -80,9 +99,8 @@ export function formatTimestampTime(ts: TimestampLike) {
  * OrgCard, FeedbackManagement 등에서 사용 (Zod 정규화로 문자열이 들어올 수 있음)
  */
 export function formatTimestampFull(ts: TimestampLike | string | number | Date | null | undefined) {
-    if (!ts) return null;
-    const d = (typeof ts === 'object' && 'toDate' in ts && typeof ts.toDate === 'function') ? ts.toDate() : new Date(ts as string | number);
-    if (isNaN(d.getTime())) return null;
+    const d = toDateSafe(ts);
+    if (!d) return null;
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const dd = String(d.getDate()).padStart(2, '0');

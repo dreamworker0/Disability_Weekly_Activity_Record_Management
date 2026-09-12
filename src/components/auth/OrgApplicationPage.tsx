@@ -73,24 +73,27 @@ export default function OrgApplicationPage() {
                     <div className="space-y-4">
                         <h3 className="text-sm font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">신청자 정보</h3>
                         <div>
-                            <label className="label">이름 <span className="text-red-500">*</span></label>
+                            <label className="label" htmlFor="apply-applicant-name">이름 <span className="text-red-500">*</span></label>
                             <input
+                                id="apply-applicant-name"
                                 type="text" name="applicantName" value={form.applicantName}
                                 onChange={handleChange} className="input" placeholder="홍길동" required
                                 autoFocus
                             />
                         </div>
                         <div>
-                            <label className="label">이메일 <span className="text-red-500">*</span></label>
+                            <label className="label" htmlFor="apply-applicant-email">이메일 <span className="text-red-500">*</span></label>
                             <input
+                                id="apply-applicant-email"
                                 type="email" name="applicantEmail" value={form.applicantEmail}
                                 onChange={handleChange} className={`input ${currentUser?.email ? 'bg-surface-50 dark:bg-surface-800' : ''}`} readOnly={!!currentUser?.email}
                                 placeholder="example@email.com" required
                             />
                         </div>
                         <div>
-                            <label className="label">전화번호</label>
+                            <label className="label" htmlFor="apply-applicant-phone">전화번호</label>
                             <input
+                                id="apply-applicant-phone"
                                 type="tel" name="applicantPhone" value={form.applicantPhone}
                                 onChange={handlePhoneChange} className="input" placeholder="010-0000-0000"
                             />
@@ -103,8 +106,9 @@ export default function OrgApplicationPage() {
                     <div className="space-y-4">
                         <h3 className="text-sm font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">기관 정보</h3>
                         <div>
-                            <label className="label">기관명 <span className="text-red-500">*</span></label>
+                            <label className="label" htmlFor="apply-org-name">기관명 <span className="text-red-500">*</span></label>
                             <input
+                                id="apply-org-name"
                                 type="text" name="orgName" value={form.orgName}
                                 onChange={handleChange} className="input" placeholder="○○복지관" required
                             />
@@ -153,10 +157,13 @@ export default function OrgApplicationPage() {
                                     </div>
                                 )}
                             </div>
+                            {/* 위 드롭존이 프로그램적으로 여는 통로. 이름이 없으면 보조기술이
+                                "편집 안 함, 파일" 로만 읽는다. */}
                             <input
                                 ref={fileInputRef}
                                 type="file"
                                 accept="image/jpeg,image/png,application/pdf"
+                                aria-label="증빙서류 파일 선택"
                                 onChange={handleImageChange}
                                 className="hidden"
                             />
@@ -166,8 +173,9 @@ export default function OrgApplicationPage() {
                         </div>
 
                         <div>
-                            <label className="label">하고 싶은 말</label>
+                            <label className="label" htmlFor="apply-message">하고 싶은 말</label>
                             <textarea
+                                id="apply-message"
                                 name="message"
                                 value={form.message}
                                 onChange={handleChange}

@@ -235,7 +235,31 @@ describe('rateLimit', () => {
 
 실제 Emulator에 데이터를 넣고 검증 (`functions/src/__tests__/emulator.setup.ts` 사용). 일반 `npm test`에서는 제외되고 `npm run test:emulator`(--runInBand)로 따로 돈다.
 
-> Emulator 테스트는 CI에서 실행 시간이 길므로, 핵심 비즈니스 로직에만 사용.
+> 🚨 **에뮬레이터 테스트는 CI 에서 한 번도 실행되지 않는다.**
+> `functions/package.json` 의 `testPathIgnorePatterns: ["/node_modules/", "emulator"]` 가
+> 제외하고, `ci.yml` 이 돌리는 것이 바로 그 `npm test` 다.
+>
+> 이 고장은 조용하다 — 파일은 있고, 로컬 `npm run test:emulator` 는 초록이라 "테스트가
+> 있다" 고 믿게 되는데 관문은 없다. 실제로 `reactivateUser`(접근 권한을 **되살리는**
+> 함수)가 그 상태였다. `joinOrganization.emulator.test.ts` 는 한술 더 떠 실제 핸들러가
+> 아니라 **로직을 복제한 미러**라, 통과해도 배포되는 코드가 맞다는 근거가 못 된다(R14).
+>
+> **그래서 경계 판정(권한·기관 격리·금액·파기)은 반드시 CI 에서 도는 테스트에 둔다.**
+> `firebase-functions-test` 로 실제 핸들러를 감싸고 Firestore·Auth 를 목킹하면 된다 —
+> 예: `disableUserPrivilegeGuard.test.ts` · `reactivateUserGuard.test.ts` ·
+> `joinOrganizationRoleElection.test.ts` · `joinOrganizationInviteCode.test.ts` ·
+> `createOrderBillingGate.test.ts`.
+>
+> 이 원칙은 산문이 아니라 **테스트가 강제**한다:
+> [`ciSkippedTestCoverage.test.ts`](../../../functions/src/__tests__/ciSkippedTestCoverage.test.ts)
+> 가 모든 `*.emulator.test.ts` 를 훑어 **CI 에서 도는 대응 테스트가 표에 적혀 있는지**
+> 확인한다. 새 에뮬레이터 테스트를 추가하면 그 표를 함께 채워야 통과한다.
+>
+> ⚠️ 그 게이트 파일 이름에 `emulator` 를 넣지 말 것 — 제외 패턴이 경로 전체에 걸려
+> 게이트 자신이 CI 에서 빠진다(만들면서 실제로 겪었다).
+
+에뮬레이터 테스트는 실제 Auth/Firestore 왕복까지 보는 **더 깊은** 검증이므로 지우지 않는다.
+로컬에서 `npm run test:emulator` 로 계속 돌린다.
 
 ### 실행
 

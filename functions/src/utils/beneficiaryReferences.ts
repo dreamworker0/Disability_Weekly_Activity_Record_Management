@@ -1,3 +1,6 @@
+// ⚠️ 이 파일은 생성된 사본입니다 — 직접 고치지 마세요. 다음 빌드가 덮어씁니다.
+// 정본: src/lib/firestore/beneficiaryReferences.ts
+// 복사: functions/prebuild → scripts/copy-shared-to-functions.mjs
 /**
  * 이용자를 `beneficiaryId` 로 참조하는 컬렉션 목록 — **단일 진실**.
  *
