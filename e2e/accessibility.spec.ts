@@ -31,8 +31,14 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
  * 그쪽이 **모든 PR 에서** 돌기 때문이다(인증 E2E 는 master push 에서만 돈다).
  */
 
-/** 보이는 요소를 순회하며 하나씩 검사한다 (어느 요소가 깨졌는지 메시지에 남기려고 직접 돈다). */
-async function eachVisible(locator: Locator, fn: (el: Locator, index: number) => Promise<void>) {
+/**
+ * 로케이터가 가리키는 요소를 하나씩 검사한다 (어느 요소가 깨졌는지 메시지에 남기려고 직접 돈다).
+ *
+ * ⚠️ 이 헬퍼는 **가시성을 걸러 주지 않는다.** 호출부가 `:visible` 셀렉터나
+ *    `.filter({ visible: true })` 로 이미 좁혀 놓아야 한다 — 숨은 요소까지 검사하면
+ *    화면에 없는 것 때문에 실패하는 오탐이 된다.
+ */
+async function forEachMatch(locator: Locator, fn: (el: Locator, index: number) => Promise<void>) {
     const count = await locator.count();
     for (let i = 0; i < count; i++) {
         await fn(locator.nth(i), i);
@@ -79,8 +85,11 @@ test.describe('접근성 기본 검증', () => {
         await page.goto('/');
         await expect(page.locator('h1')).toBeVisible();
 
-        const buttons = page.getByRole('button');
-        const count = await eachVisible(buttons.filter({ visible: true } as never), async (btn) => {
+        // `getByRole('button')` 은 `role="button"` 을 단 div·a 까지 잡는다(`button:visible`
+        // 셀렉터보다 넓다). 가시성은 `filter({ visible: true })` 로 좁힌다 — Playwright
+        // 1.51+ 의 정식 옵션이고 이 저장소의 1.62.1 타입 정의에도 있다.
+        const buttons = page.getByRole('button').filter({ visible: true });
+        const count = await forEachMatch(buttons, async (btn) => {
             await expect(btn, `버튼에 접근 가능한 이름이 없습니다: ${await describeEl(btn)}`)
                 .toHaveAccessibleName(/\S/);
         });
@@ -92,7 +101,7 @@ test.describe('접근성 기본 검증', () => {
         await expect(page.locator('h1')).toBeVisible();
 
         const links = page.locator('a:visible');
-        await eachVisible(links, async (link) => {
+        await forEachMatch(links, async (link) => {
             await expect(link, `링크에 접근 가능한 이름이 없습니다: ${await describeEl(link)}`)
                 .toHaveAccessibleName(/\S/);
         });
@@ -108,7 +117,7 @@ test.describe('접근성 기본 검증', () => {
         await expect(page.getByPlaceholder('홍길동')).toBeVisible({ timeout: 10000 });
 
         const fields = page.locator('input:visible, select:visible, textarea:visible');
-        const count = await eachVisible(fields, async (field) => {
+        const count = await forEachMatch(fields, async (field) => {
             const type = await field.getAttribute('type');
             // hidden 입력은 보조기술에 노출되지 않으므로 대상이 아니다.
             if (type === 'hidden') return;
@@ -133,7 +142,7 @@ test.describe('접근성 기본 검증', () => {
         await expect(page.getByPlaceholder('홍길동')).toBeVisible({ timeout: 10000 });
 
         const fields = page.locator('input:visible, select:visible, textarea:visible');
-        await eachVisible(fields, async (field) => {
+        await forEachMatch(fields, async (field) => {
             const type = await field.getAttribute('type');
             if (type === 'hidden') return;
             const source = await field.evaluate((el) => {
@@ -161,7 +170,7 @@ test.describe('접근성 기본 검증', () => {
         await expect(page.getByPlaceholder('홍길동')).toBeVisible({ timeout: 10000 });
 
         const boxes = page.locator('input[type="checkbox"]:visible');
-        await eachVisible(boxes, async (box) => {
+        await forEachMatch(boxes, async (box) => {
             const name = await box.evaluate((el) => {
                 // label[for] · 조상 label · aria-label · aria-labelledby 중 하나로 이름이 붙어야 한다
                 const input = el as HTMLInputElement;
@@ -187,6 +196,44 @@ test.describe('접근성 기본 검증', () => {
             return input.required || input.getAttribute('aria-required') === 'true';
         });
         expect(required).toBe(true);
+    });
+
+    /**
+     * 위 검사들이 **숨은 요소까지 훑지 않는다**는 것을 고정한다.
+     *
+     * 가시성 필터가 조용히 무력화되면(오타·API 변경) 화면에 없는 요소 때문에 실패하는
+     * 오탐이 시작되고, 그때 사람들은 검사를 느슨하게 되돌리는 쪽으로 움직인다.
+     * 여기서 필터 자체를 검증해 그 경로를 막는다.
+     */
+    test('가시성 필터가 실제로 숨은 요소를 제외한다', async ({ page }) => {
+        await page.setContent(`
+            <button>보이는 버튼</button>
+            <button style="display:none"></button>
+            <div hidden><button></button></div>
+        `);
+
+        const visibleButtons = page.getByRole('button').filter({ visible: true });
+        await expect(visibleButtons).toHaveCount(1);
+        await expect(visibleButtons).toHaveAccessibleName('보이는 버튼');
+
+        // 원시 셀렉터는 셋 다 잡는다 — 숨은 버튼은 이름이 없으므로, 걸러지지 않으면
+        // 위 검사가 화면에 보이지도 않는 요소 때문에 실패한다.
+        await expect(page.locator('button')).toHaveCount(3);
+    });
+
+    /**
+     * `getByRole` 은 접근성 트리에서 빠진 요소(`display:none`·`hidden`)를 **이미 제외한다**.
+     * 즉 위 `filter({ visible: true })` 는 이중 방어다 — 이 성질에만 기대면 `opacity:0`
+     * 처럼 트리에는 남는 숨김에서 어긋나므로 필터를 함께 둔다.
+     */
+    test('role 질의는 접근성 트리에서 빠진 요소를 세지 않는다', async ({ page }) => {
+        await page.setContent(`
+            <button>보이는 버튼</button>
+            <button style="display:none">숨은 버튼</button>
+            <div hidden><button>숨은 버튼2</button></div>
+        `);
+
+        await expect(page.getByRole('button')).toHaveCount(1);
     });
 
     /** 화면 전체를 키보드만으로 들어갈 수 있어야 한다. */
