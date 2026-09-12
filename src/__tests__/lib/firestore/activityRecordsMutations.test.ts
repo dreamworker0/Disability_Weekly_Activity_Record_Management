@@ -42,9 +42,10 @@ vi.mock('../../../lib/firebase', () => ({ db: {} }));
 // removeIdEverywhere 는 monthlySync 가 아니라 monthCache 에 있다 — 엉뚱한 모듈을 모의하면
 // 진짜 구현(IndexedDB)이 그대로 돌아 테스트가 조용히 무의미해진다.
 const mockRemoveIdEverywhere = vi.fn(async () => undefined);
+const mockDropMonths = vi.fn(async () => undefined);
 vi.mock('../../../lib/monthCache', () => ({
     removeIdEverywhere: (...a: unknown[]) => mockRemoveIdEverywhere(...a),
-    dropMonths: vi.fn(async () => undefined),
+    dropMonths: (...a: unknown[]) => mockDropMonths(...(a as [])),
 }));
 
 vi.mock('../../../lib/firestore/beneficiaries', () => ({
@@ -56,6 +57,7 @@ import {
     confirmActivityRecord,
     unconfirmActivityRecord,
     batchUpdateProgramByRecordIds,
+    uploadActivityRecordsBatch,
 } from '../../../lib/firestore/activityRecordsMutations';
 import { localCache } from '../../../lib/localCache';
 
@@ -172,5 +174,61 @@ describe('batchUpdateProgramByRecordIds', () => {
     it('정확히 450건이면 배치는 하나다', async () => {
         await batchUpdateProgramByRecordIds(Array.from({ length: 450 }, (_, i) => `r${i}`), 'x');
         expect(mockWriteBatch).toHaveBeenCalledTimes(1);
+    });
+});
+
+/**
+ * 일괄 업로드의 캐시 처리.
+ *
+ * 캐시 무효화가 **성공 경로에만** 있으면, 중간에 실패했을 때 이미 교체된 단위의 옛 문서가
+ * IndexedDB 월 캐시에 남는다. 하이브리드 리스너는 타 기기 삭제를 즉시 잡지 못하므로
+ * (ADR-0005) 그 유령 기록이 최대 5분간 화면에 남아, 사용자는 업로드가 안 된 줄 안다.
+ */
+describe('uploadActivityRecordsBatch — 캐시 무효화', () => {
+    const record = (date: string, beneficiaryId: string) => ({
+        date, beneficiaryId, beneficiaryName: '홍길동', timeSlot: '1교시',
+        programCategory: '', startTime: '', endTime: '', status: 'completed' as const,
+        supportContent: '', paymentApproved: false, paymentModified: false,
+    });
+
+    it('성공하면 영향받은 월을 폐기하고 localCache 를 무효화한다', async () => {
+        const hits: string[] = [];
+        const unsub = localCache.subscribe('activityRecords_org-1_2026-03', () => hits.push('invalidate'));
+
+        const result = await uploadActivityRecordsBatch('org-1', 'uid', [record('2026-03-02', 'b1')]);
+        unsub();
+
+        expect(result.insertedCount).toBe(1);
+        expect(mockDropMonths).toHaveBeenCalledWith('activityRecords', 'org-1', ['2026-03']);
+        expect(hits).toEqual(['invalidate']);
+    });
+
+    it('커밋이 실패해 던져도 캐시 무효화는 실행된다 (finally)', async () => {
+        mockBatchCommit.mockRejectedValueOnce(new Error('네트워크 오류'));
+        const hits: string[] = [];
+        const unsub = localCache.subscribe('activityRecords_org-1_2026-03', () => hits.push('invalidate'));
+
+        await expect(uploadActivityRecordsBatch('org-1', 'uid', [record('2026-03-02', 'b1')]))
+            .rejects.toThrow('네트워크 오류');
+        unsub();
+
+        expect(mockDropMonths).toHaveBeenCalledWith('activityRecords', 'org-1', ['2026-03']);
+        expect(hits).toEqual(['invalidate']);
+    });
+
+    it('여러 달이 섞여 있으면 모두 폐기한다 (중복 제거)', async () => {
+        await uploadActivityRecordsBatch('org-1', 'uid', [
+            record('2026-03-02', 'b1'), record('2026-03-03', 'b1'), record('2026-04-01', 'b2'),
+        ]);
+
+        expect(mockDropMonths).toHaveBeenCalledWith('activityRecords', 'org-1', ['2026-03', '2026-04']);
+    });
+
+    it('요청 수가 아니라 실제 삽입 수를 돌려준다', async () => {
+        const result = await uploadActivityRecordsBatch('org-1', 'uid', [
+            record('2026-03-02', 'b1'), record('2026-03-02', 'b1'),
+        ]);
+        expect(result.insertedCount).toBe(2);
+        expect(result.committed).toEqual([['2026-03-02', 'b1']]);
     });
 });

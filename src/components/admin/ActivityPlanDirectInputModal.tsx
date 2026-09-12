@@ -11,6 +11,7 @@ import type { Beneficiary } from '../../types/beneficiary';
 import type { ClassMatching } from '../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../types/beneficiaryMonthlyActivity';
 import { toast } from '../../lib/notify';
+import { describeBulkReplaceResult } from '../../lib/bulkReplaceMessage';
 import { logger } from '../../lib/logger';
 import { terminationErrorMessage } from '../../lib/firestore/terminationGuard';
 import ModalShell from '../common/ModalShell';
@@ -269,8 +270,16 @@ export default function ActivityPlanDirectInputModal({
         beneficiaryActivities,
       );
 
-      await uploadExcelActivityPlansBatch(organizationId, userId, plansToUpload);
-      toast.success(`${validRows.length}건의 일정이 일괄 저장되었습니다.`);
+      const result = await uploadExcelActivityPlansBatch(organizationId, userId, plansToUpload);
+      // 저장된 수를 그대로 말한다 — 예전에는 입력한 행 수(validRows.length)를 띄웠다.
+      const msg = describeBulkReplaceResult(result, { doc: '일정', unit: '날짜·반' });
+      if (msg.level === 'error') {
+        // 실패한 단위가 있으면 모달을 닫지 않는다 — 입력 내용을 잃지 않고 다시 시도할 수 있게.
+        toast.error(msg.text);
+        onSuccess();
+        return;
+      }
+      toast.success(msg.text);
       onSuccess();
       onClose();
     } catch (err) {

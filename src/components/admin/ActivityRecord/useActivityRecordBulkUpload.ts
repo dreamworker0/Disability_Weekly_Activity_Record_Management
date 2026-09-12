@@ -32,6 +32,7 @@ import type { Beneficiary } from '../../../types/beneficiary';
 import type { User } from '../../../types/user';
 import type { Organization } from '../../../types/organization';
 import { toast } from '../../../lib/notify';
+import { describeBulkReplaceResult } from '../../../lib/bulkReplaceMessage';
 import { logger } from '../../../lib/logger';
 import { terminationErrorMessage } from '../../../lib/firestore/terminationGuard';
 import { logAuditExport } from '../../../lib/auditLog';
@@ -440,8 +441,17 @@ export function useActivityRecordBulkUpload({
         // 분류 지정 모달을 거쳐 지연 실행될 때 여기서 던지면 모달의 catch가 '프로그램 분류
         // 추가 중 오류' 라는 무관한 메시지를 띄운다 → 업로드 오류는 여기서 직접 처리한다.
         try {
-          const count = await uploadActivityRecordsBatch(organizationId, userId, newRecords);
-          toast.success(`${count}건의 활동기록이 업로드되었습니다.`);
+          const result = await uploadActivityRecordsBatch(organizationId, userId, newRecords);
+          // 결과를 있는 그대로 말한다 — 예전에는 요청한 건수를 성공 건수처럼 띄웠다.
+          const msg = describeBulkReplaceResult(result, { doc: '활동기록', unit: '날짜·이용자' });
+          if (msg.level === 'error') {
+            // 일부 단위가 실패했으면 모달을 닫지 않는다 — 같은 파일로 바로 다시 시도할 수 있게.
+            toast.error(msg.text);
+            setUploadErrors(result.failed.map(f => `${f.label}: ${f.error}`));
+            onSuccess?.();   // 저장된 단위는 화면에 반영돼야 한다
+            return;
+          }
+          toast.success(msg.text);
           resetAndClose();
           onSuccess?.();
         } catch (err) {
