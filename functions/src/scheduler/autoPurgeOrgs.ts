@@ -1,7 +1,14 @@
 /**
- * autoPurgeOrgs — 매주 일요일 새벽 4시(KST) soft-deleted/탈퇴 기관 30일 후 영구 삭제
+ * autoPurgeOrgs — soft-deleted/탈퇴 기관 30일 후 영구 삭제
+ * (`weeklyMaintenance` 의 두 번째 작업 — 매주 일요일 03:00 KST)
+ *
  * 대상: status === 'deleted'(슈퍼관리자 삭제) 또는 'withdrawn'(기관 자진 탈퇴).
  * 두 경우 모두 deletedAt 을 설정하므로 deletedAt <= 30일전 기준으로 함께 purge 한다.
+ *
+ * ⚠️ 이 작업은 **백업 성공이 확인된 경우에만** 돈다. `weeklyMaintenance` 의 목록에서
+ *    `requires: ["backupFirestore"]` 로 묶여 있고, 백업 쪽 `confirmSuccess` 가 LRO 완료를
+ *    확인한 `succeeded` 만 통과시킨다 — 되돌릴 근거 없이 개인정보를 영구 삭제하지 않기
+ *    위해서다(ADR-0020). 보류된 주에는 ERROR 알림이 사유와 함께 나간다.
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { revokeManyUserAccess } from "../utils/authRevocation";
