@@ -1,99 +1,83 @@
 #!/usr/bin/env node
 /**
- * 보안 감사 스크립트 — npm audit 결과를 파싱하여 심각도별 리포트 출력
- * 실행: node scripts/security-audit.js
+ * 보안 감사 스크립트 — `npm audit` 결과를 심각도별로 리포트하고 게이트 판정을 낸다.
+ * 실행: `npm run audit` (pre-push 훅에서도 돈다)
+ *
+ * 디렉터리마다 audit 을 **두 번** 돌린다:
+ *   ① `--omit=dev` → 배포물에 들어가는 의존성
+ *   ② 전체        → ①을 빼면 개발 전용
+ *
+ * 왜 나누는지와 차단 기준은 `lib/auditPolicy.ts` 에 있다. 요약하면 **프로덕션은 High 부터
+ * 차단, 개발 전용은 Critical 만 차단**이다.
  */
 import { execSync } from 'child_process';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import {
+    type AuditCounts,
+    type AuditScope,
+    decideAuditOutcome,
+    devOnlyCounts,
+    emptyCounts,
+    parseAuditCounts,
+} from './lib/auditPolicy';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 
-interface AuditCounts {
-    critical: number;
-    high: number;
-    moderate: number;
-    low: number;
+/**
+ * `npm audit --json` 을 돌려 집계를 돌려준다. 읽지 못하면 `null`.
+ *
+ * npm audit 은 취약점을 찾으면 **비정상 종료 코드**를 내면서도 stdout 에는 정상적인 JSON 을
+ * 쓴다. 그래서 예외 경로에서도 `err.stdout` 을 같은 방식으로 파싱한다.
+ */
+function auditCounts(dir: string, prodOnly: boolean): AuditCounts | null {
+    const cmd = prodOnly ? 'npm audit --json --omit=dev' : 'npm audit --json';
+    const opts = { cwd: dir, encoding: 'utf-8' as const, timeout: 60_000, stdio: ['pipe', 'pipe', 'ignore'] as const };
+    try {
+        return parseAuditCounts(execSync(cmd, opts));
+    } catch (err: unknown) {
+        return parseAuditCounts((err as { stdout?: string })?.stdout ?? '');
+    }
 }
 
-function runAudit(dir: string, label: string): AuditCounts {
-    console.log(`\n🔍 ${label} 보안 감사 (${dir})`);
+function line(counts: AuditCounts): string {
+    const parts: string[] = [];
+    if (counts.critical > 0) parts.push(`🔴 Critical ${counts.critical}`);
+    if (counts.high > 0) parts.push(`🟠 High ${counts.high}`);
+    if (counts.moderate > 0) parts.push(`🟡 Moderate ${counts.moderate}`);
+    if (counts.low > 0) parts.push(`🟢 Low ${counts.low}`);
+    return parts.length > 0 ? parts.join(' · ') : '취약점 없음';
+}
+
+function runScope(dir: string, label: string): AuditScope {
+    console.log(`\n🔍 ${label} (${dir})`);
     console.log('─'.repeat(50));
 
-    try {
-        const result = execSync('npm audit --json', {
-            cwd: dir,
-            encoding: 'utf-8',
-            timeout: 30000,
-            stdio: ['pipe', 'pipe', 'ignore']
-        });
+    const prod = auditCounts(dir, true);
+    const all = auditCounts(dir, false);
 
-        const audit = JSON.parse(result);
-        const vulns: Record<string, unknown> = audit.vulnerabilities || {};
-        const counts: AuditCounts = { critical: 0, high: 0, moderate: 0, low: 0 };
-
-        for (const [, info] of Object.entries(vulns)) {
-            const severity = (info.severity || 'low') as keyof AuditCounts;
-            if (counts[severity] !== undefined) counts[severity]++;
-        }
-
-        const total = Object.values(counts).reduce((a, b) => a + b, 0);
-
-        if (total === 0) {
-            console.log('   ✅ 취약점 없음');
-        } else {
-            if (counts.critical > 0) console.log(`   🔴 Critical: ${counts.critical}`);
-            if (counts.high > 0) console.log(`   🟠 High: ${counts.high}`);
-            if (counts.moderate > 0) console.log(`   🟡 Moderate: ${counts.moderate}`);
-            if (counts.low > 0) console.log(`   🟢 Low: ${counts.low}`);
-        }
-
-        return counts;
-    } catch (err: unknown) {
-        // npm audit가 취약점 발견 시 비정상 종료 코드를 반환함
-        try {
-            const errorObj = err as { stdout?: string };
-            const output = errorObj.stdout || '';
-            const audit = JSON.parse(output);
-            const vulns: Record<string, unknown> = audit.vulnerabilities || {};
-            const counts: AuditCounts = { critical: 0, high: 0, moderate: 0, low: 0 };
-
-            for (const [, info] of Object.entries(vulns)) {
-                const severity = (info.severity || 'low') as keyof AuditCounts;
-                if (counts[severity] !== undefined) counts[severity]++;
-            }
-
-
-            if (counts.critical > 0) console.log(`   🔴 Critical: ${counts.critical}`);
-            if (counts.high > 0) console.log(`   🟠 High: ${counts.high}`);
-            if (counts.moderate > 0) console.log(`   🟡 Moderate: ${counts.moderate}`);
-            if (counts.low > 0) console.log(`   🟢 Low: ${counts.low}`);
-
-            return counts;
-        } catch {
-            const errorMessage = err instanceof Error ? err.message : String(err);
-            console.log('   ⚠️  audit 실행 실패:', errorMessage.slice(0, 100));
-            return { critical: 0, high: 0, moderate: 0, low: 0 };
-        }
+    if (!prod || !all) {
+        console.log('   ⚠️  audit 결과를 읽지 못했습니다 (오프라인·레지스트리 장애 등).');
+        return { label, prod: emptyCounts(), dev: emptyCounts(), unreadable: true };
     }
+
+    const dev = devOnlyCounts(all, prod);
+    console.log(`   📦 프로덕션(배포물): ${line(prod)}`);
+    console.log(`   🧪 개발 전용      : ${line(dev)}`);
+    return { label, prod, dev };
 }
 
 console.log('🛡️  보안 감사 리포트');
 console.log('═'.repeat(50));
 
-const frontendCounts = runAudit(ROOT, '프론트엔드');
-const functionsCounts = runAudit(resolve(ROOT, 'functions'), 'Cloud Functions');
+const scopes = [
+    runScope(ROOT, '프론트엔드'),
+    runScope(resolve(ROOT, 'functions'), 'Cloud Functions'),
+];
 
 console.log('\n' + '═'.repeat(50));
-const totalCritical = frontendCounts.critical + functionsCounts.critical;
-const totalHigh = frontendCounts.high + functionsCounts.high;
+const outcome = decideAuditOutcome(scopes);
+console.log('\n' + outcome.lines.join('\n'));
 
-if (totalCritical > 0) {
-    console.log(`\n🚨 Critical 취약점 ${totalCritical}개 발견! 즉시 조치 필요`);
-    process.exit(1);
-} else if (totalHigh > 0) {
-    console.log(`\n⚠️  High 취약점 ${totalHigh}개 발견. 조치를 검토하세요.`);
-} else {
-    console.log('\n✅ 심각한 취약점 없음');
-}
+if (outcome.block) process.exit(1);
