@@ -44,8 +44,9 @@ const beneficiaries = [
     { id: 'b2', name: '김이음' },
 ] as Beneficiary[];
 
-function renderModal(isOpen = true) {
-    return render(
+/** 모달 JSX (render 없이 필요할 때) */
+function renderModalUi(isOpen = true) {
+    return (
         <BulkAbsenceModal
             isOpen={isOpen}
             onClose={() => {}}
@@ -58,6 +59,10 @@ function renderModal(isOpen = true) {
             templateSlots={['오전', '오후']}
         />
     );
+}
+
+function renderModal(isOpen = true) {
+    return render(renderModalUi(isOpen));
 }
 
 /** 모달을 버튼으로 여닫는 하네스 — 포커스 복귀 검증용. */
@@ -188,6 +193,52 @@ describe('BulkAbsenceModal — 포커스', () => {
         focusables[focusables.length - 1].focus();
         await user.tab();
         expect(dialog.contains(document.activeElement)).toBe(true);
+    });
+
+    /**
+     * ⭐ ESC 로는 닫지 **않는다** — 이 모달은 결석 사유를 자유 입력받는다. 길게 적다 ESC 를
+     * 누르면 그대로 날아가고 되돌릴 방법이 없다(초안 보존 없음).
+     *
+     * 접근성 룰 §3.2 의 "onClose 가 있으면 closeOnEsc 를 함께" 권고에 대한 **의도된 예외**다.
+     * WCAG 2.1.2(키보드 함정 없음)는 그대로 만족한다 — '닫기'·'취소' 버튼이 Tab 으로 닿고
+     * 트랩이 그 둘을 포함해 순환한다(아래 트랩 테스트가 그것을 고정한다).
+     *
+     * 이 단정이 없으면 §3.2 체크리스트를 따르는 다음 사람이 `closeOnEsc` 를 조용히 되살린다.
+     */
+    it('ESC 로는 닫히지 않는다 (입력 중 사유가 날아가지 않게)', async () => {
+        const user = userEvent.setup();
+        render(<ModalHarness />);
+
+        const opener = screen.getByRole('button', { name: '결석 일괄 등록' });
+        await user.click(opener);
+        const dialog = screen.getByRole('dialog');
+
+        await user.keyboard('{Escape}');
+
+        expect(screen.getByRole('dialog')).toBe(dialog);
+    });
+
+    it('ESC 를 눌러도 입력한 사유가 남아 있다', async () => {
+        const user = userEvent.setup();
+        render(<ModalHarness />);
+        await user.click(screen.getByRole('button', { name: '결석 일괄 등록' }));
+
+        const reason = screen.getByLabelText(/결석 사유/);
+        await user.type(reason, '가족 결혼식 참석');
+        await user.keyboard('{Escape}');
+
+        // ⚠️ `toHaveValue` 만 보면 안 된다 — 언마운트돼 **분리된** 노드도 value 는 그대로라
+        //    ESC 로 닫히는 구현에서도 통과한다(실제로 그랬다). 문서에 남아 있는지를 함께 본다.
+        expect(reason).toBeInTheDocument();
+        expect(reason).toHaveValue('가족 결혼식 참석');
+    });
+
+    it('ESC 대신 취소 버튼이 Tab 으로 닿는다 (WCAG 2.1.2 탈출구)', async () => {
+        render(renderModalUi());
+
+        const dialog = screen.getByRole('dialog');
+        expect(within(dialog).getByRole('button', { name: '취소' })).toBeInTheDocument();
+        expect(within(dialog).getByRole('button', { name: '닫기' })).toBeInTheDocument();
     });
 
     it('닫힐 때 모달을 연 요소로 포커스를 되돌린다', async () => {
