@@ -10,7 +10,7 @@ import { ActivityPlanSchema } from '../../types/activityPlan';
 import { createDocParser } from './parseDoc';
 import { syncMonth, peekMonthCache } from './monthlySync';
 import { removeIds, removeIdEverywhere, dropMonths } from '../monthCache';
-import { replaceByKeyPairsBatch } from './batchReplace';
+import { replaceByKeyPairsBatch, type ReplaceByKeyPairsResult } from './batchReplace';
 import { newAuditBulkId, stampAuditBulk } from '../auditBulk';
 import { assertRequiredFields } from './assertWritable';
 import { assertNotTerminated } from './terminationGuard';
@@ -175,40 +175,60 @@ export async function replaceGroupActivityPlansBatch(
   await removeIds(COL, orgId, date.slice(0, 7), deletedIds);
 }
 
+/**
+ * 활동계획 일괄 업로드(덮어쓰기).
+ *
+ * (날짜 + 반) 조합이 교체 단위다. 한 단위의 삭제·삽입은 같은 커밋에 들어가므로, 실패한
+ * 단위는 원래 상태 그대로 남는다.
+ *
+ * @returns 커밋된 단위·실패한 단위·실제 삽입 수. 예전에는 `void` 라 호출부가 "요청한 수"를
+ *          그대로 토스트에 썼다.
+ */
 export async function uploadExcelActivityPlansBatch(
   orgId: string,
   uid: string,
   plans: ActivityPlanFormData[]
-): Promise<void> {
+): Promise<ReplaceByKeyPairsResult> {
   // 한 건이라도 종결일자를 지났으면 배치 전체를 거부한다 (활동기록 일괄 업로드와 같은 방침).
   await assertNotTerminated(orgId, plans.map(p => ({ beneficiaryId: p.beneficiaryId, date: p.date })));
 
-  // (날짜 + 반) 조합이 같은 기존 계획을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
-  await replaceByKeyPairsBatch(COL, orgId, plans, {
-    keyFields: ['date', 'group'],
-    auditBulkId: newAuditBulkId(), // 대량 생성 감사 요약 (배치당 1건)
-    keyOf: p => (p.date && p.group) ? [p.date, p.group] : null,
-    buildDoc: p => {
-      if (!p.beneficiaryId) {
-        logger.warn('Warning: Attempted to save activity plan without beneficiaryId. Skipped.', p);
-        return null;
-      }
-      const parsedData = assertRequiredFields('활동계획', ActivityPlanFormDataSchema.parse(p), ['date']);
-      // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
-      delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
-      return {
-        ...parsedData,
-        orgId,
-        createdBy: uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-    },
-  });
-
-  // 대량 교체이므로 영향받은 월의 캐시는 통째로 폐기 (다음 진입 시 전체 페치 1회)
   const affectedMonths = [...new Set(plans.map(p => (p.date || '').slice(0, 7)).filter(m => m.length === 7))];
-  await dropMonths(COL, orgId, affectedMonths);
+
+  try {
+    // (날짜 + 반) 조합이 같은 기존 계획을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
+    return await replaceByKeyPairsBatch(COL, orgId, plans, {
+      keyFields: ['date', 'group'],
+      auditBulkId: newAuditBulkId(), // 대량 생성 감사 요약 (배치당 1건)
+      keyOf: p => (p.date && p.group) ? [p.date, p.group] : null,
+      describeKey: ([date, group]) => `${date} ${group}`,
+      buildDoc: p => {
+        if (!p.beneficiaryId) {
+          // 업로드 양식의 '유령 슬롯'(반만 있고 이용자가 없는 행). 저장하지 않는다.
+          //
+          // ⚠️ 이 null 이 그 (날짜, 반)의 **유일한** 결과이면 예전에는 기존 계획이 삭제만
+          //    되고 삽입이 없었다. 지금은 헬퍼가 삽입 0건인 단위를 통째로 건너뛴다
+          //    (결과의 `skipped`).
+          logger.warn('Warning: Attempted to save activity plan without beneficiaryId. Skipped.', p);
+          return null;
+        }
+        const parsedData = assertRequiredFields('활동계획', ActivityPlanFormDataSchema.parse(p), ['date']);
+        // dailyPlanTemplateLabel은 엑셀 파싱용 필드이므로 Firestore에 저장하지 않는다
+        delete (parsedData as Record<string, unknown>).dailyPlanTemplateLabel;
+        return {
+          ...parsedData,
+          orgId,
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+      },
+    });
+  } finally {
+    // 대량 교체이므로 영향받은 월의 캐시는 통째로 폐기 (다음 진입 시 전체 페치 1회).
+    // **부분 실패·예외에도 돈다** — 이미 교체된 단위의 옛 문서가 캐시에 남으면 화면이
+    // 삭제된 계획을 계속 보여준다(ADR-0005 의 하이브리드 리스너는 삭제를 즉시 잡지 못한다).
+    await dropMonths(COL, orgId, affectedMonths);
+  }
 }
 
 /**

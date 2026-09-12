@@ -230,9 +230,12 @@ describe('activityRecords lib', () => {
                 rec('2026-01-02', 'b2'),
             ];
 
-            const count = await uploadActivityRecordsBatch('org1', 'user1', records);
+            const result = await uploadActivityRecordsBatch('org1', 'user1', records);
 
-            expect(count).toBe(4);
+            // 반환값은 **실제 삽입 수**다 (예전에는 요청 수 records.length 를 그대로 돌려줬다).
+            // 여기서는 4건이 모두 저장되므로 값은 같지만, 의미가 다르다.
+            expect(result.insertedCount).toBe(4);
+            expect(result.failed).toEqual([]);
             expect(mockGetDocs).toHaveBeenCalledTimes(3);
         });
 
