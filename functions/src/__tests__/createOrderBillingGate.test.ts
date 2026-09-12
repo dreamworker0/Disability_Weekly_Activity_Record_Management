@@ -224,6 +224,57 @@ describe("createOrder", () => {
         });
     });
 
+    /**
+     * 호출자 자격. 이 경계는 `createOrder.emulator.test.ts` 에만 있었고 그 파일은
+     * CI 에서 돌지 않는다 — 주문(=청구) 생성 권한이라 관문 없이 두면 안 된다.
+     */
+    describe("호출자 자격", () => {
+        it("로그인하지 않았으면 거부한다", async () => {
+            freezeNow(kst(2027, 1, 20));
+
+            await expect(wrappedCreateOrder({ data: {}, auth: null as any }))
+                .rejects.toThrow("인증이 필요합니다.");
+            expect(mockOrderSet).not.toHaveBeenCalled();
+        });
+
+        it("orgId claim 이 없으면 거부한다 (다른 기관 청구를 만들 수 없다)", async () => {
+            freezeNow(kst(2027, 1, 20));
+
+            await expect(wrappedCreateOrder({
+                data: {},
+                auth: { uid: "no-org", token: { role: "admin" } as any },
+            })).rejects.toThrow("소속 기관 정보가 없습니다.");
+            expect(mockOrderSet).not.toHaveBeenCalled();
+        });
+
+        it("employee 는 주문을 만들 수 없다", async () => {
+            freezeNow(kst(2027, 1, 20));
+
+            await expect(wrappedCreateOrder({
+                data: {},
+                auth: { uid: "emp-1", token: { role: "employee", orgId: "org-1" } as any },
+            })).rejects.toThrow("결제는 기관 관리자만 진행할 수 있습니다.");
+            expect(mockOrderSet).not.toHaveBeenCalled();
+        });
+
+        it("superAdmin 은 주문을 만들 수 있다", async () => {
+            freezeNow(kst(2027, 1, 20));
+
+            await expect(wrappedCreateOrder({
+                data: {},
+                auth: { uid: "sa-1", token: { role: "superAdmin", orgId: "org-1" } as any },
+            })).resolves.toMatchObject({ orderId: expect.stringMatching(/^order_/) });
+        });
+
+        it("자격 검증은 Rate Limit 뒤에 있다 — 한도 초과면 역할과 무관하게 막힌다", async () => {
+            freezeNow(kst(2027, 1, 20));
+            mockCheckRateLimitByUid.mockRejectedValue(new Error("한도 초과"));
+
+            await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow("한도 초과");
+            expect(mockOrderSet).not.toHaveBeenCalled();
+        });
+    });
+
     describe("같은 달 중복 결제 차단", () => {
         it("이미 PAID 인 주문이 있으면 거부한다", async () => {
             freezeNow(kst(2027, 1, 20));
