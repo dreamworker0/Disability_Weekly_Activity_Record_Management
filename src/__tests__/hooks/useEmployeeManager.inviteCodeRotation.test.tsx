@@ -161,6 +161,27 @@ describe('편집 폼에서 퇴사 처리 — 초대코드 재발급 안내', () 
 
         expect(mockRegenerateInviteCode).not.toHaveBeenCalled();
     });
+
+    /**
+     * Gemini PR 리뷰(#310)가 잡은 결함. `runWithRetry` 는 실패를 잡아 undefined 를 돌려줄 뿐
+     * 다시 던지지 않아서, 저장이 실패해도 아래로 흘러가 재발급을 묻고 있었다. 승낙하면
+     * **차단되지 않은 직원을 두고 초대코드만 무효화**된다 — 그 사람은 계속 들어오고, 남은
+     * 직원의 온보딩만 끊기는 최악의 조합이다. 목록 버튼 경로에는 이미 같은 가드가 있었는데
+     * 편집 폼 경로에만 빠져 있었다.
+     */
+    it('상태 저장이 실패하면 묻지 않는다 (차단 안 된 채 코드만 무효화되는 것을 막는다)', async () => {
+        const { result } = await mountHook();
+        mockUpdateUser.mockRejectedValue(new Error('permission-denied'));
+
+        act(() => result.current.handleEditEmployee({ ...EMP } as never));
+        act(() => result.current.setEditForm((f: Record<string, unknown>) => ({ ...f, status: 'resigned' })));
+        await act(async () => { await result.current.handleSaveEdit('emp-1'); });
+
+        expect(mockRegenerateInviteCode).not.toHaveBeenCalled();
+        expect(mockConfirm).not.toHaveBeenCalledWith(
+            expect.objectContaining({ title: '초대 코드를 재발급할까요?' }),
+        );
+    });
 });
 
 describe('목록의 비활성화 버튼 — 같은 안내가 걸린다', () => {

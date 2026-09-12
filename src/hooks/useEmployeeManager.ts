@@ -223,6 +223,11 @@ export default function useEmployeeManager() {
         // 이미 차단된 직원을 다시 저장하는 경우까지 묻지 않는다 — 새로 차단된 전환만.
         const isNewlyBlocked = blocked(editForm.status) && !blocked(emp.status as MemberStatus);
         let revokeIncomplete = false;
+        // runWithRetry 는 실패를 잡아 undefined 를 돌려줄 뿐 다시 던지지 않는다. 저장이
+        // 실패했는데도 아래로 흘러가면, 차단되지 않은 직원을 두고 초대코드만 무효화하는
+        // 최악의 조합이 된다(그 사람은 계속 들어오고, 남은 직원의 온보딩만 끊긴다).
+        // 목록의 비활성화 버튼 경로와 같은 방식으로 성공 여부를 안에서 표시한다.
+        let savedOk = false;
 
         if (blocked(editForm.status) && emp.status !== editForm.status) {
             // 차단 방향: 실패해도 상태는 기록한다. 콜러블은 **빠른 경로**일 뿐이고, 회수의 정본은
@@ -298,11 +303,12 @@ export default function useEmployeeManager() {
             } else {
                 showToast('직원 정보가 수정되었습니다.', 'success');
             }
+            savedOk = true;
         }, { errorMessage: '수정에 실패했습니다.' });
 
         // 차단으로 전환됐다면 초대코드 재발급을 권한다 — 계정만 잠갔을 뿐 코드는 살아 있다.
         // 재배정 모달보다 먼저 묻는다: 모달 위에 확인창을 겹치면 무엇에 답하는지 알기 어렵다.
-        if (isNewlyBlocked) {
+        if (isNewlyBlocked && savedOk) {
             await promptInviteCodeRotation(emp.name || emp.email || '');
         }
 
