@@ -5,7 +5,7 @@ import { ko } from 'date-fns/locale';
 import { toast } from '../../lib/notify';
 import type { Beneficiary } from '../../types/beneficiary';
 import type { ActivityRecord } from '../../types/activityRecord';
-import { bulkCreateAbsenceRecords, bulkDeleteAbsenceRecords } from '../../lib/firestore/bulkAbsence';
+import { bulkCreateAbsenceRecords, bulkDeleteAbsenceRecords, BulkAbsenceOfflineError, absenceRecordId } from '../../lib/firestore/bulkAbsence';
 import { computeBulkAbsenceTargetInfo } from '../../lib/bulkAbsenceDates';
 import { logger } from '../../lib/logger';
 
@@ -96,12 +96,12 @@ export default function BulkAbsenceModal({
       // 간단히 refetch를 트리거하는 대신, 생성된 날짜에 대한 빈 레코드를 추가
       const nowIso = new Date().toISOString();
       const newRecords: ActivityRecord[] = [];
-      let tempIdCounter = 0;
       for (const dateStr of result.createdDates) {
         for (const slot of templateSlots) {
-          tempIdCounter++;
           newRecords.push({
-            id: `bulk_${dateStr}_${slot}_${tempIdCounter}`,
+            // 실제 문서 id 를 그대로 쓴다 — 임의의 임시 id 를 쓰면 바로 이어서 되돌릴 때
+            // (되돌리기는 id 기준으로 화면에서 뺀다) 그 항목이 화면에 남는다.
+            id: absenceRecordId(selectedBeneficiaryId, dateStr, slot),
             orgId: organizationId,
             beneficiaryId: selectedBeneficiaryId,
             beneficiaryName: selectedBeneficiary.name,
@@ -120,9 +120,8 @@ export default function BulkAbsenceModal({
           } as ActivityRecord);
         }
         // absent 레코드
-        tempIdCounter++;
         newRecords.push({
-          id: `bulk_${dateStr}_absent_${tempIdCounter}`,
+          id: absenceRecordId(selectedBeneficiaryId, dateStr, null),
           orgId: organizationId,
           beneficiaryId: selectedBeneficiaryId,
           beneficiaryName: selectedBeneficiary.name,
@@ -175,25 +174,35 @@ export default function BulkAbsenceModal({
 
     setIsReverting(true);
     try {
-      const deletedCount = await bulkDeleteAbsenceRecords(organizationId, revertBeneficiaryId, dateStrings);
-
-      // 로컬 records에서 제거
-      const dateSet = new Set(dateStrings);
-      setRecords(prev =>
-        prev.filter(r => {
-          if (r.beneficiaryId !== revertBeneficiaryId) return true;
-          if (!dateSet.has(r.date)) return true;
-          return r.status !== 'hidden' && r.status !== 'absent';
-        })
+      const { deletedIds, conflicts } = await bulkDeleteAbsenceRecords(
+        organizationId, revertBeneficiaryId, dateStrings
       );
 
-      toast.success(`${deletedCount}건의 결석 기록이 되돌려졌습니다.`);
+      // 로컬 records 에서 **실제로 지워진 id 만** 제거한다. 예전에는 상태(hidden/absent)
+      // 기준으로 걸러서, 서버가 보존한 기록까지 화면에서 사라졌다.
+      const deletedSet = new Set(deletedIds);
+      setRecords(prev => prev.filter(r => !deletedSet.has(r.id)));
+
+      if (conflicts.length > 0) {
+        // 그사이 다른 사용자가 실제 활동을 입력한 날이 있다. 보존했다는 사실을 알린다.
+        const changed = conflicts.filter(c => c.reason === 'changed');
+        const days = [...new Set(changed.map(c => c.date))].sort();
+        toast.error(
+          `${deletedIds.length}건을 되돌렸습니다. ` +
+          (changed.length > 0
+            ? `${changed.length}건은 되돌리는 사이에 내용이 바뀌어 그대로 두었습니다(${days.join(', ')}). 해당 날짜를 확인해주세요.`
+            : `${conflicts.length}건은 이미 삭제되어 있었습니다.`)
+        );
+      } else {
+        toast.success(`${deletedIds.length}건의 결석 기록이 되돌려졌습니다.`);
+      }
       setRevertBeneficiaryId('');
       setRevertStartDate('');
       setRevertEndDate('');
     } catch (err) {
       logger.error('결석 되돌리기 오류:', err);
-      toast.error('되돌리기 중 오류가 발생했습니다.');
+      // 오프라인은 "재시도하면 풀리는" 실패다 — 성공으로 표시하지 않고 안내 문구를 그대로 띄운다.
+      toast.error(err instanceof BulkAbsenceOfflineError ? err.message : '되돌리기 중 오류가 발생했습니다.');
     } finally {
       setIsReverting(false);
     }
