@@ -356,6 +356,7 @@ export default function ActivityPlanBulkUploadModal({
                 selectedFile={selectedFile}
                 fileInputRef={fileInputRef}
                 onFileSelect={handleFileSelect}
+                hasErrors={uploadErrors.length > 0}
               />
 
               {/* 업로드 오류 표시 */}

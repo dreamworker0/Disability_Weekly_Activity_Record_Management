@@ -157,10 +157,13 @@ export default function OrgApplicationPage() {
                                     </div>
                                 )}
                             </div>
+                            {/* 위 드롭존이 프로그램적으로 여는 통로. 이름이 없으면 보조기술이
+                                "편집 안 함, 파일" 로만 읽는다. */}
                             <input
                                 ref={fileInputRef}
                                 type="file"
                                 accept="image/jpeg,image/png,application/pdf"
+                                aria-label="증빙서류 파일 선택"
                                 onChange={handleImageChange}
                                 className="hidden"
                             />

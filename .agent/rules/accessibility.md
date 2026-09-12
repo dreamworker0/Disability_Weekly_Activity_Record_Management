@@ -239,6 +239,32 @@ useEffect(() => {
 | `src/__tests__/components/ModalShell.a11y.test.tsx` | 다이얼로그 시맨틱 + **포커스 이동·복귀·트랩** (axe 로는 안 잡히는 항목) |
 | `src/__tests__/components/StaffMultiSelect.a11y.test.tsx` | 반편성 담당인력 선택 |
 | `src/__tests__/components/BulkAbsenceModal.a11y.test.tsx` | 결석 일괄 등록 — 다이얼로그 시맨틱·레이블 연결·탭 역할·**포커스 트랩/복귀** |
+| `src/__tests__/components/BulkUploadShell.a11y.test.tsx` | 일괄 업로드 — **오류 안내 연결**(`role="alert"` + `aria-describedby`) |
+
+#### 비동기로 나타나는 오류는 연결까지 해야 한다 (2026-09)
+
+업로드 오류 목록은 파일을 고르고 업로드를 누른 **뒤에** 뜬다. 그 순간 포커스는 업로드
+버튼에 그대로 있으므로, 평범한 `<div>` 면 스크린리더는 **아무 말도 하지 않는다** —
+화면에는 빨간 상자가 떠 있는데 사용자는 "눌렀는데 아무 일도 안 일어난다" 로 겪는다.
+
+```tsx
+// ✅ 나타나는 순간 읽히고(alert), 컨트롤로 돌아와도 다시 읽힌다(describedby)
+<button aria-describedby={hasErrors ? ERROR_ID : undefined}>…</button>
+{errors.length > 0 && <div id={ERROR_ID} role="alert">…</div>}
+```
+
+`role="alert"` 은 **한 번 읽고 끝**이라 그것만으로는 부족하다. `aria-describedby` 가 없으면
+사용자가 나중에 "무엇이 잘못됐더라" 를 다시 확인할 방법이 없다. 둘 다 둔다.
+
+> ⚠️ **`aria-invalid` 는 role 을 확인하고 쓴다.** 값을 입력받는 위젯(textbox·combobox 등)의
+> 속성이라 `role="button"`(드롭존 버튼 등)에는 달 수 없다 —
+> `jsx-a11y/role-supports-aria-props` 가 막는다. 입력 칸이면 달고, 버튼이면 describedby 만 쓴다.
+
+#### 숨긴 file input 에도 이름을 단다
+
+드롭존 버튼이 프로그램적으로 여는 `<input type="file" className="hidden">` 도 이름이
+없으면 "편집 안 함, 파일" 로만 읽힌다. `aria-label` 을 단다 — jsdom 은 스타일시트를
+적용하지 않아 axe 가 이 요소를 보이는 것으로 판정하므로, 컴포넌트 테스트에서 실제로 잡힌다.
 
 ### E2E 가 CI 에서 잡는 것 (2026-09 강화)
 

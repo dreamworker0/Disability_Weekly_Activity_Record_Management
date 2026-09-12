@@ -144,18 +144,34 @@ export function BulkUploadDateRange({
   );
 }
 
+/**
+ * 업로드 오류 목록의 id. 드롭존이 `aria-describedby` 로 이것을 가리켜, 오류가 뜨면
+ * 스크린리더가 **파일 선택 컨트롤과 함께** 읽는다.
+ */
+export const BULK_UPLOAD_ERROR_LIST_ID = 'bulk-upload-errors';
+
 interface BulkUploadDropzoneProps {
   selectedFile: File | null;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  /** 업로드 오류가 있는가 — 오류 목록을 `aria-describedby` 로 연결할지 결정한다 */
+  hasErrors?: boolean;
 }
 
 /** .xlsx/.xls 파일 선택 드롭존 + 숨김 file input */
-export function BulkUploadDropzone({ selectedFile, fileInputRef, onFileSelect }: BulkUploadDropzoneProps) {
+export function BulkUploadDropzone({ selectedFile, fileInputRef, onFileSelect, hasErrors = false }: BulkUploadDropzoneProps) {
   return (
     <>
       <button
         type="button"
+        // 오류 목록을 컨트롤에 **연결**한다. 연결이 없으면 스크린리더 사용자는 화면
+        // 어딘가에 뜬 빨간 목록의 존재 자체를 알 수 없고, 왜 업로드가 안 되는지 모른다.
+        //
+        // ⚠️ `aria-invalid` 는 **쓰지 않는다.** 이 요소의 역할은 button 이고, ARIA 명세상
+        //    aria-invalid 는 button 이 지원하는 속성이 아니다(값을 입력받는 위젯용이다).
+        //    달면 `jsx-a11y/role-supports-aria-props` 가 막는다. 오류 상태는 나타나는 순간
+        //    `role="alert"` 이 읽고, 이후에는 이 describedby 가 설명으로 읽어 준다.
+        aria-describedby={hasErrors ? BULK_UPLOAD_ERROR_LIST_ID : undefined}
         onClick={() => fileInputRef.current?.click()}
         className={`w-full rounded-xl border-2 border-dashed p-6 flex flex-col items-center gap-3 cursor-pointer transition-all ${
           selectedFile
@@ -181,16 +197,38 @@ export function BulkUploadDropzone({ selectedFile, fileInputRef, onFileSelect }:
           </>
         )}
       </button>
-      <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={onFileSelect} className="hidden" />
+      {/*
+        화면에는 위 드롭존 버튼만 보이고 이 input 은 그 버튼이 프로그램적으로 여는 통로다.
+        그래도 이름은 달아 둔다 — 보조기술이 이 요소에 닿는 경로(폼 컨트롤 목록 등)가 있고,
+        이름이 없으면 "편집 안 함, 파일" 로만 읽힌다.
+      */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx,.xls"
+        aria-label="엑셀 파일 선택"
+        onChange={onFileSelect}
+        className="hidden"
+      />
     </>
   );
 }
 
-/** 업로드 차단 오류 목록 (없으면 렌더하지 않음) */
+/**
+ * 업로드 차단 오류 목록 (없으면 렌더하지 않음).
+ *
+ * `role="alert"` 이 필요하다 — 이 목록은 **비동기로 나타난다**(파일을 고르고 업로드를 누른
+ * 뒤). 포커스는 업로드 버튼에 그대로 있으므로, alert 가 없으면 스크린리더는 아무 말도 하지
+ * 않고 사용자는 "눌렀는데 아무 일도 안 일어난다" 로 겪는다.
+ */
 export function BulkUploadErrorList({ errors }: { errors: string[] }) {
   if (errors.length === 0) return null;
   return (
-    <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 space-y-1">
+    <div
+      id={BULK_UPLOAD_ERROR_LIST_ID}
+      role="alert"
+      className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 space-y-1"
+    >
       <p className="text-sm font-semibold text-red-700 dark:text-red-400 flex items-center gap-1.5">
         <AlertTriangle className="w-4 h-4" />
         업로드 오류 ({errors.length}건)
