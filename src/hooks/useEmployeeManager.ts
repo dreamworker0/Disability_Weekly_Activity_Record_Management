@@ -22,6 +22,7 @@ import { captureError } from '../lib/sentry';
 import { logger } from '../lib/logger';
 import { useDepartmentManager } from './employeeManager/useDepartmentManager';
 import { callWithTokenRefresh } from '../lib/callable';
+import { buildInviteCodeRotationPrompt } from '../lib/inviteCodeRotation';
 
 export type MemberStatus = 'active' | 'pending' | 'disabled' | 'on_leave' | 'resigned';
 export interface UnifiedMember {
@@ -158,6 +159,28 @@ export default function useEmployeeManager() {
         setRegenerating(false);
     }, [confirm, runWithRetry, orgId]);
 
+    /**
+     * 직원 접근을 차단한 **직후** 초대코드 재발급을 권한다.
+     *
+     * 차단은 그 사람의 계정만 잠근다. 그가 아는 초대코드는 만료가 없어 그대로 유효하고,
+     * 새 계정으로 다시 가입하면 이용자 민감정보를 읽는다. 근거와 문구는
+     * `lib/inviteCodeRotation.ts`.
+     *
+     * **차단 경로가 두 곳(편집 폼·목록 버튼)이라 반드시 양쪽에서 부른다.** 한쪽만 걸면
+     * 다른 쪽으로 내보낸 직원에게는 아무 안내도 가지 않는다.
+     * 고정 테스트: `src/__tests__/hooks/useEmployeeManager.inviteCodeRotation.test.tsx`.
+     */
+    const promptInviteCodeRotation = useCallback(async (memberLabel: string) => {
+        if (!orgId) return;
+        if (!await confirm(buildInviteCodeRotationPrompt(memberLabel))) return;
+
+        await runWithRetry('regen-code-on-block', async () => {
+            const { inviteCode, issuedAt } = await regenerateInviteCode(orgId);
+            setOrganization(prev => prev ? ({ ...prev, inviteCode, inviteCodeIssuedAt: issuedAt }) : null);
+            showToast('초대 코드를 재발급했습니다. 남은 직원에게 새 코드를 알려 주세요.', 'success');
+        }, { errorMessage: '코드 재발급에 실패했습니다.' });
+    }, [confirm, runWithRetry, orgId, showToast]);
+
     const handleEditEmployee = useCallback((emp: User) => {
         setEditingId(emp.id);
         setEditForm({ 
@@ -197,7 +220,14 @@ export default function useEmployeeManager() {
         //
         // 두 방향의 처리가 다르다 — 실패했을 때 '상태를 그래도 기록하는 것'의 안전성이 반대다.
         const blocked = (s?: MemberStatus) => s === 'resigned' || s === 'disabled';
+        // 이미 차단된 직원을 다시 저장하는 경우까지 묻지 않는다 — 새로 차단된 전환만.
+        const isNewlyBlocked = blocked(editForm.status) && !blocked(emp.status as MemberStatus);
         let revokeIncomplete = false;
+        // runWithRetry 는 실패를 잡아 undefined 를 돌려줄 뿐 다시 던지지 않는다. 저장이
+        // 실패했는데도 아래로 흘러가면, 차단되지 않은 직원을 두고 초대코드만 무효화하는
+        // 최악의 조합이 된다(그 사람은 계속 들어오고, 남은 직원의 온보딩만 끊긴다).
+        // 목록의 비활성화 버튼 경로와 같은 방식으로 성공 여부를 안에서 표시한다.
+        let savedOk = false;
 
         if (blocked(editForm.status) && emp.status !== editForm.status) {
             // 차단 방향: 실패해도 상태는 기록한다. 콜러블은 **빠른 경로**일 뿐이고, 회수의 정본은
@@ -273,7 +303,14 @@ export default function useEmployeeManager() {
             } else {
                 showToast('직원 정보가 수정되었습니다.', 'success');
             }
+            savedOk = true;
         }, { errorMessage: '수정에 실패했습니다.' });
+
+        // 차단으로 전환됐다면 초대코드 재발급을 권한다 — 계정만 잠갔을 뿐 코드는 살아 있다.
+        // 재배정 모달보다 먼저 묻는다: 모달 위에 확인창을 겹치면 무엇에 답하는지 알기 어렵다.
+        if (isNewlyBlocked && savedOk) {
+            await promptInviteCodeRotation(emp.name || emp.email || '');
+        }
 
         // 퇴사로 전환된 직원이 담당하던 이번 달 반이 있으면 재배정 모달을 띄운다.
         if (isNewlyResigned && orgId) {
@@ -290,7 +327,7 @@ export default function useEmployeeManager() {
                 logger.error('퇴사자 담당 반 조회 실패:', err);
             }
         }
-    }, [employees, disabledEmployees, editForm, userData, showToast, runWithRetry, orgId, fetchData]);
+    }, [employees, disabledEmployees, editForm, userData, showToast, runWithRetry, orgId, fetchData, promptInviteCodeRotation]);
 
     // 재배정 모달 닫기
     const closeHandover = useCallback(() => {
@@ -331,6 +368,11 @@ export default function useEmployeeManager() {
         }
         if (!await confirm({ message: `${emp.name || emp.email} 직원을 비활성화하시겠습니까?\n\n비활성 직원은 앱 이용이 차단됩니다.`, confirmColor: 'danger' })) return;
         
+        // 실제로 차단이 끝났을 때만 재발급을 권한다. runWithRetry 는 실패를 삼키므로
+        // 성공 여부를 안에서 표시한다 — 실패했는데 코드를 갈면 아직 접근 가능한 사람은
+        // 그대로 두고 남은 직원의 온보딩만 끊는 꼴이 된다.
+        let blockedNow = false;
+
         await runWithRetry(`disable-emp-${emp.id}`, async () => {
             await callWithTokenRefresh('disableUser', { uid: emp.id });
 
@@ -348,6 +390,7 @@ export default function useEmployeeManager() {
             });
 
             showToast('직원이 비활성화되었습니다.', 'success');
+            blockedNow = true;
             await fetchData();
         }, {
             errorMessage: '비활성화에 실패했습니다.',
@@ -359,7 +402,13 @@ export default function useEmployeeManager() {
                 }
             }
         });
-    }, [userData, showToast, confirm, runWithRetry, orgId, fetchData]);
+
+        // 편집 폼 경로와 **같은 안내**를 여기서도 한다. 차단 경로가 둘인데 한쪽만 걸면
+        // 이 버튼으로 내보낸 직원에게는 아무 안내도 가지 않는다.
+        if (blockedNow) {
+            await promptInviteCodeRotation(emp.name || emp.email || '');
+        }
+    }, [userData, showToast, confirm, runWithRetry, orgId, fetchData, promptInviteCodeRotation]);
 
     const handleRestoreEmployee = useCallback(async (emp: User) => {
         if (!await confirm({ message: `${emp.name || emp.email} 직원을 다시 활성화하시겠습니까?` })) return;
