@@ -31,98 +31,29 @@ export const ORDER_EXPIRY_MS = 15 * 60 * 1000; // 15분
 
 // ─── 기준일 계산 ──────────────────────────────────────────────
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+// ─── 날짜·재적 판정은 공유 정본에서 온다 ─────────────────────────────
+// 이 로직은 프론트와 **글자 하나까지 같아야** 한다 — 청구 경계를 하루라도 다르게 보면
+// 한 달치 요금이 달라지고, 프론트 미리보기와 서버 청구액이 어긋난다.
+// 예전에는 30줄이 주석까지 그대로 복제돼 있었다. 정본은 src/lib/billingDate.ts 이고
+// functions/prebuild 가 ./billingDate.ts 로 복사한다(그 사본을 직접 고치지 말 것).
+import { epochToKstDateKey } from "./billingDate";
 
-/** epoch ms → KST 기준 'YYYY-MM-DD'. 런타임 타임존(Cloud Functions 는 UTC)에 영향받지 않는다. */
-function epochToKstDateKey(epochMs: number): string {
-    return new Date(epochMs + KST_OFFSET_MS).toISOString().slice(0, 10);
-}
+export {
+    epochToKstDateKey,
+    toKstYearMonth,
+    billingBasisDate,
+    toDateKey,
+    isEnrolledOn,
+    countEnrolledOn,
+    type BillingEnrollmentFields,
+} from "./billingDate";
 
-/** epoch ms → KST 기준 'YYYY-MM-DD'. 스케줄러가 "오늘"을 KST 로 잡을 때 쓴다. */
+/**
+ * epoch ms → KST 기준 'YYYY-MM-DD'. 스케줄러가 "오늘"을 KST 로 잡을 때 쓴다.
+ * 프론트에는 대응 소비자가 없어 공유 정본이 아니라 여기 둔다 — 구현은 정본을 그대로 쓴다.
+ */
 export function toKstDateKey(epochMs: number = Date.now()): string {
     return epochToKstDateKey(epochMs);
-}
-
-/** epoch ms → KST 기준 청구월 'YYYY-MM'. */
-export function toKstYearMonth(epochMs: number = Date.now()): string {
-    return epochToKstDateKey(epochMs).slice(0, 7);
-}
-
-/** 청구월('YYYY-MM')의 과금 기준일('YYYY-MM-01'). */
-export function billingBasisDate(billingMonth: string): string {
-    return `${billingMonth}-01`;
-}
-
-/**
- * 날짜 값을 비교 가능한 'YYYY-MM-DD' 로 정규화한다. 판정 불가면 null.
- *
- * 서버는 Zod 를 거치지 않은 raw 문서를 읽으므로 Timestamp 객체가 그대로 들어온다.
- * Timestamp/ISO 는 UTC 기준이라 앞 10자리를 그냥 자르면 KST 자정 저장분이 하루 앞으로
- * 밀린다(2026-08-10 00:00 KST = 2026-08-09T15:00Z). 하루가 밀리면 한 달치 요금이
- * 달라지므로 여기서 KST 로 되돌린다.
- */
-export function toDateKey(value: unknown): string | null {
-    if (!value) return null;
-
-    if (typeof value === "string") {
-        const head = value.slice(0, 10);
-        if (!DATE_KEY_PATTERN.test(head)) return null;
-        // 'YYYY-MM-DD' 는 타임존 없는 로컬 날짜 — 이미 우리가 원하는 값이다.
-        if (!value.includes("T")) return head;
-        const ms = Date.parse(value);
-        return Number.isNaN(ms) ? head : epochToKstDateKey(ms);
-    }
-
-    if (value instanceof Date) {
-        return Number.isNaN(value.getTime()) ? null : epochToKstDateKey(value.getTime());
-    }
-
-    // Firestore Timestamp (toDate() 보유 여부로 판별)
-    const maybeTimestamp = value as { toDate?: () => Date };
-    if (typeof maybeTimestamp.toDate === "function") {
-        const date = maybeTimestamp.toDate();
-        return date instanceof Date && !Number.isNaN(date.getTime())
-            ? epochToKstDateKey(date.getTime())
-            : null;
-    }
-
-    return null;
-}
-
-// ─── 재적 판정 ────────────────────────────────────────────────
-
-/** 재적 판정에 필요한 최소 필드. */
-export interface BillingEnrollmentFields {
-    registrationDate?: unknown;
-    terminationDate?: unknown;
-    isActive?: boolean;
-    createdAt?: unknown;
-}
-
-/**
- * 기준일(`basisDate`, 'YYYY-MM-DD') 시점에 재적 중인 당사자인지 판정한다.
- *
- * - 등록일자가 기준일보다 **뒤**면 미재적. 등록일자가 없으면 생성일시로 대체하고,
- *   둘 다 없는 레거시 문서는 "이미 등록됨"으로 본다.
- * - 종결일자가 있으면 **종결일 당일까지 재적**(끝 경계 포함). 9/9 종결 → 9/1 기준 재적.
- * - 종결일자가 없을 때만 `isActive` 가 이용 여부의 진실이 된다.
- */
-export function isEnrolledOn(beneficiary: BillingEnrollmentFields, basisDate: string): boolean {
-    const start = toDateKey(beneficiary.registrationDate) ?? toDateKey(beneficiary.createdAt);
-    if (start && start > basisDate) return false;
-
-    const end = toDateKey(beneficiary.terminationDate);
-    if (!end) return beneficiary.isActive !== false;
-    return end >= basisDate;
-}
-
-/** 기준일 시점 재적 인원 수. 청구 금액의 유일한 근거다. */
-export function countEnrolledOn(
-    beneficiaries: readonly BillingEnrollmentFields[],
-    basisDate: string
-): number {
-    return beneficiaries.reduce((count, b) => (isEnrolledOn(b, basisDate) ? count + 1 : count), 0);
 }
 
 // ─── 문서 구조 ────────────────────────────────────────────────

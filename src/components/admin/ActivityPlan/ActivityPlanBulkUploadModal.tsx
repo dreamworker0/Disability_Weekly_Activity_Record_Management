@@ -10,6 +10,7 @@ import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import type { ClassMatching } from '../../../types/classMatching';
 import type { BeneficiaryMonthlyActivity } from '../../../types/beneficiaryMonthlyActivity';
 import { toast } from '../../../lib/notify';
+import { describeBulkReplaceResult } from '../../../lib/bulkReplaceMessage';
 import { logger } from '../../../lib/logger';
 import { terminationErrorMessage } from '../../../lib/firestore/terminationGuard';
 import { logAuditExport } from '../../../lib/auditLog';
@@ -188,8 +189,17 @@ export default function ActivityPlanBulkUploadModal({
         return;
       }
 
-      await uploadExcelActivityPlansBatch(userData.organizationId, userData.id, plansToUpload);
-      toast.success(`${plansToUpload.length}건의 일정이 업로드되었습니다.`);
+      const result = await uploadExcelActivityPlansBatch(userData.organizationId, userData.id, plansToUpload);
+      // 결과를 있는 그대로 말한다 — 예전에는 요청한 건수를 성공 건수처럼 띄웠다.
+      const msg = describeBulkReplaceResult(result, { doc: '일정', unit: '날짜·반' });
+      if (msg.level === 'error') {
+        // 일부 단위가 실패했으면 모달을 닫지 않는다 — 같은 파일로 바로 다시 시도할 수 있게.
+        toast.error(msg.text);
+        setUploadErrors(result.failed.map(f => `${f.label}: ${f.error}`));
+        onSuccess();   // 저장된 단위는 화면에 반영돼야 한다
+        return;
+      }
+      toast.success(msg.text);
       onClose();
       resetFile();
       onSuccess();
@@ -356,6 +366,7 @@ export default function ActivityPlanBulkUploadModal({
                 selectedFile={selectedFile}
                 fileInputRef={fileInputRef}
                 onFileSelect={handleFileSelect}
+                hasErrors={uploadErrors.length > 0}
               />
 
               {/* 업로드 오류 표시 */}

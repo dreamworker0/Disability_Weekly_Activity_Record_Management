@@ -1,19 +1,15 @@
 import { useMemo } from 'react';
 import type { ActivityRecord } from '../../types/activityRecord';
+import { durationMinutes } from '../../lib/hhmm';
 
 interface MyStatsSummaryProps {
     thisMonthRecords: ActivityRecord[];
     lastMonthRecords: ActivityRecord[];
 }
 
-/** HH:mm 형태의 시작/종료 시간의 차이를 분 단위로 반환 */
-function getDurationMinutes(start?: string, end?: string): number {
-    if (!start || !end) return 0;
-    const [h1, m1] = start.split(':').map(Number);
-    const [h2, m2] = end.split(':').map(Number);
-    const diff = (h2 * 60 + m2) - (h1 * 60 + m1);
-    return diff > 0 ? diff : 0;
-}
+/** HH:mm 시작/종료 차이(분). 역순은 0 (`src/lib/hhmm.ts` · ADR-0019). */
+const getDurationMinutes = (start?: string, end?: string): number =>
+    durationMinutes(start, end);
 
 /** 이번 달/지난 달 기간 계산 */
 function getMonthLabel(offset = 0) {

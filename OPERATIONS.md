@@ -20,7 +20,7 @@
 
 | 항목 | 확인 방법 |
 |------|----------|
-| Firestore 백업 | Cloud Storage → `backups/firestore/YYYY-MM-DD/` — 매주 일요일 03:00 KST 실행이므로 주초에 최신 일요일 폴더 존재 확인 |
+| Firestore 백업 | Cloud Storage → `backups/firestore/YYYY-MM-DD/` — 매주 일요일 03:00 KST 실행이므로 주초에 최신 일요일 폴더 존재 확인. 백업이 확인되지 않으면 그 주 영구 삭제는 보류되고 ERROR 알림이 온다 (§4.2) |
 | Dependabot 알림 | GitHub → Security → Dependabot alerts |
 | npm 보안 감사 | `npm run audit` |
 | Functions 사용량 | Firebase Console → Functions → 사용량 탭 |
@@ -51,7 +51,9 @@
 2. soft delete 적용 (status: 'deleted')
 3. 소속 직원은 즉시 로그인 불가 (실시간 감지)
 4. 30일 이내: "삭제된 기관" 탭에서 복구 가능
-5. 30일 경과: autoPurgeOrgs 함수가 자동 영구 삭제 (매주 일요일 04:00 KST 실행)
+5. 30일 경과: `weeklyMaintenance` 의 autoPurgeOrgs 단계가 자동 영구 삭제 (매주 일요일 03:00 KST)
+   → 단, **같은 실행의 백업이 성공으로 확인된 경우에만** 실행된다. 확인 안 되면 그 주는
+     보류되고 ERROR 알림이 온다 (§4.2 / ADR-0020)
 ```
 
 ### 2.3 기관 복구
@@ -124,14 +126,17 @@ firebase functions:log --only ocrDocument
 | | 2 | `reconcileRevokedAccess` | 차단·탈퇴 계정의 실제 잠금 대조 |
 | | 3 | `cleanupCertificateImages` | 보존기간 경과 증빙서류 사본 Storage 삭제 |
 | | 4 | `syncHolidays` | 공공데이터 공휴일 → `system/holidays` 캐싱 |
-| `weeklyMaintenance` | 1 | `backupFirestore` | Firestore **전체** 관리형 export (`collectionIds: []`) → `backups/firestore/YYYY-MM-DD/` |
-| | 2 | `autoPurgeOrgs` | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제 |
-| | 3 | `auditOrphanReferences` | 고아 참조 점검 |
+| `weeklyMaintenance` | 1 | `backupFirestore` | Firestore **전체** 관리형 export (`collectionIds: []`) → `backups/firestore/YYYY-MM-DD/`. **완료(LRO)까지 확인**한다 |
+| | 2 | `autoPurgeOrgs` | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제. **1번이 `succeeded` 로 확인된 경우에만 실행** |
+| | 3 | `auditOrphanReferences` | 고아 참조 점검 (읽기 전용 — 백업과 무관하게 항상 실행) |
 
-**순서는 의미가 있다** — 주간 정비는 백업이 영구 삭제보다 **먼저**여야 하고(되돌릴 근거),
-새벽 정비는 종결 반영이 먼저여야 한다(뒤 작업이 이용 상태를 읽는다). 작업마다 try/catch 로
-격리해 하나가 실패해도 나머지가 돌고, 전부 돌린 뒤 실패가 있으면 집계 에러를 던져 실패
-알림이 걸린다. `functions/src/__tests__/maintenanceRunner.test.ts` 가 이 성질과 순서,
+**순서는 의미가 있지만, 순서가 안전장치는 아니다.** 새벽 정비는 종결 반영이 먼저여야 하고
+(뒤 작업이 이용 상태를 읽는다), 주간 정비는 백업이 영구 삭제보다 먼저여야 한다(되돌릴 근거).
+다만 영구 삭제는 순서가 아니라 **명시적 선행 성공 조건**(`requires: ["backupFirestore"]` +
+`confirmSuccess: backupSucceeded`)으로 묶여 있다 — 백업 성공이 확인되지 않으면 그 주 파기는
+**보류**된다(ADR-0020). 작업마다 try/catch 로 격리해 하나가 실패해도 나머지가 돌고, 전부
+돌린 뒤 실패가 있으면 집계 에러를 던져 실패 알림이 걸린다.
+`functions/src/__tests__/maintenanceRunner.test.ts` 가 이 성질과 순서, 선행 조건 배선,
 그리고 "두 러너에 같은 작업이 중복/누락되지 않음"을 고정한다.
 
 > ⚠️ **개별 작업을 되살릴 때**는 `index.ts` 에 export 를 늘리기 전에 러너의 목록에서 빼야
@@ -178,10 +183,45 @@ gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프�
 두 건이라고 두 주가 실패한 것이 아니다. 며칠째 실패했는지는 알림 개수가 아니라
 `backups/firestore/` 폴더 목록으로 본다.
 
-백업은 이제 단독 함수가 아니라 `weeklyMaintenance` 의 첫 작업이다. 실패해도 뒤의
-`autoPurgeOrgs`·`auditOrphanReferences` 는 계속 돈다(작업별 격리) — 즉 **백업이 실패한 주에도
-영구 삭제는 진행된다.** 이는 통합 전과 같은 동작이지만(예전에도 별도 스케줄이라 백업 실패와
-무관하게 04:00 에 돌았다), 백업 실패 알림을 받으면 그 주 파기 대상을 함께 확인할 것.
+#### 백업 상태와 영구 삭제 보류 (ADR-0020, 2026-09 변경)
+
+백업은 단독 함수가 아니라 `weeklyMaintenance` 의 첫 작업이고, **완료까지 확인**한다.
+`exportDocuments` 는 장기 실행 작업(LRO)을 시작하고 즉시 돌아오므로, 예전처럼 그 응답만
+보고 끝내면 "요청 접수"를 성공으로 읽게 된다.
+
+| 상태 | 뜻 | `autoPurgeOrgs` |
+|---|---|:--:|
+| `succeeded` | export 완료 확인됨 | ✅ 실행 |
+| `failed` | 요청 실패 또는 LRO 오류 종료 (예외 → 재시도·실패 알림) | ⛔ 보류 |
+| `unknown` | 300초 마감 안에 완료를 확인하지 못함 | ⛔ 보류 |
+| `running` | 이전 실행의 export 가 아직 진행 중 (새 export 를 걸지 않았다) | ⛔ 보류 |
+
+> **이전 동작과의 차이**: 예전에는 백업이 실패한 주에도 영구 삭제가 그대로 진행됐다.
+> 지금은 **백업 성공이 확인된 주에만** 진행된다. 파기가 미뤄지는 것은 되돌릴 수 있지만,
+> 백업 없는 영구 삭제는 되돌릴 수 없다.
+
+진행 중인 export 작업 이름은 Firestore 의 **`system/firestoreBackup`** 문서에 남는다
+(`pending`). 재시도와 다음 주 실행은 그 작업부터 이어서 확인하며, 진행 중이면 새 export 를
+**다시 걸지 않는다**(중복 비용·경로 충돌 방지). 이 문서를 사람이 미리 만들어 둘 필요는 없다 —
+없으면 "진행 중 작업 없음"으로 본다.
+
+#### 보류 알림을 받았을 때
+
+알림 제목은 `🚨 Cloud Function Error: weeklyMaintenance`, 본문은
+`autoPurgeOrgs 건너뜀 — 선행 조건 미충족: …` 이고 **사유가 그대로 실려 온다.**
+
+| 알림 속 사유 | 원인 | 할 일 |
+|---|---|---|
+| `선행 작업 backupFirestore: …PERMISSION_DENIED…` 등 실패 문구 | export 요청 또는 LRO 실패 | 위 §4.2 의 IAM 절차 → 다음 주 실행에서 자동 해소. 급하면 스케줄러 잡 수동 실행 |
+| `…백업 완료를 확인하지 못했습니다…` (`unknown`) | 300초 안에 끝나지 않음 | `backups/firestore/<날짜>/` 에 파일이 쌓이는지 확인. 정상이면 **조치 불필요** — 다음 실행이 이어서 확인하고 그때 파기가 진행된다 |
+| `…이전 실행의 백업이 아직 진행 중입니다…` (`running`) | 앞 실행의 export 가 계속 중 | 같음. 며칠째 같은 알림이면 `system/firestoreBackup.pending` 의 작업을 `gcloud firestore operations describe <이름>` 으로 확인 |
+
+보류가 **2주 이상 이어지면** 파기 의무(개인정보 보호법)가 밀리는 것이므로, 백업 문제를
+먼저 해결한 뒤 스케줄러 잡을 수동 실행해 그 주 안에 파기를 마칠 것.
+
+```powershell
+gcloud scheduler jobs run <weeklyMaintenance 잡이름> --location=asia-northeast3 --project=<프로젝트ID>
+```
 
 #### 접속기록 아카이브 실패 `NOT_FOUND: bucket does not exist` (2026-09-01)
 

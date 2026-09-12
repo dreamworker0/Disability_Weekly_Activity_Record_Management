@@ -4,12 +4,19 @@
  * 합치기 전에는 세 개의 개별 스케줄 함수였다(일요일 03:00 / 04:00 / 05:00).
  * 사유·트레이드오프는 `maintenanceRunner.ts`.
  *
- * ## 순서가 곧 안전장치다
+ * ## 순서는 안전장치가 **아니다** — 선행 성공 조건이 안전장치다
  *
  * `autoPurgeOrgs` 는 기관과 소속 users 를 **영구 삭제**한다. 그래서 합치기 전에도
  * "03:00 전체 백업 이후"라고 시각을 어긋나게 잡아 뒀는데, 그건 두 스케줄이 각자
  * 제 시각에 제대로 돌기를 기대하는 관행일 뿐이었다(백업이 늦어지거나 실패하면 깨진다).
- * 이제 백업 → 파기 순서가 같은 함수 안에서 보장된다.
+ * 합치면서 순서는 보장됐지만 **백업이 실패한 주에도 영구 삭제는 그대로 진행**됐다 —
+ * 작업별 try/catch 격리가 그렇게 동작하고, 게다가 그때의 `backupFirestore` 는 export
+ * *요청*만 보내고 성공으로 끝났으므로 애초에 "실패" 로 보이지도 않았다.
+ *
+ * 이제 `autoPurgeOrgs` 는 `requires: ["backupFirestore"]` 로 묶여 있고,
+ * `backupFirestore` 는 LRO 완료를 확인해 `succeeded` 일 때만 통과시킨다
+ * (`backupSucceeded`). 확인 못 한 주는 파기가 **보류**되고 ERROR 알림이 뜬다.
+ * 배경은 `docs/decisions/0020-backup-verified-before-purge.md`.
  *
  * ## retryCount 를 1 로 둔 이유
  *
@@ -21,15 +28,19 @@
  */
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { runMaintenanceTasks, type MaintenanceTask } from "./maintenanceRunner";
-import { runBackupFirestore } from "./backupFirestore";
+import { runBackupFirestore, backupSucceeded } from "./backupFirestore";
 import { runAutoPurgeOrgs } from "./autoPurgeOrgs";
 import { runAuditOrphanReferences } from "./auditOrphanReferences";
 
-/** 실행 순서대로. 백업이 맨 앞이라는 것이 이 목록의 요점이다. */
+/** 실행 순서대로. 백업 → 파기는 순서가 아니라 `requires` 로 묶여 있다는 것이 요점이다. */
 export const WEEKLY_TASKS: readonly MaintenanceTask[] = [
     // 백업이 먼저다 — 아래 영구 삭제가 지우는 것을 되돌릴 수 있는 유일한 근거다.
-    { name: "backupFirestore", run: runBackupFirestore },
-    { name: "autoPurgeOrgs", run: runAutoPurgeOrgs },
+    // `confirmSuccess` 가 LRO 완료 확인(succeeded)만 통과시킨다. 요청 접수는 성공이 아니다.
+    { name: "backupFirestore", run: runBackupFirestore, confirmSuccess: backupSucceeded },
+    // 백업이 확인되지 않은 주에는 **돌지 않는다.** 파기가 미뤄지는 것은 되돌릴 수 있고,
+    // 백업 없는 영구 삭제는 되돌릴 수 없다.
+    { name: "autoPurgeOrgs", run: runAutoPurgeOrgs, requires: ["backupFirestore"] },
+    // 읽기 전용 점검이라 백업과 무관하게 계속 돈다 (작업별 실패 격리 유지).
     { name: "auditOrphanReferences", run: runAuditOrphanReferences },
 ];
 

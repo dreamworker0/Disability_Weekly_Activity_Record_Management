@@ -37,6 +37,9 @@ export const EXPECTED_USER_ERROR_NAMES = [
   'BeneficiaryHasReferencesError',
   'BeneficiaryTerminatedError',
   'ActivityRecordConflictError',
+  // 한 교체 단위가 배치 한도를 넘어 **쓰기 없이** 거부됐다. 같은 파일을 다시 올려도 같은
+  // 결과이므로 업무 규칙이고, 문구에 이용자 이름이 들어간다(`describeKey`).
+  'BulkReplaceUnitTooLargeError',
 ] as const;
 
 export type ExpectedUserErrorName = (typeof EXPECTED_USER_ERROR_NAMES)[number];

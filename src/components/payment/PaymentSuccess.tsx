@@ -8,6 +8,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { callWithTokenRefresh } from '../../lib/callable';
 import { CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { logger } from '../../lib/logger';
 
 type ConfirmResult = {
   success: boolean;
@@ -61,7 +62,7 @@ export default function PaymentSuccess() {
         setResult(response.data);
         setStatus(response.data.success ? 'success' : 'error');
       } catch (err) {
-        console.error('[PaymentSuccess] 결제 승인 실패:', err);
+        logger.error('[PaymentSuccess] 결제 승인 실패', err);
         setResult({
           success: false,
           error: err instanceof Error ? err.message : '결제 승인 중 오류가 발생했습니다.',

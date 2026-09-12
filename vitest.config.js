@@ -23,25 +23,30 @@ export default defineConfig({
       // 테스트를 추가해 실측이 오르면 임계값도 따라 올린다. 내리는 변경은 금지.
       // (2026-07-11 실측: 전역 L19.53/S19.61/F13.49/B16.58 — analytics·saveVoucherRows·결제 테스트 추가분 반영)
       // (2026-09-02 실측: 전역 L29.72/S29.58/F22.81/B24.15 · hooks L29.04/S28.81/F26.83/B29.57 · firestore L47.54/S47.50/F39.52/B56.26)
+      // (2026-09-05 실측: 전역 L31.37/S31.19/F24.44/B25.56 · hooks L29.69/S29.46/F27.88/B30.19 · firestore L52.51/S52.55/F44.98/B60.37)
+      //   ↑ 활동기록 조회·구독·쓰기, 기록지 엑셀 테스트 추가분. firestore 가 크게 오른 것은
+      //     조회 9개·구독 수명주기·배치 경계를 한꺼번에 덮었기 때문이다.
+      //   ⚠️ hooks 분기 여유가 0.19%p 로 얇다 — 훅에 코드를 크게 더하면 테스트를 함께 붙여야
+      //      게이트를 통과한다. (그게 래칫의 의도다)
       thresholds: {
         // 전역(Global) 임계값
-        lines: 29,
-        statements: 29,
-        functions: 22,
-        branches: 24,
+        lines: 31,
+        statements: 31,
+        functions: 24,
+        branches: 25,
         // hooks
         'src/hooks/**': {
-          lines: 28,
-          functions: 26,
-          branches: 29,
-          statements: 28
+          lines: 29,
+          functions: 27,
+          branches: 30,
+          statements: 29
         },
         // firestore
         'src/lib/firestore/**': {
-          lines: 47,
-          functions: 39,
-          branches: 56,
-          statements: 47
+          lines: 52,
+          functions: 44,
+          branches: 60,
+          statements: 52
         }
       },
       include: ['src/**/*.{ts,tsx}'],

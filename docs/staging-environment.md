@@ -49,7 +49,7 @@ firebase use default
 | `.env` | 공통 환경변수 (빌드 시 주입) | ❌ `.gitignore` |
 | `.env.local` | 로컬 개발 오버라이드 | ❌ `.gitignore` |
 | `.env.staging` | 스테이징 전용 환경변수 | ❌ `.gitignore` |
-| `.env.local.example` | 로컬 환경변수 템플릿 | ✅ |
+| `.env.example` | 로컬 환경변수 템플릿 | ✅ |
 
 ### 2.2 스테이징 환경변수 파일 (`.env.staging`)
 

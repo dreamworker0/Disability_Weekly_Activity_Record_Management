@@ -6,7 +6,7 @@ import { db } from '../firebase';
 import type { ActivityRecordFormData } from '../../types/activityRecord';
 import { ActivityRecordFormDataSchema } from '../../types/activityRecord';
 import { localCache } from '../localCache';
-import { replaceByKeyPairsBatch } from './batchReplace';
+import { replaceByKeyPairsBatch, type ReplaceByKeyPairsResult } from './batchReplace';
 import { newAuditBulkId } from '../auditBulk';
 import { removeIdEverywhere, dropMonths } from '../monthCache';
 import { COL } from './activityRecordsShared';
@@ -191,44 +191,58 @@ export async function batchUpdateProgramByRecordIds(
  * 1~5월 과거 데이터 이관 용도이며, 재업로드 시 중복이 쌓이지 않도록 하기 위함이다.
  *
  * `uploadExcelActivityPlansBatch`(activityPlans.ts)와 동일한 패턴을 따른다.
- * @returns 삽입된 기록 수
+ *
+ * @returns 커밋된 단위·실패한 단위·**실제 삽입 수**. 예전에는 `records.length`(요청 수)를
+ *          돌려줘서, 일부만 저장돼도 화면이 "N건 업로드"라고 말했다.
  */
 export async function uploadActivityRecordsBatch(
   orgId: string,
   uid: string,
   records: ActivityRecordFormData[]
-): Promise<number> {
+): Promise<ReplaceByKeyPairsResult> {
   // 한 건이라도 종결일자를 지났으면 배치 전체를 거부한다 — 일부만 반영되면 어디까지 들어갔는지
   // 사용자가 알 수 없고, 엑셀을 고쳐 다시 올리는 편이 언제나 안전하다.
   await assertNotTerminated(orgId, records.map(r => ({ beneficiaryId: r.beneficiaryId, date: r.date })));
 
-  // (날짜 + 이용자) 조합이 같은 기존 기록을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임
-  await replaceByKeyPairsBatch(COL, orgId, records, {
-    keyFields: ['date', 'beneficiaryId'],
-    auditBulkId: newAuditBulkId(), // 대량 생성 감사 요약 (배치당 1건)
-    keyOf: r => (r.date && r.beneficiaryId) ? [r.date, r.beneficiaryId] : null,
-    buildDoc: r => {
-      const parsedData = assertRequiredFields('활동기록', ActivityRecordFormDataSchema.parse(r), ['beneficiaryId', 'date']);
-      return {
-        ...parsedData,
-        orgId,
-        // yearMonth: 목록형 뷰(getActivityRecordsPaginated)의 쿼리 키로도 사용된다
-        yearMonth: parsedData.date ? parsedData.date.substring(0, 7) : '',
-        createdBy: uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-    },
-  });
-
-  // 대량 교체이므로 영향받은 월의 델타 캐시는 통째로 폐기 (다음 진입 시 전체 페치 1회)
-  // — uploadExcelActivityPlansBatch(activityPlans.ts)와 동일 패턴
+  // 오류 문구에 이용자 id 대신 이름을 쓴다 (업로드한 사람이 알아볼 수 있어야 고칠 수 있다).
+  const nameById = new Map(records.filter(r => r.beneficiaryId).map(r => [r.beneficiaryId, r.beneficiaryName]));
   const affectedMonths = [...new Set(records.map(r => (r.date || '').slice(0, 7)).filter(m => m.length === 7))];
-  await dropMonths(COL, orgId, affectedMonths);
-  // 메모리 TTL 캐시도 함께 무효화 — 60초 stale 방지 + 하이브리드 리스너의 재동기화 트리거
-  // (이 호출이 없으면 교체-삭제된 옛 기록이 주기 재대조까지 화면에 남는다). dropMonths 이후에
-  // 호출해야 무효화 구독으로 깨어난 재동기화가 폐기된 캐시를 읽고 전체 페치로 수렴한다.
-  localCache.invalidatePrefix('activityRecords_');
 
-  return records.length;
+  try {
+    // (날짜 + 이용자) 조합이 같은 기존 기록을 삭제하고 새로 삽입 — 공통 배치 헬퍼로 위임.
+    // 한 조합의 삭제·삽입은 같은 커밋에 들어가므로, 실패해도 그 조합은 원래대로 남는다.
+    return await replaceByKeyPairsBatch(COL, orgId, records, {
+      keyFields: ['date', 'beneficiaryId'],
+      auditBulkId: newAuditBulkId(), // 대량 생성 감사 요약 (배치당 1건)
+      keyOf: r => (r.date && r.beneficiaryId) ? [r.date, r.beneficiaryId] : null,
+      describeKey: ([date, benId]) => `${date} ${nameById.get(benId) || benId}`,
+      buildDoc: r => {
+        const parsedData = assertRequiredFields('활동기록', ActivityRecordFormDataSchema.parse(r), ['beneficiaryId', 'date']);
+        return {
+          ...parsedData,
+          orgId,
+          // yearMonth: 'YYYY-MM' 파생 필드. 이 값을 쓰던 목록형 페이지네이션 쿼리
+          // (getActivityRecordsPaginated)는 호출부가 없어 2026-09-05 제거했다. 필드는 남긴다 —
+          // 이미 저장된 문서에 들어 있고, 월 단위 조회를 다시 만들 때 쓸 수 있다.
+          // ⚠️ 다시 쿼리로 쓰려면 firestore.indexes.json 에 복합 색인부터 넣을 것(그때도 없었다).
+          yearMonth: parsedData.date ? parsedData.date.substring(0, 7) : '',
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+      },
+    });
+  } finally {
+    // 대량 교체이므로 영향받은 월의 델타 캐시는 통째로 폐기 (다음 진입 시 전체 페치 1회)
+    // — uploadExcelActivityPlansBatch(activityPlans.ts)와 동일 패턴
+    //
+    // ⚠️ **부분 실패·예외에도 반드시 돈다(finally).** 예전에는 성공 경로에만 있어서, 중간에
+    // 실패하면 이미 교체된 단위의 옛 문서가 IndexedDB 월 캐시에 남았다. 하이브리드 리스너는
+    // 삭제를 즉시 잡지 못하므로(ADR-0005) 그 유령 기록이 최대 5분간 화면에 남는다.
+    await dropMonths(COL, orgId, affectedMonths);
+    // 메모리 TTL 캐시도 함께 무효화 — 60초 stale 방지 + 하이브리드 리스너의 재동기화 트리거
+    // (이 호출이 없으면 교체-삭제된 옛 기록이 주기 재대조까지 화면에 남는다). dropMonths 이후에
+    // 호출해야 무효화 구독으로 깨어난 재동기화가 폐기된 캐시를 읽고 전체 페치로 수렴한다.
+    localCache.invalidatePrefix('activityRecords_');
+  }
 }

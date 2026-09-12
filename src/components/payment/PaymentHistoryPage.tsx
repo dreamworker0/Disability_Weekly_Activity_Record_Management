@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { logger } from '../../lib/logger';
 import { Timestamp } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import { getUserPayments } from '../../lib/firestore';
@@ -44,7 +45,7 @@ export default function PaymentHistoryPage() {
         
         setPayments(fetched);
       } catch (err) {
-        console.error('결제 내역 불러오기 실패:', err);
+        logger.error('[PaymentHistoryPage] 결제 내역 조회 실패', err);
         // 에러를 무시하고 빈 배열로 처리하거나 에러 메시지 노출 (권한 문제 등의 가능성 고려)
         setError('결제 내역을 불러오지 못했습니다.');
       } finally {

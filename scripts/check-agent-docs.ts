@@ -374,6 +374,95 @@ function walkMd(dir: string): void {
     }
 }
 
+// ── 6. README Cloud Functions 카탈로그 ↔ functions/src/index.ts export 집합 ─────
+// 이 표는 손으로 유지되다가 실제로 낡았다 — 스케줄러 통합(개별 → nightly/weeklyMaintenance)
+// 뒤에도 옛 구성을 기술했고, 신규 export 다수(listOrgMembers·recordAuditSession·
+// archiveAccessLogs·snapshotMonthlyBilling·withdrawOrganization·감사 트리거 9개)가 빠져 있었다.
+// 배포되는 함수 목록을 문서가 틀리게 기술하면 운영 판단이 흔들린다.
+{
+    const indexPath = path.join(root, 'functions', 'src', 'index.ts');
+    if (fs.existsSync(indexPath) && fs.existsSync(README_MD)) {
+        // 주석을 걷어내야 주석 속 함수명이 export 로 잡히지 않는다.
+        const indexText = fs.readFileSync(indexPath, 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/\/\/[^\n]*/g, '');
+        const exported = new Set<string>();
+        for (const m of indexText.matchAll(/export\s*\{([^}]+)\}\s*from/g)) {
+            for (const raw of m[1].split(',')) {
+                // `a as b` 형태면 밖으로 나가는 이름(b)이 배포되는 함수명이다.
+                const name = raw.trim().split(/\s+as\s+/).pop()?.trim();
+                if (name) exported.add(name);
+            }
+        }
+
+        const readmeText = fs.readFileSync(README_MD, 'utf8');
+        const catalogueStart = readmeText.indexOf('## Cloud Functions 카탈로그');
+        if (catalogueStart === -1) {
+            errors.push('README.md 에 "## Cloud Functions 카탈로그" 절이 없습니다 (index.ts 대조 불가)');
+        } else {
+            const catalogue = readmeText.slice(catalogueStart);
+            const documented = new Set(
+                [...catalogue.matchAll(/`([a-zA-Z][A-Za-z0-9]*)`/g)].map(m => m[1]),
+            );
+            for (const name of exported) {
+                if (!documented.has(name)) {
+                    errors.push(
+                        `README Cloud Functions 카탈로그에 누락된 export: ${name} ` +
+                        `(functions/src/index.ts 가 배포한다 — 표에 행을 추가하세요)`
+                    );
+                }
+            }
+
+            // 반대 방향 — 배포되지 않는 유령 함수가 표에 남는 것도 막는다. 실제로
+            // backupFirestore·autoPurgeOrgs·auditOrphanReferences 가 weeklyMaintenance
+            // 로 통합된 뒤에도 개별 스케줄인 것처럼 남아 있었다. 표의 **첫 칸**(함수명
+            // 열)만 본다 — 둘째 칸 설명의 백틱은 상수·타입 등 함수가 아닌 이름도 담는다.
+            for (const row of catalogue.matchAll(/^\|([^|\n]+)\|/gm)) {
+                for (const cell of row[1].matchAll(/`([a-zA-Z][A-Za-z0-9]*)`/g)) {
+                    if (!exported.has(cell[1])) {
+                        errors.push(
+                            `README Cloud Functions 카탈로그의 유령 항목: ${cell[1]} ` +
+                            `(functions/src/index.ts 가 export 하지 않는다 — 통합·삭제됐다면 행을 지우세요)`
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ── 7. .env.example ↔ README 환경변수 절 ─────────────────────────────────
+// 템플릿과 README 가 따로 놀면 새 개발자가 반드시 한쪽만 보고 키를 빼먹는다 — 그러면
+// 빌드는 성공하고 런타임에서야 undefined 로 터진다(조용한 고장). 실제로
+// `.env.local.example` 은 쓰이지 않는 VITE_APP_VERSION 을 싣고 VAPID·reCAPTCHA·
+// 토스·에뮬레이터 키는 빠트린 채 오래 남아 있었다.
+{
+    const envExample = path.join(root, '.env.example');
+    if (fs.existsSync(envExample) && fs.existsSync(README_MD)) {
+        const keys = [...fs.readFileSync(envExample, 'utf8')
+            .matchAll(/^\s*(VITE_[A-Z0-9_]+)\s*=/gm)].map(m => m[1]);
+        const readmeText = fs.readFileSync(README_MD, 'utf8');
+        for (const key of new Set(keys)) {
+            if (!readmeText.includes(key)) {
+                errors.push(
+                    `.env.example 의 ${key} 가 README 환경변수 절에 없습니다 ` +
+                    `(둘을 함께 고치세요)`
+                );
+            }
+        }
+        const readmeKeys = new Set(
+            [...readmeText.matchAll(/^(VITE_[A-Z0-9_]+)=/gm)].map(m => m[1]),
+        );
+        for (const key of readmeKeys) {
+            if (!keys.includes(key)) {
+                errors.push(
+                    `README 에만 있고 .env.example 에 없는 환경변수: ${key}`
+                );
+            }
+        }
+    }
+}
+
 walkMd(SKILLS_DIR);
 walkMd(RULES_DIR);
 walkMd(WORKFLOWS_DIR);

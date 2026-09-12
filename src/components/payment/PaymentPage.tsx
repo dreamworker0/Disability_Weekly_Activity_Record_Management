@@ -10,6 +10,7 @@
  * 실제 차단은 서버(createOrder)가 하며, 여기 가드는 불필요한 호출을 줄이기 위한 것이다.
  */
 import { useEffect, useRef, useState } from 'react';
+import { logger } from '../../lib/logger';
 import { useAuth } from '../../hooks/useAuth';
 import { useBeneficiaries } from '../../hooks/firestore/useBeneficiaries';
 import { ArrowLeft, CreditCard, Building2, Smartphone, Users, Gift } from 'lucide-react';
@@ -105,21 +106,40 @@ export default function PaymentPage() {
         paymentRef.current = tossPayments.payment({ customerKey: user.uid });
         setSdkReady(true);
       } catch (err) {
-        console.error('[PaymentPage] SDK 초기화 실패:', err);
+        logger.error('[PaymentPage] 토스 SDK 초기화 실패', err);
       }
     };
 
     if (window.TossPayments) {
       init();
-    } else {
-      const timer = setInterval(() => {
-        if (window.TossPayments) {
-          clearInterval(timer);
-          init();
-        }
-      }, 200);
-      return () => clearInterval(timer);
+      return;
     }
+
+    // SDK 를 **여기서 주입한다.** 예전에는 index.html 이 로드해 랜딩을 포함한 모든 방문자가
+    // 외부 도메인에서 받았다 — 쓰는 화면은 이 페이지 하나뿐이다.
+    // (CSP `script-src` 의 js.tosspayments.com 허용은 그대로라 별도 변경이 필요 없다.)
+    const SRC = 'https://js.tosspayments.com/v2/standard';
+    let script = document.querySelector<HTMLScriptElement>(`script[src="${SRC}"]`);
+    if (!script) {
+      script = document.createElement('script');
+      script.src = SRC;
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    // 이미 붙어 있던 스크립트가 로드 중일 수도 있으므로 load 이벤트와 폴링을 함께 건다.
+    // (load 는 '이미 로드 완료' 인 경우 다시 발화하지 않는다.)
+    const onLoad = () => init();
+    script.addEventListener('load', onLoad);
+    const timer = setInterval(() => {
+      if (window.TossPayments) {
+        clearInterval(timer);
+        init();
+      }
+    }, 200);
+    return () => {
+      script?.removeEventListener('load', onLoad);
+      clearInterval(timer);
+    };
   }, [user, billingActive]);
 
   // 결제 요청
@@ -149,7 +169,7 @@ export default function PaymentPage() {
       });
     } catch (err) {
       // 주문 생성 실패 / 사용자 취소 등
-      console.error('[PaymentPage] 결제 요청 실패:', err);
+      logger.error('[PaymentPage] 결제 요청 실패', err);
       const message = err instanceof Error ? err.message : '';
       // 토스 SDK 의 사용자 취소(코드: USER_CANCEL 등)는 토스트 생략, 그 외만 안내
       if (message && !/cancel/i.test(message)) {

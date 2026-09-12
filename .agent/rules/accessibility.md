@@ -47,6 +47,33 @@ description: 장애인 주간 활동 지원 관리 앱 접근성(Accessibility) 
 
 // ❌ label 없이 input만 배치
 <input type="text" className="input" />
+
+// ❌ 레이블이 **보이기만** 하고 연결돼 있지 않다 — 가장 흔한 형태다
+<label className="label">이름</label>
+<input type="text" name="applicantName" placeholder="홍길동" />
+```
+
+#### `placeholder` 는 레이블이 아니다
+
+accname 명세에서 `placeholder` 는 입력 이름 계산의 **최후 폴백**이라, 위의 ❌ 예시도
+접근 가능한 이름은 "홍길동" 으로 계산된다. 그래서 `toHaveAccessibleName()` 같은 검사만으로는
+**통과한다** — 실제로 `/apply` 폼 다섯 칸이 이 상태였고(2026-09 발견), 스크린리더는
+"이름" 대신 예시값을 읽었다. placeholder 는 **입력을 시작하면 사라지므로** 무엇을 적던
+칸인지 다시 확인할 수 없고, 음성 입력 사용자가 필드를 지목할 근거도 못 된다.
+
+이름의 출처는 반드시 넷 중 하나여야 한다: `<label for>` · 조상 `<label>` ·
+`aria-label` · `aria-labelledby`. `e2e/accessibility.spec.ts` 가 이것을 기계로 검사한다.
+
+#### 같은 레이블을 두 입력이 공유하지 않는다
+
+```tsx
+// ❌ 시작·종료가 한 레이블 아래 — 어느 칸인지 지목할 수 없다
+<label>결석 기간</label>
+<input type="date" /> ~ <input type="date" />
+
+// ✅ 묶음 제목은 <span>, 각 칸에 고유한 이름
+<span className="label">결석 기간</span>
+<input type="date" aria-label="결석 시작일" /> ~ <input type="date" aria-label="결석 종료일" />
 ```
 
 ---
@@ -109,6 +136,28 @@ useEffect(() => {
 - **제목을 `ariaLabelledBy` 로 연결한다.** 제목 요소에 id 를 달기 어려우면 `ariaLabel`.
 - **`onClose` 가 있으면 `closeOnEsc` 를 함께 넘긴다.** 트랩이 걸린 뒤에는 ESC 가 없으면
   키보드 사용자가 '닫기' 버튼까지 Tab 으로 가야 한다(WCAG 2.1.2 는 만족하지만 번거롭다).
+
+  > **예외 — 자유 입력을 받는 모달은 `closeOnEsc`·`closeOnBackdrop` 을 **둘 다** 끈다 (2026-09-12).**
+  > 사용자가 길게 타이핑하는 모달에서 ESC 한 번이나 카드 바깥 빈 곳 클릭 한 번에 내용이
+  > 날아가면, 얻는 편의보다 잃는 것이 크다(초안 보존 장치가 없다). 둘 다 "실수로 누르기 쉬운"
+  > 경로라 한쪽만 끄면 의미가 없다. `BulkAbsenceModal`(결석 사유 자유 입력)이 운영 판단으로
+  > 이 예외에 해당하며, 닫는 경로는 **명시적인 것만** 남긴다 — 헤더 '닫기'(X)와 '취소' 버튼.
+  >
+  > `onClose` 는 계속 넘긴다 — 나중에 누군가 `closeOnEsc` 를 켤 때 핸들러가 없어 **조용히
+  > 아무 일도 안 하는** 것보다 낫다.
+  > **WCAG 2.1.2 는 여전히 만족한다** — 카드 안 '닫기'·'취소' 버튼이 Tab 으로 닿고 트랩이
+  > 그 둘을 포함해 순환한다. ESC 는 편의이지 유일한 탈출구가 아니다.
+  >
+  > 끌 때는 **왜 껐는지를 코드 주석과 테스트로 함께 남긴다.** 아래 체크리스트만 보고
+  > 되살리는 것을 막아야 한다 — `BulkAbsenceModal.a11y.test.tsx` 의 "ESC 로는 닫히지
+  > 않는다"·"화면 전체를 덮는 backdrop 닫기 버튼이 아예 없다"가 그 역할을 한다.
+  >
+  > ⚠️ **jsdom 에서 헛도는 단정 두 가지**(둘 다 작성 중 실제로 겪었다):
+  > - `toHaveValue` 만 보면 **언마운트된 분리 노드도 value 를 유지해 통과**한다 →
+  >   `toBeInTheDocument` 를 함께 볼 것.
+  > - "배경을 클릭해 본다" 는 레이아웃이 없어 형제인 투명 버튼에 닿지 않아 **`closeOnBackdrop`
+  >   이 켜져 있어도 통과**한다 → ModalShell 은 배경 닫기를 그 버튼 하나로만 구현하므로
+  >   **버튼의 부재**를 단정하는 것이 완전하고, 실제 클릭 검증은 브라우저에서 한다.
 - **ModalShell 안에 또 `role="dialog"` 를 두지 않는다.** 다이얼로그가 중첩돼 스크린리더가
   "다이얼로그 안의 다이얼로그" 로 읽는다(ReleaseNotesModal 이 실제로 그랬다).
 - ModalShell 을 쓰지 않는 모달(`ConfirmModal`·`UserManual`·`StaffHandoverModal`)은 각자
@@ -211,6 +260,46 @@ useEffect(() => {
 | `src/__tests__/components/a11y.smoke.test.tsx` | ModalShell·ConfirmModal(확인/입력)·SearchableSelect·SlotTimeInput·YouTubeEmbed·OfflineBanner·Skeleton·MyStatsSummary |
 | `src/__tests__/components/ModalShell.a11y.test.tsx` | 다이얼로그 시맨틱 + **포커스 이동·복귀·트랩** (axe 로는 안 잡히는 항목) |
 | `src/__tests__/components/StaffMultiSelect.a11y.test.tsx` | 반편성 담당인력 선택 |
+| `src/__tests__/components/BulkAbsenceModal.a11y.test.tsx` | 결석 일괄 등록 — 다이얼로그 시맨틱·레이블 연결·탭 역할·**포커스 트랩/복귀** |
+| `src/__tests__/components/BulkUploadShell.a11y.test.tsx` | 일괄 업로드 — **오류 안내 연결**(`role="alert"` + `aria-describedby`) |
+
+#### 비동기로 나타나는 오류는 연결까지 해야 한다 (2026-09)
+
+업로드 오류 목록은 파일을 고르고 업로드를 누른 **뒤에** 뜬다. 그 순간 포커스는 업로드
+버튼에 그대로 있으므로, 평범한 `<div>` 면 스크린리더는 **아무 말도 하지 않는다** —
+화면에는 빨간 상자가 떠 있는데 사용자는 "눌렀는데 아무 일도 안 일어난다" 로 겪는다.
+
+```tsx
+// ✅ 나타나는 순간 읽히고(alert), 컨트롤로 돌아와도 다시 읽힌다(describedby)
+<button aria-describedby={hasErrors ? ERROR_ID : undefined}>…</button>
+{errors.length > 0 && <div id={ERROR_ID} role="alert">…</div>}
+```
+
+`role="alert"` 은 **한 번 읽고 끝**이라 그것만으로는 부족하다. `aria-describedby` 가 없으면
+사용자가 나중에 "무엇이 잘못됐더라" 를 다시 확인할 방법이 없다. 둘 다 둔다.
+
+> ⚠️ **`aria-invalid` 는 role 을 확인하고 쓴다.** 값을 입력받는 위젯(textbox·combobox 등)의
+> 속성이라 `role="button"`(드롭존 버튼 등)에는 달 수 없다 —
+> `jsx-a11y/role-supports-aria-props` 가 막는다. 입력 칸이면 달고, 버튼이면 describedby 만 쓴다.
+
+#### 숨긴 file input 에도 이름을 단다
+
+드롭존 버튼이 프로그램적으로 여는 `<input type="file" className="hidden">` 도 이름이
+없으면 "편집 안 함, 파일" 로만 읽힌다. `aria-label` 을 단다 — jsdom 은 스타일시트를
+적용하지 않아 axe 가 이 요소를 보이는 것으로 판정하므로, 컴포넌트 테스트에서 실제로 잡힌다.
+
+### E2E 가 CI 에서 잡는 것 (2026-09 강화)
+
+`e2e/accessibility.spec.ts` 는 **비로그인 화면(랜딩·`/apply`)** 만 다룬다. 옛 검사는
+`id || aria-label || placeholder || name` 중 하나만 있으면 통과시켰는데, `id`·`name` 은
+접근 가능한 이름을 **만들지 않는다**(연결된 `<label for>` 가 있어야 이름이 된다).
+지금은 Playwright 내장 `toHaveAccessibleName()` 으로 브라우저가 계산한 실제 이름을 보고,
+**이름의 출처가 placeholder 뿐인 입력**을 따로 걸러 낸다(§1.3).
+
+> **로그인 뒤 화면은 E2E 에 두지 않는다.** 인증 E2E(`test:e2e:emulator`)는 `ci.yml` 상
+> **master push 에서만** 돌아, 거기 두면 접근성 회귀가 머지된 뒤에야 보인다. 모든 PR 에서
+> 도는 컴포넌트 테스트(위 표)로 검증한다. 새 라이브러리는 쓰지 않는다 —
+> `@axe-core/playwright` 는 설치돼 있지 않고(D15), 컴포넌트 단위는 `jest-axe` 로 충분하다.
 
 - 매처(`toHaveNoViolations`)는 `src/__tests__/setup.ts` 에서 전역 등록돼 있다.
 - **새 공통 컴포넌트를 만들면 `a11y.smoke.test.tsx` 에 한 줄 추가한다.**
@@ -232,7 +321,9 @@ useEffect(() => {
 - [ ] 폼 요소에 `label` 또는 `aria-label` 있는가?
 - [ ] 클릭 가능한 `<div>`에 `role="button"` + `tabIndex={0}` + 키보드 핸들러 있는가?
 - [ ] 모달을 `ModalShell` 로 감쌌는가? (포커스 트랩·복귀는 그쪽이 한다 — §3.2)
-- [ ] `ModalShell` 에 `ariaLabelledBy`(또는 `ariaLabel`)와, `onClose` 가 있으면 `closeOnEsc` 를 넘겼는가?
+- [ ] `ModalShell` 에 `ariaLabelledBy`(또는 `ariaLabel`)를 넘겼는가?
+- [ ] `closeOnEsc`·`closeOnBackdrop` — 자유 입력을 받는 모달인가? 그렇다면 **둘 다 끄고 사유를 주석·테스트로 남긴다** (§3.2 예외). 아니면 `onClose` 와 함께 넘긴다
+- [ ] 닫기를 끈 모달이라면 **모든 단계·탭에** 명시적 닫기 버튼이 있는가? (확인 단계에 '취소'가 없는 모달은 헤더 X 가 유일한 탈출구다)
 - [ ] 새 레이아웃이면 스킵 링크 + `id="main-content" tabIndex={-1}` 을 넣었는가? (§3.4)
 - [ ] 새 공통 컴포넌트면 `a11y.smoke.test.tsx` 에 추가했는가? (§5)
 - [ ] 색상만으로 정보를 전달하고 있지 않은가?

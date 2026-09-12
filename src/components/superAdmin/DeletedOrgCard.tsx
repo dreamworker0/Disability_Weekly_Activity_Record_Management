@@ -3,6 +3,7 @@
  */
 import { memo } from 'react';
 import type { Organization } from '../../types';
+import { toDateSafe } from '../../lib/dateUtils';
 
 interface DeletedOrgCardProps {
     org: Organization;
@@ -12,10 +13,10 @@ interface DeletedOrgCardProps {
 }
 
 function getDaysInfo(deletedAt: Organization['deletedAt']): { elapsed: number; remaining: number } {
-    if (!deletedAt) return { elapsed: 0, remaining: 30 };
-    const deletedDate = (typeof (deletedAt as unknown as { toDate?: () => Date }).toDate === 'function')
-        ? (deletedAt as unknown as { toDate: () => Date }).toDate()
-        : new Date(deletedAt as string | Date);
+    // 날짜를 못 읽으면 0일 경과로 본다 — 예전에는 Invalid Date 가 그대로 흘러
+    // "삭제 NaN일 경과"가 찍혔다.
+    const deletedDate = toDateSafe(deletedAt);
+    if (!deletedDate) return { elapsed: 0, remaining: 30 };
     const elapsed = Math.floor((Date.now() - deletedDate.getTime()) / (1000 * 60 * 60 * 24));
     return { elapsed, remaining: Math.max(0, 30 - elapsed) };
 }
