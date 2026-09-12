@@ -184,6 +184,7 @@ export default function ActivityRecordBulkUploadModal({
               selectedFile={selectedFile}
               fileInputRef={fileInputRef}
               onFileSelect={handleFileSelect}
+              hasErrors={uploadErrors.length > 0}
             />
 
             <BulkUploadErrorList errors={uploadErrors} />
