@@ -12,6 +12,7 @@ import { buildFaqPromptText } from "../utils/faqData";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { createGenAI } from "../utils/lazyDeps";
 import { getRateLimits } from "../utils/constants";
+import { untrustedBlock, UNTRUSTED_INPUT_RULE } from "../utils/promptBoundary";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
@@ -74,7 +75,9 @@ export const askAI = onCall(
         try {
             const faqText = buildFaqPromptText();
 
-            const prompt = `당신은 '장애인 주간활동지원 기록관리' 앱의 AI 도우미입니다.
+            const prompt = `${UNTRUSTED_INPUT_RULE}
+
+당신은 '장애인 주간활동지원 기록관리' 앱의 AI 도우미입니다.
 사용자의 질문에 친절하고 정확하게 답변해주세요.
 
 [중요 규칙]
@@ -100,7 +103,7 @@ ${faqText}
 ${MANUAL_SUMMARY}
 
 [사용자 질문]
-"${question}"
+${untrustedBlock(question)}
 
 답변:`;
 
