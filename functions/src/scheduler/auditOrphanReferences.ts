@@ -23,11 +23,17 @@
  * Discord 웹훅은 국외 제3자 경로다. 그래서 **건수와 기관명만** 보낸다 — 이용자 이름도,
  * 문서 ID 도 싣지 않는다. 누구인지는 진단 스크립트로 국내에서 확인한다.
  *
- * ## 읽기 비용
- * 참조 컬렉션을 전 기관 통째로 1회 훑는다. `select()` 로 필요한 두 필드만 받아 메모리·대역폭을
- * 줄이지만 **읽기 과금은 문서 수만큼** 발생한다(집계로 대체 불가 — 어떤 id 가 죽었는지 알아야
- * 한다). 주 1회로 잡은 이유다. computeDashboardStats 가 6시간마다 같은 컬렉션을 훑으므로
- * (ADR-0007) 그쪽 예산과 함께 본다. 주기를 더 짧게 만들지 말 것.
+ * ## 읽기 비용 — 매주는 최근 창만, 달에 한 번만 전체
+ * `select()` 는 메모리·대역폭만 줄이고 **읽기 과금은 문서 수만큼** 발생한다(집계로 대체 불가 —
+ * 어떤 id 가 죽었는지 알아야 한다). 전체 기간을 매주 훑으면 비용이 이력 총량에 비례해
+ * 계속 커진다. ADR-0007 의 일 1회 대시보드 풀스캔과 합쳐 읽기 비용이 ∝ 전체 이력이 된다.
+ *
+ * 그래서 **주간 실행은 최근 13개월 창만** 본다. 다만 창만 보면 영구 공백이 생긴다 —
+ * 오래된 이용자를 오늘 지우면 그 사람의 3년 전 기록은 창 밖이라 **영원히 보고되지 않는다**.
+ * 그래서 **매월 첫 실행은 전체 기간**을 훑는다. 발견이 최대 한 달 늦어지는 대신 놓치지는 않는다.
+ * 이 함수는 지우지 않고 알리기만 하므로 그 지연은 감당할 수 있다.
+ *
+ * 주기를 더 짧게 만들지 말 것. computeDashboardStats 가 6시간마다 같은 컬렉션을 훑는다.
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
@@ -36,6 +42,30 @@ import { BENEFICIARY_REFERENCES } from "../utils/beneficiaryReferences";
 
 /** 기관명은 개인정보가 아니고 조치에 필요하다. 너무 많으면 알림이 넘치므로 상위 몇 곳만 싣는다. */
 const MAX_LISTED_ORGS = 10;
+
+/**
+ * 주간 실행이 훑는 기간. 13개월 — 지난 회계연도 전체와 이번 달을 덮는다.
+ * 이보다 오래된 고아는 월 1회 전체 스캔이 잡는다.
+ */
+const RECENT_MONTHS = 13;
+
+/** 이 실행이 전체 기간을 훑어야 하는가 — 매월 첫 7일 안의 실행(주 1회이므로 월 1회가 된다). */
+export function isFullScanRun(now: Date): boolean {
+    // KST 기준으로 판단한다(스케줄이 Asia/Seoul).
+    const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+    return kst.getUTCDate() <= 7;
+}
+
+/**
+ * 창의 시작 경계값을 각 컬렉션의 날짜 필드 형식에 맞춰 만든다.
+ * `date` 는 'YYYY-MM-DD', `yearMonth` 는 'YYYY-MM' 이라 문자열 비교가 그대로 성립한다.
+ */
+export function windowStart(now: Date, dateField: string): string {
+    const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+    const start = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth() - (RECENT_MONTHS - 1), 1));
+    const ym = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, "0")}`;
+    return dateField === "yearMonth" ? ym : `${ym}-01`;
+}
 
 interface OrgOrphanCount {
     orgId: string;
@@ -65,11 +95,23 @@ export async function runAuditOrphanReferences(): Promise<void> {
             let total = 0;
             let scanned = 0;
 
+            // 월 1회는 전체, 나머지 주는 최근 창만 (위 "읽기 비용" 참고)
+            const now = new Date();
+            const fullScan = isFullScanRun(now);
+            // 스캔 건수가 주마다 달라지므로 어느 모드였는지 로그에 남긴다 —
+            // 안 그러면 창 스캔의 낮은 건수가 데이터 유실처럼 보인다.
+            const scanMode = fullScan ? "전체 기간" : `최근 ${RECENT_MONTHS}개월`;
+
             for (const spec of BENEFICIARY_REFERENCES) {
-                const snap = await db
-                    .collection(spec.col)
-                    .select(spec.orgField, "beneficiaryId")
-                    .get();
+                // 범위 필터 하나뿐이라 Firestore 자동 단일 필드 색인으로 충분하다
+                // (복합 색인이 필요 없다 — orderBy 를 걸지 않는다).
+                const base = db.collection(spec.col).select(spec.orgField, "beneficiaryId");
+                // dateField 가 없는 spec 은 창을 만들 수 없으므로 항상 전체를 훑는다 —
+                // 창을 못 걸어 조용히 빠지는 것보다 비용을 치르고 보는 편이 낫다.
+                const q = fullScan || !spec.dateField
+                    ? base
+                    : base.where(spec.dateField, ">=", windowStart(now, spec.dateField));
+                const snap = await q.get();
                 scanned += snap.size;
 
                 for (const d of snap.docs) {
@@ -99,7 +141,7 @@ export async function runAuditOrphanReferences(): Promise<void> {
             }
 
             if (total === 0) {
-                log("INFO", "auditOrphanReferences", `고아 참조 없음 (문서 ${scanned}건 스캔)`);
+                log("INFO", "auditOrphanReferences", `고아 참조 없음 (${scanMode}, 문서 ${scanned}건 스캔)`);
                 return;
             }
 
@@ -119,7 +161,7 @@ export async function runAuditOrphanReferences(): Promise<void> {
             log(
                 "WARNING",
                 "auditOrphanReferences",
-                `고아 참조 ${total}건 / 기관 ${ranked.length}곳 (문서 ${scanned}건 스캔)`
+                `고아 참조 ${total}건 / 기관 ${ranked.length}곳 (${scanMode}, 문서 ${scanned}건 스캔)`
             );
 
             await sendDiscordAlert({
