@@ -256,4 +256,42 @@ describe('useActivityRecordModal — 활동기록 작성 플로우', () => {
     // 충돌은 무음 덮어쓰기 금지 → 사용자에게 안내 토스트
     expect(mockToastError).toHaveBeenCalled();
   });
+  /**
+   * 2026-09-13 CI 를 깨뜨린 결함의 회귀 방지.
+   *
+   * `handleSaveAll` 끝에 편집 상태를 되돌리는 150ms 타이머가 정리 없이 걸려 있었다.
+   * 화면(또는 테스트)이 그 안에 사라지면 타이머는 살아남아 **없어진 트리에 setState** 를
+   * 건다. CI 로그가 정확히 그 모양이었다 — 테스트 1,393건이 전부 통과한 **뒤에**:
+   *
+   * ```
+   * ReferenceError: window is not defined
+   *  ❯ dispatchSetState (react-dom)
+   *  ❯ Timeout._onTimeout src/hooks/useActivityRecordModal.ts:416
+   * ```
+   *
+   * 타이머 발화와 정리 사이의 경쟁이라 간헐적으로만 터졌고, master 푸시가 곧 배포인
+   * 이 저장소에서는 배포 파이프라인이 무작위로 빨강이 된다는 뜻이었다.
+   */
+  it('언마운트 후 남은 타이머가 없다 (사라진 트리에 setState 하지 않는다)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { result, unmount } = renderHook(() => useActivityRecordModal(makeProps()));
+
+      await act(async () => {
+        await result.current.handleSaveAll();
+      });
+
+      // 저장이 끝나면 편집 상태를 되돌리는 타이머가 걸려 있다.
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+      unmount();
+
+      // 언마운트가 그 타이머를 거둬 가야 한다. 남아 있으면 아래 advance 에서 발화하고,
+      // 실제 CI 에서는 jsdom 정리 뒤에 발화해 `window is not defined` 로 터졌다.
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => { vi.advanceTimersByTime(1000); });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
