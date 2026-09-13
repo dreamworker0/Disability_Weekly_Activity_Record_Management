@@ -34,18 +34,37 @@ import { runAuditOrphanReferences } from "../scheduler/auditOrphanReferences";
 type Doc = { id: string; data: () => Record<string, unknown> };
 const doc = (id: string, data: Record<string, unknown>): Doc => ({ id, data: () => data });
 
-/** 컬렉션별 반환 문서를 지정한다. select() 는 체이닝만 하고 그대로 통과시킨다. */
+/** 이 실행이 건 범위 필터. 창 스캔이 실제로 쿼리에 걸렸는지 보려고 기록한다. */
+interface WhereCall { col: string; field: string; op: string; value: unknown }
+const whereCalls: WhereCall[] = [];
+
+/**
+ * 컬렉션별 반환 문서를 지정한다. `select()`·`where()` 는 체이닝만 하고 그대로 통과시킨다.
+ *
+ * `where` 를 빼 두면 창 스캔 경로에서 `base.where is not a function` 으로 터지고, 그 예외를
+ * 함수의 try/catch 가 "감사 실패" ERROR 로 삼켜 **테스트가 무슨 일인지 못 보게 된다.**
+ * 실제 Firestore 의 `select()` 는 `where()` 가 가능한 Query 를 돌려주므로 목도 그래야 한다.
+ */
 function stubCollections(byName: Record<string, Doc[]>) {
+    whereCalls.length = 0;
     mockCollection.mockImplementation((name: string) => {
         const docs = byName[name] ?? [];
         const result = { docs, size: docs.length, empty: docs.length === 0 };
         const chain = {
             select: () => chain,
+            where: (field: string, op: string, value: unknown) => {
+                whereCalls.push({ col: name, field, op, value });
+                return chain;
+            },
             get: async () => result,
         };
         return chain;
     });
 }
+
+/** 주간(창) 실행 · 월 1회(전체) 실행의 날짜를 고정한다. 스케줄은 일요일 03:00 KST. */
+const WINDOW_SUNDAY = new Date("2026-09-13T03:00:00+09:00"); // 13일 → 창
+const FULL_SUNDAY = new Date("2026-09-06T03:00:00+09:00");   // 6일  → 전체
 
 // 스케줄 래퍼(weeklyMaintenance)와 분리된 핸들러를 직접 부른다 — 캐스팅이 필요 없다.
 const runAudit = runAuditOrphanReferences;
@@ -123,6 +142,54 @@ describe("auditOrphanReferences", () => {
         expect(payload).not.toContain("김상운");
         expect(payload).not.toContain("gone1");
         expect(payload).not.toContain("wqo3FTbwQSi6BI9RPX0h");
+    });
+
+    /**
+     * 창 스캔이 **실제로 쿼리에 걸리는지** 본다. `isFullScanRun`/`windowStart` 의 단위
+     * 테스트(auditOrphanScanWindow.test.ts)는 계산만 검증한다 — 계산이 맞아도 호출부에서
+     * 안 쓰면 비용은 그대로다.
+     */
+    it("주간 실행은 날짜 필드에 범위 필터를 건다 (읽기 비용 절감이 실제로 적용된다)", async () => {
+        jest.useFakeTimers().setSystemTime(WINDOW_SUNDAY);
+        try {
+            stubCollections({
+                beneficiaries: [],
+                organizations: [],
+                activityRecords: [],
+            });
+
+            await runAudit();
+
+            const rec = whereCalls.find((w) => w.col === "activityRecords");
+            expect(rec).toMatchObject({ field: "date", op: ">=" });
+            // 13개월 창이므로 2025-09-01 부터 (2026-09 기준)
+            expect(rec?.value).toBe("2025-09-01");
+            expect(mockLog).toHaveBeenCalledWith(
+                "INFO", "auditOrphanReferences", expect.stringContaining("최근 13개월"),
+            );
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("매월 첫 실행은 범위 필터 없이 전체를 훑는다 (영구 공백 방지)", async () => {
+        jest.useFakeTimers().setSystemTime(FULL_SUNDAY);
+        try {
+            stubCollections({
+                beneficiaries: [],
+                organizations: [],
+                activityRecords: [],
+            });
+
+            await runAudit();
+
+            expect(whereCalls).toEqual([]);
+            expect(mockLog).toHaveBeenCalledWith(
+                "INFO", "auditOrphanReferences", expect.stringContaining("전체 기간"),
+            );
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it("스캔이 실패하면 ERROR 로 남긴다 (조용히 성공한 척하지 않는다)", async () => {
