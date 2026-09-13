@@ -22,6 +22,7 @@ import { captureError } from '../lib/sentry';
 import { logger } from '../lib/logger';
 import { useDepartmentManager } from './employeeManager/useDepartmentManager';
 import { callWithTokenRefresh } from '../lib/callable';
+import { useSafeTimeout } from './useSafeTimeout';
 import { buildInviteCodeRotationPrompt } from '../lib/inviteCodeRotation';
 
 export type MemberStatus = 'active' | 'pending' | 'disabled' | 'on_leave' | 'resigned';
@@ -44,6 +45,9 @@ async function callAccountFn(name: 'disableUser' | 'reactivateUser', uid: string
 }
 
 export default function useEmployeeManager() {
+    // 언마운트 시 자동 취소되는 타이머 (useSafeTimeout 주석 참고)
+    const setSafeTimeout = useSafeTimeout();
+
     const { userData } = useAuth();
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -136,7 +140,7 @@ export default function useEmployeeManager() {
         try {
             await navigator.clipboard.writeText(textToCopy);
             setCopiedType(type);
-            setTimeout(() => setCopiedType('none'), 2000);
+            setSafeTimeout(() => setCopiedType('none'), 2000);
         } catch {
             const textArea = document.createElement('textarea');
             textArea.value = textToCopy;
@@ -145,9 +149,9 @@ export default function useEmployeeManager() {
             document.execCommand('copy');
             document.body.removeChild(textArea);
             setCopiedType(type);
-            setTimeout(() => setCopiedType('none'), 2000);
+            setSafeTimeout(() => setCopiedType('none'), 2000);
         }
-    }, [organization]);
+    }, [organization, setSafeTimeout]);
 
     const handleRegenerateCode = useCallback(async () => {
         if (!await confirm({ message: '초대 코드를 재발급하시겠습니까?\n기존 코드는 더 이상 사용할 수 없습니다.', confirmColor: 'warning' })) return;
