@@ -1,5 +1,6 @@
  
 import { useState, useMemo, useEffect } from 'react';
+import { useSafeTimeout } from './useSafeTimeout';
 import { getPrograms } from '../lib/firestore/programs';
 import { addActivityRecord, updateActivityRecord, getActivityRecordById, ActivityRecordConflictError } from '../lib/firestore/activityRecords';
 import { toast } from '../lib/notify';
@@ -42,6 +43,9 @@ interface UseActivityRecordModalProps {
 }
 
 export function useActivityRecordModal(props: UseActivityRecordModalProps) {
+  // 언마운트 시 자동 취소되는 타이머 (useSafeTimeout 주석 참고)
+  const setSafeTimeout = useSafeTimeout();
+
   const {
     isOpen,
     selectedDate,
@@ -412,7 +416,8 @@ export function useActivityRecordModal(props: UseActivityRecordModalProps) {
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
-      setTimeout(() => {
+      // 언마운트 후 발화하면 사라진 트리에 setState 가 걸린다(useSafeTimeout 주석 참고).
+      setSafeTimeout(() => {
         setIsRecordEditing(false);
       }, 150);
       
