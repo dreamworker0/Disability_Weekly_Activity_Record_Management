@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import type { Program, ProgramFormData } from '../../types/program';
 import { useProgramManager, type ExcelUploadResult } from '../useProgramManager';
 import { useProgramCalculations, type ProgramStatusFilter } from './useProgramCalculations';
+import { useSafeTimeout } from '../useSafeTimeout';
 
 export const EMPTY_FORM: ProgramFormData = {
   mainCategory: '내부',
@@ -11,6 +12,9 @@ export const EMPTY_FORM: ProgramFormData = {
 };
 
 export function useProgramFacade() {
+  // 언마운트 시 자동 취소되는 타이머 (useSafeTimeout 주석 참고)
+  const setSafeTimeout = useSafeTimeout();
+
   const manager = useProgramManager();
   
   // 패널 및 폼 상태
@@ -81,7 +85,7 @@ export function useProgramFacade() {
     setUploadResult(null);
     const result = await manager.handleExcelUpload(selectedFile, () => {
       // 에러가 없는 경우에만 이 콜백이 호출됨
-      setTimeout(() => {
+      setSafeTimeout(() => {
         setBulkModalOpen(false);
         setSelectedFile(null);
         setUploadResult(null);

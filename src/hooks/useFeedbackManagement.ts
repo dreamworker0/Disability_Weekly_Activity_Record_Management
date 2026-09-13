@@ -4,6 +4,7 @@ import type { Feedback } from '../types';
 import { useToast } from './useToast';
 import { logger } from '../lib/logger';
 import { callWithTokenRefresh } from '../lib/callable';
+import { useSafeTimeout } from './useSafeTimeout';
 
 function getTime(fb: Feedback) {
     if (!fb.createdAt) return 0;
@@ -12,6 +13,9 @@ function getTime(fb: Feedback) {
 }
 
 export default function useFeedbackManagement() {
+    // 언마운트 시 자동 취소되는 타이머 (useSafeTimeout 주석 참고)
+    const setSafeTimeout = useSafeTimeout();
+
     const { showToast } = useToast();
     const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
     const [loading, setLoading] = useState(true);
@@ -146,22 +150,22 @@ export default function useFeedbackManagement() {
         try {
             await navigator.clipboard.writeText(email);
             setCopiedEmail(email);
-            setTimeout(() => setCopiedEmail(null), 1500);
+            setSafeTimeout(() => setCopiedEmail(null), 1500);
         } catch (err) {
             logger.error('클립보드 복사 실패:', err);
         }
-    }, []);
+    }, [setSafeTimeout]);
 
     const handleCopyMessage = useCallback(async (e: React.MouseEvent, fbId: string, message: string) => {
         e.stopPropagation();
         try {
             await navigator.clipboard.writeText(message);
             setCopiedMessage(fbId);
-            setTimeout(() => setCopiedMessage(null), 1500);
+            setSafeTimeout(() => setCopiedMessage(null), 1500);
         } catch (err) {
             logger.error('본문 복사 실패:', err);
         }
-    }, []);
+    }, [setSafeTimeout]);
 
     // AI 초안 강제 재생성
     const handleRegenerateDraft = useCallback(async (feedbackId: string) => {
