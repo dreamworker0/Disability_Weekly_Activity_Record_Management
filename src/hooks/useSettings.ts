@@ -13,6 +13,7 @@ import { formatPhoneNumber } from './useOrgApplication';
 import type { Organization } from '../types/organization';
 import type { CustomHoliday } from '../types/holiday';
 import { logger } from '../lib/logger';
+import { useSafeTimeout } from './useSafeTimeout';
 
 /** Blob → data URI(base64) 문자열 변환 */
 const blobToDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
@@ -40,6 +41,9 @@ interface HolidayForm {
 }
 
 export default function useSettings() {
+    // 언마운트 시 자동 취소되는 타이머 (useSafeTimeout 주석 참고)
+    const setSafeTimeout = useSafeTimeout();
+
     const { userData } = useAuth();
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -146,7 +150,7 @@ export default function useSettings() {
             }
             setSuccess(true);
             showToast('저장되었습니다.', 'success');
-            setTimeout(() => setSuccess(false), 3000);
+            setSafeTimeout(() => setSuccess(false), 3000);
         } catch (err) {
             logger.error('저장 실패:', err);
         showToast('저장에 실패했습니다.', 'error');
