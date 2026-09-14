@@ -36,7 +36,13 @@ jobs:
           # 그대로 남으므로(checkout 의 git clean -ffdx 는 워크스페이스만 지운다)
           # 원격 캐시는 이득 없이 업/다운로드 시간만 먹는다. 실측: 실제 작업 1분 56초에
           # 캐시 저장이 8분 1초가 붙어 10분 타임아웃으로 잡이 취소됐다(2026-09-14).
-          cache: ${{ vars.CI_RUNNER == 'self-hosted' && '' || 'npm' }}
+          #
+          # 조건을 != 로 쓰고 'npm' 을 참 쪽에 두는 게 핵심이다. 반대로 == 로 쓰고 '' 를
+          # 참 쪽에 두면 이 표현식은 아무 일도 하지 않는다 — Actions 표현식은 JS 처럼
+          # 값을 반환하고 빈 문자열이 falsy 라서, `true && ''` → '' → `|| 'npm'` 이
+          # 발동해 셀프호스티드에서도 결과가 늘 'npm' 이 된다. 참 쪽에는 falsy 값을
+          # 두지 않는다.
+          cache: ${{ vars.CI_RUNNER != 'self-hosted' && 'npm' || '' }}
 
       - name: Install dependencies
         run: npm ci
