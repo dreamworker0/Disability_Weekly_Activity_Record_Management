@@ -185,7 +185,11 @@ jobs:
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
+          # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
+          # 셀프호스티드 러너(DEPLOY_RUNNER=self-hosted)에서는 "command not found" 로 막힌다.
+          # node 는 위 Setup Node 22 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
+          # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
+          node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes,storage --force --project disability-record-app
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
@@ -207,7 +211,11 @@ jobs:
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          jq . "$GOOGLE_APPLICATION_CREDENTIALS" > /dev/null
+          # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
+          # 셀프호스티드 러너(DEPLOY_RUNNER=self-hosted)에서는 "command not found" 로 막힌다.
+          # node 는 위 Setup Node 22 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
+          # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
+          node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           set +e
           OUT=$(npx firebase-tools deploy --only hosting --force --project disability-record-app 2>&1)
           CODE=$?
