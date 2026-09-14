@@ -212,7 +212,14 @@ jobs:
 
       - name: Install Playwright browsers
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: npx playwright install --with-deps chromium
+        # 셀프호스티드에서는 --with-deps 를 뺀다. 이 플래그는 내부적으로 root 로 승격해
+        # apt-get 을 돌리는데, 러너 사용자에게 비밀번호 없는 sudo 가 없어
+        # "sudo: a password is required" 로 실패한다(2026-09-14 master CI, run 34847160819).
+        # 브라우저 실행에 필요한 시스템 패키지는 러너를 만들 때 root 로 미리 설치해 뒀으므로
+        # 플래그 없이 브라우저만 받으면 된다. 호스티드 러너는 매번 새 VM 이라 그대로 필요하다.
+        # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것 — 빈 문자열을 두면 || 가 발동해
+        #    조건이 무시된다(dcb2166 에서 같은 실수를 고쳤다).
+        run: npx playwright install ${{ vars.CI_RUNNER != 'self-hosted' && '--with-deps' || '' }} chromium
 
       - name: E2E tests
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
