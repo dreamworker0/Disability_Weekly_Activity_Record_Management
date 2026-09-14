@@ -35,6 +35,9 @@ jobs:
         (github.event_name == 'pull_request' && github.event.pull_request.draft == false) ||
         (github.event_name == 'issue_comment' && github.event.issue.pull_request != null && startsWith(github.event.comment.body, '/'))
       )
+    # 여기만 호스티드로 남긴다. 아래 리뷰 스텝이 docker:// 컨테이너 액션이라
+    # Docker 가 없는 로컬 WSL 러너에서는 돌지 않는다(ci.yml 의 CI_RUNNER 주석 참고).
+    # 로컬로 옮기려면 WSL 에 Docker 를 먼저 설치해야 한다.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

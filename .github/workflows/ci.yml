@@ -26,7 +26,10 @@ concurrency:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    # 러너 전환 스위치. 리포 변수 CI_RUNNER=self-hosted 면 로컬 WSL 러너에서 돌고
+    # (Actions 분 과금 0 · 지출 한도 영향 없음), 변수를 지우면 즉시 ubuntu-latest 로
+    # 되돌아간다. 워크플로를 다시 고칠 필요 없이 Settings → Variables 에서 전환한다.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
     timeout-minutes: 25
     env:
