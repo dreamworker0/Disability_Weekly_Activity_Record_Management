@@ -43,7 +43,7 @@ jobs:
         with:
           node-version: 22
           # 셀프호스티드 러너에서는 GitHub 캐시를 쓰지 않는다 — preview.yml 의 같은 자리 주석 참고.
-          cache: ${{ vars.CI_RUNNER == 'self-hosted' && '' || 'npm' }}
+          cache: ${{ vars.CI_RUNNER != 'self-hosted' && 'npm' || '' }}
           # functions/의 별도 package-lock.json도 캐시 키에 포함시켜서
           # cd functions && npm ci 도 npm 전역 캐시를 제대로 활용하게 함
           cache-dependency-path: |
