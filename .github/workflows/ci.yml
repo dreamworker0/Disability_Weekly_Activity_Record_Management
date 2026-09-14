@@ -42,7 +42,8 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
         with:
           node-version: 22
-          cache: npm
+          # 셀프호스티드 러너에서는 GitHub 캐시를 쓰지 않는다 — preview.yml 의 같은 자리 주석 참고.
+          cache: ${{ vars.CI_RUNNER == 'self-hosted' && '' || 'npm' }}
           # functions/의 별도 package-lock.json도 캐시 키에 포함시켜서
           # cd functions && npm ci 도 npm 전역 캐시를 제대로 활용하게 함
           cache-dependency-path: |
@@ -174,6 +175,9 @@ jobs:
           java-version: 21
 
       - name: Cache Firebase emulators
+        # 셀프호스티드에서는 건너뛴다 — ~/.cache 가 러너에 그대로 남아 원격 캐시가
+        # 이득 없이 181MB 업/다운로드만 유발한다(setup-node 의 cache 주석 참고).
+        if: vars.CI_RUNNER != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/firebase/emulators
@@ -199,7 +203,8 @@ jobs:
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright browsers
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        # 셀프호스티드에서는 건너뛴다 — Cache Firebase emulators 의 주석 참고.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.CI_RUNNER != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
