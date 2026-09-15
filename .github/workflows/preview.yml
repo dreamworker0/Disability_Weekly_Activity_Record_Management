@@ -42,7 +42,8 @@ jobs:
           # 값을 반환하고 빈 문자열이 falsy 라서, `true && ''` → '' → `|| 'npm'` 이
           # 발동해 셀프호스티드에서도 결과가 늘 'npm' 이 된다. 참 쪽에는 falsy 값을
           # 두지 않는다.
-          cache: ${{ vars.CI_RUNNER != 'self-hosted' && 'npm' || '' }}
+          # 판정은 vars 가 아니라 runner.environment 로 한다 — ci.yml 의 같은 자리 주석 참고.
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
 
       - name: Install dependencies
         run: npm ci
