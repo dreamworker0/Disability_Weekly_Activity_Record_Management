@@ -112,6 +112,16 @@ describe('죽은 코드가 되살아나지 않았다', () => {
   });
 });
 
+describe('의존성 — 넣으면 안 되는 override', () => {
+  it('functions 에 ts-deepmerge override 가 없다 (R18 — 넣으면 false-green 으로 깨진다)', () => {
+    // 취약(<8.0.0)을 피하려고 8.0.0 을 강제하고 싶어지는 자리다. 그러면
+    // firebase-functions-test 가 호출하는 default export 가 사라져
+    // CloudEvent 생성 경로가 깨지는데, 지금 테스트가 그 경로를 안 밟아
+    // **초록으로 통과하며 잠복한다.** 자세한 근거는 do-not-reintroduce R18.
+    expect(functionsPkg.overrides?.['ts-deepmerge']).toBeUndefined();
+  });
+});
+
 describe('rules — 닫아 둔 쓰기 경로', () => {
   it('storage.rules 의 organizations/** write 가 닫혀 있다 (R17 — 증빙 위조)', () => {
     // 실제 쓰기는 submitOrgApplication·cleanupCertificateImages 둘뿐이고 양쪽 다 Admin SDK 라
