@@ -200,7 +200,11 @@ jobs:
       # storage 에뮬레이터도 함께 띄운다 — tests/firestore-rules/storage.test.ts 가
       # storage.rules 를 검증한다(같은 vitest config 안에 있다).
       - name: Firestore Rules tests (emulator)
-        run: npx firebase-tools emulators:exec --only firestore,storage "npm run test:rules"
+        # /tmp/firebase-emulators.lock 은 이 머신의 모든 러너(리포 3곳)가 공유한다.
+        # 에뮬레이터는 firebase.json 의 고정 포트를 쓰고 세 리포가 같은 번호를 쓰므로,
+        # 두 개가 동시에 뜨면 "port taken" 으로 반드시 깨진다. 잠금을 못 잡으면 앞
+        # 잡이 끝날 때까지 기다린다 — 실패가 아니라 대기다.
+        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only firestore,storage "npm run test:rules"
 
       # ══════════════════════════════════════════════════════════════
       # 아래부터는 master push(=머지 완료 시점)에서만 실행.
@@ -245,7 +249,7 @@ jobs:
       # npm run test:e2e:emulator 스크립트와 동일한 인자.
       - name: Authed E2E (emulator)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
+        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
         env:
           CI: true
 

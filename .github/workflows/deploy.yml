@@ -87,7 +87,11 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
         with:
           node-version: 22
-          cache: npm
+          # 셀프호스티드(DEPLOY_RUNNER)에서는 $HOME 이 잡 사이에 유지돼 ~/.npm 이 이미
+          # 따뜻하다. 그런데 이 액션은 잡이 끝날 때마다 캐시를 GitHub 로 업로드해
+          # 러너를 붙잡는다 — 받아 올 이유가 없는 것을 올려 보내는 셈이다. 그래서 뺐다.
+          # 호스티드로 되돌아가면 설치가 느려지지만 그 경로는 PC 가 꺼졌을 때만 쓴다.
+          # 계속 호스티드인 lighthouse.yml 은 cache: npm 을 그대로 둔다.
 
       - name: Install dependencies
         run: npm ci
