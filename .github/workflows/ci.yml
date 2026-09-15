@@ -26,10 +26,18 @@ concurrency:
 
 jobs:
   ci:
-    # 러너 전환 스위치. 리포 변수 CI_RUNNER=self-hosted 면 로컬 WSL 러너에서 돌고
-    # (Actions 분 과금 0 · 지출 한도 영향 없음), 변수를 지우면 즉시 ubuntu-latest 로
-    # 되돌아간다. 워크플로를 다시 고칠 필요 없이 Settings → Variables 에서 전환한다.
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    # PR 은 로컬 WSL 러너, master push 는 호스티드로 나눈다.
+    #
+    # 분(minute) 소모는 거의 전부 PR 쪽이다(2026-09 보름 실측 CI 1,263분 중 대부분).
+    # 그 대부분을 로컬로 옮겨 과금을 없애면서, master push 에서만 도는 E2E 는
+    # 호스티드에 남겨 타이밍 안정성을 지킨다 — 이 PC 는 4개 리포의 러너 5개를
+    # 함께 돌리므로 경합이 평상시 상태이고(실적관리 ci.yml 만 7잡 병렬),
+    # 그 여파로 CI 가 9분 34초 → 14분 20초로 느려지면서 Authed E2E 22개 중
+    # 3개가 60초 타임아웃으로 실패했다(2026-09-15, OOM 아님).
+    #
+    # 리포 변수 CI_RUNNER 를 지우면 PR 도 즉시 ubuntu-latest 로 되돌아간다.
+    # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것(dcb2166 참고).
+    runs-on: ${{ (github.event_name == 'push' && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
     # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
     timeout-minutes: 25
     env:
@@ -43,7 +51,10 @@ jobs:
         with:
           node-version: 22
           # 셀프호스티드 러너에서는 GitHub 캐시를 쓰지 않는다 — preview.yml 의 같은 자리 주석 참고.
-          cache: ${{ vars.CI_RUNNER != 'self-hosted' && 'npm' || '' }}
+          # ⚠️ 판정은 vars 가 아니라 runner.environment 로 한다. 이 잡은 이벤트에 따라
+          #    호스티드/셀프호스티드를 오가므로(위 runs-on), 변수로 판정하면 master push 가
+          #    호스티드에서 도는데도 캐시를 꺼버려 매번 새로 받는다.
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
           # functions/의 별도 package-lock.json도 캐시 키에 포함시켜서
           # cd functions && npm ci 도 npm 전역 캐시를 제대로 활용하게 함
           cache-dependency-path: |
@@ -177,7 +188,7 @@ jobs:
       - name: Cache Firebase emulators
         # 셀프호스티드에서는 건너뛴다 — ~/.cache 가 러너에 그대로 남아 원격 캐시가
         # 이득 없이 181MB 업/다운로드만 유발한다(setup-node 의 cache 주석 참고).
-        if: vars.CI_RUNNER != 'self-hosted'
+        if: runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/firebase/emulators
@@ -204,7 +215,7 @@ jobs:
 
       - name: Cache Playwright browsers
         # 셀프호스티드에서는 건너뛴다 — Cache Firebase emulators 의 주석 참고.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.CI_RUNNER != 'self-hosted'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -219,7 +230,7 @@ jobs:
         # 플래그 없이 브라우저만 받으면 된다. 호스티드 러너는 매번 새 VM 이라 그대로 필요하다.
         # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것 — 빈 문자열을 두면 || 가 발동해
         #    조건이 무시된다(dcb2166 에서 같은 실수를 고쳤다).
-        run: npx playwright install ${{ vars.CI_RUNNER != 'self-hosted' && '--with-deps' || '' }} chromium
+        run: npx playwright install ${{ runner.environment != 'self-hosted' && '--with-deps' || '' }} chromium
 
       - name: E2E tests
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
