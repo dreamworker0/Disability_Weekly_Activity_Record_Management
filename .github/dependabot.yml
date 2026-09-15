@@ -1,4 +1,19 @@
 version: 2
+
+# 주기는 monthly 다(2026-09-15, weekly 에서 변경).
+#
+# 근거: Dependabot 은 셀프호스티드 러너로 옮길 수 없는 유일한 영역이다 — 업데이트 잡이
+# GitHub 인프라에서 돌기 때문에 러너를 바꿔도 분이 그대로 청구된다. 실측(09-01~14 보름)
+# 으로 계정 전체 Dependabot 이 162분이었고, 그중 이 리포가 42분(15회)이었다.
+# 에코시스템 3개를 weekly 로 돌리면 월 12~13회, monthly 면 3회다.
+#
+# 보안은 손해보지 않는다: **Dependabot security updates 가 켜져 있고(automated-security-fixes
+# = true), 보안 PR 은 이 스케줄과 무관하게 취약점 공개 즉시 올라온다.** 여기서 늦어지는 것은
+# 취약점이 아닌 일반 버전 bump 뿐이다.
+#
+# 대가: 한 PR 에 묶이는 변경이 약 4배로 커져 회귀 원인을 좁히기 어려워진다. 아래 groups 가
+# 이미 minor/patch 와 major 를 갈라놓아 최악은 피하지만, 큰 배치가 부담되면 weekly 로
+# 되돌리면 된다(이 파일만 고치면 된다).
 updates:
   # Actions 분 절감: bump마다 개별 PR을 열면 (1) PR 수가 곱절로 늘고 (2) PR 하나 머지 때마다
   # Dependabot이 나머지 열린 PR을 전부 리베이스→CI 재실행(캐스케이드)해 분을 태운다.
@@ -9,8 +24,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     labels:
       - dependencies
@@ -38,8 +52,7 @@ updates:
   - package-ecosystem: npm
     directory: /functions
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 3
     labels:
       - dependencies
@@ -85,8 +98,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 3
     labels:
       - dependencies
