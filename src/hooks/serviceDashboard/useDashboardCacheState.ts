@@ -18,6 +18,9 @@ export function useDashboardCacheState() {
     const [monthlyStats, setMonthlyStats] =
         useState<MonthlyStatsData | null>(null);
     const [topOrgs, setTopOrgs] = useState<OrgStat[]>([]);
+    // ⚠️ 소비처 없음 — `useServiceDashboard` 가 재수출하지 않아 컴포넌트에서 쓸 수 없다.
+    // 의도적으로 남겨 둔 것이다(빼도 Firestore 읽기가 줄지 않는다) →
+    // 사유는 functions/src/caching/dashboard/buildTimeSeries.ts 의 주석 참고.
     const [dailyRecordStats, setDailyRecordStats] = useState<
         { date: string; count: number }[]
     >([]);
