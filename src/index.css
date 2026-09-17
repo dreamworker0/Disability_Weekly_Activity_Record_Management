@@ -474,3 +474,30 @@ html.font-large .text-sm {
     scroll-behavior: auto !important;
   }
 }
+
+/* ===== Leaflet 다크 모드 =====
+   OpenStreetMap 기본 타일은 밝은 지도뿐이라, 다크 대시보드에 그대로 얹으면 흰 사각형이
+   된다. 타일 이미지를 반전시켜 어두운 지도로 바꾼다 — hue-rotate 로 색상환을 되돌려야
+   반전된 바다가 주황색이 되지 않는다.
+
+   필터를 `.leaflet-tile-pane` 에만 거는 것이 핵심이다. 컨테이너 전체에 걸면 마커·팝업·
+   확대 버튼까지 함께 반전돼 파란 마커가 주황색이 되고 팝업 글자가 읽히지 않는다.
+   Leaflet 은 타일과 마커를 별도 pane 으로 쌓으므로 타일만 골라낼 수 있다. */
+.leaflet-dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9);
+}
+
+/* 지도 자체 배경(타일 로딩 전·바다 여백)도 다크로 맞춘다 */
+.leaflet-dark .leaflet-container {
+  background: #1f2937;
+}
+
+/* 저작권 표시는 반전 대상이 아니라 직접 맞춘다 */
+.leaflet-dark .leaflet-control-attribution {
+  background: rgba(31, 41, 55, 0.85);
+  color: #9ca3af;
+}
+
+.leaflet-dark .leaflet-control-attribution a {
+  color: #60a5fa;
+}
