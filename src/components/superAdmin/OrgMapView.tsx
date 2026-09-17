@@ -268,12 +268,24 @@ export default function OrgMapView({ orgs, onRefresh }: OrgMapViewProps) {
                     {placed.length}개 기관 표시
                 </span>
             </div>
-            <div
-                ref={mapRef}
-                role="application"
-                aria-label={`기관 위치 지도 — ${placed.length}개 기관이 표시되어 있습니다. 마커를 선택하면 좌표를 수정할 수 있습니다.`}
-                className={`h-[420px] sm:h-[640px] w-full rounded-xl overflow-hidden border border-surface-200 dark:border-surface-700${isDark ? ' leaflet-dark' : ''}`}
-            />
+            {/*
+                다크 모드 클래스는 **바깥 래퍼**에 붙인다. 지도 컨테이너에 직접 붙이면 안 된다 —
+                Leaflet 이 그 DOM 노드에 자기 클래스(`leaflet-container`·`leaflet-grab` 등)를
+                런타임에 추가하는데, React 는 className 을 통째로 덮어쓰기 때문에 테마를 토글하는
+                순간 그 클래스들이 전부 지워진다. 그러면 Leaflet CSS 가 적용을 멈춰 타일이 DOM 에
+                남아 있는데도 화면이 비어 보인다(2026-09-17 운영자 제보로 발견).
+
+                아래 컨테이너의 className 은 **상수여야 한다**. 값이 변하지 않으면 React 는 DOM 에
+                쓰지 않으므로 Leaflet 이 붙인 클래스가 살아남는다.
+            */}
+            <div className={isDark ? 'leaflet-dark' : undefined}>
+                <div
+                    ref={mapRef}
+                    role="application"
+                    aria-label={`기관 위치 지도 — ${placed.length}개 기관이 표시되어 있습니다. 마커를 선택하면 좌표를 수정할 수 있습니다.`}
+                    className="h-[420px] sm:h-[640px] w-full rounded-xl overflow-hidden border border-surface-200 dark:border-surface-700"
+                />
+            </div>
             <p className="text-xs text-surface-400 dark:text-surface-500 mt-2">
                 좌표가 등록된 승인 기관만 표시됩니다 · 마커 클릭 시 좌표 수정 가능 · © OpenStreetMap
             </p>
