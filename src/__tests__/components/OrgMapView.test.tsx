@@ -292,4 +292,34 @@ describe('다크 모드', () => {
         rerender(<OrgMapView orgs={[seoul]} onRefresh={onRefresh} />);
         expect(container.querySelector('.leaflet-dark')).not.toBeNull();
     });
+
+    /**
+     * 2026-09-17 운영자 제보: 테마를 한 번이라도 토글하면 지도가 빈 화면이 됐다(F5 로 다시
+     * 들어가야 복구). 원인은 다크 클래스를 **지도 컨테이너의 className 에 직접** 넣은 것이었다.
+     *
+     * Leaflet 은 그 DOM 노드에 `leaflet-container`·`leaflet-grab` 같은 클래스를 런타임에
+     * 추가하는데, React 는 className 이 바뀌면 **통째로 덮어쓴다**. 그래서 토글하는 순간
+     * Leaflet 클래스가 전부 지워지고, 타일은 DOM 에 그대로 있는데(로드까지 끝난 상태) CSS 가
+     * 적용되지 않아 화면만 비었다.
+     *
+     * 그래서 다크 클래스는 바깥 래퍼가 갖고, 컨테이너의 className 은 상수로 둔다.
+     */
+    it('테마를 바꿔도 지도 컨테이너의 className 은 변하지 않는다 — Leaflet 런타임 클래스 보존', () => {
+        const { container, rerender } = renderMap([seoul]);
+        const mapNode = () => container.querySelector('[role="application"]')!;
+        const before = mapNode().className;
+
+        // Leaflet 이 런타임에 붙이는 클래스를 흉내 낸다
+        mapNode().classList.add('leaflet-container', 'leaflet-grab');
+
+        mockIsDark.value = true;
+        rerender(<OrgMapView orgs={[seoul]} onRefresh={onRefresh} />);
+
+        expect(mapNode().classList.contains('leaflet-container')).toBe(true);
+        expect(mapNode().classList.contains('leaflet-grab')).toBe(true);
+        expect(before).not.toContain('leaflet-dark');
+        // 다크 표시는 컨테이너가 아니라 바깥 래퍼가 갖는다
+        expect(mapNode().classList.contains('leaflet-dark')).toBe(false);
+        expect(container.querySelector('.leaflet-dark')).not.toBeNull();
+    });
 });
