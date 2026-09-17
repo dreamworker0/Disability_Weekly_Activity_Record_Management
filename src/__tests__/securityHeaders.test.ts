@@ -91,4 +91,20 @@ describe('CSP — 지켜야 하는 디렉티브', () => {
   it('report-uri 가 살아 있다 (위반을 알 수 있어야 한다)', () => {
     expect(directive('report-uri')[0]).toContain('sentry.io');
   });
+
+  /**
+   * 2026-09-17: 기관 위치 지도의 타일이 프로덕션에서 한 장도 뜨지 않았다.
+   *
+   * `img-src` 에 `https:` 가 있어서 "이미지는 허용되니 CSP 문제는 아니다"로 판단하기 쉬운데,
+   * **서비스워커가 타일 요청을 가로채 `fetch()` 로 다시 던진다**(sw.ts 의 map-tiles-cache
+   * 런타임 캐싱). `fetch()` 는 `img-src` 가 아니라 **`connect-src`** 의 통제를 받으므로,
+   * 여기에 타일 도메인이 없으면 SW 안에서 차단되고 Workbox 가 `no-response` 로 끝나
+   * 이미지가 실패한다. 지도만 조용히 비어 보이고 다른 기능은 멀쩡하다.
+   *
+   * 하드 리프레시(Ctrl+Shift+R)는 SW 를 우회하므로 그때만 지도가 나와서 진단을 더 헷갈리게
+   * 만든다 — "가끔 된다"는 제보가 오면 이 조합을 먼저 의심한다.
+   */
+  it('connect-src 에 지도 타일 도메인이 있다 — 서비스워커가 fetch 로 타일을 받는다', () => {
+    expect(directive('connect-src')).toContain('https://*.tile.openstreetmap.org');
+  });
 });
