@@ -27,6 +27,19 @@ vi.mock('../../hooks/useTheme', () => ({ useTheme: () => ({ isDark: mockIsDark.v
 /** 마커에 넘어간 팝업 DOM을 테스트에서 꺼내 보기 위한 기록 */
 const markers: { latlng: [number, number]; popup: HTMLElement | null }[] = [];
 const fitBounds = vi.fn();
+const invalidateSize = vi.fn();
+
+/** Leaflet 이 캐시하는 컨테이너 크기. 0 이면 "아직 레이아웃 전" 상태를 흉내낸다. */
+const mapSize = { x: 800, y: 640 };
+
+/** ResizeObserver 콜백을 테스트에서 직접 발화시키기 위한 보관소 */
+const resizeCallbacks: (() => void)[] = [];
+vi.stubGlobal('ResizeObserver', class {
+    constructor(cb: () => void) { resizeCallbacks.push(cb); }
+    observe() {}
+    disconnect() {}
+    unobserve() {}
+});
 
 vi.mock('leaflet/dist/leaflet.css', () => ({}));
 vi.mock('leaflet/dist/images/marker-icon-2x.png', () => ({ default: 'icon2x' }));
@@ -49,6 +62,8 @@ vi.mock('leaflet', () => {
             off: vi.fn(),
             remove: vi.fn(),
             fitBounds,
+            invalidateSize,
+            getSize: () => mapSize,
         }),
         tileLayer: () => ({ addTo: vi.fn() }),
         marker,
@@ -82,8 +97,11 @@ function mountPopup(index = 0) {
 beforeEach(() => {
     vi.clearAllMocks();
     markers.length = 0;
+    resizeCallbacks.length = 0;
     document.body.innerHTML = '';
     mockIsDark.value = false;
+    mapSize.x = 800;
+    mapSize.y = 640;
     mockUpdateOrganization.mockResolvedValue(undefined);
 });
 
@@ -198,7 +216,7 @@ describe('지도 범위', () => {
     it('마커가 있으면 전체가 보이도록 범위를 맞춘다', () => {
         renderMap([seoul, { id: 'o2', name: '부산', address: '부산', lat: 35.1, lng: 129.0 }]);
         expect(markers).toHaveLength(2);
-        expect(fitBounds).toHaveBeenCalledWith('bounds', { animate: false });
+        expect(fitBounds).toHaveBeenCalledWith('bounds', { animate: false, maxZoom: 14 });
     });
 
     it('마커가 없으면 범위를 건드리지 않는다', () => {
@@ -212,6 +230,56 @@ describe('지도 범위', () => {
 
         rerender(<OrgMapView orgs={[{ ...seoul }]} onRefresh={onRefresh} />);
         expect(fitBounds).toHaveBeenCalledTimes(1);
+    });
+
+    it('기관이 하나뿐이어도 골목 단위까지 확대하지 않는다', () => {
+        renderMap([seoul]);
+        expect(fitBounds).toHaveBeenCalledWith('bounds', { animate: false, maxZoom: 14 });
+    });
+});
+
+/**
+ * 프로덕션에서 지도가 빈 화면으로 나온 회귀(2026-09-17).
+ *
+ * Leaflet 은 `L.map()` 시점의 컨테이너 크기를 캐시하고 스스로 다시 재지 않는다. 지연 로드된
+ * 이 컴포넌트가 크기를 받기 전에 초기화되면 그 크기로 굳어, 타일을 좁은 띠에만 그리거나
+ * 아예 그리지 않는다. 크기가 0인 동안에는 범위 맞추기를 보류했다가 ResizeObserver 가
+ * 실제 크기를 알려줄 때 적용해야 한다.
+ */
+describe('컨테이너 크기를 늦게 받는 경우', () => {
+    it('크기가 0이면 범위를 맞추지 않고 보류한다', () => {
+        mapSize.x = 0;
+        mapSize.y = 0;
+
+        renderMap([seoul]);
+
+        expect(markers).toHaveLength(1);        // 마커는 만들어 둔다
+        expect(fitBounds).not.toHaveBeenCalled(); // 맞추기만 미룬다
+    });
+
+    it('크기가 생기면 다시 재고 보류분을 적용한다', () => {
+        mapSize.x = 0;
+        mapSize.y = 0;
+        renderMap([seoul]);
+        expect(fitBounds).not.toHaveBeenCalled();
+
+        // 레이아웃이 끝나 컨테이너가 크기를 갖는다
+        mapSize.x = 800;
+        mapSize.y = 640;
+        resizeCallbacks.forEach(cb => cb());
+
+        expect(invalidateSize).toHaveBeenCalledWith({ animate: false });
+        expect(fitBounds).toHaveBeenCalledTimes(1);
+    });
+
+    it('이미 맞춘 뒤의 크기 변경은 다시 재기만 하고 화면을 되돌리지 않는다', () => {
+        renderMap([seoul]);
+        expect(fitBounds).toHaveBeenCalledTimes(1);
+
+        resizeCallbacks.forEach(cb => cb());
+
+        expect(invalidateSize).toHaveBeenCalled();
+        expect(fitBounds).toHaveBeenCalledTimes(1); // 운영자가 확대해 둔 화면 유지
     });
 });
 

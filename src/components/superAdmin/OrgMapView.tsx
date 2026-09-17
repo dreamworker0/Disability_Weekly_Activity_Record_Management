@@ -19,7 +19,7 @@
  * - 저장 뒤에는 `onRefresh()` 로 부모 데이터만 다시 읽는다. **페이지를 새로고침하지 않는다**
  *   — 대시보드 전체 재적재는 Firestore 읽기를 크게 늘린다(R8 참고).
  */
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -72,6 +72,32 @@ export default function OrgMapView({ orgs, onRefresh }: OrgMapViewProps) {
     const markersRef = useRef<L.Marker[]>([]);
     /** 마지막으로 화면을 맞춘 좌표 조합 — 같은 좌표면 사용자의 확대/이동을 건드리지 않는다 */
     const fittedSignature = useRef<string>('');
+    /** 아직 적용하지 못한 화면 맞추기 요청 (컨테이너 크기가 0일 때 보류된다) */
+    const pendingFit = useRef<{ bounds: L.LatLngBounds; signature: string } | null>(null);
+
+    /**
+     * 보류된 화면 맞추기를 적용한다.
+     *
+     * Leaflet 은 `L.map()` 시점의 컨테이너 크기를 캐시하고 스스로 다시 재지 않는다. 지연 로드된
+     * 이 컴포넌트가 아직 폭·높이를 못 받은 상태에서 초기화되면 그 크기로 굳어, 타일을 좁은
+     * 띠에만 그리거나(개발 확인) 아예 그리지 않는다(프로덕션에서 관측). 그래서 크기가 0인
+     * 동안에는 맞추지 않고 보류했다가, ResizeObserver 가 실제 크기를 알려줄 때 적용한다.
+     */
+    const applyPendingFit = useCallback(() => {
+        const map = leafletMap.current;
+        const target = pendingFit.current;
+        if (!map || !target) return;
+
+        const size = map.getSize();
+        if (!size || size.x === 0 || size.y === 0) return;
+
+        // animate:false — 비동기 줌 트랜지션 중 언마운트되면 Leaflet 내부가 터진다.
+        // maxZoom — 좌표가 등록된 기관이 하나뿐이면 bounds 가 점 하나라 골목 단위(19)까지
+        // 확대돼 "지도가 이상하게 나온다"로 보인다. 동네가 보이는 선에서 멈춘다.
+        map.fitBounds(target.bounds, { animate: false, maxZoom: 14 });
+        fittedSignature.current = target.signature;
+        pendingFit.current = null;
+    }, []);
 
     const { showToast } = useToast();
     const { isDark } = useTheme();
@@ -85,23 +111,36 @@ export default function OrgMapView({ orgs, onRefresh }: OrgMapViewProps) {
 
     useEffect(() => {
         if (!mapRef.current || leafletMap.current) return;
+        const container = mapRef.current;
 
         // 초기 화면: 대한민국 전체. 마커가 붙으면 아래 effect 가 범위를 다시 맞춘다.
-        leafletMap.current = L.map(mapRef.current).setView([36.5, 127.5], 7);
+        const map = L.map(container).setView([36.5, 127.5], 7);
+        leafletMap.current = map;
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             maxZoom: 19,
-        }).addTo(leafletMap.current);
+        }).addTo(map);
+
+        // 컨테이너 크기가 바뀔 때마다 Leaflet 에게 다시 재게 한다. 이게 없으면 초기화 시점의
+        // 크기로 굳어 타일이 좁은 띠에만 그려지거나 아예 안 그려진다(위 applyPendingFit 주석).
+        // 창 크기 변경·사이드바 접기 같은 나중의 변화에도 같은 이유로 필요하다.
+        let observer: ResizeObserver | null = null;
+        if (typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(() => {
+                map.invalidateSize({ animate: false });
+                applyPendingFit();
+            });
+            observer.observe(container);
+        }
 
         return () => {
-            if (leafletMap.current) {
-                leafletMap.current.off();
-                leafletMap.current.remove();
-                leafletMap.current = null;
-            }
+            observer?.disconnect();
+            map.off();
+            map.remove();
+            leafletMap.current = null;
         };
-    }, []);
+    }, [applyPendingFit]);
 
     useEffect(() => {
         if (!leafletMap.current) return;
@@ -210,14 +249,14 @@ export default function OrgMapView({ orgs, onRefresh }: OrgMapViewProps) {
         // 좌표 조합이 실제로 바뀐 경우에만 화면을 다시 맞춘다. 부모가 다른 이유로
         // 리렌더될 때마다 맞추면 운영자가 확대해 둔 지도가 매번 처음으로 되돌아간다.
         if (markersRef.current.length > 0 && boundsSignature !== fittedSignature.current) {
-            fittedSignature.current = boundsSignature;
             const group = L.featureGroup(markersRef.current);
-            // animate:false — 비동기 줌 트랜지션 중 언마운트되면 Leaflet 내부가 터진다.
-            map.fitBounds(group.getBounds().pad(0.2), { animate: false });
+            pendingFit.current = { bounds: group.getBounds().pad(0.2), signature: boundsSignature };
+            // 컨테이너 크기가 아직 0이면 여기서는 적용되지 않고 ResizeObserver 가 이어받는다.
+            applyPendingFit();
         }
         // `placed` 대신 시그니처로 비교한다(위 주석 참고).
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [markerSignature, boundsSignature, onRefresh, showToast, setSafeTimeout]);
+    }, [markerSignature, boundsSignature, onRefresh, showToast, setSafeTimeout, applyPendingFit]);
 
     return (
         <div className="glass-card p-5">
