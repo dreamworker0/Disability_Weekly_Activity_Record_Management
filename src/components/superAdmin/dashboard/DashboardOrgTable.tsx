@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { useToast } from '../../../hooks/useToast';
 import { updateOrganization } from '../../../lib/firestore/organizations';
 import { ORG_PAGE_SIZE } from './dashboardUtils';
 import type { OrgData, SortKey } from './dashboardUtils';
+
+// Leaflet(gzip ~43KB)은 이 화면에서만 쓴다 — 지연 로드로 다른 번들에 섞이지 않게 한다.
+const OrgMapView = lazy(() => import('../OrgMapView'));
 
 interface Props {
     topOrgs: OrgData[];
@@ -27,6 +30,14 @@ function DashboardOrgTable({
 }: Props) {
     const { showToast } = useToast();
     const [hiddenOrgIds, setHiddenOrgIds] = React.useState<Set<string>>(new Set());
+
+    // 지도에 넘길 목록은 메모해 둔다 — 매 렌더 새 배열을 만들면 지도가 마커를 다시 그린다.
+    const mappedOrgs = React.useMemo(
+        () => topOrgs
+            .filter(o => o.lat && o.lng)
+            .map(o => ({ id: o.id, name: o.name, address: o.address, lat: o.lat, lng: o.lng })),
+        [topOrgs],
+    );
 
     if (!sortedOrgs || sortedOrgs.length === 0) {
         return (
@@ -121,6 +132,19 @@ function DashboardOrgTable({
                     </table>
                 </div>
             </div>
+
+            {/* ── 기관 위치 지도 ── */}
+            {mappedOrgs.length > 0 && (
+                <Suspense fallback={
+                    <div className="glass-card p-5">
+                        <div className="flex items-center justify-center py-10 gap-2 text-sm text-surface-400 dark:text-surface-500">
+                            <div className="w-4 h-4 spinner" /> 지도 로딩 중...
+                        </div>
+                    </div>
+                }>
+                    <OrgMapView orgs={mappedOrgs} onRefresh={onRefresh} />
+                </Suspense>
+            )}
 
             {/* 좌표 없는 기관 리스트 + 수동 입력 */}
             {topOrgs.filter(o => o.address && (!o.lat || !o.lng) && !hiddenOrgIds.has(o.id)).length > 0 && (

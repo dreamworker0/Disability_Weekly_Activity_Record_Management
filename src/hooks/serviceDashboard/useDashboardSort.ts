@@ -19,7 +19,9 @@ export function useDashboardSort(topOrgs: OrgStat[]) {
                 const tb = b.lastRecordDate ? b.lastRecordDate.getTime() : 0;
                 return dir * (ta - tb);
             }
-            return dir * ((a[sortKey as keyof OrgStat] as number) || 0) - ((b[sortKey as keyof OrgStat] as number) || 0);
+            const va = (a[sortKey as keyof OrgStat] as number) || 0;
+            const vb = (b[sortKey as keyof OrgStat] as number) || 0;
+            return dir * (va - vb);
         });
         return list;
     }, [topOrgs, sortKey, sortDir]);
