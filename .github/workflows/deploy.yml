@@ -188,6 +188,10 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
+          # 키 파일은 trap 으로 지운다 — 끝의 rm -f 는 배포가 실패하면(set -e) 돌지 않는다.
+          # 호스티드는 VM 째 폐기되지만 셀프호스티드(DEPLOY_RUNNER)는 /tmp 에 운영 서비스
+          # 계정 키가 그대로 남는다.
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
           # 셀프호스티드 러너(DEPLOY_RUNNER=self-hosted)에서는 "command not found" 로 막힌다.
@@ -195,7 +199,6 @@ jobs:
           # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
           node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes,storage --force --project disability-record-app
-          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
 
 
@@ -214,6 +217,8 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
+          # 위 Functions 스텝과 같은 이유로 trap 으로 지운다.
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
           # 셀프호스티드 러너(DEPLOY_RUNNER=self-hosted)에서는 "command not found" 로 막힌다.
@@ -225,7 +230,6 @@ jobs:
           CODE=$?
           set -e
           echo "$OUT"
-          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
           if [ "$CODE" -ne 0 ]; then
             if echo "$OUT" | grep -q "is the current active version"; then
               echo "::notice::호스팅 릴리스가 'current active version' 400을 반환했으나 라이브에 이미 반영됨 — 성공 처리(firebase-tools 알려진 무해 오류)."
