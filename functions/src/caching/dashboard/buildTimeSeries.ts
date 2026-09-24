@@ -39,6 +39,16 @@ export function buildTimeSeries(
 ) {
     const dailyOrgData = buildOrgDailySeries(allOrgList, orgHasEmployee, win.thirtyDaysAgo);
 
+    // ⚠️ dailyRecordStats 는 **현재 그리는 화면이 없다**(2026-09-17 확인).
+    // 캐시 문서와 `useDashboardCacheState` 의 state 까지는 오지만 `useServiceDashboard` 가
+    // 재수출하지 않아 컴포넌트에서 접근할 방법 자체가 없다. 죽은 계산처럼 보이지만 **비용이
+    // 거의 없어서 남겨 둔다** — 값은 이미 다른 통계 때문에 도는 기록 순회 안에서 카운터만
+    // 하나 올리는 것이고(aggregateRecords.ts), 문서에 더해지는 크기도 30일치 1KB 안쪽이다.
+    // 즉 빼도 Firestore 읽기는 한 건도 줄지 않는다.
+    //
+    // 기관 수가 수십 곳이 되면 "일별 기록 추이" 차트로 바로 쓸 수 있다. 다만 지금처럼 한
+    // 기관이 전체의 90% 를 차지하는 동안에는 그 기관의 업무 리듬만 보이는 선이라 값이 없다.
+    // 조용해진 기관을 찾는 용도라면 활성도 표의 '최근 기록' 열이 이미 더 실행 가능하다.
     const dailyRecordStats = byDate(agg.dailyRecordMap, (date, count) => ({ date, count }));
     const dailyActiveUserStats = byDate(agg.dailyActiveUserMap, (date, users) => ({ date, users: users.size }));
     const dailyAvgDuration = byDate(agg.dailyDurationMap, (date, durations) => ({ date, avg: avg(durations) }));
