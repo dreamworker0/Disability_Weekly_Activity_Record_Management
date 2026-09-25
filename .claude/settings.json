@@ -21,7 +21,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
@@ -67,7 +67,43 @@
       "Bash(gh run watch*)",
       "Bash(gh pr list*)",
       "Bash(gh pr view*)",
-      "Bash(gh pr checks*)"
+      "Bash(gh pr checks*)",
+      "Bash(npx jest*)",
+      "Bash(npm run check:dead-code*)",
+      "Bash(npm run sync:claude-skills*)",
+      "Bash(npm --prefix functions test*)",
+      "Bash(npm --prefix functions run build*)",
+      "Bash(gh pr diff*)",
+      "PowerShell(npm run lint*)",
+      "PowerShell(npm run type-check*)",
+      "PowerShell(npm run build*)",
+      "PowerShell(npm test*)",
+      "PowerShell(npm run test*)",
+      "PowerShell(npx firebase *)",
+      "PowerShell(npm run check:agent-docs*)",
+      "PowerShell(npm run check:circular*)",
+      "PowerShell(npm run audit*)",
+      "PowerShell(npm run health*)",
+      "PowerShell(npx vitest run*)",
+      "PowerShell(npx tsc*)",
+      "PowerShell(npx eslint*)",
+      "PowerShell(git status*)",
+      "PowerShell(git diff*)",
+      "PowerShell(git log*)",
+      "PowerShell(git show*)",
+      "PowerShell(git branch*)",
+      "PowerShell(gh run list*)",
+      "PowerShell(gh run view*)",
+      "PowerShell(gh run watch*)",
+      "PowerShell(gh pr list*)",
+      "PowerShell(gh pr view*)",
+      "PowerShell(gh pr checks*)",
+      "PowerShell(npx jest*)",
+      "PowerShell(npm run check:dead-code*)",
+      "PowerShell(npm run sync:claude-skills*)",
+      "PowerShell(npm --prefix functions test*)",
+      "PowerShell(npm --prefix functions run build*)",
+      "PowerShell(gh pr diff*)"
     ]
   }
 }
