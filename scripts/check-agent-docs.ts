@@ -13,6 +13,8 @@
  *              AGENTS_SHARED.md 표는 CLAUDE.md 표의 큐레이션된 부분집합이라 역방향은 검사 안 함)
  *  [ERROR] 2. 모든 SKILL.md(.agent/skills + .claude/skills)에
  *            name·description 프론트매터 존재 + name == 디렉터리명
+ *  [ERROR] 2b. .agent/skills 활성 스킬마다 .claude/skills 생성 래퍼가 있고 정본과 일치
+ *            (Claude Code 는 .claude/skills 만 발견한다 — scripts/sync-claude-skills.ts)
  *  [WARN]  3. 스킬·룰·워크플로·agents.md·CLAUDE.md·루트 운영 문서가 참조하는
  *            코드 파일 경로가 실재하는지(죽은 링크 탐지). 예시/플레이스홀더는 제외.
  *            (예시 경로 오탐 가능성 때문에 경고로만 — exit 0)
@@ -43,6 +45,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { expectedWrappers, existingWrappers, wrapperPath, WRAPPER_MARKER } from './sync-claude-skills';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -114,6 +117,22 @@ for (const name of listSkillDirs(CLAUDE_SKILLS_DIR)) {
     if (!fm) errors.push(`프론트매터(---) 없음: .claude/skills/${name}/SKILL.md`);
     else if (!/^name:/m.test(fm) || !/^description:/m.test(fm))
         errors.push(`name/description 프론트매터 누락: .claude/skills/${name}/SKILL.md`);
+}
+
+// 2b. .agent/skills 정본 ↔ .claude/skills 생성 래퍼 일치 (Claude Code 자동 발견용)
+{
+    const expected = expectedWrappers();
+    for (const [name, content] of expected) {
+        const f = wrapperPath(name);
+        const current = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
+        if (current === null) errors.push(`스킬 래퍼 없음: .claude/skills/${name}/SKILL.md (npm run sync:claude-skills)`);
+        else if (current.includes(WRAPPER_MARKER) && current !== content)
+            errors.push(`스킬 래퍼가 정본과 어긋남: .claude/skills/${name}/SKILL.md (npm run sync:claude-skills)`);
+    }
+    for (const name of existingWrappers()) {
+        if (!expected.has(name))
+            errors.push(`정본 없는 스킬 래퍼: .claude/skills/${name} (npm run sync:claude-skills 로 제거)`);
+    }
 }
 
 // CLAUDE.md 표에서 참조한 .agent/skills 경로 추출
