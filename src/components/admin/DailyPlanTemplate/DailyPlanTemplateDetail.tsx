@@ -33,9 +33,9 @@ function SlotRow({ slot, index, accent }: { slot: DailyPlanTemplateSlot; index: 
         <span className="font-bold text-surface-800 dark:text-surface-200 truncate">{slot.name}</span>
       </div>
       <div className="flex items-center gap-1.5 shrink-0 bg-surface-100/80 dark:bg-surface-900/80 px-2.5 py-1.5 rounded-lg border border-surface-200/50 dark:border-surface-700/50">
-        <Clock className="w-3.5 h-3.5 text-surface-400 dark:text-surface-500" aria-hidden="true" />
+        <Clock className="w-3.5 h-3.5 text-surface-500 dark:text-surface-400" aria-hidden="true" />
         <span className="text-xs font-semibold text-surface-600 dark:text-surface-300 font-mono tracking-tight">
-          {slot.startTime} <span className="text-surface-400 font-normal mx-0.5">-</span> {slot.endTime}
+          {slot.startTime} <span className="text-surface-500 dark:text-surface-400 font-normal mx-0.5">-</span> {slot.endTime}
         </span>
       </div>
     </div>

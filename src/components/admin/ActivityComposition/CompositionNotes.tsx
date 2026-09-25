@@ -8,7 +8,7 @@ import { OUTSIDE_ACTIVITY_TARGET_RATIO } from '../../../lib/activityComposition'
 
 export default function CompositionNotes() {
     return (
-            <div className="text-xs text-surface-400 leading-relaxed space-y-1">
+            <div className="text-xs text-surface-500 dark:text-surface-400 leading-relaxed space-y-1">
                 <p>
                     · 비율은 월간 활동 기록지 출력화면의 요약표와 <strong>같은 계산기·같은 반올림</strong>을 씁니다 —
                     분모는 총 활동시간(내부+외부+협력+송영)이고, 활동기록이 없는 날은 계획을 기록으로 보고

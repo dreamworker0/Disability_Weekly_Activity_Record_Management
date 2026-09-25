@@ -31,7 +31,7 @@ export function RatioCard({
                 {label}
             </p>
             <p className={`text-2xl font-bold tabular-nums ${textClass}`}>{ratio}%</p>
-            <p className="text-xs text-surface-400 tabular-nums">{formatCompositionHours(hours)}시간</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400 tabular-nums">{formatCompositionHours(hours)}시간</p>
         </div>
     );
 }

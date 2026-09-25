@@ -123,7 +123,7 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
         </h2>
         <button
           onClick={handleDismiss}
-          className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
+          className="text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
           aria-label="이번 달 안내 닫기"
           title="이번 달에는 기관 전체에서 숨깁니다"
         >
@@ -131,9 +131,9 @@ export default function AdminWorkflowGuide({ organizationId, beneficiaryCount, h
         </button>
       </div>
       <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">
-        기록지를 출력하려면 아래 순서로 준비하세요. <span className="text-surface-400">(이번 달 기준)</span>
+        기록지를 출력하려면 아래 순서로 준비하세요. <span className="text-surface-500 dark:text-surface-400">(이번 달 기준)</span>
         <br className="sm:hidden" />
-        <span className="text-surface-400"> 기관 전체가 함께 보는 안내입니다 — 닫으면 이번 달 동안 기관의 모든 담당자에게 숨겨집니다.</span>
+        <span className="text-surface-500 dark:text-surface-400"> 기관 전체가 함께 보는 안내입니다 — 닫으면 이번 달 동안 기관의 모든 담당자에게 숨겨집니다.</span>
       </p>
 
       <ol className="space-y-2">

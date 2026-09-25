@@ -81,7 +81,7 @@ function HolidayManager({
             {/* 헤더 */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative mb-5">
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100 flex items-center gap-2">
-                    <svg className="w-5 h-5 text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <svg className="w-5 h-5 text-surface-500 dark:text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
                     </svg>
                     공휴일 관리
@@ -175,7 +175,7 @@ function HolidayManager({
                                             : h.date?.toDate?.()?.getDate?.() || '?';
                                         return (
                                             <div key={idx} className="flex items-start gap-1.5 group">
-                                                <span className="text-xs text-surface-400 dark:text-surface-500 font-mono w-5 text-right flex-shrink-0">{day}</span>
+                                                <span className="text-xs text-surface-500 dark:text-surface-400 font-mono w-5 text-right flex-shrink-0">{day}</span>
                                                 <span className={`text-xs leading-tight ${h.type === 'custom' ? 'text-primary-500 dark:text-primary-400' : 'text-red-500 dark:text-red-400'}`}>
                                                     {h.name}
                                                 </span>

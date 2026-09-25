@@ -61,7 +61,7 @@ export default function RecordModal({
               {beneficiaryName} 당사자
             </p>
           </div>
-          <button onClick={onClose} aria-label="닫기" className="p-2 text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg">
+          <button onClick={onClose} aria-label="닫기" className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 rounded-lg">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -129,7 +129,7 @@ export default function RecordModal({
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="flex-1 min-w-0">
                     <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                      🚌 등원 시간 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                      🚌 등원 시간 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                     </label>
                     <div className="flex gap-1.5">
                       <input
@@ -137,7 +137,7 @@ export default function RecordModal({
                         disabled={isReadOnly}
                         className={`input flex-1 min-w-0 ${
                           isReadOnly
-                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
+                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
                             : ''
                         }`}
                         value={recordData.startTime}
@@ -156,7 +156,7 @@ export default function RecordModal({
                   </div>
                   <div className="flex-1 min-w-0">
                     <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                      🏠 하원 시간 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                      🏠 하원 시간 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                     </label>
                     <div className="flex gap-1.5">
                       <input
@@ -164,7 +164,7 @@ export default function RecordModal({
                         disabled={isReadOnly}
                         className={`input flex-1 min-w-0 ${
                           isReadOnly
-                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 cursor-not-allowed'
+                            ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-not-allowed'
                             : ''
                         }`}
                         value={recordData.endTime}
@@ -186,7 +186,7 @@ export default function RecordModal({
                 {/* 활동 내용 및 관찰 기록 */}
                 <div className="flex flex-col flex-1 min-h-[200px]">
                   <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
-                    활동 내용 및 관찰 기록 <span className="text-surface-400 dark:text-surface-500 font-normal">(선택)</span>
+                    활동 내용 및 관찰 기록 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                   </label>
                   <textarea
                     readOnly={isReadOnly}

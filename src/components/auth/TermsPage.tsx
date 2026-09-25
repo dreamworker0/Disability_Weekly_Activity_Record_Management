@@ -26,7 +26,7 @@ export default function TermsPage() {
                 <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-soft p-6 md:p-8 space-y-8">
                     <div className="text-center border-b border-surface-100 dark:border-surface-700 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">이용약관</h1>
-                        <p className="text-sm text-surface-400">시행일: 2026년 2월 1일</p>
+                        <p className="text-sm text-surface-500 dark:text-surface-400">시행일: 2026년 2월 1일</p>
                     </div>
 
                     {/* 제1조 */}
@@ -132,7 +132,7 @@ export default function TermsPage() {
                     </section>
 
                     <div className="border-t border-surface-100 dark:border-surface-700 pt-4 text-center">
-                        <p className="text-xs text-surface-400">본 약관은 2026년 2월 1일부터 시행됩니다.</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400">본 약관은 2026년 2월 1일부터 시행됩니다.</p>
                     </div>
                 </div>
             </div>

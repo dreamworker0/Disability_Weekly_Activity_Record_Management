@@ -38,7 +38,7 @@ function ProgramDetailPanel({
         <div className="glass-card p-6 border-t-4 border-t-primary-500 animate-fade-in shadow-glass-lg xl:h-[calc(100vh-8rem)] xl:min-h-[400px] xl:overflow-y-auto">
           <div className="flex justify-between items-start mb-6">
             <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">새 프로그램 추가</h3>
-            <button onClick={handleCancelEdit} className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
+            <button onClick={handleCancelEdit} className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
               </svg>
@@ -63,11 +63,11 @@ function ProgramDetailPanel({
             <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">프로그램 상세 정보</h3>
             <div className="flex items-center gap-2">
               {editingId !== selectedP.id && (
-                <button onClick={() => openEdit(selectedP)} className="text-surface-400 hover:text-primary-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="정보 수정">
+                <button onClick={() => openEdit(selectedP)} className="text-surface-500 dark:text-surface-400 hover:text-primary-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="정보 수정">
                   <Edit2 className="w-4 h-4" />
                 </button>
               )}
-              <button onClick={() => setSelectedProgramId(null)} className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="닫기">
+              <button onClick={() => setSelectedProgramId(null)} className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="닫기">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                 </svg>
@@ -134,7 +134,7 @@ function ProgramDetailPanel({
     <div className="w-full xl:w-[400px] lg:w-[380px] shrink-0 sticky top-24">
       <div className="glass-card p-12 flex flex-col items-center justify-center text-center min-h-[300px] xl:h-[calc(100vh-8rem)] border-dashed border-2 border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/20">
         <div className="w-16 h-16 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mb-4">
-          <TableProperties className="w-8 h-8 text-surface-400" />
+          <TableProperties className="w-8 h-8 text-surface-500 dark:text-surface-400" />
         </div>
         <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">프로그램 상세 정보</h3>
         <p className="text-surface-500 dark:text-surface-400 text-sm max-w-[200px]">

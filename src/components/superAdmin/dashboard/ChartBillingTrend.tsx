@@ -25,7 +25,7 @@ function ChartBillingTrend({ billingTrend }: Props) {
                 <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200 mb-1">
                     💳 청구 예정 인원 · 금액 추세
                 </h2>
-                <p className="text-xs text-surface-400 dark:text-surface-500 mb-4">
+                <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">
                     매월 1일 재적 인원 기준. {BILLING_START_MONTH.replace('-', '년 ')}월 유료 전환 전 구간은 실제 청구가 아닌 예상액이다
                 </p>
             </>
@@ -35,7 +35,7 @@ function ChartBillingTrend({ billingTrend }: Props) {
             return (
                 <div className="glass-card p-5">
                     {header}
-                    <div className="flex flex-col items-center justify-center py-12 text-surface-400">
+                    <div className="flex flex-col items-center justify-center py-12 text-surface-500 dark:text-surface-400">
                         아직 청구 스냅샷이 없습니다. 매월 1일에 기관별로 한 건씩 쌓입니다.
                     </div>
                 </div>

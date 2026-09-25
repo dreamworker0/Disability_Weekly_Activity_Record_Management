@@ -78,10 +78,10 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-                <ChevronDown className="w-5 h-5 text-surface-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-5 h-5 text-surface-500 dark:text-surface-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
               {activeClients.length === 0 && (
-                <p className="text-center text-surface-400 text-sm py-4">
+                <p className="text-center text-surface-500 dark:text-surface-400 text-sm py-4">
                   해당 월에 매칭된 이용자가 없습니다.
                 </p>
               )}

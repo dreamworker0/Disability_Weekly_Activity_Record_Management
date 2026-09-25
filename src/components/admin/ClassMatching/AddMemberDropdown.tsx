@@ -16,7 +16,7 @@ export default function AddMemberDropdown({ unassigned, getBeneficiaryName, getB
     <div className="relative">
       <button
         onClick={() => { setOpen(v => !v); setSearch(''); }}
-        className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-surface-300 dark:border-surface-600 text-xs text-surface-400 dark:text-surface-500 hover:border-primary-400 hover:text-primary-500 dark:hover:border-primary-600 dark:hover:text-primary-400 transition-colors"
+        className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-surface-300 dark:border-surface-600 text-xs text-surface-500 dark:text-surface-400 hover:border-primary-400 hover:text-primary-500 dark:hover:border-primary-600 dark:hover:text-primary-400 transition-colors"
       >
         <Plus className="w-3.5 h-3.5" /> 이용자 추가
       </button>
@@ -34,7 +34,7 @@ export default function AddMemberDropdown({ unassigned, getBeneficiaryName, getB
           </div>
           <div className="max-h-40 overflow-y-auto">
             {filtered.length === 0 ? (
-              <p className="text-xs text-surface-400 text-center py-3">미배정 이용자가 없습니다.</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400 text-center py-3">미배정 이용자가 없습니다.</p>
             ) : (
               filtered.map(m => (
                 <button
@@ -49,7 +49,7 @@ export default function AddMemberDropdown({ unassigned, getBeneficiaryName, getB
             )}
           </div>
           <div className="p-2 border-t border-surface-100 dark:border-surface-700">
-            <button onClick={() => setOpen(false)} className="w-full text-xs text-surface-400 hover:text-surface-600 py-1">닫기</button>
+            <button onClick={() => setOpen(false)} className="w-full text-xs text-surface-500 dark:text-surface-400 hover:text-surface-600 py-1">닫기</button>
           </div>
         </div>
       )}

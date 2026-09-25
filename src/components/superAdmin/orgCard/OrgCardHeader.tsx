@@ -44,7 +44,7 @@ export default memo(function OrgCardHeader({ org, memberCount, isExpanded, editi
             <div className="flex items-center gap-3 flex-1 min-w-0">
                 {/* 펼침/접힘 화살표 */}
                 <svg
-                    className={`w-4 h-4 text-surface-400 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
+                    className={`w-4 h-4 text-surface-500 dark:text-surface-400 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
                     fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"
                 >
                     <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />

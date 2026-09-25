@@ -103,7 +103,7 @@ export function StaffRecordPopover({
           <button
             onClick={onClose}
             aria-label="닫기"
-            className="p-1 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-700 text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 transition-colors shrink-0 mt-0.5"
+            className="p-1 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-700 text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 transition-colors shrink-0 mt-0.5"
           >
             <X className="w-4 h-4" />
           </button>
@@ -122,7 +122,7 @@ export function StaffRecordPopover({
         {/* 기록 목록 */}
         <div className="max-h-72 overflow-y-auto p-3 space-y-2">
           {records.length === 0 ? (
-            <div className="px-4 py-6 text-center text-sm text-surface-400 dark:text-surface-500">
+            <div className="px-4 py-6 text-center text-sm text-surface-500 dark:text-surface-400">
               기록이 없습니다.
             </div>
           ) : (
@@ -141,7 +141,7 @@ export function StaffRecordPopover({
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[10px] text-surface-400 dark:text-surface-500">
+                    <span className="text-[10px] text-surface-500 dark:text-surface-400">
                       {r.createdAt
                         ? new Date(r.createdAt).toLocaleString('ko-KR', {
                             month: '2-digit',
@@ -186,7 +186,7 @@ export function StaffRecordPopover({
                   <div className="flex gap-4">
                     {(r.arrivalTime || r.startTime) && (
                       <div>
-                        <span className="text-[10px] text-surface-400 font-semibold block">🚌 등원</span>
+                        <span className="text-[10px] text-surface-500 dark:text-surface-400 font-semibold block">🚌 등원</span>
                         <span className="text-xs font-bold text-surface-800 dark:text-surface-200">
                           {r.arrivalTime || r.startTime}
                         </span>
@@ -194,7 +194,7 @@ export function StaffRecordPopover({
                     )}
                     {(r.departureTime || r.endTime) && (
                       <div>
-                        <span className="text-[10px] text-surface-400 font-semibold block">🏠 하원</span>
+                        <span className="text-[10px] text-surface-500 dark:text-surface-400 font-semibold block">🏠 하원</span>
                         <span className="text-xs font-bold text-surface-800 dark:text-surface-200">
                           {r.departureTime || r.endTime}
                         </span>
@@ -206,7 +206,7 @@ export function StaffRecordPopover({
                 {/* 활동 내용 */}
                 {r.supportContent && (
                   <div>
-                    <span className="text-[10px] text-surface-400 font-semibold flex items-center gap-1 mb-0.5">
+                    <span className="text-[10px] text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-1 mb-0.5">
                       <FileText className="w-2.5 h-2.5" /> 활동 내용 및 관찰 기록
                     </span>
                     <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
@@ -218,7 +218,7 @@ export function StaffRecordPopover({
                 {/* 활동 내용(추가) */}
                 {r.activityContent && (
                   <div>
-                    <span className="text-[10px] text-surface-400 font-semibold block mb-0.5">📋 활동 내용(추가)</span>
+                    <span className="text-[10px] text-surface-500 dark:text-surface-400 font-semibold block mb-0.5">📋 활동 내용(추가)</span>
                     <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
                       {r.activityContent}
                     </p>
@@ -228,7 +228,7 @@ export function StaffRecordPopover({
                 {/* 관찰 기록 */}
                 {r.observationNote && (
                   <div>
-                    <span className="text-[10px] text-surface-400 font-semibold block mb-0.5">🔍 관찰 기록</span>
+                    <span className="text-[10px] text-surface-500 dark:text-surface-400 font-semibold block mb-0.5">🔍 관찰 기록</span>
                     <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
                       {r.observationNote}
                     </p>
@@ -238,7 +238,7 @@ export function StaffRecordPopover({
                 {/* 메모 (결석 기록은 결석 사유와 중복되므로 숨김) */}
                 {r.activityNote && r.status !== 'absent' && (
                   <div>
-                    <span className="text-[10px] text-surface-400 font-semibold block mb-0.5">💬 메모</span>
+                    <span className="text-[10px] text-surface-500 dark:text-surface-400 font-semibold block mb-0.5">💬 메모</span>
                     <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
                       {r.activityNote}
                     </p>
@@ -248,7 +248,7 @@ export function StaffRecordPopover({
                 {/* 결석 사유 / 특이사항 */}
                 {r.specialNote && (
                   <div>
-                    <span className="text-[10px] text-surface-400 font-semibold block mb-0.5">
+                    <span className="text-[10px] text-surface-500 dark:text-surface-400 font-semibold block mb-0.5">
                       {r.status === 'absent' ? '📌 결석 사유' : '📌 특이사항'}
                     </span>
                     <p className="text-xs text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed bg-surface-50 dark:bg-surface-700/40 rounded-lg p-2">
@@ -261,7 +261,7 @@ export function StaffRecordPopover({
                 {r.status !== 'absent' && !r.specialNote &&
                   !r.arrivalTime && !r.departureTime && !r.startTime && !r.endTime &&
                   !r.supportContent && !r.activityContent && !r.observationNote && !r.activityNote && (
-                  <p className="text-[10px] text-surface-400 italic">기록된 내용이 없습니다.</p>
+                  <p className="text-[10px] text-surface-500 dark:text-surface-400 italic">기록된 내용이 없습니다.</p>
                 )}
               </div>
             ))

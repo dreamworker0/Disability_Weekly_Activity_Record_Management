@@ -13,7 +13,7 @@ interface AppInfoSectionProps {
 export default function AppInfoSection({ onShowManual, onShowInstallGuide, onShowAskAI, onShowFeedback }: AppInfoSectionProps) {
     return (
         <>
-            <h2 className="text-sm font-semibold text-surface-400 dark:text-surface-500 uppercase tracking-wider mt-8 mb-3 px-1">앱 정보</h2>
+            <h2 className="text-sm font-semibold text-surface-500 dark:text-surface-400 uppercase tracking-wider mt-8 mb-3 px-1">앱 정보</h2>
 
             <div className="glass-card p-6">
                 {/* 사용 설명서 */}
@@ -28,7 +28,7 @@ export default function AppInfoSection({ onShowManual, onShowInstallGuide, onSho
                     </div>
                     <div className="flex-1">
                         <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">사용 설명서</p>
-                        <p className="text-xs text-surface-400">관리자 기능 안내 보기</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400">관리자 기능 안내 보기</p>
                     </div>
                     <svg className="w-4 h-4 text-surface-300" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
@@ -50,7 +50,7 @@ export default function AppInfoSection({ onShowManual, onShowInstallGuide, onSho
                     </div>
                     <div className="flex-1">
                         <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">앱 설치 가이드 (PWA)</p>
-                        <p className="text-xs text-surface-400">스마트폰 홈 화면에 앱 설치 및 바로가기 생성</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400">스마트폰 홈 화면에 앱 설치 및 바로가기 생성</p>
                     </div>
                     <svg className="w-4 h-4 text-surface-300" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
@@ -71,7 +71,7 @@ export default function AppInfoSection({ onShowManual, onShowInstallGuide, onSho
                     </div>
                     <div className="flex-1">
                         <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">AI에게 물어보기</p>
-                        <p className="text-xs text-surface-400">앱 사용법이 궁금할 때 AI에게 물어보세요</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400">앱 사용법이 궁금할 때 AI에게 물어보세요</p>
                     </div>
                     <svg className="w-4 h-4 text-surface-300" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
@@ -92,7 +92,7 @@ export default function AppInfoSection({ onShowManual, onShowInstallGuide, onSho
                     </div>
                     <div className="flex-1">
                         <p className="text-sm font-semibold text-surface-900 dark:text-surface-100">개발자에게 건의하기</p>
-                        <p className="text-xs text-surface-400">소셜프리즘 · ehsheh@gmail.com</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400">소셜프리즘 · ehsheh@gmail.com</p>
                     </div>
                     <svg className="w-4 h-4 text-surface-300" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />

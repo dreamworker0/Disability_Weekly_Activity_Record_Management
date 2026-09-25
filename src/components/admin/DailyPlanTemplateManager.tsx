@@ -333,7 +333,7 @@ export default function DailyPlanTemplateManager() {
 
       {/* 계획틀 목록 */}
       {templates.length === 0 ? (
-        <div className="glass-card p-12 text-center text-surface-400 dark:text-surface-500">
+        <div className="glass-card p-12 text-center text-surface-500 dark:text-surface-400">
           <Clock className="w-12 h-12 mx-auto mb-4 opacity-30" />
           <p className="text-base font-medium mb-1">등록된 계획틀이 없습니다.</p>
           {legacySlots.length > 0 ? (
@@ -371,7 +371,7 @@ export default function DailyPlanTemplateManager() {
               handleDelete={handleDelete}
             />
           ) : (
-            <div className="glass-card p-12 text-center text-surface-400 dark:text-surface-500">
+            <div className="glass-card p-12 text-center text-surface-500 dark:text-surface-400">
               <Clock className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
               <p className="text-sm">왼쪽 목록에서 계획틀을 선택하면 상세 일정이 표시됩니다.</p>
             </div>

@@ -31,7 +31,7 @@ function DashboardChartSection(props: Props) {
     // 부모인 이 컴포넌트도 React.memo로 감싸 props 변경 없을 때 리렌더링 방지
     const content = useMemo(() => (
         <Suspense fallback={
-            <div className="flex items-center justify-center py-20 text-surface-400">
+            <div className="flex items-center justify-center py-20 text-surface-500 dark:text-surface-400">
                 <div className="w-8 h-8 spinner mx-auto mb-3" />
                 <p className="text-sm">데이터 시각화 준비 중...</p>
             </div>

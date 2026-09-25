@@ -235,7 +235,7 @@ function ProgramBulkInputModal({
             }`}
             onFocus={() => setActiveRowIndex(index)}
           >
-            <td className="px-3 py-2 text-center text-surface-400 font-medium">
+            <td className="px-3 py-2 text-center text-surface-500 dark:text-surface-400 font-medium">
               {index + 1}
             </td>
             <td className="px-2 py-1">

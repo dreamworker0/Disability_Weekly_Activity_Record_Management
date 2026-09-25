@@ -128,7 +128,7 @@ export default function FeedbackManagement() {
                 </div>
 
                 <div className="relative flex-1">
-                    <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                    <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-500 dark:text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                     </svg>
                     <input
@@ -147,7 +147,7 @@ export default function FeedbackManagement() {
                     <svg className="w-16 h-16 mx-auto text-surface-200 mb-4" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.076-4.076a1.526 1.526 0 0 1 1.037-.443 48.282 48.282 0 0 0 5.68-.494c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />
                     </svg>
-                    <p className="text-surface-400 text-lg font-medium">
+                    <p className="text-surface-500 dark:text-surface-400 text-lg font-medium">
                         {feedbacks.length === 0 ? '받은 의견이 없습니다' : '검색 결과가 없습니다'}
                     </p>
                 </div>
@@ -184,7 +184,7 @@ export default function FeedbackManagement() {
                                                         {group.name}
                                                     </span>
                                                     {group.orgName && (
-                                                        <span className="text-xs text-surface-400 dark:text-surface-500">
+                                                        <span className="text-xs text-surface-500 dark:text-surface-400">
                                                             {group.orgName}
                                                         </span>
                                                     )}
@@ -197,12 +197,12 @@ export default function FeedbackManagement() {
                                                 </div>
                                                 {group.email && (
                                                     <span className="flex items-center gap-1 min-w-0">
-                                                        <span className="text-xs text-surface-400 truncate">
+                                                        <span className="text-xs text-surface-500 dark:text-surface-400 truncate">
                                                             {group.email}
                                                         </span>
                                                         <button
                                                             onClick={(e) => { e.stopPropagation(); handleCopyEmail(e, group.email); }}
-                                                            className="flex-shrink-0 p-0.5 rounded hover:bg-surface-200 dark:hover:bg-surface-600 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
+                                                            className="flex-shrink-0 p-0.5 rounded hover:bg-surface-200 dark:hover:bg-surface-600 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
                                                             title="이메일 복사"
                                                         >
                                                             {copiedEmail === group.email ? (
@@ -222,11 +222,11 @@ export default function FeedbackManagement() {
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2 flex-shrink-0">
-                                            <span className="text-xs text-surface-400 hidden sm:inline">
+                                            <span className="text-xs text-surface-500 dark:text-surface-400 hidden sm:inline">
                                                 최근 {latestTime}
                                             </span>
                                             <svg
-                                                className={`w-4 h-4 text-surface-400 transition-transform duration-200 ${isGroupOpen ? 'rotate-180' : ''}`}
+                                                className={`w-4 h-4 text-surface-500 dark:text-surface-400 transition-transform duration-200 ${isGroupOpen ? 'rotate-180' : ''}`}
                                                 fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"
                                             >
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
@@ -293,7 +293,7 @@ export default function FeedbackManagement() {
                                 </p>
                             </div>
                         </div>
-                        <p className="text-xs text-surface-400 mb-5">삭제된 의견은 복구할 수 없습니다.</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400 mb-5">삭제된 의견은 복구할 수 없습니다.</p>
                         <div className="flex gap-2 justify-end">
                             <button
                                 onClick={() => setDeleteTarget(null)}

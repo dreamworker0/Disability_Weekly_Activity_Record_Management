@@ -263,7 +263,7 @@ export default function BulkAbsenceModal({
           <button
             aria-label="닫기"
             onClick={onClose}
-            className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 p-1.5 rounded-lg transition-colors"
+            className="text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 p-1.5 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -337,7 +337,7 @@ export default function BulkAbsenceModal({
                       onChange={e => setStartDate(e.target.value)}
                       className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
                     />
-                    <span className="text-surface-400 font-medium shrink-0">~</span>
+                    <span className="text-surface-500 dark:text-surface-400 font-medium shrink-0">~</span>
                     <input
                       type="date"
                       aria-label="결석 종료일"
@@ -522,7 +522,7 @@ export default function BulkAbsenceModal({
                     onChange={e => setRevertStartDate(e.target.value)}
                     className="input flex-1 text-sm py-2.5 px-3 bg-white dark:bg-surface-900 border-surface-300 dark:border-surface-600"
                   />
-                  <span className="text-surface-400 font-medium shrink-0">~</span>
+                  <span className="text-surface-500 dark:text-surface-400 font-medium shrink-0">~</span>
                   <input
                     type="date"
                     aria-label="되돌릴 종료일"

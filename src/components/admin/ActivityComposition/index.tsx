@@ -90,7 +90,7 @@ export default function ActivityCompositionSection({
                     <h2 className="text-sm font-bold text-surface-700 dark:text-surface-200 uppercase tracking-wide">
                         📊 활동 구성비 (내부 · 외부 · 협력기관)
                     </h2>
-                    <p className="text-xs text-surface-400">
+                    <p className="text-xs text-surface-500 dark:text-surface-400">
                         {periodLabel} · 월간 활동 기록지 요약표와 같은 기준 (분모 = 총 활동시간)
                     </p>
                 </div>
@@ -130,7 +130,7 @@ export default function ActivityCompositionSection({
                     </button>
                 </div>
             ) : hours.total <= 0 ? (
-                <p className="text-sm text-surface-400 py-12 text-center">
+                <p className="text-sm text-surface-500 dark:text-surface-400 py-12 text-center">
                     {periodLabel}에 집계된 활동시간이 없습니다.
                     <br />
                     <span className="text-xs">활동계획·활동기록이 입력되면 구성비가 자동으로 산출됩니다.</span>

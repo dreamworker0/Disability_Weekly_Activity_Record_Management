@@ -56,7 +56,7 @@ function BeneficiaryBasicInfo({
                 <button
                   type="button"
                   onClick={() => setBasicFormData({ ...basicFormData, emoji: undefined })}
-                  className="text-xs text-surface-400 hover:text-primary-500 transition-colors font-medium"
+                  className="text-xs text-surface-500 dark:text-surface-400 hover:text-primary-500 transition-colors font-medium"
                 >
                   초기화
                 </button>
@@ -132,15 +132,15 @@ function BeneficiaryBasicInfo({
       ) : (
         <div className="grid grid-cols-2 gap-4 bg-surface-50/50 dark:bg-surface-900/30 p-3.5 rounded-xl border border-surface-200/60 dark:border-surface-800/50">
           <div>
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">생년월일</p>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs mb-0.5">생년월일</p>
             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.birthDate}</p>
           </div>
           <div>
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">성별</p>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs mb-0.5">성별</p>
             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.gender}</p>
           </div>
           <div className="col-span-2">
-            <p className="font-semibold text-surface-400 text-xs mb-0.5">장애유형</p>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs mb-0.5">장애유형</p>
             <p className="text-surface-800 dark:text-surface-100 font-medium">{selectedB.disabilityType}장애</p>
           </div>
         </div>

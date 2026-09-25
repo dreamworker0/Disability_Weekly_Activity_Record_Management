@@ -201,7 +201,7 @@ export default function LandingPage() {
                 <p className="text-primary-300 text-lg sm:text-xl font-medium max-w-md mb-3 animate-fade-in">
                     사회복지기관 · 비영리단체 전용 시스템
                 </p>
-                <p className="text-surface-400 text-sm sm:text-base max-w-lg mb-10 leading-relaxed animate-fade-in">
+                <p className="text-surface-500 dark:text-surface-400 text-sm sm:text-base max-w-lg mb-10 leading-relaxed animate-fade-in">
                     <strong className="text-surface-200 font-semibold">장애인 주간활동서비스</strong>와{' '}
                     <strong className="text-surface-200 font-semibold">바우처 결제</strong> 상황에 맞춰 설계했습니다.<br className="hidden sm:inline" />
                     활동 계획 수립부터 일지 기록, 결제 내역 대조까지 하나로 해결합니다.
@@ -242,7 +242,7 @@ export default function LandingPage() {
                     <h2 id="intro-video-heading" className="text-2xl sm:text-3xl font-extrabold text-center mb-3 tracking-tight text-white">
                         영상으로 먼저 보기
                     </h2>
-                    <p className="text-surface-400 text-sm text-center mb-8">
+                    <p className="text-surface-500 dark:text-surface-400 text-sm text-center mb-8">
                         계획 수립부터 일지 작성까지, 실제 화면이 어떻게 움직이는지 확인해 보세요.
                     </p>
                     <YouTubeEmbed videoId={INTRO_VIDEO_ID} title={INTRO_VIDEO_TITLE} thumbnailLoading="eager" />
@@ -260,7 +260,7 @@ export default function LandingPage() {
                                     {s.num}
                                 </div>
                                 <h3 className="text-lg font-bold mb-2.5 text-surface-100">{s.title}</h3>
-                                <p className="text-surface-400 text-sm leading-relaxed max-w-xs mx-auto">{s.desc}</p>
+                                <p className="text-surface-500 dark:text-surface-400 text-sm leading-relaxed max-w-xs mx-auto">{s.desc}</p>
                             </div>
                         ))}
                     </div>
@@ -271,7 +271,7 @@ export default function LandingPage() {
             <section className="relative z-10 bg-surface-950 text-surface-100 px-4 py-20 sm:py-28" aria-labelledby="pricing-heading">
                 <div className="max-w-4xl mx-auto">
                     <h2 id="pricing-heading" className="text-2xl sm:text-3xl font-extrabold text-center mb-3 tracking-tight">요금 안내</h2>
-                    <p className="text-surface-400 text-sm text-center mb-12">
+                    <p className="text-surface-500 dark:text-surface-400 text-sm text-center mb-12">
                         {FREE_PERIOD_END_LABEL}까지는 요금 없이 이용하시고, {BILLING_START_LABEL}부터 유료로 전환됩니다.
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -293,10 +293,10 @@ export default function LandingPage() {
                                 >
                                     {p.badge}
                                 </span>
-                                <p className="text-surface-400 text-sm mb-1">{p.period}</p>
+                                <p className="text-surface-500 dark:text-surface-400 text-sm mb-1">{p.period}</p>
                                 <p className="text-2xl font-extrabold text-surface-100 mb-1.5">{p.price}</p>
                                 <p className="text-surface-500 text-xs mb-5">{p.note}</p>
-                                <ul className="space-y-2.5 text-sm text-surface-400">
+                                <ul className="space-y-2.5 text-sm text-surface-500 dark:text-surface-400">
                                     {p.points.map((point) => (
                                         <li key={point} className="flex gap-2 leading-relaxed">
                                             <span className="text-primary-400 shrink-0" aria-hidden="true">·</span>
@@ -327,7 +327,7 @@ export default function LandingPage() {
                                     <span className="text-3xl" role="img" aria-label={f.title}>{f.icon}</span>
                                 </div>
                                 <h3 className="text-lg font-bold mb-3 text-surface-100">{f.title}</h3>
-                                <p className="text-sm text-surface-400 leading-relaxed">{f.desc}</p>
+                                <p className="text-sm text-surface-500 dark:text-surface-400 leading-relaxed">{f.desc}</p>
                             </div>
                         ))}
                     </div>
@@ -350,7 +350,7 @@ export default function LandingPage() {
             <section className="relative z-10 bg-surface-950 text-surface-100 px-4 py-20 sm:py-24" aria-labelledby="upcoming-heading">
                 <div className="max-w-4xl mx-auto">
                     <h2 id="upcoming-heading" className="text-2xl sm:text-3xl font-extrabold text-center mb-3 tracking-tight">준비 중인 서비스</h2>
-                    <p className="text-surface-400 text-sm text-center mb-12">
+                    <p className="text-surface-500 dark:text-surface-400 text-sm text-center mb-12">
                         아래 두 서비스는 현재 만드는 중이며, 준비되는 대로 안내해 드립니다.
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -377,7 +377,7 @@ export default function LandingPage() {
             <section className="relative z-10 bg-gradient-to-r from-primary-950/40 via-surface-900 to-primary-950/40 border-t border-white/5 text-white px-4 py-16 sm:py-20 text-center">
                 <div className="max-w-2xl mx-auto">
                     <h2 className="text-2xl sm:text-3xl font-extrabold mb-3 tracking-tight">지금 바로 시작하세요</h2>
-                    <p className="text-surface-400 text-sm sm:text-base mb-8">
+                    <p className="text-surface-500 dark:text-surface-400 text-sm sm:text-base mb-8">
                         신청부터 승인까지 보통 1~2 영업일이면 완료됩니다.<br className="hidden sm:inline" />
                         {FREE_PERIOD_END_LABEL}까지는 요금 없이 이용하실 수 있습니다.
                     </p>

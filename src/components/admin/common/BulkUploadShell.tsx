@@ -90,7 +90,7 @@ export function BulkUploadStep({ number, title, dimmed = false, children }: Bulk
       <div
         className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${
           dimmed
-            ? 'bg-surface-100 dark:bg-surface-800 text-surface-400 dark:text-surface-500'
+            ? 'bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400'
             : 'bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400'
         }`}
       >
@@ -189,10 +189,10 @@ export function BulkUploadDropzone({ selectedFile, fileInputRef, onFileSelect, h
           </>
         ) : (
           <>
-            <Upload className="w-8 h-8 text-surface-400" />
+            <Upload className="w-8 h-8 text-surface-500 dark:text-surface-400" />
             <div className="text-center">
               <p className="text-sm font-semibold text-surface-700 dark:text-surface-300">파일 첨부하기</p>
-              <p className="text-xs text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
             </div>
           </>
         )}
