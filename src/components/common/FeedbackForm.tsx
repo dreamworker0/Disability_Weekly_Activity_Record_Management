@@ -2,13 +2,14 @@
  * FeedbackForm — 건의하기 모달 컴포넌트
  * 텍스트 + 이미지(최대 3장) 첨부 가능
  */
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../lib/firebase';
 import { createFeedback } from '../../lib/firestore/feedbacks';
 import { useAuth } from '../../hooks/useAuth';
 import type { CreateFeedbackData } from '../../types/feedback';
 import AskAIModal from './AskAIModal';
+import ModalShell from './ModalShell';
 import { logger } from '../../lib/logger';
 
 interface FeedbackFormProps {
@@ -24,6 +25,8 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
     const { user, userData } = useAuth();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const successTitleId = useId();
+    const formTitleId = useId();
 
     // 모달 열릴 때 의견 내용 textarea에 포커스
     useEffect(() => {
@@ -147,37 +150,47 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
 
     if (success) {
         return (
-            <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-                <div 
-                    role="presentation" 
-                    className="bg-white dark:bg-surface-800 rounded-2xl p-8 max-w-sm mx-4 text-center animate-scale-in" 
-                    onClick={e => e.stopPropagation()} 
-                    onKeyDown={e => e.stopPropagation()}
-                >
+            <ModalShell
+                isOpen
+                onClose={onClose}
+                maxWidthClass="max-w-sm"
+                containerClassName="animate-scale-in"
+                closeOnBackdrop
+                closeOnEsc
+                ariaLabelledBy={successTitleId}
+            >
+                <div className="p-8 text-center">
                     <div className="w-16 h-16 mx-auto mb-4 bg-accent-100 rounded-full flex items-center justify-center">
                         <svg className="w-8 h-8 text-accent-600" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                         </svg>
                     </div>
-                    <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">건의가 전송되었습니다!</h3>
+                    <h3 id={successTitleId} className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">건의가 전송되었습니다!</h3>
                     <p className="text-sm text-surface-500 dark:text-surface-400">소중한 의견 감사합니다.</p>
                 </div>
-            </div>
+            </ModalShell>
         );
     }
 
     return (
-        <div role="presentation" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-            <div
-                role="presentation"
-                className="bg-white dark:bg-surface-800 rounded-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto animate-scale-in"
-                onClick={e => e.stopPropagation()}
-                onKeyDown={e => e.stopPropagation()}
-            >
+        <>
+        <ModalShell
+            // AI 모달을 여는 동안은 이 모달을 잠시 닫는다(입력 상태는 이 컴포넌트 state 라 유지).
+            // 두 ModalShell 이 동시에 열리면 포커스 트랩 두 개가 서로 포커스를 뺏고,
+            // 카드 안에 넣으면 role="dialog" 가 중첩된다(accessibility §3).
+            isOpen={!showAskAI}
+            onClose={onClose}
+            maxWidthClass="max-w-lg"
+            containerClassName="max-h-[90vh] animate-scale-in"
+            // 자유 입력 모달(건의 내용): closeOnEsc·closeOnBackdrop 둘 다 끈다.
+            // 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아감 — accessibility §3.2 예외. 닫기는 헤더 X·취소 버튼으로만.
+            ariaLabelledBy={formTitleId}
+        >
+            <div className="overflow-y-auto">
                 {/* 헤더 */}
                 <div className="flex items-center justify-between p-5 border-b border-surface-100 dark:border-surface-700">
-                    <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">개발자에게 건의하기</h2>
-                    <button onClick={onClose} className="btn-icon text-surface-500 hover:text-surface-600 dark:text-surface-400">
+                    <h2 id={formTitleId} className="text-lg font-bold text-surface-900 dark:text-surface-100">개발자에게 건의하기</h2>
+                    <button onClick={onClose} className="btn-icon text-surface-500 hover:text-surface-600 dark:text-surface-400" aria-label="닫기">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                         </svg>
@@ -284,7 +297,8 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                     </div>
                 </form>
             </div>
-            <AskAIModal isOpen={showAskAI} onClose={() => setShowAskAI(false)} />
-        </div>
+        </ModalShell>
+        <AskAIModal isOpen={showAskAI} onClose={() => setShowAskAI(false)} />
+        </>
     );
 }

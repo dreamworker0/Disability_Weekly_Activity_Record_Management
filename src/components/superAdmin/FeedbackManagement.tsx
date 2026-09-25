@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import useFeedbackManagement from '../../hooks/useFeedbackManagement';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import type { Feedback } from '../../types';
 import FeedbackItem from './FeedbackItem';
+import ModalShell from '../common/ModalShell';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 export default function FeedbackManagement() {
     const {
@@ -42,6 +44,24 @@ export default function FeedbackManagement() {
 
     // 보기 모드 상태
     const [viewMode, setViewMode] = useState<'grouped' | 'timeline'>('grouped');
+
+    const deleteTitleId = useId();
+
+    /*
+     * 이미지 확대는 카드 배경이 없는 라이트박스라 ModalShell 의 흰 카드를 쓰지 않는다.
+     * 대신 같은 포커스 관리(열 때 이동·트랩·닫을 때 복귀)를 훅으로 붙이고 ESC 로 닫는다.
+     */
+    const imageDialogRef = useRef<HTMLDivElement>(null);
+    const isImageOpen = Boolean(selectedImage);
+    useDialogFocus(imageDialogRef, isImageOpen);
+    useEffect(() => {
+        if (!isImageOpen) return;
+        const handler = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setSelectedImage(null);
+        };
+        document.addEventListener('keydown', handler);
+        return () => document.removeEventListener('keydown', handler);
+    }, [isImageOpen, setSelectedImage]);
 
     const renderFeedbackItem = (fb: Feedback, showAuthorInfo = false) => {
         return (
@@ -250,11 +270,19 @@ export default function FeedbackManagement() {
             {/* 이미지 확대 모달 */}
             {selectedImage && (
                 <div
+                    ref={imageDialogRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="첨부 이미지 확대 보기"
+                    tabIndex={-1}
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
                 >
-                    <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => setSelectedImage(null)} />
+                    {/* 화면 전체를 덮는 투명 버튼 — 탭 순서·스크린리더에서 뺀다(ModalShell 과 같은 규칙) */}
+                    <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default" onClick={() => setSelectedImage(null)} />
                     <div className="relative max-w-3xl max-h-[90vh] mx-4 animate-scale-in">
                         <button
+                            type="button"
+                            aria-label="이미지 닫기"
                             onClick={() => setSelectedImage(null)}
                             className="absolute -top-3 -right-3 w-8 h-8 bg-white dark:bg-surface-800 rounded-full shadow-lg flex items-center justify-center text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300 transition-colors z-10"
                         >
@@ -273,13 +301,17 @@ export default function FeedbackManagement() {
 
             {/* 삭제 확인 모달 */}
             {deleteTarget && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+                <ModalShell
+                    isOpen
+                    // 삭제 진행 중에는 닫히지 않게 막는다(취소 버튼도 disabled).
+                    onClose={() => { if (!deleting) setDeleteTarget(null); }}
+                    closeOnBackdrop
+                    closeOnEsc
+                    maxWidthClass="max-w-sm"
+                    containerClassName="animate-scale-in"
+                    ariaLabelledBy={deleteTitleId}
                 >
-                    <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => !deleting && setDeleteTarget(null)} />
-                    <div
-                        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-2xl p-6 max-w-sm mx-4 animate-scale-in"
-                    >
+                    <div className="p-6">
                         <div className="flex items-center gap-3 mb-4">
                             <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
                                 <svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -287,7 +319,7 @@ export default function FeedbackManagement() {
                                 </svg>
                             </div>
                             <div>
-                                <h3 className="font-semibold text-surface-900 dark:text-surface-100">의견 삭제</h3>
+                                <h3 id={deleteTitleId} className="font-semibold text-surface-900 dark:text-surface-100">의견 삭제</h3>
                                 <p className="text-sm text-surface-500 dark:text-surface-400">
                                     <span className="font-medium">{deleteTarget.userName || '이름 없음'}</span>님의 의견을 삭제할까요?
                                 </p>
@@ -311,7 +343,7 @@ export default function FeedbackManagement() {
                             </button>
                         </div>
                     </div>
-                </div>
+                </ModalShell>
             )}
         </div>
     );

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { 
   format, startOfMonth, endOfMonth, 
@@ -17,6 +17,7 @@ import { useConfirmStore } from '../../store/useConfirmStore';
 import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
 import { terminationErrorMessage } from '../../lib/firestore/terminationGuard';
+import ModalShell from '../common/ModalShell';
 
 export default function ActivityPlanTab() {
   const { userData } = useAuth();
@@ -30,6 +31,7 @@ export default function ActivityPlanTab() {
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const planModalTitleId = useId();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [planType, setPlanType] = useState<'1:1' | 'group'>('1:1');
@@ -328,11 +330,19 @@ export default function ActivityPlanTab() {
       </div>
 
       {/* Plan Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
+      {/*
+       * ⛔ closeOnEsc·closeOnBackdrop 을 의도적으로 끈다(accessibility §3.2 예외) — 반 이름·프로그램명
+       *    등을 입력받는데 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아간다.
+       *    닫는 경로는 헤더 '닫기'(X)와 '취소' 버튼만 남긴다.
+       */}
+      <ModalShell
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        maxWidthClass="max-w-md"
+        ariaLabelledBy={planModalTitleId}
+      >
             <div className="p-5 border-b border-surface-100 dark:border-surface-800 flex justify-between items-center bg-surface-50/50 dark:bg-surface-800/30">
-              <h3 className="text-lg font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+              <h3 id={planModalTitleId} className="text-lg font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
                 {editingId ? <Edit2 className="w-5 h-5 text-primary-500" /> : <Plus className="w-5 h-5 text-primary-500" />}
                 {format(selectedDate, 'M월 d일 (E)', { locale: ko })} 일정 {editingId ? '수정' : '등록'}
               </h3>
@@ -493,9 +503,7 @@ export default function ActivityPlanTab() {
                 {editingId ? '수정 내용 저장' : '일정 등록'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </ModalShell>
     </div>
   );
 }
