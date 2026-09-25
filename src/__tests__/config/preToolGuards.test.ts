@@ -15,6 +15,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { check as checkEdit, toRepoRelative } from '../../../scripts/agent-hooks/pre-edit-guard.mjs';
 import { check as checkBash } from '../../../scripts/agent-hooks/pre-bash-guard.mjs';
 
@@ -188,5 +189,33 @@ describe('pre-bash-guard — 일반 명령', () => {
         expect(checkBash('CI=1 firebase deploy --only hosting', {}).blocked).toBe(true);
         expect(checkBash('npx firebase deploy', {}).blocked).toBe(true);
         expect(checkBash('CI=1 npx firebase-tools deploy', {}).blocked).toBe(true);
+    });
+});
+
+// 데스크톱 앱(윈도우)은 PowerShell 도구가 기본 셸이다. 한때 matcher 가 "Bash" 뿐이라
+// PowerShell 로 친 master 푸시·손 배포가 이 훅을 아예 거치지 않았다.
+describe('pre-bash-guard — PowerShell', () => {
+    it.each([
+        '& git push origin master',
+        'git.exe push origin master',
+        'npx.cmd firebase deploy',
+        'npm run build; firebase.cmd deploy --only hosting',
+    ])('%s 를 막는다', (cmd) => {
+        expect(checkBash(cmd, {}).blocked).toBe(true);
+    });
+
+    it('$env: 로 우회 변수를 명시하면 통과한다', () => {
+        expect(checkBash("$env:ALLOW_MASTER_PUSH = '1'; git push origin master", {}).blocked).toBe(false);
+        expect(checkBash('$env:ALLOW_MANUAL_DEPLOY=1; npx firebase deploy', {}).blocked).toBe(false);
+    });
+
+    it('settings.json 이 Bash 가드를 PowerShell 에도 건다', () => {
+        const settings = JSON.parse(readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8')) as {
+            hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] };
+        };
+        const entry = settings.hooks.PreToolUse.find((e) =>
+            e.hooks.some((h) => h.command.includes('pre-bash-guard.mjs')),
+        );
+        expect(entry?.matcher.split('|')).toEqual(expect.arrayContaining(['Bash', 'PowerShell']));
     });
 });
