@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useMonthlyActivityReport } from '../../../hooks/useMonthlyActivityReport';
 import { useAuth } from '../../../hooks/useAuth';
 import MonthlyActivityPlanPrintView from './MonthlyActivityPlanPrintView';
+import ModalShell from '../../common/ModalShell';
 import { ChevronDown, Loader2, X } from 'lucide-react';
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth }: Props) {
   const { userData } = useAuth();
   const [selectedClientId, setSelectedClientId] = useState('');
+  const pickerTitleId = useId();
 
   const {
     loading,
@@ -44,10 +46,19 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
   // 이용자 미선택 상태 — 선택 UI
   if (!selectedClientId || !client) {
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-surface-900/80 backdrop-blur-sm">
-        <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-2xl p-8 w-full max-w-md mx-4 animate-fade-in">
+      <ModalShell
+        isOpen
+        onClose={onClose}
+        closeOnEsc
+        zIndexClass="z-[100]"
+        maxWidthClass="max-w-md"
+        // 예전 backdrop 색(짙은 surface)을 유지한다 — ModalShell 기본 bg-black/50 을 덮어쓴다.
+        backdropClassName="!bg-surface-900/80"
+        ariaLabelledBy={pickerTitleId}
+      >
+        <div className="p-8">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100">활동계획지 미리보기</h2>
+            <h2 id={pickerTitleId} className="text-xl font-bold text-surface-900 dark:text-surface-100">활동계획지 미리보기</h2>
             <button
               onClick={onClose}
               aria-label="미리보기 닫기"
@@ -69,6 +80,7 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
               </p>
               <div className="relative mb-6">
                 <select
+                  aria-label="출력할 이용자 선택"
                   value={selectedClientId}
                   onChange={(e) => setSelectedClientId(e.target.value)}
                   className="w-full px-4 py-3 bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-xl text-surface-900 dark:text-surface-100 appearance-none cursor-pointer focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all"
@@ -88,7 +100,7 @@ export default function ActivityPlanPrintWrapper({ isOpen, onClose, initialMonth
             </>
           )}
         </div>
-      </div>
+      </ModalShell>
     );
   }
 

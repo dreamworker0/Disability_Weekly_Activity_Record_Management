@@ -3,10 +3,11 @@
  *
  * FAQ + 사용 설명서 기반으로 Gemini가 답변하는 간단한 질의응답 UI
  */
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FAQ_ITEMS } from '../../lib/faqData';
 import { callWithTokenRefresh } from '../../lib/callable';
+import ModalShell from './ModalShell';
 
 interface AskAIModalProps {
     isOpen: boolean;
@@ -26,6 +27,7 @@ const AskAIModal: React.FC<AskAIModalProps> = ({ isOpen, onClose }) => {
     const chatEndRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const navigate = useNavigate();
+    const titleId = useId();
 
     const renderMessageText = (text: string) => {
         // FAQ 토큰 뒤의 불필요한 줄바꿈만 제거 (앞 줄바꿈은 유지하여 링크가 별도 줄에 표시)
@@ -160,21 +162,26 @@ const AskAIModal: React.FC<AskAIModalProps> = ({ isOpen, onClose }) => {
         }
     };
 
-    if (!isOpen) return null;
-
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
-            <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => onClose()} />
-            <div className="relative w-full max-w-lg bg-white dark:bg-surface-800 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col"
-                 style={{ maxHeight: '85vh' }}>
+        <ModalShell
+            isOpen={isOpen}
+            onClose={onClose}
+            maxWidthClass="max-w-lg"
+            // 모바일(sm 미만)은 하단 시트: 아래에 붙이고 여백·아래 모서리 둥글림을 없앤다.
+            backdropClassName="max-sm:items-end max-sm:p-0"
+            containerClassName="max-h-[85vh] max-sm:rounded-b-none !shadow-2xl"
+            // 자유 입력 모달(질문 입력 + 대화 내용): closeOnEsc·closeOnBackdrop 둘 다 끈다.
+            // 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아감 — accessibility §3.2 예외. 닫기는 헤더 X 로만.
+            ariaLabelledBy={titleId}
+        >
 
                 {/* 헤더 */}
                 <div className="flex items-center justify-between p-4 border-b border-surface-100 dark:border-surface-700">
                     <div className="flex items-center gap-2">
                         <span className="text-xl">🤖</span>
-                        <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">AI에게 물어보기</h2>
+                        <h2 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100">AI에게 물어보기</h2>
                     </div>
-                    <button onClick={onClose} className="btn-icon text-surface-500 hover:text-surface-600 dark:text-surface-400">
+                    <button onClick={onClose} className="btn-icon text-surface-500 hover:text-surface-600 dark:text-surface-400" aria-label="닫기">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                         </svg>
@@ -261,8 +268,7 @@ const AskAIModal: React.FC<AskAIModalProps> = ({ isOpen, onClose }) => {
                         AI 답변은 FAQ와 설명서를 기반으로 합니다 · {question.length}/500
                     </p>
                 </form>
-            </div>
-        </div>
+        </ModalShell>
     );
 };
 

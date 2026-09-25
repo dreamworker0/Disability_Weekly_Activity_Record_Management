@@ -1,4 +1,6 @@
+import { useId } from 'react';
 import { X, Lock } from 'lucide-react';
+import ModalShell from '../../common/ModalShell';
 
 export type ModalState = {
   mode: 'create' | 'edit';
@@ -49,12 +51,30 @@ export default function RecordModal({
     const d = new Date();
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
+  const titleId = useId();
   return (
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in p-0 sm:p-4">
-      <div className="bg-white dark:bg-surface-900 rounded-t-2xl sm:rounded-2xl shadow-xl w-full sm:max-w-2xl overflow-hidden flex flex-col max-h-[90vh] animate-slide-up sm:animate-none">
+    /*
+     * 공통 ModalShell — role=dialog · aria-modal · 열 때 포커스 이동 · 포커스 트랩 · 닫을 때 복귀.
+     * 모바일은 하단 시트(아래 붙음·위쪽만 둥글게·패딩 0), sm 이상은 가운데 카드다. ModalShell 의
+     * 기본 `items-center p-4`·`rounded-2xl` 과 같은 속성이라 important(`!`)로 덮어쓴다.
+     *
+     * ⛔ `closeOnEsc`·`closeOnBackdrop` 을 **의도적으로 넘기지 않는다**(accessibility §3.2 예외).
+     *    활동 내용·결석 사유를 자유 입력받는데 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에
+     *    입력이 통째로 날아간다. 닫는 경로는 헤더 '닫기'(X)와 '취소' 버튼만 남긴다.
+     *    `onClose` 는 계속 넘긴다(나중에 켤 때 조용히 아무 일도 안 하는 것을 막는다).
+     */
+    <ModalShell
+      isOpen
+      onClose={onClose}
+      zIndexClass="z-[100]"
+      maxWidthClass="sm:max-w-2xl"
+      backdropClassName="!items-end sm:!items-center !p-0 sm:!p-4"
+      containerClassName="max-h-[90vh] !rounded-b-none sm:!rounded-b-2xl animate-slide-up sm:animate-none"
+      ariaLabelledBy={titleId}
+    >
         <div className="p-5 border-b border-surface-100 dark:border-surface-800 flex justify-between items-center bg-surface-50/50 dark:bg-surface-800/30 shrink-0">
           <div>
-            <h3 className="text-lg font-bold text-surface-900 dark:text-surface-50">
+            <h3 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-50">
               {isReadOnly ? '활동 일지 확인' : activeModal.mode === 'edit' ? '활동 일지 수정' : '활동 일지 작성'}
             </h3>
             <p className="text-sm text-surface-500 dark:text-surface-400 mt-0.5">
@@ -230,7 +250,6 @@ export default function RecordModal({
             )}
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import ModalShell from '../../common/ModalShell';
 
 interface DepartmentManagerModalProps {
     show: boolean;
@@ -20,6 +21,7 @@ export default function DepartmentManagerModal({
     const [newDeptName, setNewDeptName] = useState('');
     const [editingDept, setEditingDept] = useState<string | null>(null);
     const [editDeptName, setEditDeptName] = useState('');
+    const titleId = useId();
 
     if (!show) return null;
 
@@ -35,11 +37,19 @@ export default function DepartmentManagerModal({
     };
 
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-sm overflow-hidden animate-slide-up flex flex-col max-h-[80vh]">
+        // 자유 입력 모달 — 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아가므로
+        // closeOnEsc·closeOnBackdrop 을 둘 다 끈다(accessibility §3.2 예외). 닫기는 헤더 X 만.
+        <ModalShell
+            isOpen
+            onClose={onClose}
+            maxWidthClass="max-w-sm"
+            zIndexClass="z-[100]"
+            containerClassName="animate-slide-up max-h-[80vh]"
+            ariaLabelledBy={titleId}
+        >
                 <div className="p-6 pb-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">부서팀 관리</h3>
-                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
+                    <h3 id={titleId} className="text-lg font-bold text-gray-900 dark:text-white">부서팀 관리</h3>
+                    <button type="button" onClick={onClose} aria-label="닫기" className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                         </svg>
@@ -137,7 +147,6 @@ export default function DepartmentManagerModal({
                         </button>
                     </div>
                 </div>
-            </div>
-        </div>
+        </ModalShell>
     );
 }

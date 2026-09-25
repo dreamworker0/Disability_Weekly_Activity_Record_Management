@@ -1,10 +1,11 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useId } from 'react';
 import { VoucherRow } from '../../../utils/voucherParserUtils';
 import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
 import { formatYearMonth } from '../../../hooks/useVoucherUpload';
 
 import type { User } from '../../../types/user';
 import { logger } from '../../../lib/logger';
+import ModalShell from '../../common/ModalShell';
 
 interface VoucherUploadModalProps {
     orgId: string;
@@ -23,6 +24,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
     const [parsing, setParsing] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
+    const titleId = useId();
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -97,12 +99,20 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-900/40 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
+        // 부모가 조건부로 마운트하므로 항상 열린 상태로 렌더한다.
+        <ModalShell
+            isOpen
+            // 저장 중에는 헤더 닫기 버튼과 같이 ESC 로도 닫히지 않게 막는다.
+            onClose={() => { if (!uploading) onClose(); }}
+            closeOnEsc
+            maxWidthClass="max-w-2xl"
+            containerClassName="border border-surface-200 dark:border-surface-700 max-h-[90vh]"
+            ariaLabelledBy={titleId}
+        >
                 {/* 모달 헤더 */}
                 <div className="flex items-center justify-between p-5 border-b border-surface-100 dark:border-surface-800">
-                    <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">바우처 엑셀 데이터 일괄 업로드</h2>
-                    <button onClick={onClose} disabled={uploading} className="p-2 -mr-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
+                    <h2 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100">바우처 엑셀 데이터 일괄 업로드</h2>
+                    <button type="button" onClick={onClose} disabled={uploading} aria-label="닫기" className="p-2 -mr-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                         </svg>
@@ -218,7 +228,6 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                         {uploading ? '저장 중...' : '데이터 저장하기'}
                     </button>
                 </div>
-            </div>
-        </div>
+        </ModalShell>
     );
 }
