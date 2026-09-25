@@ -9,8 +9,8 @@
  *  [ERROR] 1. .agent/skills 활성 스킬 ↔ CLAUDE.md 표 양방향 일치
  *            - 표가 아카이브(_archive)/존재하지 않는 스킬을 가리키면 실패
  *            - 활성 스킬이 표에서 누락되면 실패
- *            - AGENTS_SHARED.md 스킬표도 아카이브/부재 스킬을 가리키면 실패 (표→디스크 단방향;
- *              AGENTS_SHARED.md 표는 CLAUDE.md 표의 큐레이션된 부분집합이라 역방향은 검사 안 함)
+ *            - AGENTS_SHARED.md 에 스킬표가 다시 생기면 아카이브/부재 스킬을 가리키는지 검사
+ *              (표→디스크 단방향. 2026-09 부분 사본을 없애고 CLAUDE.md 표 하나로 모았다)
  *  [ERROR] 2. 모든 SKILL.md(.agent/skills + .claude/skills)에
  *            name·description 프론트매터 존재 + name == 디렉터리명
  *  [ERROR] 2b. .agent/skills 활성 스킬마다 .claude/skills 생성 래퍼가 있고 정본과 일치
@@ -160,7 +160,7 @@ for (const name of activeSkills) {
 }
 
 // ── 1b. AGENTS_SHARED.md 스킬표(백틱 안 bare 스킬명 컬럼) 검증 ─────────────────
-// CLAUDE.md 표는 위에서 강제되지만, 크로스에이전트 문서 AGENTS_SHARED.md 는 별도 표를 둔다.
+// 스킬 목록 표는 CLAUDE.md 한 곳에만 둔다. AGENTS_SHARED.md 에 부분 사본이 다시 생기면 여기서 잡는다.
 // 여기 표가 아카이브/부재 스킬을 가리키면 드리프트다(과거 dashboard-ui-pattern·handle-inapp-browser
 // 가 _archive 로 옮겨졌는데도 표에 남아 있던 사례). 표→디스크 단방향만 검사한다.
 function extractTableSkillRefs(file: string): Set<string> {
