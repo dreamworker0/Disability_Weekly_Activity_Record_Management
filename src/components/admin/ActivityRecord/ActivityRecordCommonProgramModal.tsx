@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId } from 'react';
 import { X, Calendar as CalendarIcon, Clock, BookOpen, AlertCircle, RefreshCw, Users, FileText, Eye } from 'lucide-react';
 import type { CommonProgramInsertPreview, CommonProgramChangeParams } from '../../../hooks/useActivityRecordManager';
+import ModalShell from '../../common/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export default function ActivityRecordCommonProgramModal({
   const [program, setProgram] = useState<string>('');
   const [reason, setReason] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const titleId = useId();
 
   const windowInvalid = !winStart || !winEnd || winStart >= winEnd;
   const windowReady = !!selectedGroup && !!date && !windowInvalid;
@@ -65,11 +67,19 @@ export default function ActivityRecordCommonProgramModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-surface-900/50 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+    // 자유 입력 모달 — 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아가므로
+    // closeOnEsc·closeOnBackdrop 을 둘 다 끈다(accessibility §3.2 예외). 닫기는 헤더 X·취소 버튼만.
+    <ModalShell
+      isOpen
+      onClose={onClose}
+      maxWidthClass="max-w-md"
+      zIndexClass="z-[70]"
+      containerClassName="max-h-[90vh] animate-in fade-in zoom-in duration-200"
+      ariaLabelledBy={titleId}
+    >
         <div className="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 shrink-0">
           <div>
-            <h2 className="text-xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
+            <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-surface-50 flex items-center gap-2">
               <RefreshCw className="w-5 h-5 text-primary-500" />
               공통 프로그램 변경
             </h2>
@@ -222,7 +232,6 @@ export default function ActivityRecordCommonProgramModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ZoomIn, ZoomOut, Printer, X, FileSpreadsheet } from 'lucide-react';
 import { logAuditPrint } from '../../../lib/auditLog';
+import { useDialogFocus } from '../../../hooks/useDialogFocus';
 
 /**
  * 접속기록용 출력 대상 정보. **선택 항목이 아니다** —
@@ -42,6 +43,10 @@ interface Props {
  */
 export default function PrintViewShell({ title, audit, headerClassName, onClose, headerExtras, onExportExcel, children }: Props) {
   const [zoom, setZoom] = useState(1);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // ModalShell 을 못 쓰는 전체 화면 대화상자(인쇄 CSS 가 바깥 div 에 걸려 있다) — 포커스 이동·트랩·복귀만 같은 훅으로.
+  useDialogFocus(dialogRef, true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -64,15 +69,21 @@ export default function PrintViewShell({ title, audit, headerClassName, onClose,
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-surface-900/80 backdrop-blur-sm print:static print:bg-white print:block print:inset-auto">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      className="fixed inset-0 z-[100] flex flex-col outline-none bg-surface-900/80 backdrop-blur-sm print:static print:bg-white print:block print:inset-auto">
       {/* Header */}
       <div className={`${headerClassName ? `${headerClassName} ` : ''}flex items-center justify-between px-4 py-3 bg-white dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700 shadow-sm print:hidden`}>
         <div className="flex items-center gap-4">
-          <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">{title}</h2>
+          <h2 id={titleId} className="text-lg font-bold text-surface-900 dark:text-surface-100">{title}</h2>
           <div className="flex items-center gap-1 bg-surface-100 dark:bg-surface-900 rounded-lg p-1 border border-surface-200 dark:border-surface-700">
-            <button onClick={() => setZoom(z => Math.max(0.5, z - 0.1))} className="p-1 hover:bg-white dark:hover:bg-surface-800 rounded shadow-sm text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100"><ZoomOut className="w-4 h-4" /></button>
+            <button type="button" aria-label="축소" onClick={() => setZoom(z => Math.max(0.5, z - 0.1))} className="p-1 hover:bg-white dark:hover:bg-surface-800 rounded shadow-sm text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100"><ZoomOut className="w-4 h-4" aria-hidden="true" /></button>
             <span className="text-sm font-medium w-12 text-center select-none text-surface-700 dark:text-surface-300">{Math.round(zoom * 100)}%</span>
-            <button onClick={() => setZoom(z => Math.min(2, z + 0.1))} className="p-1 hover:bg-white dark:hover:bg-surface-800 rounded shadow-sm text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100"><ZoomIn className="w-4 h-4" /></button>
+            <button type="button" aria-label="확대" onClick={() => setZoom(z => Math.min(2, z + 0.1))} className="p-1 hover:bg-white dark:hover:bg-surface-800 rounded shadow-sm text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100"><ZoomIn className="w-4 h-4" aria-hidden="true" /></button>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -99,6 +110,7 @@ export default function PrintViewShell({ title, audit, headerClassName, onClose,
             onClick={onClose}
             className="p-2 bg-surface-100 hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700 rounded-full text-surface-600 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-100 transition-colors"
             title="닫기"
+            aria-label="미리보기 닫기"
           >
             <X className="w-5 h-5" />
           </button>

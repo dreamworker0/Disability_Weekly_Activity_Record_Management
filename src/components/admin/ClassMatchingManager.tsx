@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { Users, Loader2, Save, Settings, Plus, UserPlus, ClipboardList, AlertTriangle, CalendarClock, History } from 'lucide-react';
 import { getBeneficiaryEmoji } from '../../lib/emojiUtils';
@@ -9,6 +10,7 @@ import GroupTemplateBulkApply from './ClassMatching/GroupTemplateBulkApply';
 import BeneficiaryEditModal from './ClassMatching/BeneficiaryEditModal';
 import GroupActivityPlanPanel from './ClassMatching/GroupActivityPlanPanel';
 import ErrorBoundary from '../common/ErrorBoundary';
+import ModalShell from '../common/ModalShell';
 import { useClassMatchingManager } from '../../hooks/useClassMatchingManager';
 import { useToast } from '../../hooks/useToast';
 import useEmployeeMenuPermissions from '../../hooks/useEmployeeMenuPermissions';
@@ -19,6 +21,7 @@ function ClassMatchingManager() {
   // 반별 매칭 권한만 위임받은 직원에게 수정 버튼을 보여주면 저장에서 막다른 실패가 난다.
   const { getPermission } = useEmployeeMenuPermissions();
   const canEditBeneficiaryInfo = getPermission('beneficiaries') === 'write';
+  const groupManagerTitleId = useId();
   const {
     userData,
     loading,
@@ -473,11 +476,21 @@ function ClassMatchingManager() {
       )}
 
       {/* 반 관리 모달 */}
-      {isGroupManagerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
+      {/*
+       * ⛔ closeOnEsc·closeOnBackdrop 을 의도적으로 끈다(accessibility §3.2 예외) — 반 이름을 편집하는
+       *    모달인데 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 편집 내용이 날아간다.
+       *    닫는 경로는 '취소' 버튼만 남긴다(저장 중에는 그것도 막힌다).
+       */}
+      <ModalShell
+        isOpen={isGroupManagerOpen}
+        // 저장 중에는 '취소' 버튼처럼 닫히지 않게 막는다.
+        onClose={() => { if (!saving) setIsGroupManagerOpen(false); }}
+        maxWidthClass="max-w-md"
+        containerClassName="max-h-[90vh]"
+        ariaLabelledBy={groupManagerTitleId}
+      >
             <div className="p-6 border-b border-surface-100 dark:border-surface-800">
-              <h2 className="text-xl font-bold text-surface-900 dark:text-surface-50">반 관리</h2>
+              <h2 id={groupManagerTitleId} className="text-xl font-bold text-surface-900 dark:text-surface-50">반 관리</h2>
               <p className="text-sm text-surface-500 mt-1">이용자를 분류할 반 목록을 관리합니다.</p>
               <div className="mt-2 text-xs bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 p-2 rounded-lg">
                 ℹ️ 여기서 저장한 반 목록은 <strong>{yearMonth.split('-')[0]}년 {Number(yearMonth.split('-')[1])}월</strong>부터 적용됩니다.
@@ -519,9 +532,7 @@ function ClassMatchingManager() {
                 저장
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </ModalShell>
     </div>
   );
 }

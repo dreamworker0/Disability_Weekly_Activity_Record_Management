@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import ModalShell from './ModalShell';
 import { callWithTokenRefresh } from '../../lib/callable';
 import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
@@ -13,8 +14,7 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
     const [email, setEmail] = useState('');
     const [message, setMessage] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    if (!isOpen) return null;
+    const titleId = useId();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -46,11 +46,18 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-            <div className="bg-white dark:bg-surface-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-slide-up">
+        <ModalShell
+            isOpen={isOpen}
+            onClose={onClose}
+            maxWidthClass="max-w-md"
+            containerClassName="animate-slide-up"
+            // 자유 입력 모달: closeOnEsc·closeOnBackdrop 둘 다 끈다.
+            // 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아감 — accessibility §3.2 예외. 닫기는 헤더 X 로만.
+            ariaLabelledBy={titleId}
+        >
                 {/* 헤더 */}
                 <div className="flex items-center justify-between p-6 border-b border-surface-200 dark:border-surface-700">
-                    <h2 className="text-xl font-bold text-surface-900 dark:text-white">문의하기 / 의견 보내기</h2>
+                    <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-white">문의하기 / 의견 보내기</h2>
                     <button
                         onClick={onClose}
                         className="p-2 text-surface-500 hover:text-surface-600 dark:text-surface-300 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-700 rounded-full transition-colors"
@@ -123,7 +130,6 @@ export default function PublicFeedbackModal({ isOpen, onClose }: PublicFeedbackM
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
+        </ModalShell>
     );
 }

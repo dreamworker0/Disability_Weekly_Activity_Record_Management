@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
+import ModalShell from './ModalShell';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 
 interface InstallGuideModalProps {
@@ -12,6 +13,7 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
     // 모달이 열릴 때 전역 변수를 복사하던 방식은 이벤트가 모달보다 늦게 오면
     // 갱신되지 않았다 — 구독이면 늦게 와도 그대로 반영된다.
     const { canInstall, promptInstall } = usePwaInstall();
+    const titleId = useId();
 
     // 사용자 기기 자동 감지하여 기본 탭 결정
     useEffect(() => {
@@ -26,8 +28,6 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
         }
     }, [isOpen]);
 
-    if (!isOpen) return null;
-
     const handleInstallClick = async () => {
         if (await promptInstall() === 'accepted') {
             onClose();
@@ -35,13 +35,18 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
     };
 
     return (
-        <div
-            className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4"
+        <ModalShell
+            isOpen={isOpen}
+            onClose={onClose}
+            maxWidthClass="max-w-md"
+            // ModalShell 기본 카드/배경(bg-white·dark:bg-surface-900·bg-black/50)을 이 모달의
+            // 다크 톤으로 덮어쓴다 — 같은 속성 유틸 충돌이라 important 로 확정한다.
+            containerClassName="!bg-slate-900/95 border border-slate-800 !rounded-3xl !shadow-2xl animate-scale-in"
+            backdropClassName="!bg-slate-950/80 !backdrop-blur-md"
+            closeOnBackdrop
+            closeOnEsc
+            ariaLabelledBy={titleId}
         >
-            <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
-            <div
-                className="bg-slate-900/95 border border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl relative animate-scale-in"
-            >
                 {/* 닫기 버튼 */}
                 <button
                     onClick={onClose}
@@ -58,7 +63,7 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
                         <div className="w-12 h-12 bg-indigo-500/10 rounded-2xl flex items-center justify-center border border-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.1)] mx-auto mb-3">
                             <span className="text-2xl">📲</span>
                         </div>
-                        <h3 className="text-lg font-bold text-white">홈 화면에 앱 설치하기</h3>
+                        <h3 id={titleId} className="text-lg font-bold text-white">홈 화면에 앱 설치하기</h3>
                         <p className="text-slate-400 text-xs mt-1 leading-relaxed">
                             웹 브라우저를 켜지 않고 앱 아이콘으로 빠르게 실행하고,<br />
                             중요한 알림을 실시간 푸시로 받으실 수 있습니다.
@@ -180,7 +185,6 @@ export default function InstallGuideModal({ isOpen, onClose }: InstallGuideModal
                         닫기
                     </button>
                 </div>
-            </div>
-        </div>
+        </ModalShell>
     );
 }

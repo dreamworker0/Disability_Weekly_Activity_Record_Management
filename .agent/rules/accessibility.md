@@ -133,6 +133,19 @@ useEffect(() => {
 </ModalShell>
 ```
 
+- **ModalShell 마크업을 쓸 수 없는 전체 화면 대화상자**(인쇄 미리보기 `PrintViewShell` — 바깥 div 에
+  인쇄 CSS 가 걸려 있다, 이미지 라이트박스)는 `role="dialog"`·`aria-modal`·`tabIndex={-1}` 을 직접 달고
+  [`useDialogFocus(ref, isOpen)`](../../src/hooks/useDialogFocus.ts) 로 같은 포커스 동작을 얻는다
+  (ModalShell 도 내부에서 이 훅을 쓴다).
+- **열리는 순간 포커스를 잡는 `autoFocus` 를 모달 안에 두지 않는다.** 훅은 열린 직후의
+  `document.activeElement` 를 "모달을 연 요소" 로 기억하는데, `autoFocus` 가 먼저 모달 안 입력으로
+  포커스를 옮기면 그 입력을 기억해 **닫을 때 포커스 복귀가 깨진다**. 첫 포커스는 훅이 옮긴다.
+  (모달이 열린 뒤 나타나는 인라인 편집 입력의 `autoFocus` 는 괜찮다.)
+- `src/__tests__/config/modalDialogSemantics.test.ts` 가 **`fixed inset-0` 오버레이마다 dialog 역할**을,
+  그리고 자유 입력 모달 목록이 **`closeOnEsc`·`closeOnBackdrop` 을 켜지 않았음**을 강제한다
+  (2026-09 — 한때 모달 17개가 손으로 짠 div 라 dialog 시맨틱·포커스 트랩이 없었다).
+  자유 입력 모달을 새로 만들면 그 목록에 추가한다.
+
 - **제목을 `ariaLabelledBy` 로 연결한다.** 제목 요소에 id 를 달기 어려우면 `ariaLabel`.
 - **`onClose` 가 있으면 `closeOnEsc` 를 함께 넘긴다.** 트랩이 걸린 뒤에는 ESC 가 없으면
   키보드 사용자가 '닫기' 버튼까지 Tab 으로 가야 한다(WCAG 2.1.2 는 만족하지만 번거롭다).
@@ -262,6 +275,8 @@ useEffect(() => {
 | `src/__tests__/components/StaffMultiSelect.a11y.test.tsx` | 반편성 담당인력 선택 |
 | `src/__tests__/components/BulkAbsenceModal.a11y.test.tsx` | 결석 일괄 등록 — 다이얼로그 시맨틱·레이블 연결·탭 역할·**포커스 트랩/복귀** |
 | `src/__tests__/components/BulkUploadShell.a11y.test.tsx` | 일괄 업로드 — **오류 안내 연결**(`role="alert"` + `aria-describedby`) |
+| `src/__tests__/components/PrintViewShell.a11y.test.tsx` | 인쇄 미리보기 — 다이얼로그 시맨틱·제목 연결·열릴 때 포커스 이동·아이콘 버튼 이름 |
+| `src/__tests__/config/modalDialogSemantics.test.ts` | (정적) 전체 화면 오버레이의 dialog 역할 · 자유 입력 모달의 ESC/바깥 클릭 닫기 금지 |
 
 #### 비동기로 나타나는 오류는 연결까지 해야 한다 (2026-09)
 

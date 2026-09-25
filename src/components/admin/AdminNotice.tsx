@@ -2,12 +2,13 @@
  * AdminNotice — 관리자 공지사항 전송 컴포넌트
  * 기관 전체 직원에게 공지 알림을 전송합니다.
  */
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { logger } from '../../lib/logger';
 import { callWithTokenRefresh } from '../../lib/callable';
+import ModalShell from '../common/ModalShell';
 
 export default function AdminNotice() {
     const { userData } = useAuth();
@@ -17,6 +18,12 @@ export default function AdminNotice() {
     const [message, setMessage] = useState('');
     const [sending, setSending] = useState(false);
     const titleRef = useRef<HTMLInputElement>(null);
+    const dialogTitleId = useId();
+
+    // 전송 중에는 닫히지 않게 막는다(기존 가드 유지).
+    const closeUnlessSending = () => {
+        if (!sending) setIsOpen(false);
+    };
 
     useEffect(() => {
         if (isOpen) setTimeout(() => titleRef.current?.focus(), 100);
@@ -62,13 +69,19 @@ export default function AdminNotice() {
             </button>
 
             {isOpen && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4">
-                    <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={() => !sending && setIsOpen(false)} />
-                    <div
-                        className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 animate-scale-in"
-                    >
+                <ModalShell
+                    isOpen
+                    onClose={closeUnlessSending}
+                    maxWidthClass="max-w-md"
+                    zIndexClass="z-[9999]"
+                    containerClassName="max-h-[90vh] animate-scale-in"
+                    // 자유 입력 모달(공지 제목·내용): closeOnEsc·closeOnBackdrop 둘 다 끈다.
+                    // 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아감 — accessibility §3.2 예외. 닫기는 헤더 X·취소 버튼으로만.
+                    ariaLabelledBy={dialogTitleId}
+                >
+                    <div className="overflow-y-auto p-6">
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">📢 공지사항 보내기</h3>
+                            <h3 id={dialogTitleId} className="text-lg font-bold text-surface-900 dark:text-surface-100">📢 공지사항 보내기</h3>
                             <button
                                 onClick={() => setIsOpen(false)}
                                 className="btn-icon text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300"
@@ -131,7 +144,7 @@ export default function AdminNotice() {
                             </div>
                         </form>
                     </div>
-                </div>,
+                </ModalShell>,
                 document.body
             )}
         </>
