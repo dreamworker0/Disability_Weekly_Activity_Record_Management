@@ -12,17 +12,19 @@
 ## 1. 절대 금지 (Don'ts) — 핵심 8개
 
 아래 규칙은 에이전트 종류에 관계없이 **반드시 준수**한다.
+전체 금지 목록과 충돌 시 우선순위는 [agents.md §1](.agent/agents.md)의 D 목록이다 — S 는 그중 양쪽 에이전트에
+공통으로 걸리는 핵심을 추린 것이고, 같은 규칙이면 `D 대응` 칸이 그 번호를 가리킨다(규칙을 고칠 때 양쪽을 함께 본다).
 
-| # | 금지 항목 | 대안 | 상세 |
-|---|----------|------|------|
-| S1 | 컴포넌트 내부에서 Firestore 직접 호출 | `src/lib/firestore/{domain}.ts`에 함수 작성 후 import | [coding-conventions §3.1](.agent/rules/coding-conventions.md) |
-| S2 | 조직 격리 필드 없는 Firestore 쿼리 | `orgId` 또는 `organizationId` (컬렉션별 상이) 필수 포함 | [coding-conventions §3.3](.agent/rules/coding-conventions.md) |
-| S3 | 프론트엔드 UI 가림만으로 권한 제어 | 백엔드(Rules/Functions)에서 반드시 재검증 | [role-based-access](.agent/rules/role-based-access.md) |
-| S4 | Firestore 데이터 `as` 단언만으로 바인딩 | Zod `safeParse()` 또는 `.catch()` 폴백 필수 | [AI_RULES.md](AI_RULES.md) Rule 1 |
-| S5 | 403/permission-denied에서 강제 로그아웃 | 토큰 갱신 시도 → 사용자에게 UI 피드백 | [AI_RULES.md](AI_RULES.md) Rule 2 |
-| S6 | `window.alert/confirm/prompt` 사용 | `useConfirm()` / `useToast()` / `lib/notify` | ESLint `no-restricted-globals` |
-| S7 | 시크릿(API키 등) 코드 하드코딩 | `.env` 또는 환경변수로 관리 | [secure-coding-guidelines](.agent/rules/secure-coding-guidelines.md) |
-| S8 | 과거 사고로 제거된 항목 재도입 (html2pdf, `includeAssets`, OCR `minInstances`, 원본 `xlsx` 등) | 재도입 금지 목록 대조 후 대안 사용 | [do-not-reintroduce](.agent/rules/do-not-reintroduce.md) |
+| # | 금지 항목 | 대안 | D 대응 | 상세 |
+|---|----------|------|------|------|
+| S1 | 컴포넌트 내부에서 Firestore 직접 호출 | `src/lib/firestore/{domain}.ts`에 함수 작성 후 import | D9 | [coding-conventions §3.1](.agent/rules/coding-conventions.md) |
+| S2 | 조직 격리 필드 없는 Firestore 쿼리 | `orgId` 또는 `organizationId` (컬렉션별 상이 — §4) 필수 포함 | D10 | §4 대조표 |
+| S3 | 프론트엔드 UI 가림만으로 권한 제어 | 백엔드(Rules/Functions)에서 반드시 재검증 | D11 | [role-based-access](.agent/rules/role-based-access.md) |
+| S4 | Firestore 데이터 `as` 단언만으로 바인딩 | Zod `safeParse()` 또는 `.catch()` 폴백 필수 | — | [AI_RULES.md](AI_RULES.md) Rule 1 |
+| S5 | 403/permission-denied에서 강제 로그아웃 | 토큰 갱신 시도 → 사용자에게 UI 피드백 | — | [AI_RULES.md](AI_RULES.md) Rule 2 |
+| S6 | `window.alert/confirm/prompt` 사용 | `useConfirm()` / `useToast()` / `lib/notify` | D1~D3 | ESLint `no-restricted-globals` |
+| S7 | 시크릿(API키 등) 코드 하드코딩 | `.env` 또는 환경변수로 관리 | — | [secure-coding-guidelines](.agent/rules/secure-coding-guidelines.md) |
+| S8 | 과거 사고로 제거된 항목 재도입 (html2pdf, `includeAssets`, OCR `minInstances`, 원본 `xlsx` 등) | 재도입 금지 목록 대조 후 대안 사용 | D20 | [do-not-reintroduce](.agent/rules/do-not-reintroduce.md) |
 
 ---
 
@@ -59,11 +61,14 @@ React 컴포넌트
 
 ## 4. 조직 격리 필드 대조표
 
+> **이 표가 유일한 사본이다.** CLAUDE.md·[coding-conventions §3.3](.agent/rules/coding-conventions.md)·스킬은 여기를 링크한다.
+> 기준은 `firestore.rules` 가 실제로 검사하는 필드다 — 컬렉션을 추가하거나 rules 를 바꾸면 이 표도 고친다.
+
 | 필드명 = `orgId` | 필드명 = `organizationId` |
 |---|---|
-| `activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, `beneficiaryMonthlyActivities` | `organizations`, `users`, `classMatchings` |
+| `activityRecords`, `activityPlans`, `beneficiaries`(+ 서브컬렉션 `hourHistories`), `beneficiaryMonthlyActivities`, `programs`, `voucherPayments`, `substituteStaff`, `billingSnapshots`, `groups`(클라이언트 모듈 제거 — R12) | `organizations`, `users`, `classMatchings`, `notifications` |
 
-> 새 컬렉션은 가급적 `orgId`로 통일한다.
+> 새 컬렉션은 가급적 `orgId`로 통일한다. `organizations/{orgId}/accessLogs` 처럼 경로로 격리되는 서브컬렉션은 필드가 아니라 부모 와일드카드로 판정한다.
 
 ---
 
@@ -80,45 +85,14 @@ React 컴포넌트
 
 ## 6. 작업별 참조 스킬
 
-아래 스킬은 `.agent/skills/{name}/SKILL.md`에 위치한다.
-비일상적 작업을 수행하기 전에 해당 스킬을 먼저 읽는다.
-
-| 카테고리 | 작업 | 스킬 |
-|---------|------|------|
-| **코어** | 컴포넌트 추가 | `add-component` |
-| | 커스텀 훅 추가 | `add-hook` |
-| | Zod 검증·안전 파싱 | `advanced-zod-error-handling` |
-| | 테스트 작성 | `write-test` |
-| **Firebase** | Cloud Function 추가 | `add-cloud-function` |
-| | Firestore 스키마 변경 | `modify-firestore-schema` |
-| | 서브컬렉션 추가 | `handle-firestore-subcollection` |
-| | 쿼리 최적화 | `firestore-query-optimization` |
-| **UI** | 다크 모드 점검 | `dark-mode-audit` |
-| | 설정 UI 패턴 | `settings-ui` |
-| | 인쇄 뷰 추가 | `add-print-view` |
-| **데이터** | 데이터 마이그레이션 | `data-migration-script` |
-| | 개인정보 보존·파기 잡 | `add-retention-job` |
-| | Excel 내보내기 | `add-export-feature` |
-| | Storage 파일 업로드 | `add-storage-upload` |
-| **인프라** | Sentry/AppCheck 필터 | `handle-sentry-and-appcheck` |
-| | Auth 안정성 | `handle-firebase-auth-stability` |
-| | 카카오 알림톡 | `add-alimtalk-template` |
-| | 알림 (인앱 + FCM 푸시) | `add-notification` |
-| **콘텐츠** | 랜딩·FAQ·업데이트 소식 갱신 | `update-service-content` |
+스킬은 `.agent/skills/{name}/SKILL.md`에 있다. 비일상적 작업을 수행하기 전에 해당 스킬을 먼저 읽는다.
+각 스킬의 용도는 SKILL.md 프론트매터 `description` 에 있고, 전체 목록 표는 [CLAUDE.md](CLAUDE.md) "Key references" 한 곳에만 둔다
+(`check:agent-docs` 가 그 표와 디스크를 양방향으로 맞춘다 — 예전에는 여기에도 부분 사본이 있어 일부 스킬이 빠져 있었다).
 
 ---
 
 ## 7. 검증 파이프라인
 
-코드 변경 후 아래 순서로 검증한다:
-
-```
-Step 1: npm run lint       (ESLint)
-Step 2: npm run type-check (tsc --noEmit)
-Step 3: npm run build      (프로덕션 빌드)
-Step 4: npm test           (변경 관련 테스트)
-```
-
-- `.md`, `.agent/`, 데이터성 `.json` 변경은 lint/build/test 생략. 단 `.md`·`.agent/` 를 건드렸으면 **`npm run check:agent-docs`** 는 실행한다(문서↔디스크 정합성).
-- **설정 `.json`은 생략 대상이 아니다** — `package.json`·`tsconfig.json`·`firebase.json`·`firestore.indexes.json` 등 빌드·배포에 영향을 주는 파일은 type-check + build 필수 (애매하면 설정으로 취급)
-- 2회 재시도 후 실패 시 사용자에게 보고
+코드 변경 후 lint → type-check → build → test 순서로 검증한다. 변경 범위별로 어느 단계를 돌리는지,
+재시도 규칙(2회 후 보고), 문서만 바꿨을 때 `npm run check:agent-docs` 를 돌리는 예외는
+[agents.md §2](.agent/agents.md)의 표가 정본이다 — 두 곳에 두면 한쪽이 낡는다.
