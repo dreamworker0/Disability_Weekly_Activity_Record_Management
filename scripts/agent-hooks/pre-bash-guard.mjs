@@ -38,11 +38,20 @@ export function segments(command) {
     return command.split(/\n|&&|\|\||;|\|/).map((s) => s.trim()).filter(Boolean);
 }
 
-/** 조각 앞에 붙은 `VAR=값` 프리픽스와 `npx`/`npm exec` 를 벗겨 실제 명령만 남긴다. */
+/**
+ * 조각 앞에 붙은 `VAR=값` 프리픽스와 `npx`/`npm exec` 를 벗겨 실제 명령만 남긴다.
+ *
+ * PowerShell 도구도 이 훅을 탄다(settings.json matcher `Bash|PowerShell`). PowerShell 에서는
+ * 호출 연산자(`& git …`)와 확장자(`git.exe`, `npx.cmd`)가 붙을 수 있어 함께 벗긴다 —
+ * 안 벗기면 `& git push origin master` 가 `^git` 에 안 걸려 조용히 통과한다.
+ */
 function stripPrefix(segment) {
     return segment
+        .replace(/^&\s*/, '')
         .replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*/, '')
-        .replace(/^(?:npx|npm\s+exec)\s+(?:--\s+)?/, '');
+        .replace(/^(npx|npm)\.(?:exe|cmd)\b/i, '$1')
+        .replace(/^(?:npx|npm\s+exec)\s+(?:--\s+)?/, '')
+        .replace(/^(git|firebase|firebase-tools)\.(?:exe|cmd)\b/i, '$1');
 }
 
 /**
@@ -89,9 +98,10 @@ export function check(command, env = process.env) {
     const parts = segments(command).map(stripPrefix);
     for (const rule of RULES) {
         if (!parts.some((p) => rule.re.test(p))) continue;
-        // 환경변수는 셸 프리픽스(`VAR=1 git push`)로도 올 수 있으므로 명령 문자열도 본다.
+        // 환경변수는 셸 프리픽스(`VAR=1 git push`)나 PowerShell(`$env:VAR = '1'; git push`)로도
+        // 올 수 있으므로 명령 문자열도 본다.
         const inEnv = Boolean(env[rule.escape]);
-        const inCommand = new RegExp(`\\b${rule.escape}=`).test(command);
+        const inCommand = new RegExp(`\\b${rule.escape}\\s*=`).test(command);
         if (inEnv || inCommand) continue;
         return { blocked: true, name: rule.name, why: rule.why, instead: rule.instead };
     }
