@@ -169,7 +169,7 @@ function ClassMatchingManager() {
           <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
           <p className="text-sm text-surface-700 dark:text-surface-200">
             하루 계획틀 미지정 <strong className="text-amber-600 dark:text-amber-400">{templateMissingCount}명</strong>
-            <span className="text-surface-400 dark:text-surface-500"> — 반 카드에서 이름 옆 계획틀을 지정해 주세요.</span>
+            <span className="text-surface-500 dark:text-surface-400"> — 반 카드에서 이름 옆 계획틀을 지정해 주세요.</span>
           </p>
           {/* 계획틀은 월별 문서라 매달 다시 지정해야 한다 — 전월 값을 초안으로 끌어와 반복 입력을 없앤다 */}
           <button
@@ -197,7 +197,7 @@ function ClassMatchingManager() {
               <div className="card p-12 text-center">
                 <Users className="w-12 h-12 text-surface-300 dark:text-surface-600 mx-auto mb-3" />
                 <p className="text-surface-500 dark:text-surface-400 font-medium">등록된 반이 없습니다.</p>
-                <p className="text-sm text-surface-400 dark:text-surface-500 mt-1">
+                <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
                   {prevMonthGroups.length > 0
                     ? `지난달(${prevMonthLabel})에는 ${prevMonthGroups.join(', ')} 이(가) 있었습니다. 그대로 이어서 쓰거나 새로 추가해 주세요.`
                     : '상단 "반 관리" 버튼으로 반을 먼저 추가해 주세요.'}
@@ -289,7 +289,7 @@ function ClassMatchingManager() {
                       {/* 이용자 칩 목록 */}
                       <div className="p-3 flex-1">
                         {groupMembers.length === 0 ? (
-                          <div className="flex flex-col items-center justify-center py-6 text-surface-400 dark:text-surface-600">
+                          <div className="flex flex-col items-center justify-center py-6 text-surface-500 dark:text-surface-600">
                             <UserPlus className="w-6 h-6 mb-1.5 opacity-50" />
                             <p className="text-xs">아래 미배정 목록에서 추가하세요</p>
                           </div>
@@ -354,7 +354,7 @@ function ClassMatchingManager() {
               </div>
               <div className="p-3">
                 {filteredUnassigned.length === 0 ? (
-                  <p className="text-center text-sm text-surface-400 dark:text-surface-500 py-4">
+                  <p className="text-center text-sm text-surface-500 dark:text-surface-400 py-4">
                     {unassigned.length === 0 ? '모든 이용자가 반에 배정되었습니다. 🎉' : '검색 결과가 없습니다.'}
                   </p>
                 ) : (
@@ -418,7 +418,7 @@ function ClassMatchingManager() {
                 </div>
                 <div className="p-3 space-y-2">
                   {groups.length === 0 ? (
-                    <p className="text-xs text-surface-400 dark:text-surface-500 text-center py-4">반을 먼저 추가해 주세요.</p>
+                    <p className="text-xs text-surface-500 dark:text-surface-400 text-center py-4">반을 먼저 추가해 주세요.</p>
                   ) : (
                     groups.map(group => {
                       const groupStaffIds = getGroupStaffIds(group);
@@ -436,7 +436,7 @@ function ClassMatchingManager() {
                               {group.charAt(0)}
                             </div>
                             <span className="font-medium text-sm text-surface-800 dark:text-surface-100">{group}</span>
-                            <span className="text-xs text-surface-400 ml-auto">{memberCount}명</span>
+                            <span className="text-xs text-surface-500 dark:text-surface-400 ml-auto">{memberCount}명</span>
                           </div>
                           {needsReassign && (
                             <p className="flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400" role="alert">
@@ -455,7 +455,7 @@ function ClassMatchingManager() {
                             value={getGroupStaffNameOverride(group)}
                             onChange={(e) => setGroupStaffNameOverride(group, e.target.value)}
                             placeholder="미등록 담당자명 (예: 퇴사 직원)"
-                            className="w-full text-xs py-1.5 px-2 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-800 dark:text-surface-100 placeholder:text-surface-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                            className="w-full text-xs py-1.5 px-2 rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-800 dark:text-surface-100 placeholder:text-surface-500 dark:placeholder:text-surface-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
                             title="등록된 직원이 없을 때, 출력지 담당 제공인력 칸에 표시할 이름"
                           />
                         </div>
@@ -464,7 +464,7 @@ function ClassMatchingManager() {
                   )}
                 </div>
                 <div className="px-3 pb-3">
-                  <p className="text-xs text-surface-400 dark:text-surface-500 text-center">반 카드 헤더를 클릭하면 일정을 입력할 수 있습니다.</p>
+                  <p className="text-xs text-surface-500 dark:text-surface-400 text-center">반 카드 헤더를 클릭하면 일정을 입력할 수 있습니다.</p>
                 </div>
               </div>
             )}
@@ -499,7 +499,7 @@ function ClassMatchingManager() {
                     <button
                       onClick={() => setLocalGroups(localGroups.filter((_, i) => i !== idx))}
                       aria-label={group.trim() ? `${group.trim()} 삭제` : `반 ${idx + 1} 삭제`}
-                      className="btn-icon btn-sm text-surface-400 hover:text-red-500"
+                      className="btn-icon btn-sm text-surface-500 dark:text-surface-400 hover:text-red-500"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

@@ -60,6 +60,6 @@ Git 커밋·푸시 전에 자동으로 실행되는 검증 게이트. `Husky` + 
 ## 3. 설치 상태
 
 - **Husky**: `.husky/pre-commit` 파일로 관리 (`npm run prepare`로 재설치)
-- **lint-staged**: `package.json`의 `lint-staged` 설정으로 관리
+- **lint-staged**: `lint-staged.config.js` 로 관리 (함수형 — 스테이징 파일 목록이 길면 윈도우 cmd 명령줄 한도 때문에 전체 대상 실행으로 전환)
 - **설치/재설치**: `/pre-commit` 워크플로우 참고
 - `--no-verify`로 훅을 건너뛰지 않는다 (훅 실패 시 원인을 고친다)

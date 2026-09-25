@@ -23,7 +23,8 @@ description: 장애인 주간 활동 지원 관리 앱 디자인 시스템 규�
 
 ### 주요 사용 패턴
 - **배경**: `bg-surface-50` (앱 전체), `bg-white` (카드, 사이드바)
-- **텍스트**: `text-surface-900` (제목), `text-surface-700` (본문), `text-surface-500` (보조), `text-surface-400` (비활성/힌트)
+- **텍스트**: `text-surface-900` (제목), `text-surface-700` (본문), `text-surface-500` (보조·비활성·힌트)
+- **대비(WCAG AA 4.5:1)**: 라이트 모드 텍스트에 `text-surface-400`(#8FA5B5, 흰 배경 2.56:1) 금지 — 보조 텍스트는 `text-surface-500 dark:text-surface-400`. 예외는 라이트 모드에서도 어두운 배경(`bg-surface-700~900`) 위뿐. `src/__tests__/config/textContrast.test.ts` 가 강제한다. `surface-400` 은 보더·장식용으로만 쓴다
 - **보더**: `border-surface-100` (구분선), `border-surface-200` (인풋/카드)
 - **아이콘 배경**: `bg-primary-100 text-primary-600` (기본), `bg-accent-50 text-accent-600` (성공), `bg-amber-50 text-amber-600` (경고)
 
@@ -60,8 +61,8 @@ description: 장애인 주간 활동 지원 관리 앱 디자인 시스템 규�
 | 섹션 제목 | `text-lg font-semibold text-surface-900` |
 | 소제목/그룹 레이블 | `text-sm font-semibold text-surface-600` |
 | 본문 | `text-sm text-surface-700` |
-| 보조 텍스트 | `text-sm text-surface-500` 또는 `text-xs text-surface-400` |
-| 날짜/시간 | `text-sm text-surface-400` |
+| 보조 텍스트 | `text-sm text-surface-500` 또는 `text-xs text-surface-500` |
+| 날짜/시간 | `text-sm text-surface-500` |
 | 숫자/데이터 | `font-mono` 추가 |
 
 ---

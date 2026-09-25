@@ -92,7 +92,7 @@ export default function DepartmentManagerModal({
                                                     setEditingDept(dept);
                                                     setEditDeptName(dept);
                                                 }}
-                                                className="text-surface-400 hover:text-primary-600 p-1.5 rounded-md hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+                                                className="text-surface-500 dark:text-surface-400 hover:text-primary-600 p-1.5 rounded-md hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
                                                 title="수정"
                                             >
                                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">

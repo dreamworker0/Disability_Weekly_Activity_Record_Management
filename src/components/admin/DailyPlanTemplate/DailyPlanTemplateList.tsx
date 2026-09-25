@@ -19,7 +19,7 @@ export default function DailyPlanTemplateList({ templates, usageMap, selectedId,
     <div className="glass-card p-3 lg:sticky lg:top-4">
       <div className="flex items-center justify-between px-1 pb-2 mb-1 border-b border-surface-100 dark:border-surface-700/50">
         <span className="text-sm font-semibold text-surface-600 dark:text-surface-300">계획틀 목록</span>
-        <span className="text-xs text-surface-400 dark:text-surface-500">{templates.length}개</span>
+        <span className="text-xs text-surface-500 dark:text-surface-400">{templates.length}개</span>
       </div>
       <ul
         aria-label="하루 계획틀 목록"

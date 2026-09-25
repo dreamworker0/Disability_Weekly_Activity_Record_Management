@@ -154,7 +154,7 @@ export default function ActivityRecordTab() {
                 <span className="w-2 h-2 rounded-full bg-primary-500" />오늘 작성한 기록
             </h2>
             {loadingRecords && <div className="flex justify-center py-6"><div className="w-6 h-6 spinner" /></div>}
-            {!loadingRecords && recentRecords.length === 0 && <p className="text-sm text-surface-400 text-center py-6">오늘 작성한 기록이 없습니다</p>}
+            {!loadingRecords && recentRecords.length === 0 && <p className="text-sm text-surface-500 dark:text-surface-400 text-center py-6">오늘 작성한 기록이 없습니다</p>}
             {!loadingRecords && recentRecords.map(rec => (
                 <div key={rec.id} className="glass-card p-3 flex items-center gap-3 mb-2">
                     <span className={`px-2 py-0.5 rounded-md text-xs font-semibold flex-shrink-0 ${slotColors[rec.timeSlot] || 'bg-surface-100 text-surface-600'}`}>{rec.timeSlot}</span>

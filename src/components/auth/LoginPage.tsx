@@ -147,7 +147,7 @@ export default function LoginPage() {
                                 )}
                             </button>
 
-                            <p className="text-xs text-surface-400 text-center leading-relaxed">
+                            <p className="text-xs text-surface-500 dark:text-surface-400 text-center leading-relaxed">
                                 복사한 URL을 Chrome 또는 Safari에<br />붙여넣어 접속해주세요.
                             </p>
                         </>

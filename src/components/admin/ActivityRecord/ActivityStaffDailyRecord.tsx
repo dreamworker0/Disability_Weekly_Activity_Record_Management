@@ -55,7 +55,7 @@ export function ActivityStaffDailyRecord({ records, selectedDate, selectedClient
             ) : (
               hasTime && (
                 <div className="flex items-center gap-1.5 font-semibold text-surface-800 dark:text-surface-200">
-                  <Clock className="w-4 h-4 text-surface-400" />
+                  <Clock className="w-4 h-4 text-surface-500 dark:text-surface-400" />
                   등·하원 {record.startTime || '--:--'} ~ {record.endTime || '--:--'}
                 </div>
               )
@@ -69,7 +69,7 @@ export function ActivityStaffDailyRecord({ records, selectedDate, selectedClient
 
             {!isAbsent && support && (
               <div className="text-surface-700 dark:text-surface-300 whitespace-pre-wrap leading-relaxed flex items-start gap-1.5">
-                <FileText className="w-4 h-4 text-surface-400 shrink-0 mt-0.5" />
+                <FileText className="w-4 h-4 text-surface-500 dark:text-surface-400 shrink-0 mt-0.5" />
                 <span><span className="font-semibold">활동 내용</span> · {support}</span>
               </div>
             )}

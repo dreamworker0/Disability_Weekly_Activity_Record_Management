@@ -101,7 +101,7 @@ function BeneficiaryManager() {
         <div className="flex-1 w-full flex flex-col gap-4">
           <div className="relative">
             <label htmlFor="search-beneficiary" className="sr-only">당사자 검색</label>
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400" aria-hidden="true" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-500 dark:text-surface-400" aria-hidden="true" />
             <input
               id="search-beneficiary"
               type="text"
@@ -122,7 +122,7 @@ function BeneficiaryManager() {
                 className="w-4 h-4 text-primary-600 rounded border-surface-300"
                 aria-label="종결된 이용자 숨기기"
               />
-              <span>종결 이용자 숨기기 <span className="text-surface-400">({terminatedCount}명)</span></span>
+              <span>종결 이용자 숨기기 <span className="text-surface-500 dark:text-surface-400">({terminatedCount}명)</span></span>
             </label>
           )}
 
@@ -158,7 +158,7 @@ function BeneficiaryManager() {
                 <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">새 당사자 등록</h3>
                 <button 
                   onClick={handleCancelEdit} 
-                  className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg"
+                  className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg"
                   title="닫기"
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -203,7 +203,7 @@ function BeneficiaryManager() {
           ) : (
             <div className="glass-card p-12 flex flex-col items-center justify-center text-center h-full min-h-[300px] border-dashed border-2 border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/20">
               <div className="w-16 h-16 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mb-4">
-                <UserIcon className="w-8 h-8 text-surface-400" />
+                <UserIcon className="w-8 h-8 text-surface-500 dark:text-surface-400" />
               </div>
               <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">당사자 정보</h3>
               <p className="text-surface-500 dark:text-surface-400 text-sm max-w-[200px]">

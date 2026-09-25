@@ -118,15 +118,5 @@
     "fast-uri": "^4.1.4",
     "@humanfs/node": "^0.16.8",
     "@xmldom/xmldom": "^0.9.12"
-  },
-  "lint-staged": {
-    "*.{ts,tsx,js,jsx}": [
-      "eslint --fix --max-warnings=0 --no-warn-ignored",
-      "vitest related --run"
-    ],
-    "functions/src/**/*.ts": [
-      "bash -c 'cd functions && npx tsc --noEmit'",
-      "bash -c 'cd functions && npx jest --passWithNoTests --testPathIgnorePatterns=emulator --findRelatedTests \"$@\"' --"
-    ]
   }
 }

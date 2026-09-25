@@ -383,7 +383,7 @@ export default function ActivityPlanDirectInputModal({
               {rows.length === 0 ? (
                 <div className="absolute inset-0 flex items-center justify-center p-8 text-center text-surface-500 dark:text-surface-400 flex-col">
                   상단의 [입력 행 자동 생성] 버튼을 클릭하여 입력 칸을 만들어주세요.<br/>
-                  <span className="text-xs text-surface-400 mt-2 block">(<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</span>
+                  <span className="text-xs text-surface-500 dark:text-surface-400 mt-2 block">(<strong>Ctrl + Z</strong>를 눌러 실행 취소가 가능합니다.)</span>
                 </div>
               ) : (
                 <div className="absolute inset-0 overflow-y-auto overflow-x-auto">
@@ -397,7 +397,7 @@ export default function ActivityPlanDirectInputModal({
                         className={`flex items-center text-sm border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${bgClass}`}
                         style={{ minHeight: 45 }}
                       >
-                        <div className="px-4 w-12 shrink-0 text-center text-surface-400">{index + 1}</div>
+                        <div className="px-4 w-12 shrink-0 text-center text-surface-500 dark:text-surface-400">{index + 1}</div>
                         <div className="px-4 w-40 shrink-0">
                           <div className="flex items-center gap-1 font-medium text-surface-900 dark:text-surface-100">
                             {row.date}

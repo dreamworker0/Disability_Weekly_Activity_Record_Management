@@ -50,7 +50,7 @@ export default function ReleaseNotesModal({ isOpen, onClose }: Props) {
                         type="button"
                         onClick={onClose}
                         aria-label="업데이트 소식 닫기"
-                        className="btn-icon text-surface-400 hover:text-surface-700 dark:hover:text-surface-200"
+                        className="btn-icon text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200"
                     >
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />

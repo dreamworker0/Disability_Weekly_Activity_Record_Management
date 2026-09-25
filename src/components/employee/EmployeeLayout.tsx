@@ -173,7 +173,7 @@ export default function EmployeeLayout() {
                                 className={({ isActive }) =>
                                     `flex flex-col items-center gap-1 w-14 py-1.5 rounded-xl transition-all duration-200 ${isActive
                                         ? 'text-primary-600 font-bold'
-                                        : 'text-surface-400 hover:text-surface-600 hover:bg-surface-100/50 dark:hover:bg-surface-800/50 font-medium'
+                                        : 'text-surface-500 dark:text-surface-400 hover:text-surface-600 hover:bg-surface-100/50 dark:hover:bg-surface-800/50 font-medium'
                                     }`
                                 }
                             >

@@ -30,8 +30,8 @@ export default function PrivacyPage() {
                 <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-soft p-6 md:p-8 space-y-8">
                     <div className="text-center border-b border-surface-100 dark:border-surface-700 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">개인정보 처리방침</h1>
-                        <p className="text-sm text-surface-400">시행일: 2026년 8월 4일</p>
-                        <p className="text-xs text-surface-400 mt-1">공고일: 2026년 7월 28일 (제8조의2 접속기록 조항 추가 공고: 2026년 8월 3일) · 이전 처리방침 시행일: 2026년 2월 1일</p>
+                        <p className="text-sm text-surface-500 dark:text-surface-400">시행일: 2026년 8월 4일</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">공고일: 2026년 7월 28일 (제8조의2 접속기록 조항 추가 공고: 2026년 8월 3일) · 이전 처리방침 시행일: 2026년 2월 1일</p>
                     </div>
 
                     {/* 제1조 */}
@@ -417,8 +417,8 @@ export default function PrivacyPage() {
                     </section>
 
                     <div className="border-t border-surface-100 dark:border-surface-700 pt-4 text-center space-y-1">
-                        <p className="text-xs text-surface-400">본 개인정보 처리방침은 2026년 8월 4일부터 시행됩니다.</p>
-                        <p className="text-xs text-surface-400">
+                        <p className="text-xs text-surface-500 dark:text-surface-400">본 개인정보 처리방침은 2026년 8월 4일부터 시행됩니다.</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400">
                             개정 내용: 제3조 AI 처리 범위 명확화, 제7조(처리업무 위탁) · 제8조(국외 이전) · 제12조(개인정보 보호책임자) 신설,
                             제8조의2(접속기록의 생성 및 보관) 신설 — 2026년 8월 3일 추가 공고
                         </p>

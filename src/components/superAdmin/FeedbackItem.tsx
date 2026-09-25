@@ -81,7 +81,7 @@ export default memo(function FeedbackItem({
                                     </span>
                                 )}
                                 {fb.userEmail && (
-                                    <span className="text-xs text-surface-400 dark:text-surface-500">
+                                    <span className="text-xs text-surface-500 dark:text-surface-400">
                                         {fb.userEmail}
                                     </span>
                                 )}
@@ -90,7 +90,7 @@ export default memo(function FeedbackItem({
                         <p className={`text-sm text-surface-600 dark:text-surface-400 ${isExpanded ? '' : 'line-clamp-2'}`}>
                             {fb.message}
                         </p>
-                        <div className="flex items-center gap-3 mt-2 text-xs text-surface-400">
+                        <div className="flex items-center gap-3 mt-2 text-xs text-surface-500 dark:text-surface-400">
                             <span>{formatTimestampFull(fb.createdAt) || '-'}</span>
                             {fb.imageUrls && fb.imageUrls.length > 0 && (
                                 <span className="flex items-center gap-1">
@@ -123,7 +123,7 @@ export default memo(function FeedbackItem({
                         </button>
                         <button
                             onClick={(e) => onCopyMessage(e, fb.id, fb.message || '')}
-                            className="p-1.5 rounded-lg text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:text-primary-400 dark:hover:bg-primary-900/30 transition-all"
+                            className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:text-primary-400 dark:hover:bg-primary-900/30 transition-all"
                             title="본문 복사"
                         >
                             {copiedMessage === fb.id ? (
@@ -141,7 +141,7 @@ export default memo(function FeedbackItem({
                                 e.stopPropagation();
                                 onSetDeleteTarget(fb);
                             }}
-                            className="p-1.5 rounded-lg text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-900/30 transition-all"
+                            className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-900/30 transition-all"
                             title="삭제"
                         >
                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -149,7 +149,7 @@ export default memo(function FeedbackItem({
                             </svg>
                         </button>
                         <svg
-                            className={`w-4 h-4 text-surface-400 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                            className={`w-4 h-4 text-surface-500 dark:text-surface-400 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
                             fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"
                         >
                             <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
@@ -178,7 +178,7 @@ export default memo(function FeedbackItem({
                                             aria-label={`첨부 ${idx + 1} — 보존기간이 지나 파기된 이미지`}
                                             className="w-24 h-24 rounded-xl border border-dashed border-surface-300 dark:border-surface-600 bg-surface-50 dark:bg-surface-800 flex flex-col items-center justify-center gap-1 text-center px-1"
                                         >
-                                            <svg className="w-5 h-5 text-surface-400 dark:text-surface-500" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true">
+                                            <svg className="w-5 h-5 text-surface-500 dark:text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true">
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
                                             </svg>
                                             <span className="text-[10px] leading-tight text-surface-500 dark:text-surface-400">보존기간 경과<br />파기됨</span>
@@ -215,7 +215,7 @@ export default memo(function FeedbackItem({
                                         </span>
                                     )}
                                     {fb.repliedAt && (
-                                        <span className="text-xs text-surface-400">
+                                        <span className="text-xs text-surface-500 dark:text-surface-400">
                                             {formatTimestampFull(fb.repliedAt)}
                                         </span>
                                     )}
@@ -248,7 +248,7 @@ export default memo(function FeedbackItem({
                                                     ⚠ 실패
                                                 </span>
                                             ) : (
-                                                <span className="flex items-center gap-1 text-xs text-surface-400">
+                                                <span className="flex items-center gap-1 text-xs text-surface-500 dark:text-surface-400">
                                                     <span className="w-3 h-3 spinner" /> 생성 중...
                                                 </span>
                                             );

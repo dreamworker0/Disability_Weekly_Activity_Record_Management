@@ -25,7 +25,7 @@ export default function AnalyticsDashboard() {
         <div className="w-full mx-auto animate-fade-in pb-16 space-y-6">
             <div>
                 <h1 className="text-xl font-bold text-surface-900 dark:text-surface-100">활동 분석 통계</h1>
-                <p className="text-xs text-surface-400 mt-0.5">월별 활동기록 현황과 프로그램 참여 실적을 확인합니다</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">월별 활동기록 현황과 프로그램 참여 실적을 확인합니다</p>
             </div>
 
             <div role="tablist" aria-label="통계 화면 전환" className="inline-flex p-1 bg-surface-100 dark:bg-surface-800 rounded-lg">

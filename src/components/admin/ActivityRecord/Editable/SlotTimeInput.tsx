@@ -214,7 +214,7 @@ export function SlotTimeInput({ value, onCommit, ariaLabel, className }: Props) 
           openPickerRef.current = true;
           setMode('picker');
         }}
-        className="absolute right-1 p-1 text-surface-400 hover:text-primary-600 dark:hover:text-primary-400 rounded transition-colors"
+        className="absolute right-1 p-1 text-surface-500 dark:text-surface-400 hover:text-primary-600 dark:hover:text-primary-400 rounded transition-colors"
         aria-label={`${ariaLabel} 선택기 열기`}
         title="시간 선택기 열기"
       >

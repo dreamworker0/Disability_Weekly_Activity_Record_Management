@@ -336,7 +336,7 @@ export default function ActivityPlanTab() {
                 {editingId ? <Edit2 className="w-5 h-5 text-primary-500" /> : <Plus className="w-5 h-5 text-primary-500" />}
                 {format(selectedDate, 'M월 d일 (E)', { locale: ko })} 일정 {editingId ? '수정' : '등록'}
               </h3>
-              <button aria-label="닫기" onClick={() => setIsModalOpen(false)} className="p-1 text-surface-400 hover:text-surface-600 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800">
+              <button aria-label="닫기" onClick={() => setIsModalOpen(false)} className="p-1 text-surface-500 dark:text-surface-400 hover:text-surface-600 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800">
                 <X className="w-5 h-5" />
               </button>
             </div>

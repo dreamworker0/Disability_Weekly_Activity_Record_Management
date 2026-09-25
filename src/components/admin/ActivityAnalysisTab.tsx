@@ -40,7 +40,7 @@ function StatCard({ label, value, sub, accentClass, borderClass, icon, testId }:
             </div>
             <div>
                 <p className={`text-3xl font-bold ${accentClass}`} data-testid={testId}>{value}</p>
-                {sub && <p className="text-xs text-surface-400 mt-1">{sub}</p>}
+                {sub && <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">{sub}</p>}
             </div>
         </div>
     );
@@ -53,7 +53,7 @@ function SectionTitle({ children, sub }: { children: React.ReactNode; sub?: stri
     return (
         <div className="flex flex-col gap-0.5 mb-4">
             <h2 className="text-sm font-bold text-surface-700 dark:text-surface-200 uppercase tracking-wide">{children}</h2>
-            {sub && <p className="text-xs text-surface-400">{sub}</p>}
+            {sub && <p className="text-xs text-surface-500 dark:text-surface-400">{sub}</p>}
         </div>
     );
 }
@@ -179,16 +179,16 @@ export default function ActivityAnalysisTab() {
                             👤 당사자별 누적 현황 (국비)
                         </SectionTitle>
                         {beneficiarySettlement.length === 0 ? (
-                            <p className="text-sm text-surface-400 py-8 text-center">
+                            <p className="text-sm text-surface-500 dark:text-surface-400 py-8 text-center">
                                 해당 월의 바우처 결제 데이터가 없습니다. (바우처 결제 관리 → 업로드 후 표시됩니다)
                             </p>
                         ) : (
                             <div className="overflow-x-auto">
                                 {paymentTiers.length > 0 && (
-                                    <p className="text-xs text-surface-400 mb-2">
+                                    <p className="text-xs text-surface-500 dark:text-surface-400 mb-2">
                                         기준시간(총 수급시간) 대비 결제율 단계 달성 여부입니다.
                                         {paymentTiersDefaulted && (
-                                            <span className="ml-1 text-surface-400">(설정된 기준이 없어 기본 80% 적용)</span>
+                                            <span className="ml-1 text-surface-500 dark:text-surface-400">(설정된 기준이 없어 기본 80% 적용)</span>
                                         )}
                                         <span className="inline-flex items-center gap-1 ml-2"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-400 inline-block" />달성</span>
                                         <span className="inline-flex items-center gap-1 ml-2"><span className="w-2.5 h-2.5 rounded-sm bg-red-400 inline-block" />미달</span>
@@ -239,7 +239,7 @@ export default function ActivityAnalysisTab() {
                                                     return (
                                                         <td className="py-2 px-3 text-right tabular-nums font-medium">
                                                             {met
-                                                                ? <span className="text-surface-400">-</span>
+                                                                ? <span className="text-surface-500 dark:text-surface-400">-</span>
                                                                 : <span className="text-red-600 dark:text-red-300">{(baseTarget - b.convertedHours).toFixed(1)}h</span>}
                                                         </td>
                                                     );
@@ -292,7 +292,7 @@ export default function ActivityAnalysisTab() {
                             👤 당사자별 누적 현황 (시비)
                         </SectionTitle>
                         {citySettlement.length === 0 ? (
-                            <p className="text-sm text-surface-400 py-8 text-center">
+                            <p className="text-sm text-surface-500 dark:text-surface-400 py-8 text-center">
                                 {citySettlementGap.withExcess === 0 ? (
                                     <>{monthLabel}월 활동기록이 국비 배정시간을 초과한 당사자가 없습니다.</>
                                 ) : citySettlementGap.withGroupType === 0 ? (
@@ -382,11 +382,11 @@ export default function ActivityAnalysisTab() {
                                     {citySettlementGap.excludedNoExcess.map(x => (
                                         <li key={x.name} className="tabular-nums">
                                             · {x.name} — {monthLabel}월 활동시간 <strong>{x.activityHours}h</strong> / 국비 배정 {x.allottedHours}h
-                                            <span className="ml-1 text-surface-400">(초과 0)</span>
+                                            <span className="ml-1 text-surface-500 dark:text-surface-400">(초과 0)</span>
                                         </li>
                                     ))}
                                 </ul>
-                                <p className="mt-1.5 text-surface-400">
+                                <p className="mt-1.5 text-surface-500 dark:text-surface-400">
                                     이 활동시간은 월간 활동 기록지의 <strong>총 활동시간</strong>과 같은 기준으로 계산합니다
                                     (활동기록이 없는 날은 계획으로 대체, 결석일은 0). 기록지와 값이 다르면 알려주세요.
                                 </p>
