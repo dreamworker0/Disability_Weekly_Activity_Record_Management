@@ -88,7 +88,7 @@ export default function ActivityPlanCommonInputModal({
           <button 
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
+            className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -98,7 +98,7 @@ export default function ActivityPlanCommonInputModal({
           <div className="space-y-4">
             <div>
               <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <CalendarIcon className="w-4 h-4 mr-2 text-surface-400" />
+                <CalendarIcon className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 적용 날짜 <span className="text-red-500 ml-1">*</span>
               </label>
               <input
@@ -112,7 +112,7 @@ export default function ActivityPlanCommonInputModal({
 
             <div>
               <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <LayoutTemplate className="w-4 h-4 mr-2 text-surface-400" />
+                <LayoutTemplate className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 하루 계획틀 <span className="text-red-500 ml-1">*</span>
               </label>
               <select
@@ -132,7 +132,7 @@ export default function ActivityPlanCommonInputModal({
 
             <div>
               <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <Clock className="w-4 h-4 mr-2 text-surface-400" />
+                <Clock className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 적용 시간대 (복수 선택) <span className="text-red-500 ml-1">*</span>
               </label>
               <div className="bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg p-3 max-h-40 overflow-y-auto space-y-2">
@@ -156,7 +156,7 @@ export default function ActivityPlanCommonInputModal({
 
             <div>
               <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <BookOpen className="w-4 h-4 mr-2 text-surface-400" />
+                <BookOpen className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 프로그램 내용 <span className="text-red-500 ml-1">*</span>
               </label>
               <input

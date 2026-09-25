@@ -59,12 +59,12 @@ function PaymentThresholdForm({
                     className="input"
                     required
                 />
-                <p className="text-xs text-surface-400 mt-1">선택한 달부터 이 인정결제 기준이 적용됩니다.</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">선택한 달부터 이 인정결제 기준이 적용됩니다.</p>
             </div>
 
             <div>
                 <label className="label">기준 단계</label>
-                <p className="text-xs text-surface-400 mb-2">
+                <p className="text-xs text-surface-500 dark:text-surface-400 mb-2">
                     총 수급시간(기준시간) 대비 결제 비율입니다. 단계가 여러 개면 모두 추가하세요. (예: 1차 80%, 2차 90%)
                 </p>
                 <div className="space-y-2">
@@ -95,7 +95,7 @@ function PaymentThresholdForm({
                                 type="button"
                                 onClick={() => removeTier(idx)}
                                 disabled={tiers.length <= 1}
-                                className="p-1.5 rounded-lg text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="단계 삭제"
                                 aria-label={`${idx + 1}번째 단계 삭제`}
                             >
@@ -159,7 +159,7 @@ function PaymentThresholdSettingRow({
                     <span className="text-sm font-semibold text-surface-900 dark:text-surface-100">
                         {formatYearMonth(setting.effectiveFrom)}
                     </span>
-                    <span className="text-xs text-surface-400">~</span>
+                    <span className="text-xs text-surface-500 dark:text-surface-400">~</span>
                     <span className="text-xs text-surface-500 dark:text-surface-400">{endLabel}</span>
                     {active && (
                         <span className="text-xs font-medium text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 px-2 py-0.5 rounded-full">
@@ -169,7 +169,7 @@ function PaymentThresholdSettingRow({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                     {sortedTiers.length === 0 ? (
-                        <span className="text-xs text-surface-400">단계 없음</span>
+                        <span className="text-xs text-surface-500 dark:text-surface-400">단계 없음</span>
                     ) : sortedTiers.map((tier, i) => (
                         <span
                             key={i}
@@ -184,7 +184,7 @@ function PaymentThresholdSettingRow({
                 <button
                     type="button"
                     onClick={onEdit}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                     title="수정"
                     aria-label="기준 수정"
                 >
@@ -195,7 +195,7 @@ function PaymentThresholdSettingRow({
                 <button
                     type="button"
                     onClick={onDelete}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                     title="삭제"
                     aria-label="기준 삭제"
                 >
@@ -240,7 +240,7 @@ export default function PaymentThresholdSection({ settings, saving, onAdd, onUpd
                     </button>
                 )}
             </div>
-            <p className="text-xs text-surface-400 mb-3">
+            <p className="text-xs text-surface-500 dark:text-surface-400 mb-3">
                 인정결제(20%)를 하려면 총 수급시간의 일정 비율(예: 80%)이 먼저 결제되어 있어야 합니다.
                 이 기준 비율을 월 단위 이력으로 관리합니다. 단계가 여러 개일 수 있습니다.
             </p>
@@ -258,7 +258,7 @@ export default function PaymentThresholdSection({ settings, saving, onAdd, onUpd
             )}
 
             {settings.length === 0 ? (
-                <div className="text-center py-6 text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
+                <div className="text-center py-6 text-surface-500 dark:text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
                     <p className="font-medium text-surface-500 dark:text-surface-400">인정결제 기준 이력이 없습니다.</p>
                     <p className="text-xs mt-1">기준을 추가하지 않으면 분석 통계에서 기본 80%로 결제율 달성 여부가 표시됩니다.</p>
                 </div>

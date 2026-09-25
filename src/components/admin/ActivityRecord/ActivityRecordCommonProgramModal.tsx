@@ -78,7 +78,7 @@ export default function ActivityRecordCommonProgramModal({
           <button
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
+            className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 rounded-full hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -89,7 +89,7 @@ export default function ActivityRecordCommonProgramModal({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                  <CalendarIcon className="w-4 h-4 mr-2 text-surface-400" />
+                  <CalendarIcon className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                   적용 날짜 <span className="text-red-500 ml-1">*</span>
                 </label>
                 <input
@@ -104,7 +104,7 @@ export default function ActivityRecordCommonProgramModal({
               </div>
               <div>
                 <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                  <Users className="w-4 h-4 mr-2 text-surface-400" />
+                  <Users className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                   반 <span className="text-red-500 ml-1">*</span>
                 </label>
                 {groups.length > 0 ? (
@@ -119,12 +119,12 @@ export default function ActivityRecordCommonProgramModal({
 
             <div>
               <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <Clock className="w-4 h-4 mr-2 text-surface-400" />
+                <Clock className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 활동 시간 <span className="text-red-500 ml-1">*</span>
               </label>
               <div className="flex items-center gap-2">
                 <input type="time" value={winStart} onChange={e => setWinStart(e.target.value)} className="input" aria-label="시작 시간" />
-                <span className="text-surface-400">~</span>
+                <span className="text-surface-500 dark:text-surface-400">~</span>
                 <input type="time" value={winEnd} onChange={e => setWinEnd(e.target.value)} className="input" aria-label="종료 시간" />
               </div>
               {winStart && winEnd && windowInvalid && (
@@ -132,12 +132,12 @@ export default function ActivityRecordCommonProgramModal({
                   <AlertCircle className="w-3 h-3 shrink-0" /> 시작이 종료보다 빨라야 합니다.
                 </p>
               )}
-              <p className="text-xs text-surface-400 mt-1">이 시간에 겹치는 기존 기록은 앞/뒤로 쪼개지고, 비어 있으면 새로 추가됩니다.</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">이 시간에 겹치는 기존 기록은 앞/뒤로 쪼개지고, 비어 있으면 새로 추가됩니다.</p>
             </div>
 
             <div>
               <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <BookOpen className="w-4 h-4 mr-2 text-surface-400" />
+                <BookOpen className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 넣을 프로그램명 <span className="text-red-500 ml-1">*</span>
               </label>
               <input
@@ -156,7 +156,7 @@ export default function ActivityRecordCommonProgramModal({
 
             <div>
               <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <Eye className="w-4 h-4 mr-2 text-surface-400" />
+                <Eye className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 적용 미리보기
                 {windowReady && preview.length > 0 && (
                   <span className="ml-2 text-xs font-semibold text-primary-600 dark:text-primary-400">
@@ -189,7 +189,7 @@ export default function ActivityRecordCommonProgramModal({
 
             <div>
               <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
-                <FileText className="w-4 h-4 mr-2 text-surface-400" />
+                <FileText className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 변경 사유 <span className="text-red-500 ml-1">*</span>
               </label>
               <textarea

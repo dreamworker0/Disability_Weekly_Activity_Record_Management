@@ -27,7 +27,7 @@ export default function BeneficiaryTable({ byBeneficiary, hours, ratios, belowTa
         <div className="overflow-x-auto">
             <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-2">
                 당사자별 구성비
-                <span className="ml-1.5 font-normal text-surface-400">
+                <span className="ml-1.5 font-normal text-surface-500 dark:text-surface-400">
                     외부활동 비율이 낮은 순
                     {belowTargetCount > 0 && (
                         <> · <strong className="text-red-600 dark:text-red-300">{belowTargetCount}명 기준 미달</strong></>
@@ -64,7 +64,7 @@ export default function BeneficiaryTable({ byBeneficiary, hours, ratios, belowTa
                                 {CATEGORIES.map(c => (
                                     <td key={c.key} className="py-2 px-3 text-right tabular-nums text-surface-600 dark:text-surface-300">
                                         {b.ratios[c.key]}%
-                                        <span className="ml-1 text-xs text-surface-400">({formatCompositionHours(b.hours[c.key])})</span>
+                                        <span className="ml-1 text-xs text-surface-500 dark:text-surface-400">({formatCompositionHours(b.hours[c.key])})</span>
                                     </td>
                                 ))}
                                 <td

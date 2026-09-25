@@ -81,7 +81,7 @@ export function ActivitySlotCard({
             value={displayStartTime || ''}
             onCommit={(v) => handleAddOrUpdate(record, plan || groupPlan, slot, 'startTime', v)}
           />
-          <span className="text-surface-400 font-medium shrink-0">~</span>
+          <span className="text-surface-500 dark:text-surface-400 font-medium shrink-0">~</span>
           <SlotTimeInput
             className={TIME_INPUT_CLASS}
             ariaLabel={`${slot} 종료 시간`}
@@ -110,7 +110,7 @@ export function ActivitySlotCard({
             />
           ) : (
             <div className="flex items-center justify-between bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 rounded-lg px-3 py-2 transition-colors hover:bg-surface-100 dark:hover:bg-surface-800">
-              <span className={`text-sm ${displayProgram ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-400'}`}>
+              <span className={`text-sm ${displayProgram ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-500'}`}>
                 {displayProgram || '진행된 프로그램이 없습니다.'}
               </span>
               <button 

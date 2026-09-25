@@ -60,7 +60,7 @@ function InspectionGuidePanel({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={onClose}
           aria-label="검수 항목 안내 닫기"
-          className="p-1 rounded text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 hover:bg-surface-200/60 dark:hover:bg-surface-700 transition-colors"
+          className="p-1 rounded text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 hover:bg-surface-200/60 dark:hover:bg-surface-700 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -158,7 +158,7 @@ function DetailChips({
   ].filter(chip => chip.count > 0);
 
   if (chips.length === 0) {
-    return <span className="text-surface-400 dark:text-surface-600 text-sm">-</span>;
+    return <span className="text-surface-500 dark:text-surface-600 text-sm">-</span>;
   }
 
   return (
@@ -274,7 +274,7 @@ export default function MonthlyActivityClientList({
                   aria-expanded={showGuide}
                   aria-label="검수 항목 설명 보기"
                   title="각 검수 항목이 무엇을 뜻하는지 확인하기"
-                  className="p-0.5 rounded text-surface-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                  className="p-0.5 rounded text-surface-500 dark:text-surface-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
                 >
                   <HelpCircle className="w-4 h-4" />
                 </button>

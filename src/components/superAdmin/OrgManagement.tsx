@@ -89,7 +89,7 @@ export default function OrgManagement() {
             {(activeTab === 'active' || activeTab === 'inactive') && baseOrgs.length > 0 && (
                 <div className="mb-4">
                     <div className="relative">
-                        <svg aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                        <svg aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-500 dark:text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                         </svg>
                         <input
@@ -111,21 +111,21 @@ export default function OrgManagement() {
                         {activeTab === 'inactive' ? (
                             <>
                                 <div className="text-4xl mb-3">🎉</div>
-                                <p className="text-surface-400 text-lg font-medium">모든 기관에 직원이 등록되어 있습니다</p>
+                                <p className="text-surface-500 dark:text-surface-400 text-lg font-medium">모든 기관에 직원이 등록되어 있습니다</p>
                             </>
                         ) : (
                             <>
                                 <svg className="w-16 h-16 mx-auto text-surface-200 mb-4" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5M3.75 3v18m16.5-18v18M5.25 3h13.5M5.25 21h13.5" />
                                 </svg>
-                                <p className="text-surface-400 text-lg font-medium">등록된 기관이 없습니다</p>
+                                <p className="text-surface-500 dark:text-surface-400 text-lg font-medium">등록된 기관이 없습니다</p>
                             </>
                         )}
                     </div>
                 ) : filteredOrgs.length === 0 ? (
                     <div className="glass-card p-12 text-center">
                         <div className="text-4xl mb-3">🔍</div>
-                        <p className="text-surface-400 font-medium">검색 결과가 없습니다</p>
+                        <p className="text-surface-500 dark:text-surface-400 font-medium">검색 결과가 없습니다</p>
                     </div>
                 ) : (
                     <div className="grid gap-2">
@@ -155,7 +155,7 @@ export default function OrgManagement() {
                 withdrawnOrgs.length === 0 ? (
                     <div className="glass-card p-12 text-center">
                         <div className="text-4xl mb-3">✨</div>
-                        <p className="text-surface-400 font-medium">자진 탈퇴한 기관이 없습니다</p>
+                        <p className="text-surface-500 dark:text-surface-400 font-medium">자진 탈퇴한 기관이 없습니다</p>
                     </div>
                 ) : (
                     <div className="grid gap-2">
@@ -177,7 +177,7 @@ export default function OrgManagement() {
                 deletedOrgs.length === 0 ? (
                     <div className="glass-card p-12 text-center">
                         <div className="text-4xl mb-3">✨</div>
-                        <p className="text-surface-400 font-medium">삭제된 기관이 없습니다</p>
+                        <p className="text-surface-500 dark:text-surface-400 font-medium">삭제된 기관이 없습니다</p>
                     </div>
                 ) : (
                     <div className="grid gap-2">

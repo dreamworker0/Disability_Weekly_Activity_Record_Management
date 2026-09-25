@@ -62,7 +62,7 @@ export default function MyRecords() {
                             <div className="glass-card p-10 text-center">
                                 <div className="text-5xl mb-4">🗒️</div>
                                 <p className="text-surface-600 dark:text-surface-400 font-medium">활동 기록이 없습니다.</p>
-                                <p className="text-sm text-surface-400 dark:text-surface-500 mt-2">대시보드에서 오늘의 활동 일지를 작성해보세요.</p>
+                                <p className="text-sm text-surface-500 dark:text-surface-400 mt-2">대시보드에서 오늘의 활동 일지를 작성해보세요.</p>
                             </div>
                         ) : (
                             sortedDates.map(date => (

@@ -59,7 +59,7 @@ export default function SearchableOrgSelect({
             {isOpen && (
                 <div className="absolute z-50 w-full mt-1 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-600 rounded-lg shadow-lg overflow-hidden flex flex-col max-h-72">
                     <div className="p-2 border-b border-surface-100 dark:border-surface-700 flex items-center gap-2 bg-surface-50 dark:bg-surface-800/50">
-                        <Search className="w-4 h-4 text-surface-400 shrink-0" />
+                        <Search className="w-4 h-4 text-surface-500 dark:text-surface-400 shrink-0" />
                         <input
                             type="text"
                             className="w-full bg-transparent text-sm outline-none text-surface-900 dark:text-surface-100 placeholder-surface-400"

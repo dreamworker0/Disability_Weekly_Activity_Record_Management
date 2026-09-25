@@ -88,7 +88,7 @@ export default function ActivityPlanGroupModal({
           <Edit2 className="w-5 h-5 text-primary-500" />
           {format(selectedGroupModal.date, 'M월 d일 (E)', { locale: ko })} - {selectedGroupModal.group}반
         </h3>
-        <button onClick={onClose} className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
+        <button onClick={onClose} className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg">
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
           </svg>
@@ -112,14 +112,14 @@ export default function ActivityPlanGroupModal({
                 <div key={tmpl.id} className="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden">
                   <div className="px-3 py-2 bg-primary-50 dark:bg-primary-900/20 flex items-center gap-2">
                     <span className="text-xs font-bold text-primary-700 dark:text-primary-300">{tmpl.label}</span>
-                    <span className="text-xs text-surface-400">({members.map(b => b?.name).join(', ')})</span>
+                    <span className="text-xs text-surface-500 dark:text-surface-400">({members.map(b => b?.name).join(', ')})</span>
                   </div>
                   <div className="divide-y divide-surface-100 dark:divide-surface-700">
                     {getSlotsForDate(tmpl, selectedGroupModal.date).map(slot => (
                       <div key={slot.id} className="flex items-center gap-3 px-3 py-2">
                         <div className="w-20 text-xs font-semibold text-surface-600 dark:text-surface-400 shrink-0">
                           <div>{slot.name}</div>
-                          <div className="text-[10px] font-normal text-surface-400">{slot.startTime}~{slot.endTime}</div>
+                          <div className="text-[10px] font-normal text-surface-500 dark:text-surface-400">{slot.startTime}~{slot.endTime}</div>
                         </div>
                         <div className="flex-1 text-sm font-semibold text-surface-900 dark:text-surface-100">
                           {groupFormData[tmpl.id]?.[slot.name] ? (() => {
@@ -127,11 +127,11 @@ export default function ActivityPlanGroupModal({
                             const progObj = programObjects.find(p => p.subCategory === progName);
                             return (
                               <div className="flex items-center">
-                                {progObj && <span className="text-surface-400 font-normal mr-1.5 text-xs">[{progObj.mainCategory}]</span>}
+                                {progObj && <span className="text-surface-500 dark:text-surface-400 font-normal mr-1.5 text-xs">[{progObj.mainCategory}]</span>}
                                 <span>{progName}</span>
                               </div>
                             );
-                          })() : <span className="text-surface-400 italic font-normal text-xs">미입력</span>}
+                          })() : <span className="text-surface-500 dark:text-surface-400 italic font-normal text-xs">미입력</span>}
                         </div>
                       </div>
                     ))}
@@ -140,20 +140,20 @@ export default function ActivityPlanGroupModal({
                       <div key={cs.id} className="flex items-center gap-3 px-3 py-2 bg-amber-50/40 dark:bg-amber-900/10">
                         <div className="w-20 text-xs font-semibold text-surface-600 dark:text-surface-400 shrink-0">
                           <div>{cs.name}</div>
-                          <div className="text-[10px] font-normal text-surface-400">{cs.startTime}~{cs.endTime}</div>
+                          <div className="text-[10px] font-normal text-surface-500 dark:text-surface-400">{cs.startTime}~{cs.endTime}</div>
                         </div>
                         <div className="flex-1 text-sm font-semibold text-surface-900 dark:text-surface-100 flex items-center">
                           {(() => {
                             const progObj = programObjects.find(p => p.subCategory === cs.program);
                             return progObj
-                              ? <><span className="text-surface-400 font-normal mr-1.5 text-xs">[{progObj.mainCategory}]</span><span>{cs.program}</span></>
+                              ? <><span className="text-surface-500 dark:text-surface-400 font-normal mr-1.5 text-xs">[{progObj.mainCategory}]</span><span>{cs.program}</span></>
                               : <span>{cs.program}</span>;
                           })()}
                         </div>
                       </div>
                     ))}
                     {getSlotsForDate(tmpl, selectedGroupModal.date).length === 0 && !(groupCustomSlots[tmpl.id] || []).some(cs => cs.name && cs.program) && (
-                      <div className="px-3 py-3 text-center text-xs text-surface-400">
+                      <div className="px-3 py-3 text-center text-xs text-surface-500 dark:text-surface-400">
                         이 요일은 계획틀에 시간표가 없습니다. <span className="font-medium text-surface-500">수정</span>에서 일정을 추가하세요.
                       </div>
                     )}
@@ -196,21 +196,21 @@ export default function ActivityPlanGroupModal({
                   <div key={tmpl.id} className="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden">
                     <div className="px-3 py-2 bg-primary-50 dark:bg-primary-900/20 flex items-center gap-2">
                       <span className="text-xs font-bold text-primary-700 dark:text-primary-300">{tmpl.label}</span>
-                      <span className="text-xs text-surface-400">({members.map(b => b?.name).join(', ')})</span>
+                      <span className="text-xs text-surface-500 dark:text-surface-400">({members.map(b => b?.name).join(', ')})</span>
                     </div>
                     <div className="divide-y divide-surface-100 dark:divide-surface-700">
                       {getSlotsForDate(tmpl, selectedGroupModal.date).map(slot => (
                         <div key={slot.id} className="flex items-center gap-2 px-3 py-2">
                           <div className="w-20 text-xs font-semibold text-surface-600 dark:text-surface-400 shrink-0">
                             <div>{slot.name}</div>
-                            <div className="text-[10px] font-normal text-surface-400">{slot.startTime}~{slot.endTime}</div>
+                            <div className="text-[10px] font-normal text-surface-500 dark:text-surface-400">{slot.startTime}~{slot.endTime}</div>
                           </div>
                           <div className="flex-1 flex items-center gap-2">
                             {(() => {
                               const progName = groupFormData[tmpl.id]?.[slot.name];
                               const progObj = progName ? programObjects.find(p => p.subCategory === progName) : null;
                               return (
-                                <span className="text-surface-400 font-normal text-xs shrink-0 w-12 text-center">
+                                <span className="text-surface-500 dark:text-surface-400 font-normal text-xs shrink-0 w-12 text-center">
                                   {progObj ? `[${progObj.mainCategory}]` : ''}
                                 </span>
                               );
@@ -245,7 +245,7 @@ export default function ActivityPlanGroupModal({
                                   <option key={p.id} value={p.subCategory}>{p.subCategory}</option>
                                 ))}
                               </select>
-                              <div className="absolute right-2 pointer-events-none text-surface-400">
+                              <div className="absolute right-2 pointer-events-none text-surface-500 dark:text-surface-400">
                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
                                 </svg>
@@ -287,7 +287,7 @@ export default function ActivityPlanGroupModal({
                                 type="button"
                                 onClick={() => removeCustomSlot(tmpl.id, cs.id)}
                                 aria-label="시간대 삭제"
-                                className="p-1 text-surface-400 hover:text-red-500 shrink-0"
+                                className="p-1 text-surface-500 dark:text-surface-400 hover:text-red-500 shrink-0"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -301,7 +301,7 @@ export default function ActivityPlanGroupModal({
                                 value={cs.startTime}
                                 onChange={e => updateCustomSlot(tmpl.id, cs.id, 'startTime', e.target.value)}
                               />
-                              <span className="text-surface-400 text-xs shrink-0">~</span>
+                              <span className="text-surface-500 dark:text-surface-400 text-xs shrink-0">~</span>
                               <input
                                 type="time"
                                 aria-label="종료 시간"

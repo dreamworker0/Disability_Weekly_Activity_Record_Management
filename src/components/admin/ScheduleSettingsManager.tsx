@@ -47,7 +47,7 @@ export default function ScheduleSettingsManager() {
     if (isLoading) {
         return (
             <div className="glass-card p-6 mb-6">
-                <div className="flex items-center gap-2 text-surface-400 text-sm">
+                <div className="flex items-center gap-2 text-surface-500 dark:text-surface-400 text-sm">
                     <div className="w-4 h-4 spinner" />
                     <span>설정 불러오는 중...</span>
                 </div>
@@ -58,7 +58,7 @@ export default function ScheduleSettingsManager() {
     return (
         <div className="glass-card p-6 mb-6">
             <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100 mb-1">활동계획 기본 설정</h2>
-            <p className="text-xs text-surface-400 mb-6">
+            <p className="text-xs text-surface-500 dark:text-surface-400 mb-6">
                 활동계획 일괄 생성 시 적용될 설정 이력을 월 단위로 관리합니다.
             </p>
 

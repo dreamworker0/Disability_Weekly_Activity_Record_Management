@@ -50,7 +50,7 @@ export default function EmployeeDetailPanel({
                         </svg>
                     </div>
                     <p className="text-surface-600 dark:text-surface-300 font-medium text-lg">직원 상세 정보</p>
-                    <p className="text-surface-400 dark:text-surface-500 text-sm mt-2">왼쪽 목록에서 직원을 선택하면<br />상세 정보가 표시됩니다</p>
+                    <p className="text-surface-500 dark:text-surface-400 text-sm mt-2">왼쪽 목록에서 직원을 선택하면<br />상세 정보가 표시됩니다</p>
                 </div>
             </div>
         );
@@ -63,13 +63,13 @@ export default function EmployeeDetailPanel({
                     <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">직원 상세 정보</h3>
                     <div className="flex items-center gap-2">
                         {selectedEmployee.memberStatus === 'active' && editingId !== selectedEmployee.id && (
-                            <button onClick={() => onEditClick(selectedEmployee.original)} className="text-surface-400 hover:text-primary-600 transition-colors bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="정보 수정">
+                            <button onClick={() => onEditClick(selectedEmployee.original)} className="text-surface-500 dark:text-surface-400 hover:text-primary-600 transition-colors bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="정보 수정">
                                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
                                 </svg>
                             </button>
                         )}
-                        <button onClick={onClose} className="text-surface-400 hover:text-surface-600 transition-colors bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="닫기">
+                        <button onClick={onClose} className="text-surface-500 dark:text-surface-400 hover:text-surface-600 transition-colors bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="닫기">
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                             </svg>
@@ -181,19 +181,19 @@ export default function EmployeeDetailPanel({
                             <div>
                                 <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">직급</p>
                                 <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                    {selectedEmployee.original.position || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                    {selectedEmployee.original.position || <span className="text-surface-500 dark:text-surface-400 text-sm font-normal">미등록</span>}
                                 </p>
                             </div>
                             <div>
                                 <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">부서명</p>
                                 <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                    {selectedEmployee.original.department || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                    {selectedEmployee.original.department || <span className="text-surface-500 dark:text-surface-400 text-sm font-normal">미등록</span>}
                                 </p>
                             </div>
                             <div className="col-span-2">
                                 <p className="text-sm font-semibold text-surface-500 dark:text-surface-400 mb-1">제공인력번호</p>
                                 <p className="text-surface-900 dark:text-surface-100 font-medium">
-                                    {selectedEmployee.original.providerId || <span className="text-surface-400 text-sm font-normal">미등록</span>}
+                                    {selectedEmployee.original.providerId || <span className="text-surface-500 dark:text-surface-400 text-sm font-normal">미등록</span>}
                                 </p>
                             </div>
                         </div>

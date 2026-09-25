@@ -31,7 +31,7 @@ function ChartCohortRetention({ cohortRetention }: Props) {
                 <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200 mb-1">
                     📉 기관 코호트 리텐션
                 </h2>
-                <p className="text-xs text-surface-400 dark:text-surface-500 mb-4">
+                <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">
                     승인된 달을 기준으로, N개월 뒤에도 활동기록을 남긴 기관 비율 (빈칸은 아직 오지 않은 달)
                 </p>
             </>
@@ -41,7 +41,7 @@ function ChartCohortRetention({ cohortRetention }: Props) {
             return (
                 <div className="glass-card p-5">
                     {header}
-                    <div className="flex flex-col items-center justify-center py-12 text-surface-400">
+                    <div className="flex flex-col items-center justify-center py-12 text-surface-500 dark:text-surface-400">
                         승인된 기관이 아직 없습니다.
                     </div>
                 </div>

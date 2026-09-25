@@ -113,7 +113,7 @@ export default function ActivityRecordBulkUploadModal({
                     />
                     <span className="text-sm text-surface-700 dark:text-surface-300">
                       반 미배정 이용자 포함
-                      <span className="text-xs text-surface-400 dark:text-surface-500"> (그 달 반 편성이 없는 이용자)</span>
+                      <span className="text-xs text-surface-500 dark:text-surface-400"> (그 달 반 편성이 없는 이용자)</span>
                     </span>
                   </label>
                   {nothingSelected && (

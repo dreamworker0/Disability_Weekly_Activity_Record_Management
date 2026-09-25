@@ -75,7 +75,7 @@ export default function BeneficiaryDetailPanel({
       <div className="flex justify-between items-start mb-6">
         <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100">당사자 정보</h3>
         <div className="flex items-center gap-2">
-          <button onClick={() => setSelectedBeneficiaryId(null)} className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="닫기">
+          <button onClick={() => setSelectedBeneficiaryId(null)} className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg" title="닫기">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
             </svg>
@@ -116,7 +116,7 @@ export default function BeneficiaryDetailPanel({
         {/* 특이사항 */}
         {editingBasicId !== selectedB.id && selectedB.note && (
           <div className="space-y-1.5">
-            <p className="font-semibold text-surface-400 text-xs">특이사항</p>
+            <p className="font-semibold text-surface-500 dark:text-surface-400 text-xs">특이사항</p>
             <p className="text-surface-800 dark:text-surface-100 font-medium bg-surface-50/50 dark:bg-surface-900/30 p-3 rounded-xl whitespace-pre-wrap border border-surface-200/60 dark:border-surface-800/50">{selectedB.note}</p>
           </div>
         )}

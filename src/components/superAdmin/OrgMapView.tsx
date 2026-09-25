@@ -264,7 +264,7 @@ export default function OrgMapView({ orgs, onRefresh }: OrgMapViewProps) {
                 <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">
                     📍 기관 위치 지도
                 </h2>
-                <span className="text-xs text-surface-400 dark:text-surface-500">
+                <span className="text-xs text-surface-500 dark:text-surface-400">
                     {placed.length}개 기관 표시
                 </span>
             </div>
@@ -286,7 +286,7 @@ export default function OrgMapView({ orgs, onRefresh }: OrgMapViewProps) {
                     className="h-[420px] sm:h-[640px] w-full rounded-xl overflow-hidden border border-surface-200 dark:border-surface-700"
                 />
             </div>
-            <p className="text-xs text-surface-400 dark:text-surface-500 mt-2">
+            <p className="text-xs text-surface-500 dark:text-surface-400 mt-2">
                 좌표가 등록된 승인 기관만 표시됩니다 · 마커 클릭 시 좌표 수정 가능 · © OpenStreetMap
             </p>
         </div>

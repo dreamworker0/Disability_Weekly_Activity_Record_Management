@@ -287,7 +287,7 @@ export default function PaymentPage() {
                 : amount > 0 ? `${amount.toLocaleString()}원 결제하기` : '결제할 금액이 없습니다'}
             </button>
 
-            <p className="text-center text-xs text-surface-400 dark:text-surface-500">
+            <p className="text-center text-xs text-surface-500 dark:text-surface-400">
               테스트 모드에서는 실제 결제가 이루어지지 않습니다.
             </p>
           </>
@@ -301,7 +301,7 @@ export default function PaymentPage() {
             >
               {BILLING_START_LABEL} 결제 시작 예정
             </button>
-            <p className="text-center text-xs text-surface-400 dark:text-surface-500">
+            <p className="text-center text-xs text-surface-500 dark:text-surface-400">
               무료 이용 기간에는 결제 수단을 등록하거나 결제를 진행할 수 없습니다.
             </p>
           </>

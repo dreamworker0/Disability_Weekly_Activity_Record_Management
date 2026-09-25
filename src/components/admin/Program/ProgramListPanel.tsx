@@ -47,7 +47,7 @@ function ProgramListPanel({
       <ProgramStatusTabs value={statusFilter} onChange={setStatusFilter} counts={counts} />
 
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-surface-500 dark:text-surface-400" />
         <input
           type="text"
           placeholder="프로그램명(소분류), 대분류, 중분류 검색..."
@@ -110,7 +110,7 @@ function ProgramListPanel({
                         >
                           <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${p.isActive ? 'translate-x-5' : 'translate-x-1'}`} />
                         </button>
-                        <button aria-label={`${p.subCategory} 삭제`} onClick={(e) => { e.stopPropagation(); onDeleteClick(p); }} className="btn-icon btn-sm text-surface-400 hover:text-red-500 p-0">
+                        <button aria-label={`${p.subCategory} 삭제`} onClick={(e) => { e.stopPropagation(); onDeleteClick(p); }} className="btn-icon btn-sm text-surface-500 dark:text-surface-400 hover:text-red-500 p-0">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>

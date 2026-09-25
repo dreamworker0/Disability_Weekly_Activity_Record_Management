@@ -153,7 +153,7 @@ export default function OrgApplicationPage() {
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 21h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v13.5A1.5 1.5 0 0 0 3.75 21z" />
                                         </svg>
                                         <p className="text-sm text-surface-500 dark:text-surface-400">{isDragging ? '여기에 놓으세요!' : '클릭 또는 드래그하여 업로드'}</p>
-                                        <p className="text-xs text-surface-400">JPG, PNG, PDF (5MB 이하)</p>
+                                        <p className="text-xs text-surface-500 dark:text-surface-400">JPG, PNG, PDF (5MB 이하)</p>
                                     </div>
                                 )}
                             </div>
@@ -167,7 +167,7 @@ export default function OrgApplicationPage() {
                                 onChange={handleImageChange}
                                 className="hidden"
                             />
-                            <p className="text-xs text-surface-400 dark:text-surface-500 mt-2">
+                            <p className="text-xs text-surface-500 dark:text-surface-400 mt-2">
                                 ※ 사회복지시설신고증은 증빙서류로 인정되지 않습니다. 고유번호증 또는 사업자등록증을 업로드해주세요.
                             </p>
                         </div>
@@ -184,7 +184,7 @@ export default function OrgApplicationPage() {
                                 maxLength={500}
                                 rows={3}
                             />
-                            <p className="text-xs text-surface-400 dark:text-surface-500 mt-1 text-right">
+                            <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 text-right">
                                 {form.message.length}/500
                             </p>
                         </div>

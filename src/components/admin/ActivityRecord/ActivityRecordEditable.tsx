@@ -168,7 +168,7 @@ export function ActivityRecordEditable({
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
-                  className="p-1 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
+                  className="p-1 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
                 >
                   <XIcon className="w-4 h-4" />
                 </button>
@@ -187,7 +187,7 @@ export function ActivityRecordEditable({
                   onChange={(e) => setCustomStartTime(e.target.value)}
                   className="input text-sm py-1.5 px-2 flex-1 bg-white dark:bg-surface-800 border-surface-200 dark:border-surface-700 focus:ring-primary-500 focus:border-primary-500"
                 />
-                <span className="text-surface-400 font-medium shrink-0">~</span>
+                <span className="text-surface-500 dark:text-surface-400 font-medium shrink-0">~</span>
                 <input
                   type="time"
                   value={customEndTime}

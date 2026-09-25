@@ -21,7 +21,7 @@ function ChartWithdrawalReasons({ withdrawalReasons }: Props) {
                 <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200 mb-1">
                     🚪 탈퇴 사유 분포
                 </h2>
-                <p className="text-xs text-surface-400 dark:text-surface-500 mb-4">
+                <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">
                     자진 탈퇴한 기관이 선택한 사유 {total > 0 && `(총 ${total}개 기관)`}
                 </p>
             </>
@@ -31,7 +31,7 @@ function ChartWithdrawalReasons({ withdrawalReasons }: Props) {
             return (
                 <div className="glass-card p-5">
                     {header}
-                    <div className="flex flex-col items-center justify-center py-12 text-surface-400">
+                    <div className="flex flex-col items-center justify-center py-12 text-surface-500 dark:text-surface-400">
                         아직 자진 탈퇴한 기관이 없습니다.
                     </div>
                 </div>

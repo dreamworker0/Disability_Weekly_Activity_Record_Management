@@ -67,7 +67,7 @@ function BeneficiaryListItem({ b, isSelected, onSelect, onToggleActive, onDelete
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onDelete(b); }}
-            className="btn-icon btn-sm text-surface-400 hover:text-red-500"
+            className="btn-icon btn-sm text-surface-500 dark:text-surface-400 hover:text-red-500"
             aria-label={`${b.name} 삭제`}
             title="삭제"
           >

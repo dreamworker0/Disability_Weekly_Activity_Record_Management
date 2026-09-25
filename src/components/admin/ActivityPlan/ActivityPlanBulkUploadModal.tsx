@@ -338,7 +338,7 @@ export default function ActivityPlanBulkUploadModal({
                       <td className="px-3 py-2">오전</td>
                       <td className="px-3 py-2">미술교실</td>
                     </tr>
-                    <tr className="text-surface-400 dark:text-surface-500 bg-surface-50/50 dark:bg-surface-800/30">
+                    <tr className="text-surface-500 dark:text-surface-400 bg-surface-50/50 dark:bg-surface-800/30">
                       <td className="px-3 py-2">2024-05-01</td>
                       <td className="px-3 py-2">B</td>
                       <td className="px-3 py-2">(기본)</td>
@@ -348,7 +348,7 @@ export default function ActivityPlanBulkUploadModal({
                   </tbody>
                 </table>
               </div>
-              <p className="text-xs text-surface-400">오전/오후 가능 값: {(REQUIRED_SLOTS.length > 0 ? REQUIRED_SLOTS : DEFAULT_TIME_SLOTS).map((slot, i, arr) => (
+              <p className="text-xs text-surface-500 dark:text-surface-400">오전/오후 가능 값: {(REQUIRED_SLOTS.length > 0 ? REQUIRED_SLOTS : DEFAULT_TIME_SLOTS).map((slot, i, arr) => (
                 <span key={slot}>
                   <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">{slot}</code>
                   {i < arr.length - 1 && ', '}

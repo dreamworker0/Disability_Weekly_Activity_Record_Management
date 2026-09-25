@@ -12,7 +12,7 @@ export default function VoucherAllTimeStats({ allTimeStats }: VoucherAllTimeStat
             
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <div className="flex flex-col gap-1.5">
-                    <span className="text-surface-400 font-medium text-sm flex items-center gap-2">
+                    <span className="text-surface-500 dark:text-surface-400 font-medium text-sm flex items-center gap-2">
                         <svg className="w-4 h-4 text-primary-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25-4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
                         </svg>
@@ -25,7 +25,7 @@ export default function VoucherAllTimeStats({ allTimeStats }: VoucherAllTimeStat
                 
                 <div className="flex flex-wrap gap-6 sm:gap-10">
                     <div className="flex flex-col gap-1.5 border-l border-surface-700 pl-6">
-                        <span className="text-surface-400 text-[11px] font-semibold uppercase tracking-wider">데이터 수집 기간</span>
+                        <span className="text-surface-500 dark:text-surface-400 text-[11px] font-semibold uppercase tracking-wider">데이터 수집 기간</span>
                         <span className="font-semibold text-surface-100 flex items-center gap-2">
                             {allTimeStats.loading ? '계산 중...' : (
                                 <>
@@ -37,7 +37,7 @@ export default function VoucherAllTimeStats({ allTimeStats }: VoucherAllTimeStat
                         </span>
                     </div>
                     <div className="flex flex-col gap-1.5 border-l border-surface-700 pl-6">
-                        <span className="text-surface-400 text-[11px] font-semibold uppercase tracking-wider">결제 이력 대상자 수</span>
+                        <span className="text-surface-500 dark:text-surface-400 text-[11px] font-semibold uppercase tracking-wider">결제 이력 대상자 수</span>
                         <span className="font-extrabold text-2xl text-emerald-400">
                             {allTimeStats.loading ? '...' : allTimeStats.uniqueBeneficiaries.toLocaleString()}<span className="text-sm text-emerald-600 ml-1 font-semibold">명</span>
                         </span>

@@ -39,7 +39,7 @@ export default function BeneficiaryFormFields({
             <button
               type="button"
               onClick={() => setFormData({ ...formData, emoji: undefined })}
-              className="text-xs text-surface-400 hover:text-primary-500 transition-colors"
+              className="text-xs text-surface-500 dark:text-surface-400 hover:text-primary-500 transition-colors"
             >
               자동 배정으로 초기화
             </button>
@@ -67,7 +67,7 @@ export default function BeneficiaryFormFields({
             </button>
           ))}
         </div>
-        <p className="text-xs text-surface-400">
+        <p className="text-xs text-surface-500 dark:text-surface-400">
           현재: {formData.emoji ?? '자동 배정 (ID 기반)'}
         </p>
       </div>
@@ -136,10 +136,10 @@ export default function BeneficiaryFormFields({
                 />
                 <span className="text-sm font-medium text-orange-700 dark:text-orange-300">시비 {cityHoursDefault}시간 신청</span>
               </label>
-              <p className="text-xs text-surface-400">국비 소진 후 구청 추가 지급</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400">국비 소진 후 구청 추가 지급</p>
             </>
           ) : (
-            <p className="text-xs text-surface-400 mt-4">설정 페이지에서 시비 시간을 설정하세요</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400 mt-4">설정 페이지에서 시비 시간을 설정하세요</p>
           )}
         </div>
       </div>
@@ -164,7 +164,7 @@ export default function BeneficiaryFormFields({
                   <option key={label} value={label}>{label}</option>
                 ))}
               </select>
-              <p className="text-[11px] text-surface-400">시비 금액(시간 × 단가) 계산에 쓰입니다. 고르지 않으면 통계 시비 정산표에서 빠집니다.</p>
+              <p className="text-[11px] text-surface-500 dark:text-surface-400">시비 금액(시간 × 단가) 계산에 쓰입니다. 고르지 않으면 통계 시비 정산표에서 빠집니다.</p>
             </>
           ) : (
             <p className="text-[11px] text-orange-600 dark:text-orange-400">
@@ -189,7 +189,7 @@ export default function BeneficiaryFormFields({
         </div>
         <div className="space-y-1">
           <label htmlFor="beneficiary-termination-date" className="text-xs font-medium text-surface-700 dark:text-surface-300">
-            종결일자 <span className="text-surface-400 font-normal">(선택)</span>
+            종결일자 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
           </label>
           <input
             id="beneficiary-termination-date"
