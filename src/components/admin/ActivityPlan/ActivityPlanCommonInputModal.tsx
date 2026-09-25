@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { X, Calendar as CalendarIcon, Clock, BookOpen, AlertCircle, LayoutTemplate } from 'lucide-react';
 import type { DailyPlanTemplate } from '../../../types/dailyPlanTemplate';
 import { getSlotsForDate } from '../../../types/dailyPlanTemplate';
+import ModalShell from '../../common/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -25,6 +26,7 @@ export default function ActivityPlanCommonInputModal({
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [program, setProgram] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const titleId = useId();
 
   const availableSlots = React.useMemo(() => {
     if (selectedTemplateId === '__fallback__') return fallbackSlots;
@@ -78,11 +80,19 @@ export default function ActivityPlanCommonInputModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-surface-900/50 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+    // 자유 입력 모달 — 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아가므로
+    // closeOnEsc·closeOnBackdrop 을 둘 다 끈다(accessibility §3.2 예외). 닫기는 헤더 X·취소 버튼만.
+    <ModalShell
+      isOpen
+      onClose={onClose}
+      maxWidthClass="max-w-md"
+      zIndexClass="z-[70]"
+      containerClassName="animate-in fade-in zoom-in duration-200"
+      ariaLabelledBy={titleId}
+    >
         <div className="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50">
           <div>
-            <h2 className="text-xl font-bold text-surface-900 dark:text-surface-50">공통 일정 입력</h2>
+            <h2 id={titleId} className="text-xl font-bold text-surface-900 dark:text-surface-50">공통 일정 입력</h2>
             <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">모든 반의 특정 시간대에 동일한 일정을 일괄 적용합니다.</p>
           </div>
           <button 
@@ -200,7 +210,6 @@ export default function ActivityPlanCommonInputModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

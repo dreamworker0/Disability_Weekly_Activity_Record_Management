@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { FileSpreadsheet, X, Download, Upload, Loader2 } from 'lucide-react';
+import ModalShell from '../../common/ModalShell';
 
 interface Props {
   bulkModalOpen: boolean;
@@ -28,13 +29,20 @@ function ProgramExcelUploadModal({
   uploading,
   onExcelUploadClick,
 }: Props) {
-  if (!bulkModalOpen) return null;
+  const titleId = useId();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-surface-900 rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
+    <ModalShell
+      isOpen={bulkModalOpen}
+      // 업로드 중에는 하단 '닫기' 버튼과 같이 ESC 로도 닫히지 않게 막는다.
+      onClose={() => { if (!uploading) closeBulkModal(); }}
+      closeOnEsc
+      maxWidthClass="max-w-lg"
+      containerClassName="max-h-[90vh]"
+      ariaLabelledBy={titleId}
+    >
         <div className="px-6 py-4 bg-primary-600 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
+          <h2 id={titleId} className="text-lg font-bold text-white flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5" />
             프로그램 일괄 업로드
           </h2>
@@ -170,8 +178,7 @@ function ProgramExcelUploadModal({
             {uploading ? '업로드 중...' : '업로드'}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
 

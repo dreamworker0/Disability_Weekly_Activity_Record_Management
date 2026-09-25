@@ -176,6 +176,8 @@ export default memo(function BeneficiaryList({
                       {!isReadOnly ? (
                         <button
                           onClick={() => handleOpenMatchingModal(m)}
+                          // 보이는 글자는 '추가'뿐이라 이용자마다 같은 이름으로 읽힌다 — 누구의 기록인지 붙인다
+                          aria-label={`${ben?.name || '이용자'} 기록 추가`}
                           className={`shrink-0 min-h-[48px] min-w-[48px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
                             isCompleted
                               ? 'text-primary-700 bg-primary-100 hover:bg-primary-200 dark:text-primary-300 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 border border-primary-200 dark:border-primary-800'

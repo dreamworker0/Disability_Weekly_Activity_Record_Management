@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import ModalShell from '../../common/ModalShell';
 
 interface EmployeePreRegisterModalProps {
     show: boolean;
@@ -14,13 +16,21 @@ export default function EmployeePreRegisterModal({
     setNewEmployee,
     onSubmit,
 }: EmployeePreRegisterModalProps) {
-    if (!show) return null;
+    const titleId = useId();
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-            <div className="glass-card p-6 w-full max-w-md animate-scale-in">
+        // 자유 입력 모달 — 초안 보존 장치가 없어 ESC/바깥 클릭 한 번에 입력이 날아가므로
+        // closeOnEsc·closeOnBackdrop 을 둘 다 끈다(accessibility §3.2 예외). 닫기는 헤더 X·취소 버튼만.
+        <ModalShell
+            isOpen={show}
+            onClose={onClose}
+            maxWidthClass="max-w-md"
+            containerClassName="animate-scale-in"
+            ariaLabelledBy={titleId}
+        >
+            <div className="p-6">
                 <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-surface-900 dark:text-surface-100">직원 사전 등록</h3>
+                    <h3 id={titleId} className="text-lg font-semibold text-surface-900 dark:text-surface-100">직원 사전 등록</h3>
                     <button
                         type="button"
                         onClick={onClose}
@@ -38,7 +48,7 @@ export default function EmployeePreRegisterModal({
                 <form onSubmit={onSubmit} className="space-y-4">
                     <div>
                         <label className="label">이름 <span className="text-red-500">*</span></label>
-                        <input type="text" value={newEmployee.name} onChange={e => setNewEmployee({ ...newEmployee, name: e.target.value })} className="input" placeholder="홍길동" required autoFocus />
+                        <input type="text" value={newEmployee.name} onChange={e => setNewEmployee({ ...newEmployee, name: e.target.value })} className="input" placeholder="홍길동" required />
                     </div>
                     <div>
                         <label className="label">이메일 <span className="text-red-500">*</span></label>
@@ -50,6 +60,6 @@ export default function EmployeePreRegisterModal({
                     </div>
                 </form>
             </div>
-        </div>
+        </ModalShell>
     );
 }

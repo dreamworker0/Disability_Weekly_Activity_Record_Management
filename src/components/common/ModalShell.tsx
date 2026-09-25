@@ -25,39 +25,7 @@
  *    되고, 스크린리더에는 정체를 알 수 없는 '닫기' 버튼으로 읽힌다.
  */
 import { useEffect, useRef } from 'react';
-
-/**
- * 탭 순서에 실제로 들어가는 요소만 고른다.
- * `disabled`·`tabindex="-1"`·`aria-hidden` 은 셀렉터 단계에서, 숨겨진 요소는 아래
- * `isVisible` 로 제외한다 — 포함하면 포커스가 보이지 않는 곳으로 사라진다.
- */
-const FOCUSABLE = [
-    'a[href]',
-    'button',
-    'input',
-    'select',
-    'textarea',
-    '[tabindex]',
-].map((s) => `${s}:not([disabled]):not([tabindex="-1"]):not([aria-hidden="true"])`).join(',');
-
-/**
- * 화면에 실제로 보이는가. `offsetParent === null` 로 판정하지 **않는다** —
- * 그 값은 position:fixed 요소에서도 null 이고, 레이아웃이 없는 jsdom 에서는 항상 null 이라
- * 테스트에서 모든 요소가 '숨겨진 것' 으로 걸러졌다.
- *
- * Tailwind 의 `hidden` 클래스처럼 스타일시트로 숨긴 것은 브라우저에서 getComputedStyle 이
- * display:none 을 보고하므로 제외된다. jsdom 은 스타일시트를 적용하지 않아 테스트에서는
- * 포함되지만, 트랩 로직 검증에는 영향이 없다.
- */
-function isVisible(el: HTMLElement): boolean {
-    if (el.hasAttribute('hidden')) return false;
-    const style = getComputedStyle(el);
-    return style.display !== 'none' && style.visibility !== 'hidden';
-}
-
-function focusableWithin(container: HTMLElement): HTMLElement[] {
-    return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isVisible);
-}
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 interface ModalShellProps {
     /** 열림 여부. false 면 아무것도 렌더하지 않는다. */
@@ -97,9 +65,6 @@ export default function ModalShell({
     ariaLabel,
 }: ModalShellProps) {
     const cardRef = useRef<HTMLDivElement>(null);
-    /** 모달을 연 요소. 닫힐 때 여기로 포커스를 되돌린다. */
-    const openerRef = useRef<HTMLElement | null>(null);
-
     useEffect(() => {
         if (!isOpen || !closeOnEsc) return;
         const handler = (e: KeyboardEvent) => {
@@ -109,63 +74,8 @@ export default function ModalShell({
         return () => document.removeEventListener('keydown', handler);
     }, [isOpen, closeOnEsc, onClose]);
 
-    // 열릴 때 포커스 이동 + 닫힐 때 복귀.
-    useEffect(() => {
-        if (!isOpen) return;
-
-        openerRef.current = document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-
-        const card = cardRef.current;
-        // children 이 그려진 뒤에 잡아야 한다 — 이 effect 는 커밋 후라 이미 그려져 있다.
-        const first = card ? focusableWithin(card)[0] : undefined;
-        (first ?? card)?.focus();
-
-        return () => {
-            // 열었던 요소가 화면에서 사라졌을 수도 있다(목록 항목 삭제 등) — 그때는 두고 온다.
-            const opener = openerRef.current;
-            if (opener && document.contains(opener)) opener.focus();
-        };
-    }, [isOpen]);
-
-    // 포커스 트랩 — Tab 이 카드 밖으로 나가지 않게 양 끝에서 감싼다.
-    useEffect(() => {
-        if (!isOpen) return;
-        const handler = (e: KeyboardEvent) => {
-            if (e.key !== 'Tab') return;
-            const card = cardRef.current;
-            if (!card) return;
-
-            const items = focusableWithin(card);
-            if (items.length === 0) {
-                // 포커스 대상이 없는 모달(안내문만 있는 경우) — 카드에 묶어 둔다.
-                e.preventDefault();
-                card.focus();
-                return;
-            }
-
-            const firstItem = items[0];
-            const lastItem = items[items.length - 1];
-            const active = document.activeElement;
-
-            // 카드 밖(또는 카드 자체)에 포커스가 있으면 양 끝으로 끌어온다.
-            if (!(active instanceof HTMLElement) || !card.contains(active) || active === card) {
-                e.preventDefault();
-                (e.shiftKey ? lastItem : firstItem).focus();
-                return;
-            }
-            if (e.shiftKey && active === firstItem) {
-                e.preventDefault();
-                lastItem.focus();
-            } else if (!e.shiftKey && active === lastItem) {
-                e.preventDefault();
-                firstItem.focus();
-            }
-        };
-        document.addEventListener('keydown', handler);
-        return () => document.removeEventListener('keydown', handler);
-    }, [isOpen]);
+    // 포커스 이동·트랩·복귀 (PrintViewShell 과 공유)
+    useDialogFocus(cardRef, isOpen);
 
     if (!isOpen) return null;
 
