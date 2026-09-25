@@ -64,7 +64,7 @@ function ScheduleSettingForm({
                     className="input"
                     required
                 />
-                <p className="text-xs text-surface-400 mt-1">선택한 달부터 이 설정이 적용됩니다.</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">선택한 달부터 이 설정이 적용됩니다.</p>
             </div>
             <div>
                 <label className="label mb-2">적용 설정</label>
@@ -129,7 +129,7 @@ function ScheduleSettingRow({
                     <span className="text-sm font-semibold text-surface-900 dark:text-surface-100">
                         {formatYearMonth(setting.effectiveFrom)}
                     </span>
-                    <span className="text-xs text-surface-400">~</span>
+                    <span className="text-xs text-surface-500 dark:text-surface-400">~</span>
                     <span className="text-xs text-surface-500 dark:text-surface-400">{endLabel}</span>
                     {active && (
                         <span className="text-xs font-medium text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 px-2 py-0.5 rounded-full">
@@ -143,7 +143,7 @@ function ScheduleSettingRow({
                 <button
                     type="button"
                     onClick={onEdit}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                     title="수정"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -153,7 +153,7 @@ function ScheduleSettingRow({
                 <button
                     type="button"
                     onClick={onDelete}
-                    className="p-1.5 rounded-lg text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                    className="p-1.5 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                     title="삭제"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -197,7 +197,7 @@ export default function ScheduleExclusionSection({ settings, saving, onAdd, onUp
                     </button>
                 )}
             </div>
-            <p className="text-xs text-surface-400 mb-3">
+            <p className="text-xs text-surface-500 dark:text-surface-400 mb-3">
                 활동계획·활동기록 달력과 일괄 생성에 적용될 주말·공휴일 제외 설정의 이력입니다.
             </p>
 
@@ -214,7 +214,7 @@ export default function ScheduleExclusionSection({ settings, saving, onAdd, onUp
             )}
 
             {settings.length === 0 ? (
-                <div className="text-center py-6 text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
+                <div className="text-center py-6 text-surface-500 dark:text-surface-400 text-sm rounded-xl bg-surface-50 dark:bg-surface-800/40 border border-dashed border-surface-200 dark:border-surface-700">
                     <p className="font-medium text-surface-500 dark:text-surface-400">설정 이력이 없습니다.</p>
                     <p className="text-xs mt-1 mb-2">설정 이력이 없으면 기본값이 적용됩니다.</p>
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs text-surface-500 dark:text-surface-400">

@@ -80,7 +80,7 @@ export default function BeneficiaryChip({
 
       <button
         onClick={onRemove}
-        className="w-5 h-5 shrink-0 ml-auto rounded-full flex items-center justify-center text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+        className="w-5 h-5 shrink-0 ml-auto rounded-full flex items-center justify-center text-surface-500 dark:text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
         aria-label={`${name} 반 배정 해제`}
         title="배정 해제"
       >

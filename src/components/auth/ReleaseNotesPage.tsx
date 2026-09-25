@@ -25,7 +25,7 @@ export default function ReleaseNotesPage() {
                 <div className="bg-white rounded-2xl shadow-soft p-6 md:p-8 space-y-8">
                     <div className="text-center border-b border-surface-100 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 mb-1">📋 업데이트 소식</h1>
-                        <p className="text-sm text-surface-400">
+                        <p className="text-sm text-surface-500 dark:text-surface-400">
                             장애인 주간활동지원 서비스의 변경 사항을 확인하세요.
                         </p>
                     </div>
@@ -69,7 +69,7 @@ export default function ReleaseNotesPage() {
                     ))}
 
                     <div className="border-t border-surface-100 pt-4 text-center">
-                        <p className="text-xs text-surface-400">
+                        <p className="text-xs text-surface-500 dark:text-surface-400">
                             © 2026 장애인 주간활동지원 서비스. 지속적으로 개선하고 있습니다.
                         </p>
                     </div>

@@ -45,7 +45,7 @@ export default memo(function WithdrawnOrgCard({ org, isDeleting, onRestore, onPe
                                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400">자진 탈퇴</span>
                             )}
                         </div>
-                        <div className="flex flex-wrap gap-3 text-sm text-surface-400">
+                        <div className="flex flex-wrap gap-3 text-sm text-surface-500 dark:text-surface-400">
                             <span>고유번호: {org.uniqueNumber}</span>
                             <span>•</span>
                             <span>탈퇴일: {withdrawnDate ? withdrawnDate.toLocaleDateString('ko-KR') : '-'}</span>
@@ -66,7 +66,7 @@ export default memo(function WithdrawnOrgCard({ org, isDeleting, onRestore, onPe
                             )}
                         </div>
                         {org.address && (
-                            <p className="text-sm text-surface-400">{org.address}</p>
+                            <p className="text-sm text-surface-500 dark:text-surface-400">{org.address}</p>
                         )}
                     </div>
                     <div className="flex gap-2">

@@ -120,7 +120,7 @@ export default function ActivityPlanManager() {
             {!state.isGroupModalOpen && !state.isModalOpen && (
               <div className="glass-card p-12 flex flex-col items-center justify-center text-center h-full min-h-[300px] border-dashed border-2 border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/20">
                 <div className="w-16 h-16 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mb-4">
-                  <CalendarIcon className="w-8 h-8 text-surface-400 dark:text-surface-500" />
+                  <CalendarIcon className="w-8 h-8 text-surface-500 dark:text-surface-400" />
                 </div>
                 <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-1">일정 상세 정보</h3>
                 <p className="text-surface-500 dark:text-surface-400 text-sm max-w-[200px]">

@@ -32,7 +32,7 @@ export default function PaymentFail() {
 
         {/* 에러 코드 */}
         <div className="bg-surface-50 dark:bg-surface-700/50 rounded-xl px-4 py-3">
-          <p className="text-xs text-surface-400 dark:text-surface-500">에러 코드</p>
+          <p className="text-xs text-surface-500 dark:text-surface-400">에러 코드</p>
           <p className="text-sm font-mono text-surface-700 dark:text-surface-300">
             {errorCode}
           </p>

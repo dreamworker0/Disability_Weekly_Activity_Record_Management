@@ -238,7 +238,7 @@ export default function ActivityPlanCalendar({
 
                         if (isUnentered) {
                           return (
-                            <div key={grp} role="button" tabIndex={0} aria-label={`${grp} 반 계획 입력`} onClick={(e) => handleGroupClick(e, day, grp)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleGroupClick(e as unknown as React.MouseEvent, day, grp); } }} className="text-[10px] px-1.5 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-surface-400 dark:text-surface-500 cursor-pointer hover:bg-surface-200 dark:hover:bg-surface-700 flex items-center gap-1 transition-colors border border-transparent">
+                            <div key={grp} role="button" tabIndex={0} aria-label={`${grp} 반 계획 입력`} onClick={(e) => handleGroupClick(e, day, grp)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleGroupClick(e as unknown as React.MouseEvent, day, grp); } }} className="text-[10px] px-1.5 py-0.5 rounded bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400 cursor-pointer hover:bg-surface-200 dark:hover:bg-surface-700 flex items-center gap-1 transition-colors border border-transparent">
                               <span>{grp}</span>
                               <span className="font-normal">-</span>
                             </div>

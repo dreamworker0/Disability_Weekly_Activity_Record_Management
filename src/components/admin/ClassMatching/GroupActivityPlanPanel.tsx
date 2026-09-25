@@ -139,13 +139,13 @@ export default function GroupActivityPlanPanel({
           </div>
           <div>
             <h3 className="font-bold text-surface-900 dark:text-surface-50 text-sm">{group} 일정 입력</h3>
-            <p className="text-xs text-surface-400 mt-0.5">이용자별 계획틀에 프로그램을 입력하세요</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">이용자별 계획틀에 프로그램을 입력하세요</p>
           </div>
         </div>
         <button
           onClick={onClose}
           aria-label="닫기"
-          className="text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 p-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+          className="text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 p-1.5 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
@@ -169,7 +169,7 @@ export default function GroupActivityPlanPanel({
             <Loader2 className="w-6 h-6 animate-spin text-primary-500" />
           </div>
         ) : groupMembers.length === 0 ? (
-          <p className="text-center text-sm text-surface-400 py-8">배정된 이용자가 없습니다.</p>
+          <p className="text-center text-sm text-surface-500 dark:text-surface-400 py-8">배정된 이용자가 없습니다.</p>
         ) : (
           <>
             {membersWithTemplate.map(m => {
@@ -183,14 +183,14 @@ export default function GroupActivityPlanPanel({
                   <div className="px-3 py-2 bg-white dark:bg-surface-800 border-b border-surface-100 dark:border-surface-700 flex items-center gap-2">
                     <span className="text-base leading-none">{emoji}</span>
                     <span className="font-semibold text-sm text-surface-800 dark:text-surface-100">{ben.name}</span>
-                    <span className="text-xs text-surface-400 bg-surface-100 dark:bg-surface-700 px-1.5 py-0.5 rounded-full ml-auto">{tmpl.label}</span>
+                    <span className="text-xs text-surface-500 dark:text-surface-400 bg-surface-100 dark:bg-surface-700 px-1.5 py-0.5 rounded-full ml-auto">{tmpl.label}</span>
                   </div>
                   <div className="divide-y divide-surface-100 dark:divide-surface-700">
                     {getSlotsForDate(tmpl, date).map((slot: DailyPlanTemplateSlot) => (
                       <div key={slot.id} className="flex items-center gap-2 px-3 py-2">
                         <div className="min-w-[72px]">
                           <span className="text-xs font-medium text-surface-600 dark:text-surface-300">{slot.name}</span>
-                          <p className="text-[10px] text-surface-400">{slot.startTime}–{slot.endTime}</p>
+                          <p className="text-[10px] text-surface-500 dark:text-surface-400">{slot.startTime}–{slot.endTime}</p>
                         </div>
                         <input
                           type="text"

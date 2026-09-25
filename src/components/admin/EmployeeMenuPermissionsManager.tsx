@@ -80,7 +80,7 @@ export default function EmployeeMenuPermissionsManager() {
         <div className="glass-card p-6 mb-6">
             <div className="flex items-start justify-between mb-1 gap-3">
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100">직원 메뉴 권한</h2>
-                {saving && <span className="text-xs text-surface-400">저장 중…</span>}
+                {saving && <span className="text-xs text-surface-500 dark:text-surface-400">저장 중…</span>}
             </div>
             <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">
                 소속 직원이 관리자 화면으로 전환했을 때 어떤 메뉴를 볼 수 있는지, 데이터 수정도 가능한지를 메뉴별로 설정합니다.

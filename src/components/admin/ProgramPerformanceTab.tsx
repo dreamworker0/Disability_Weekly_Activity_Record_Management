@@ -38,7 +38,7 @@ function SummaryCard({ label, value, sub, borderClass, accentClass }: SummaryCar
         <div className={`glass-card p-5 border-t-4 ${borderClass} flex flex-col gap-2`}>
             <p className="text-xs font-semibold text-surface-500 uppercase tracking-wide">{label}</p>
             <p className={`text-3xl font-bold ${accentClass}`}>{value}</p>
-            <p className="text-xs text-surface-400">{sub}</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400">{sub}</p>
         </div>
     );
 }
@@ -223,9 +223,9 @@ export default function ProgramPerformanceTab() {
                     </div>
 
                     {beneficiariesLoading ? (
-                        <p className="text-xs text-surface-400 py-4 text-center">이용자를 불러오는 중…</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400 py-4 text-center">이용자를 불러오는 중…</p>
                     ) : sortedBeneficiaries.length === 0 ? (
-                        <p className="text-xs text-surface-400 py-4 text-center">등록된 이용자가 없습니다.</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400 py-4 text-center">등록된 이용자가 없습니다.</p>
                     ) : (
                         <ul className="space-y-1.5 max-h-[26rem] overflow-y-auto pr-1">
                             {sortedBeneficiaries.map(b => {
@@ -315,7 +315,7 @@ export default function ProgramPerformanceTab() {
                                         <tbody>
                                             {result.rows.length === 0 ? (
                                                 <tr>
-                                                    <td colSpan={5} className="py-12 text-center text-sm text-surface-400">
+                                                    <td colSpan={5} className="py-12 text-center text-sm text-surface-500 dark:text-surface-400">
                                                         선택한 기간·이용자의 프로그램 참여 기록이 없습니다.
                                                     </td>
                                                 </tr>
@@ -351,7 +351,7 @@ export default function ProgramPerformanceTab() {
                                     </table>
                                 </div>
 
-                                <div className="mt-4 space-y-1 text-xs text-surface-400">
+                                <div className="mt-4 space-y-1 text-xs text-surface-500 dark:text-surface-400">
                                     <p>* 건수는 선택 기간·선택 이용자의 참여 기록 수, 실인원은 중복을 제외한 이용자 수, 연인원은 월별 실인원의 합입니다.</p>
                                     <p>* 합계는 각 열의 단순 합입니다. 한 사람이 여러 분류에 참여하면 분류마다 1명으로 세어집니다.</p>
                                     {dedupDiffers && (

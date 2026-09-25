@@ -253,7 +253,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, no
           <button
             aria-label="닫기"
             onClick={onClose}
-            className="text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
+            className="text-surface-500 dark:text-surface-400 hover:text-surface-600 bg-surface-50 hover:bg-surface-100 dark:bg-surface-800 dark:hover:bg-surface-700 p-1.5 rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -306,7 +306,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, no
                     aria-label={`${WEEKDAY_LABELS[w]}요일${isNonWorking ? ' (휴무)' : ''}`}
                     className={`px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors relative ${
                       isLocked
-                        ? 'bg-surface-100 dark:bg-surface-800/60 text-surface-400 dark:text-surface-600 border border-dashed border-surface-300 dark:border-surface-700 cursor-not-allowed line-through'
+                        ? 'bg-surface-100 dark:bg-surface-800/60 text-surface-500 dark:text-surface-600 border border-dashed border-surface-300 dark:border-surface-700 cursor-not-allowed line-through'
                         : isActive
                           ? 'bg-amber-500 text-white shadow-sm'
                           : hasData
@@ -351,7 +351,7 @@ function DailyPlanTemplateModal({ isOpen, onClose, templates, slotsByWeekday, no
           {mode === 'perday' && isDayEmpty ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
               <div className="w-12 h-12 rounded-full bg-surface-100 dark:bg-surface-800 flex items-center justify-center mb-3">
-                <Clock className="w-6 h-6 text-surface-400" />
+                <Clock className="w-6 h-6 text-surface-500 dark:text-surface-400" />
               </div>
               <p className="text-base font-medium text-surface-800 dark:text-surface-200 mb-1">
                 {WEEKDAY_LABELS[activeTab]}요일 시간표가 없습니다.

@@ -102,7 +102,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                 {/* 모달 헤더 */}
                 <div className="flex items-center justify-between p-5 border-b border-surface-100 dark:border-surface-800">
                     <h2 className="text-lg font-bold text-surface-900 dark:text-surface-100">바우처 엑셀 데이터 일괄 업로드</h2>
-                    <button onClick={onClose} disabled={uploading} className="p-2 -mr-2 text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
+                    <button onClick={onClose} disabled={uploading} className="p-2 -mr-2 text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 rounded-lg hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                         </svg>
@@ -126,11 +126,11 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                                 <p className="text-sm font-medium text-primary-700 dark:text-primary-300">
                                     엑셀 데이터를 분석 및 정제하는 중...
                                 </p>
-                                <p className="text-xs text-surface-400 mt-1">대용량 파일도 프리징 없이 백그라운드에서 안전하게 처리됩니다.</p>
+                                <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">대용량 파일도 프리징 없이 백그라운드에서 안전하게 처리됩니다.</p>
                             </>
                         ) : (
                             <>
-                                <svg className={`w-8 h-8 mb-2 ${fileName ? 'text-primary-500' : 'text-surface-400'}`} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                                <svg className={`w-8 h-8 mb-2 ${fileName ? 'text-primary-500' : 'text-surface-500 dark:text-surface-400'}`} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                     {fileName ? (
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                                     ) : (
@@ -140,7 +140,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                                 <p className={`text-sm font-medium ${fileName ? 'text-primary-700 dark:text-primary-300' : 'text-surface-500'}`}>
                                     {fileName || '클릭하여 파일 선택'}
                                 </p>
-                                {!fileName && <p className="text-xs text-surface-400 mt-1">.xlsx, .xls 파일 지원</p>}
+                                {!fileName && <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">.xlsx, .xls 파일 지원</p>}
                             </>
                         )}
                     </label>
@@ -166,14 +166,14 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                             <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
                                 {preview.slice(0, 10).map((r, i) => (
                                     <div key={i} className="flex items-center gap-2 text-xs text-surface-700 dark:text-surface-300 bg-white dark:bg-surface-900 border border-surface-100 dark:border-surface-800 rounded-lg px-3 py-2 shadow-sm">
-                                        <span className="font-medium w-5 text-surface-400">{r.seq}</span>
+                                        <span className="font-medium w-5 text-surface-500 dark:text-surface-400">{r.seq}</span>
                                         <span className="text-surface-500 w-24 shrink-0">{r.approvedAt}</span>
                                         <span className="flex-1 truncate font-bold text-surface-900 dark:text-surface-100">{r.beneficiaryName}</span>
                                         <span className="text-primary-600 dark:text-primary-400 font-bold shrink-0">{r.amount.toLocaleString()}원</span>
                                     </div>
                                 ))}
                                 {preview.length > 10 && (
-                                    <p className="text-xs font-medium text-surface-400 text-center py-2 bg-surface-100/50 dark:bg-surface-800/50 rounded-lg">
+                                    <p className="text-xs font-medium text-surface-500 dark:text-surface-400 text-center py-2 bg-surface-100/50 dark:bg-surface-800/50 rounded-lg">
                                         외 {preview.length - 10}건이 더 있습니다.
                                     </p>
                                 )}

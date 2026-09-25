@@ -125,7 +125,7 @@ function ActivityRecordManager() {
           </div>
           <div className="max-h-56 overflow-y-auto space-y-0.5">
             {managerState.activeClients.length === 0 ? (
-              <p className="text-xs text-surface-400 px-1 py-2">이번 달 매칭된 이용자가 없습니다.</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400 px-1 py-2">이번 달 매칭된 이용자가 없습니다.</p>
             ) : (
               managerState.activeClients
                 .filter(ben => ben.name.toLowerCase().includes(managerState.searchTerm.toLowerCase()))
@@ -151,7 +151,7 @@ function ActivityRecordManager() {
           </div>
           <button
             onClick={() => managerState.setPopoverDate(null)}
-            className="mt-2 w-full text-xs text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 py-1 transition-colors"
+            className="mt-2 w-full text-xs text-surface-500 dark:text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 py-1 transition-colors"
           >
             닫기
           </button>

@@ -86,7 +86,7 @@ export default function YouTubeEmbed({ videoId, title, thumbnailLoading = 'lazy'
                     href={watchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-surface-400 hover:text-primary-300 text-xs font-semibold underline underline-offset-4 transition-colors"
+                    className="inline-flex items-center gap-1 text-surface-500 dark:text-surface-400 hover:text-primary-300 text-xs font-semibold underline underline-offset-4 transition-colors"
                 >
                     YouTube에서 보기
                     <span aria-hidden="true">↗</span>

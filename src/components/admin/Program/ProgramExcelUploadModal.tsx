@@ -89,7 +89,7 @@ function ProgramExcelUploadModal({
                   </tbody>
                 </table>
               </div>
-              <p className="text-xs text-surface-400">대분류 가능 값: <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">내부</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">외부</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">협력</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">송영</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">기타</code></p>
+              <p className="text-xs text-surface-500 dark:text-surface-400">대분류 가능 값: <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">내부</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">외부</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">협력</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">송영</code> / <code className="bg-surface-100 dark:bg-surface-800 px-1 rounded">기타</code></p>
             </div>
           </div>
 
@@ -117,10 +117,10 @@ function ProgramExcelUploadModal({
                   </>
                 ) : (
                   <>
-                    <Upload className="w-8 h-8 text-surface-400" />
+                    <Upload className="w-8 h-8 text-surface-500 dark:text-surface-400" />
                     <div className="text-center">
                       <p className="text-sm font-semibold text-surface-700 dark:text-surface-300">파일 첨부하기</p>
-                      <p className="text-xs text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
+                      <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">.xlsx 또는 .xls 파일을 클릭하여 선택하세요</p>
                     </div>
                   </>
                 )}

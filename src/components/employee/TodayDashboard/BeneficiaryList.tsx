@@ -88,7 +88,7 @@ export default memo(function BeneficiaryList({
             <div className="flex items-center gap-2 px-4 py-2 bg-surface-50 dark:bg-surface-800/60 border-b border-surface-100 dark:border-surface-700/60">
               <div className="w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0" />
               <span className="text-sm font-bold text-primary-600 dark:text-primary-400">{groupName}반</span>
-              <span className="text-xs text-surface-400 dark:text-surface-500 ml-auto">{matchings.length}명</span>
+              <span className="text-xs text-surface-500 dark:text-surface-400 ml-auto">{matchings.length}명</span>
             </div>
             
             {/* 이용자 리스트 */}
@@ -141,7 +141,7 @@ export default memo(function BeneficiaryList({
                         onClick={() => setExpandedBenId(isExpanded ? null : m.beneficiaryId)}
                         className="w-12 h-12 rounded-full bg-primary-50 dark:bg-primary-900/20 flex items-center justify-center shrink-0 text-xl relative hover:ring-2 hover:ring-primary-300 dark:hover:ring-primary-700 transition-all"
                       >
-                        {ben ? getBeneficiaryEmoji(ben.id, ben.gender || '') : <User className="w-5 h-5 text-surface-400 dark:text-surface-500" />}
+                        {ben ? getBeneficiaryEmoji(ben.id, ben.gender || '') : <User className="w-5 h-5 text-surface-500 dark:text-surface-400" />}
                         {isCompleted && (
                           <div className="absolute -bottom-1 -right-1 bg-white dark:bg-surface-900 rounded-full border-2 border-white dark:border-surface-900">
                             {hasAbsent
@@ -160,7 +160,7 @@ export default memo(function BeneficiaryList({
                             {ben?.name || '알수없음'}
                           </span>
                           {ben?.disabilityType && (
-                            <span className="text-xs text-surface-400 dark:text-surface-500 shrink-0">
+                            <span className="text-xs text-surface-500 dark:text-surface-400 shrink-0">
                               {ben.disabilityType}장애
                             </span>
                           )}
@@ -202,13 +202,13 @@ export default memo(function BeneficiaryList({
                           <h4 className="text-sm font-bold mb-2 flex items-center gap-1.5 text-surface-700 dark:text-surface-300">
                             <span>📋</span>
                             오늘의 활동 기록
-                            <span className="ml-auto text-xs font-normal text-surface-400 dark:text-surface-500">
+                            <span className="ml-auto text-xs font-normal text-surface-500 dark:text-surface-400">
                               {benRecords.length}건
                             </span>
                           </h4>
 
                           {benRecords.length === 0 ? (
-                            <div className="text-center py-4 text-surface-400 dark:text-surface-500 text-sm border border-dashed border-surface-200 dark:border-surface-700 rounded-xl">
+                            <div className="text-center py-4 text-surface-500 dark:text-surface-400 text-sm border border-dashed border-surface-200 dark:border-surface-700 rounded-xl">
                               아직 기록이 없습니다.
                             </div>
                           ) : (
@@ -242,7 +242,7 @@ export default memo(function BeneficiaryList({
                                               : `하원 ${rec.endTime}`}
                                         </span>
                                       )}
-                                      <span className="text-xs text-surface-400 dark:text-surface-500 ml-auto flex items-center gap-1">
+                                      <span className="text-xs text-surface-500 dark:text-surface-400 ml-auto flex items-center gap-1">
                                         {isMyRecord ? (
                                           <span className="text-primary-500 font-semibold">나</span>
                                         ) : (
@@ -254,14 +254,14 @@ export default memo(function BeneficiaryList({
                                         <div className="flex items-center gap-1">
                                           <button
                                             onClick={() => handleOpenEditModal(rec)}
-                                            className="shrink-0 min-h-[48px] min-w-[48px] flex items-center justify-center p-2 rounded-lg text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
+                                            className="shrink-0 min-h-[48px] min-w-[48px] flex items-center justify-center p-2 rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
                                             title="내 기록 수정"
                                           >
                                             <Pencil className="w-4 h-4" />
                                           </button>
                                           <button
                                             onClick={() => setRecordToDelete(rec.id)}
-                                            className="shrink-0 min-h-[48px] min-w-[48px] flex items-center justify-center p-2 rounded-lg text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                                            className="shrink-0 min-h-[48px] min-w-[48px] flex items-center justify-center p-2 rounded-lg text-surface-500 dark:text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
                                             title="내 기록 삭제"
                                           >
                                             <Trash2 className="w-4 h-4" />
@@ -276,7 +276,7 @@ export default memo(function BeneficiaryList({
                                     )}
                                     {rec.status === 'absent' && (
                                       <p className="text-sm text-surface-700 dark:text-surface-200 leading-relaxed whitespace-pre-wrap">
-                                        {rec.specialNote || <span className="text-surface-400 dark:text-surface-500">(사유 미입력)</span>}
+                                        {rec.specialNote || <span className="text-surface-500 dark:text-surface-400">(사유 미입력)</span>}
                                       </p>
                                     )}
                                   </div>
@@ -289,13 +289,13 @@ export default memo(function BeneficiaryList({
                         {/* 이용자의 배정된 일정 */}
                         <div className="pt-6 mt-2 border-t border-surface-200 dark:border-surface-700/60">
                           <h4 className="text-sm font-bold mb-4 flex items-center gap-1.5 text-surface-700 dark:text-surface-300">
-                            <Clock className="w-4 h-4 text-surface-400" />
+                            <Clock className="w-4 h-4 text-surface-500 dark:text-surface-400" />
                             이용자 배정 일정
                           </h4>
                         
                           <div className="bg-surface-50/70 dark:bg-surface-800/30 rounded-xl p-4 border border-surface-100 dark:border-surface-700/50">
                             {userPlans.length === 0 ? (
-                              <div className="text-center py-3 text-surface-400 dark:text-surface-500 text-sm">
+                              <div className="text-center py-3 text-surface-500 dark:text-surface-400 text-sm">
                               배정된 일정이 없습니다.
                             </div>
                           ) : (
@@ -335,13 +335,13 @@ export default memo(function BeneficiaryList({
                                           {plan.program || plan.activityType || '프로그램 미정'}
                                         </span>
                                         {plan.timeSlot && (
-                                          <span className="text-xs text-surface-400 dark:text-surface-500 mt-0.5">{plan.timeSlot}</span>
+                                          <span className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">{plan.timeSlot}</span>
                                         )}
                                       </div>
                                       <div className={`text-xs font-mono shrink-0 px-2 py-0.5 rounded-full mt-0.5 ${
                                         isCurrentSlot
                                           ? 'text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/40 font-semibold'
-                                          : 'text-surface-400 dark:text-surface-500 bg-surface-100 dark:bg-surface-800'
+                                          : 'text-surface-500 dark:text-surface-400 bg-surface-100 dark:bg-surface-800'
                                       }`}>
                                         {startT ? `${startT}–${endT}` : '시간 미정'}
                                       </div>

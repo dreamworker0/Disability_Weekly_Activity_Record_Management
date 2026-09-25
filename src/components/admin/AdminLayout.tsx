@@ -53,7 +53,7 @@ function NavItem({ to, icon, label, badge, readOnly, onClick }: NavItemProps) {
         <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400">읽기</span>
       )}
       {badge != null && (
-        <span className={`ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full ${badge > 0 ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300' : 'bg-surface-100 text-surface-400 dark:bg-surface-800 dark:text-surface-500'}`}>
+        <span className={`ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full ${badge > 0 ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300' : 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400'}`}>
           {badge}
         </span>
       )}
@@ -160,7 +160,7 @@ export default function AdminLayout() {
             <div className="w-10 h-10 bg-primary-100 dark:bg-primary-900/40 rounded-xl flex items-center justify-center text-xl">♿</div>
             <div className="min-w-0">
               <p className="font-semibold text-surface-900 dark:text-surface-100 text-sm truncate">장애인주간활동</p>
-              <p className="text-xs text-surface-400 truncate">{user?.displayName || user?.email}</p>
+              <p className="text-xs text-surface-500 dark:text-surface-400 truncate">{user?.displayName || user?.email}</p>
             </div>
           </div>
         </div>
@@ -174,13 +174,13 @@ export default function AdminLayout() {
                   onClick={() => toggleGroup(group.label)}
                   aria-expanded={!isCollapsed}
                   aria-label={`${group.label} 메뉴 접기/펼치기`}
-                  className="w-full flex items-center justify-between px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-400 dark:text-surface-500 hover:text-surface-700 dark:hover:text-surface-200 transition-colors"
+                  className="w-full flex items-center justify-between px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 transition-colors"
                 >
                   <span>{group.label}</span>
                   {isCollapsed ? (
-                    <ChevronRight className="w-3.5 h-3.5 text-surface-400" />
+                    <ChevronRight className="w-3.5 h-3.5 text-surface-500 dark:text-surface-400" />
                   ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-surface-400" />
+                    <ChevronDown className="w-3.5 h-3.5 text-surface-500 dark:text-surface-400" />
                   )}
                 </button>
                 {!isCollapsed && group.items.map((item) => (

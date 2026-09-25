@@ -247,7 +247,7 @@ function BeneficiaryBulkInputModal({
             className={`border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${isExisting ? 'bg-surface-50/50 dark:bg-surface-800/30' : 'bg-white dark:bg-surface-900'}`}
             onFocus={() => setActiveRowIndex(index)}
           >
-            <td className="px-3 py-2 text-center text-surface-400 font-medium">
+            <td className="px-3 py-2 text-center text-surface-500 dark:text-surface-400 font-medium">
               {index + 1}
             </td>
             <td className="px-2 py-1">

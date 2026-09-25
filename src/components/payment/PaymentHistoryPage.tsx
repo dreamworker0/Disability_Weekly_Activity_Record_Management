@@ -131,7 +131,7 @@ export default function PaymentHistoryPage() {
 
         <div className="p-0">
           {loading ? (
-            <div className="p-12 flex flex-col items-center justify-center text-surface-400 gap-3">
+            <div className="p-12 flex flex-col items-center justify-center text-surface-500 dark:text-surface-400 gap-3">
               <Loader2 className="animate-spin" size={32} />
               <p>결제 내역을 불러오는 중...</p>
             </div>
@@ -141,7 +141,7 @@ export default function PaymentHistoryPage() {
               <p>{error}</p>
             </div>
           ) : payments.length === 0 ? (
-            <div className="p-12 flex flex-col items-center justify-center text-surface-400 gap-3">
+            <div className="p-12 flex flex-col items-center justify-center text-surface-500 dark:text-surface-400 gap-3">
               <Receipt size={48} className="opacity-20" />
               <p>결제 내역이 없습니다.</p>
             </div>

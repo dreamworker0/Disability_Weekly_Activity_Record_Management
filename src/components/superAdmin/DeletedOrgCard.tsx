@@ -40,7 +40,7 @@ export default memo(function DeletedOrgCard({ org, isDeleting, onRestore, onPerm
                                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400">삭제됨</span>
                             )}
                         </div>
-                        <div className="flex flex-wrap gap-3 text-sm text-surface-400">
+                        <div className="flex flex-wrap gap-3 text-sm text-surface-500 dark:text-surface-400">
                             <span>고유번호: {org.uniqueNumber}</span>
                             <span>•</span>
                             <span>삭제 {elapsed}일 경과</span>
@@ -50,7 +50,7 @@ export default memo(function DeletedOrgCard({ org, isDeleting, onRestore, onPerm
                             </span>
                         </div>
                         {org.address && (
-                            <p className="text-sm text-surface-400">{org.address}</p>
+                            <p className="text-sm text-surface-500 dark:text-surface-400">{org.address}</p>
                         )}
                     </div>
                     <div className="flex gap-2">

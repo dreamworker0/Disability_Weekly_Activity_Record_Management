@@ -76,14 +76,14 @@ export default function StaffMultiSelect({
           })}
         </div>
       ) : (
-        <p className="text-xs text-surface-400 dark:text-surface-500">담당 인력 미지정</p>
+        <p className="text-xs text-surface-500 dark:text-surface-400">담당 인력 미지정</p>
       )}
 
       {/* 추가 드롭다운 */}
       <div className="relative">
         <button
           onClick={() => { setOpen(v => !v); setSearch(''); }}
-          className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-surface-300 dark:border-surface-600 text-xs text-surface-400 dark:text-surface-500 hover:border-primary-400 hover:text-primary-500 dark:hover:border-primary-600 dark:hover:text-primary-400 transition-colors"
+          className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-surface-300 dark:border-surface-600 text-xs text-surface-500 dark:text-surface-400 hover:border-primary-400 hover:text-primary-500 dark:hover:border-primary-600 dark:hover:text-primary-400 transition-colors"
         >
           <Plus className="w-3.5 h-3.5" /> 담당인력 추가
         </button>
@@ -101,7 +101,7 @@ export default function StaffMultiSelect({
             </div>
             <div className="max-h-40 overflow-y-auto">
               {unselectedStaffs.length === 0 ? (
-                <p className="text-xs text-surface-400 text-center py-3">
+                <p className="text-xs text-surface-500 dark:text-surface-400 text-center py-3">
                   {candidates.length === 0 ? '배정 가능한 재직 인력이 없습니다.' : '모든 인력이 배정되었습니다.'}
                 </p>
               ) : (
@@ -119,7 +119,7 @@ export default function StaffMultiSelect({
             <div className="p-2 border-t border-surface-100 dark:border-surface-700">
               <button
                 onClick={() => setOpen(false)}
-                className="w-full text-xs text-surface-400 hover:text-surface-600 py-1"
+                className="w-full text-xs text-surface-500 dark:text-surface-400 hover:text-surface-600 py-1"
               >
                 닫기
               </button>

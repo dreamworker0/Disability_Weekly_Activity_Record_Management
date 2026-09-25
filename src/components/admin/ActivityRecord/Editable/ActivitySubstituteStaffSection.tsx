@@ -113,10 +113,10 @@ export function ActivitySubstituteStaffSection({
             aria-haspopup="listbox"
             aria-expanded={isOpen}
           >
-            <span className={`truncate ${selectedNamesDisplay ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-400 dark:text-surface-500'}`}>
+            <span className={`truncate ${selectedNamesDisplay ? 'text-surface-900 dark:text-surface-100 font-medium' : 'text-surface-500 dark:text-surface-400'}`}>
               {selectedNamesDisplay || '대체인력을 선택하지 않음 (기존 담당자 유지)'}
             </span>
-            <ChevronDown className={`w-4 h-4 text-surface-400 transition-transform duration-200 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-surface-500 dark:text-surface-400 transition-transform duration-200 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {/* 드롭다운 레이어 */}
@@ -164,7 +164,7 @@ export function ActivitySubstituteStaffSection({
           placeholder="미등록 담당자명 (예: 퇴사 직원)"
           aria-label="미등록 담당자명 (퇴사 직원 등 직원 목록에 없는 대체인력)"
           title="직원 목록에 없는 대체인력(퇴사자·외부 인력 등)의 이름을 입력하면 월별 활동기록지 서비스제공자 칸에 함께 표시됩니다."
-          className="w-full mt-2 text-sm py-2 px-3 rounded-lg border border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-900 text-surface-900 dark:text-surface-100 placeholder:text-surface-400 dark:placeholder:text-surface-500 focus:outline-none focus:border-primary-500 transition-colors"
+          className="w-full mt-2 text-sm py-2 px-3 rounded-lg border border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-900 text-surface-900 dark:text-surface-100 placeholder:text-surface-500 dark:placeholder:text-surface-400 focus:outline-none focus:border-primary-500 transition-colors"
         />
       </div>
     </div>

@@ -213,7 +213,7 @@ export default function InviteCodePage() {
                                 <button
                                     type="button"
                                     onClick={logout}
-                                    className="btn-ghost w-full text-sm text-surface-400 hover:text-red-500"
+                                    className="btn-ghost w-full text-sm text-surface-500 dark:text-surface-400 hover:text-red-500"
                                 >
                                     다른 계정으로 로그인
                                 </button>

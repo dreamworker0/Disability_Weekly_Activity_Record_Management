@@ -150,7 +150,7 @@ function ActivityCalendarCell({
           {format(day, 'd')}
         </span>
         {isCurrentMonth && dayClientsData.length > 0 && !(orgSettings.excludeHolidays && isHoliday) && (
-          <span className="text-[10px] text-surface-400 dark:text-surface-500 font-medium">
+          <span className="text-[10px] text-surface-500 dark:text-surface-400 font-medium">
             {dayClientsData.length}명
           </span>
         )}
@@ -160,7 +160,7 @@ function ActivityCalendarCell({
         {isCurrentMonth && !(orgSettings.excludeHolidays && isHoliday) && dayClientsData.map(({ ben, isChanged, completedCount, totalWithPlan, hasPendingReview, hasAbsent, hasStaffRecord, hasNoPlan }) => {
           let bgColor: string;
           if (hasNoPlan) {
-            bgColor = 'bg-surface-50/50 text-surface-400 border-dashed border-surface-300 dark:bg-surface-800/20 dark:text-surface-500 dark:border-surface-600/50 hover:bg-surface-100 dark:hover:bg-surface-700/30';
+            bgColor = 'bg-surface-50/50 text-surface-500 border-dashed border-surface-300 dark:bg-surface-800/20 dark:text-surface-400 dark:border-surface-600/50 hover:bg-surface-100 dark:hover:bg-surface-700/30';
           } else if (hasPendingReview) {
             bgColor = 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700/60 hover:bg-amber-100 dark:hover:bg-amber-900/40';
           } else if (hasAbsent) {
@@ -212,7 +212,7 @@ function ActivityCalendarCell({
       </div>
 
       {isCurrentMonth && dayPlans.length === 0 && dayRecords.length === 0 && !(orgSettings.excludeHolidays && isHoliday) && (
-        <div className="text-[11px] font-medium text-surface-400 dark:text-surface-500 text-center mt-1 py-1.5 bg-surface-50 dark:bg-surface-800/50 rounded-md border border-surface-200 dark:border-surface-700/50">
+        <div className="text-[11px] font-medium text-surface-500 dark:text-surface-400 text-center mt-1 py-1.5 bg-surface-50 dark:bg-surface-800/50 rounded-md border border-surface-200 dark:border-surface-700/50">
           활동계획 없음
         </div>
       )}

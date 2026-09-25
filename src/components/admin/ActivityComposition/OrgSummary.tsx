@@ -26,7 +26,7 @@ export default function OrgSummary({ hours, ratios, beneficiaryCount }: Props) {
                     <strong className="text-surface-700 dark:text-surface-200 tabular-nums">
                         {formatCompositionHours(hours.total)}시간
                     </strong>
-                    <span className="ml-1 text-surface-400">({beneficiaryCount}명)</span>
+                    <span className="ml-1 text-surface-500 dark:text-surface-400">({beneficiaryCount}명)</span>
                 </p>
             </div>
             <CompositionBar ratios={ratios} />
@@ -41,7 +41,7 @@ export default function OrgSummary({ hours, ratios, beneficiaryCount }: Props) {
             <div className="pt-1 space-y-1">
                 <div className="flex items-baseline justify-between text-xs text-surface-500 dark:text-surface-400">
                     <span>외부활동 계 (자체 외부 + 협력기관)</span>
-                    <span className="text-surface-400">점선 = 지침 기준 {OUTSIDE_ACTIVITY_TARGET_RATIO}%</span>
+                    <span className="text-surface-500 dark:text-surface-400">점선 = 지침 기준 {OUTSIDE_ACTIVITY_TARGET_RATIO}%</span>
                 </div>
                 <OutsideTargetBar ratios={ratios} />
             </div>

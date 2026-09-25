@@ -40,7 +40,7 @@ export default function PendingRecordsList({ pendingRecords, pendingCount, onSel
                                     </div>
                                     <p className="text-sm text-surface-500 dark:text-surface-400 line-clamp-1">{record.supportContent || '내용 없음'}</p>
                                 </div>
-                                <div className="text-left sm:text-right text-xs text-surface-400">
+                                <div className="text-left sm:text-right text-xs text-surface-500 dark:text-surface-400">
                                     <p>{record.date}</p>
                                     <p className="mt-0.5">작성: {new Date(record.createdAt).toLocaleString('ko-KR')}</p>
                                 </div>

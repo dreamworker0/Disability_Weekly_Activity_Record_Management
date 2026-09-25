@@ -56,7 +56,7 @@ export function ActivityRecordReadOnly({
               </div>
             </div>
             <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
-              <div className={`text-base font-semibold flex-1 min-w-0 truncate ${displayProgram ? 'text-surface-900 dark:text-surface-100' : 'text-surface-400 font-normal italic'}`}>
+              <div className={`text-base font-semibold flex-1 min-w-0 truncate ${displayProgram ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500 font-normal italic'}`}>
                 {displayProgram || '진행된 프로그램이 없습니다.'}
               </div>
               {isCompleted ? (
@@ -92,7 +92,7 @@ export function ActivityRecordReadOnly({
                 <div className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">{record.startTime} ~ {record.endTime}</div>
               </div>
               <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
-                <div className={`text-base font-semibold flex-1 min-w-0 truncate ${record.programCategory ? 'text-surface-900 dark:text-surface-100' : 'text-surface-400 font-normal italic'}`}>
+                <div className={`text-base font-semibold flex-1 min-w-0 truncate ${record.programCategory ? 'text-surface-900 dark:text-surface-100' : 'text-surface-500 font-normal italic'}`}>
                   {record.programCategory || '진행된 프로그램이 없습니다.'}
                 </div>
                 {isCompleted ? (
@@ -161,7 +161,7 @@ export function ActivityRecordReadOnly({
               {hasSubstitute && (
                 <div>
                   <h4 className="text-sm font-bold text-surface-900 dark:text-surface-100 mb-2 flex items-center gap-1.5">
-                    <UserPlus className="w-4 h-4 text-surface-400" /> 일일 대체인력
+                    <UserPlus className="w-4 h-4 text-surface-500 dark:text-surface-400" /> 일일 대체인력
                   </h4>
                   <div className="bg-surface-50 dark:bg-surface-800 p-3 rounded-xl text-sm text-surface-900 dark:text-surface-100">
                     {displaySubstituteName}
