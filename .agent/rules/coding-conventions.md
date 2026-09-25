@@ -133,11 +133,7 @@ import { getActivityRecordsByMonth, addActivityRecord } from '../../lib/firestor
 - **모든 쿼리**에 조직 격리 필드 조건을 포함한다.
 - 함수 첫 파라미터로 `orgId`(조직 ID 값)를 전달한다.
 
-> ⚠️ **필드명은 컬렉션마다 다르다.** 쿼리를 짜기 전 아래 대조표로 실제 필드명을 확인할 것 (값 자체는 동일한 조직 ID). 새 컬렉션은 가급적 `orgId`로 통일한다.
-
-| 격리 필드 = `orgId` | 격리 필드 = `organizationId` |
-|---|---|
-| `activityRecords`, `activityPlans`, `beneficiaries`, `programs`, `groups`, `voucherPayments`, `beneficiaryMonthlyActivities` | `organizations`, `users`, `classMatchings` |
+> ⚠️ **필드명은 컬렉션마다 다르다.** 쿼리를 짜기 전 [AGENTS_SHARED.md §4](../../AGENTS_SHARED.md) 대조표로 실제 필드명을 확인할 것 (값 자체는 동일한 조직 ID). 대조표는 거기 한 곳에만 둔다 — 여기에도 사본이 있던 시절 두 표가 함께 `notifications` 등을 빠뜨린 채 낡았다. 새 컬렉션은 가급적 `orgId`로 통일한다.
 
 ```ts
 // ✅ activityRecords — 'orgId'
