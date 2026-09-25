@@ -46,6 +46,8 @@ test.describe('활동 일지 모달 — 대화상자 접근성', () => {
         await page.getByRole('button', { name: `${BENEFICIARIES[0].name} 기록 추가` }).click();
         const dialog = page.getByRole('dialog', { name: /활동 일지/ });
         await expect(dialog).toBeVisible();
+        // 등장 애니메이션(fade-in·slide-up) 도중에 재면 카드가 아직 아래로 밀려 있다 — 끝난 뒤에 잰다
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
 
         const box = await dialog.boundingBox();
         expect(box).not.toBeNull();
