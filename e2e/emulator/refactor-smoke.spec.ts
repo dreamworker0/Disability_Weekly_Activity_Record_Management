@@ -92,12 +92,16 @@ test('활동기록 달력: 셀 클릭 → 이용자 선택 팝오버 → 기록 
     await signInAs(page, 'admin');
     await gotoWithRetry(page, '/admin/activity-records');
 
-    // 시드 기록이 없는 빈 날짜 셀(당월 10일)을 클릭해 팝오버를 연다.
+    // 시드 기록이 없는 빈 날짜 셀(당월 10일 이후 첫 평일)을 클릭해 팝오버를 연다.
+    // 달력은 평일만 그리므로 10일을 고정하면 10일이 주말인 달(예: 2026-10)엔 셀이 없어
+    // 결정적으로 실패한다. 전용 시드 기록은 5·6일이라 10~12일과 겹치지 않는다.
     // 셀 여백(좌상단 패딩)을 콕 집어 누른다 — 셀 안에는 이용자 칩(button)이 깔리고
     // handleCellClick 은 버튼 위 클릭이면 팝오버를 열지 않고 반환한다(칩은 곧바로 그 사람의
     // 기록 모달을 연다). 기본 click() 은 셀 중앙을 누르므로, 칩 높이가 폰트 메트릭에 따라
     // 달라지는 리눅스 CI 에서는 중앙이 칩에 걸려 팝오버가 열리지 않았다.
-    const cell = page.getByLabel(`${yearMonth}-10 활동 기록 추가`);
+    let day = 10;
+    while ([0, 6].includes(new Date(now.getFullYear(), now.getMonth(), day).getDay())) day++;
+    const cell = page.getByLabel(`${yearMonth}-${String(day).padStart(2, '0')} 활동 기록 추가`);
     await expect(cell).toBeVisible({ timeout: 20000 });
     await cell.click({ position: { x: 3, y: 3 } });
 
