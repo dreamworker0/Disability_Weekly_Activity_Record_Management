@@ -211,7 +211,10 @@ service cloud.firestore {
 
       // 직원 사전 등록 (서브컬렉션)
       match /preRegistered/{preRegId} {
-        allow read: if isOrgMember(orgId) || isSuperAdmin();
+        // 읽기도 admin 만 — 사전 등록 명단은 동료의 이름·이메일이다. users 문서의 연락처를
+        // employee 에게 막은 것(role-based-access §1.2)과 같은 기준이고, 이 명단을 쓰는
+        // 직원 관리 화면도 alwaysAdminOnly 메뉴다.
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
@@ -325,10 +328,21 @@ service cloud.firestore {
         allow list: if isSuperAdmin()
                     || (exists(/databases/$(database)/documents/beneficiaries/$(docId))
                         && isOrgMember(get(/databases/$(database)/documents/beneficiaries/$(docId)).data.orgId));
-        allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries');
+        // 쓰기는 문서의 orgId 가 **부모 이용자 문서의 orgId 와 같을 때만** 허용한다.
+        // 예전에는 새 문서의 orgId 만 봤다 — A기관 admin 이 B기관 이용자 경로 아래에
+        // orgId:'A' 로 이력을 만들 수 있었고, 위 list 는 부모(B) 기준이라 그 위조 이력이
+        // B 화면에 보였다. 게다가 delete 는 문서 orgId(A) 기준이라 B 는 그 문서를 지우지 못해
+        // B 의 이용자 하드 삭제까지 막혔다. 부모가 이미 없는 고아 문서는 지울 수 있게 둔다.
+        allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
+                      && exists(/databases/$(database)/documents/beneficiaries/$(docId))
+                      && get(/databases/$(database)/documents/beneficiaries/$(docId)).data.orgId == request.resource.data.orgId;
         allow update: if canWriteMenu(resource.data.orgId, 'beneficiaries')
-                      && orgFieldUnchanged('orgId');
-        allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries');
+                      && orgFieldUnchanged('orgId')
+                      && exists(/databases/$(database)/documents/beneficiaries/$(docId))
+                      && get(/databases/$(database)/documents/beneficiaries/$(docId)).data.orgId == resource.data.orgId;
+        allow delete: if canWriteMenu(resource.data.orgId, 'beneficiaries')
+                      && (!exists(/databases/$(database)/documents/beneficiaries/$(docId))
+                          || get(/databases/$(database)/documents/beneficiaries/$(docId)).data.orgId == resource.data.orgId);
       }
     }
 
@@ -527,7 +541,10 @@ service cloud.firestore {
     match /favorites/{favoriteId} {
       allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isSuperAdmin());
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // update 결과의 userId 도 본인이어야 한다 — 소유자 필드를 바꿔 남의 즐겨찾기 목록에
+      // 문서를 밀어 넣지 못하게 한다.
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == request.auth.uid;
       allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
 
@@ -574,8 +591,12 @@ service cloud.firestore {
     // 임의 필드의 문서를 무한히 만들 수 있었다(비용·저장소 오염). 읽기는 과거 데이터 조회를
     // 위해 남기고 생성만 닫는다. 신청 화면이 이 컬렉션을 다시 쓰게 되면 `hasOnly` 로 되살린다.
     match /orgApplications/{appId} {
+      // 이메일 대조는 **인증된 이메일**일 때만 — 미인증 이메일로 가입할 수 있는 공급자가
+      // 켜져 있으면 남의 이메일로 계정을 만들어 그 신청서(연락처 PII)를 읽을 수 있다.
       allow read: if isSuperAdmin()
-                  || (isSignedIn() && resource.data.applicantEmail == request.auth.token.email);
+                  || (isSignedIn()
+                      && request.auth.token.email_verified == true
+                      && resource.data.applicantEmail == request.auth.token.email);
       allow create: if false;
       allow update: if isSuperAdmin();
       allow delete: if isSuperAdmin();
