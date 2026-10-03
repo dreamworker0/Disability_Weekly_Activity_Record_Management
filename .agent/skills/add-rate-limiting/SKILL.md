@@ -186,9 +186,17 @@ grep -rn "checkRateLimit" functions/src/
 
 | 대상 | 제외 이유 |
 |------|----------|
-| Firestore 트리거 전체 | 시스템이 호출, 사용자 직접 호출 불가 |
+| Firestore 트리거 — **단, 아래 예외** | 시스템이 호출, 사용자 직접 호출 불가 |
 | 스케줄러 함수 전체 | Cloud Scheduler가 호출 |
 | superAdmin/admin 전용 + 서버측 권한 검증이 있는 함수 | 호출자 자체가 강하게 제한됨 (예: disableUser, restoreUser) |
+
+> ⚠️ **트리거 예외 — 클라이언트가 쓸 수 있는 문서의 생성/쓰기 트리거가 비용·발송을 낸다면
+> 그 트리거는 사실상 공개 엔드포인트다.** 사용자는 트리거를 "호출"하지 못해도 문서를 반복
+> 생성해 **발화**시킬 수 있다. `generateFeedbackDraft`(feedbacks onCreate → Gemini + Discord)가
+> 이 구멍이었다 — 비로그인 경로(`submitPublicFeedback`)에는 3중 상한이 있었지만 로그인 사용자의
+> `addDoc` 경로는 상한이 없었다(2026-10 수정). 이런 트리거는 **트리거 안에서** 문서의 작성자
+> 필드(rules 가 `== request.auth.uid` 로 고정한 값)를 키로 `checkRateLimitByUid(..., { failClosed: true })`
+> 를 걸고, 거부되면 throw 하지 말고 부수효과만 건너뛴다. rules 쪽에는 본문 크기 상한을 함께 둔다.
 
 ---
 
