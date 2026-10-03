@@ -14,7 +14,7 @@
  *  - ci.yml 은 Dependabot PR 을 **PR 작성자 기준**으로 호스티드에 보낸다
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 
 const workflow = (name: string) =>
@@ -84,5 +84,25 @@ describe('deploy.yml — 키 없는 배포 인증 (WIF)', () => {
         expect(matches).toHaveLength(1);
         const gateBlock = code.slice(code.indexOf('  gate:'), code.indexOf('  deploy:'));
         expect(gateBlock).not.toMatch(/id-token/);
+    });
+});
+
+/**
+ * 장기 서비스 계정 키(FIREBASE_SERVICE_ACCOUNT)는 **어떤 워크플로도 쓰지 않는다.**
+ * 마지막 사용처였던 preview.yml(PR 코드 빌드 + 운영 키)을 2026-10-03 제거했다. 이 테스트가
+ * 초록이어야 GitHub 시크릿과 GCP 키를 폐기해도 아무것도 깨지지 않는다.
+ */
+describe('워크플로 전체 — 서비스 계정 키 시크릿 미사용', () => {
+    const dir = resolve(__dirname, '../../../.github/workflows');
+    const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+
+    it('preview.yml 이 없다 (PR 코드가 운영 Hosting 권한에 닿던 경로)', () => {
+        expect(files).not.toContain('preview.yml');
+    });
+
+    it.each(files)('%s 는 secrets.FIREBASE_SERVICE_ACCOUNT 를 읽지 않는다', (f) => {
+        const code = readFileSync(resolve(dir, f), 'utf8')
+            .split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+        expect(code).not.toMatch(/secrets\.FIREBASE_SERVICE_ACCOUNT/);
     });
 });
