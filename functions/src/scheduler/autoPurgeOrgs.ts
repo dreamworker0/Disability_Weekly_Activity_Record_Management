@@ -12,6 +12,7 @@
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { revokeManyUserAccess } from "../utils/authRevocation";
+import { detachOrgMembers } from "../utils/orgMembers";
 import { log } from "../utils/helpers";
 
 export async function runAutoPurgeOrgs(): Promise<void> {
@@ -57,20 +58,18 @@ export async function runAutoPurgeOrgs(): Promise<void> {
                         .where("organizationId", "==", orgId)
                         .get();
 
-                    const memberUids = usersSnap.docs.map((userDoc) => userDoc.id);
-
+                    // superAdmin 은 지우지·회수하지 않고 소속만 끊는다(utils/orgMembers.ts) —
+                    // 기관 영구삭제가 플랫폼 운영자 계정까지 지우면 안 된다.
                     const batch = db.batch();
-                    usersSnap.docs.forEach((userDoc) => {
-                        batch.delete(userDoc.ref);
-                    });
+                    const { revokeUids } = detachOrgMembers(batch, usersSnap.docs);
                     batch.delete(orgDoc.ref);
                     await batch.commit();
 
                     // 영구삭제 확정 후 잔존 세션 토큰까지 폐기 (탈퇴 시 미회수됐을 경우 대비)
-                    await revokeManyUserAccess(memberUids);
+                    await revokeManyUserAccess(revokeUids);
 
                     totalPurged++;
-                    console.log(`Purged org "${orgName}" (${orgId}) with ${usersSnap.size} users`);
+                    console.log(`Purged org "${orgName}" (${orgId}) with ${revokeUids.length} users`);
                 } catch (err: unknown) {
                     // 개별 기관 실패는 나머지 purge 를 계속하되, 방치되면 개인정보 파기 의무
                     // 위반으로 이어지므로 Sentry·Discord 로 반드시 드러낸다.
