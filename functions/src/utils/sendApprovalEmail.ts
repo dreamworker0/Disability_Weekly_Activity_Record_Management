@@ -12,6 +12,7 @@ import { maskEmail } from "./maskPii";
 import { z } from "zod";
 import { boundedString, parseInput, trimmed } from "./validateInput";
 import { createMailTransporter } from "./lazyDeps";
+import { escapeHtml } from "./escapeHtml";
 
 const SERVICE_URL = "https://disability-record-app.web.app";
 
@@ -27,8 +28,14 @@ export async function sendApprovalEmailHelper(
         return { success: false, message: "GMAIL 설정 미비" };
     }
 
-    const displayName = applicantName || orgName;
-    const serviceUrl = `${SERVICE_URL}?code=${inviteCode}`;
+    // 기관명·신청자명은 신청자가 적은 값이고, 이 메일은 신청자가 적은 주소로 나간다 —
+    // 이스케이프 없이 넣으면 공식 발신자 명의로 제3자에게 임의 HTML(링크)을 보낼 수 있다
+    // (utils/escapeHtml.ts). 초대코드는 서버가 만든 값이지만 URL·HTML 양쪽 규칙을 지킨다.
+    // 제목은 HTML 이 아니므로 원문을 쓴다.
+    const safeDisplayName = escapeHtml(applicantName || orgName);
+    const safeOrgName = escapeHtml(orgName);
+    const safeInviteCode = escapeHtml(inviteCode);
+    const serviceUrl = escapeHtml(`${SERVICE_URL}?code=${encodeURIComponent(inviteCode)}`);
 
     const mailOptions = {
         from: `"장애인 주간활동 기록 시스템" <${process.env.GMAIL_USER}>`,
@@ -40,11 +47,11 @@ export async function sendApprovalEmailHelper(
                     <h2 style="margin: 0; font-size: 20px;">✅ 기관 승인이 완료되었습니다</h2>
                 </div>
                 <div style="background: #F8FAFC; padding: 24px; border: 1px solid #E2E8F0; border-top: none; border-radius: 0 0 12px 12px;">
-                    <p style="color: #1E293B; font-size: 16px;">안녕하세요, <strong>${displayName}</strong>님!</p>
-                    <p style="color: #475569;"><strong>${orgName}</strong> 기관의 신청이 승인되었습니다.</p>
+                    <p style="color: #1E293B; font-size: 16px;">안녕하세요, <strong>${safeDisplayName}</strong>님!</p>
+                    <p style="color: #475569;"><strong>${safeOrgName}</strong> 기관의 신청이 승인되었습니다.</p>
                     <div style="background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin: 16px 0; text-align: center;">
                         <p style="color: #64748B; font-size: 14px; margin: 0 0 8px;">초대 코드</p>
-                        <p style="color: #1E293B; font-size: 24px; font-weight: 700; margin: 0; letter-spacing: 2px;">${inviteCode}</p>
+                        <p style="color: #1E293B; font-size: 24px; font-weight: 700; margin: 0; letter-spacing: 2px;">${safeInviteCode}</p>
                     </div>
                     <p style="color: #475569; font-size: 14px;">위 초대 코드를 직원들에게 공유하여 기관에 가입하도록 안내해 주세요.</p>
                     <div style="margin-top: 20px; text-align: center;">

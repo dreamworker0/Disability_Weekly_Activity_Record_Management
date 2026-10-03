@@ -6,6 +6,7 @@ import { sendDiscordAlert } from "./discord";
 import { maskEmail, maskPhone } from "./maskPii";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { createMailTransporter } from "./lazyDeps";
+import { escapeHtml } from "./escapeHtml";
 
 export const notifyNewApplication = onDocumentWritten(
     { document: "organizations/{orgId}", secrets: [GMAIL_APP_PASSWORD] },
@@ -70,6 +71,17 @@ export const notifyNewApplication = onDocumentWritten(
                 return;
             }
 
+            // 메일 HTML 에 들어가는 신청자 입력값은 모두 이스케이프한다 — 기관명 칸에 링크 태그를
+            // 넣으면 공식 발신자 메일 안의 진짜 버튼이 된다(utils/escapeHtml.ts). 제목은 HTML 이
+            // 아니므로 원문을 쓴다(헤더 인코딩은 nodemailer 가 한다).
+            const safe = {
+                orgName: escapeHtml(orgName),
+                applicantName: escapeHtml(applicantName),
+                orgEmail: escapeHtml(orgEmail),
+                orgPhone: escapeHtml(orgPhone),
+                appliedAt: escapeHtml(appliedAt),
+            };
+
             const mailOptions = {
                 from: `"장애인 주간활동지원 기록관리 시스템" <${process.env.GMAIL_USER}>`,
                 to: adminEmail,
@@ -83,23 +95,23 @@ export const notifyNewApplication = onDocumentWritten(
                             <table style="width: 100%; border-collapse: collapse;">
                                 <tr>
                                     <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #64748B; width: 100px;">기관명</td>
-                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; font-weight: 600; color: #1E293B;">${orgName}</td>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; font-weight: 600; color: #1E293B;">${safe.orgName}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #64748B;">신청자</td>
-                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${applicantName}</td>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${safe.applicantName}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #64748B;">이메일</td>
-                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${orgEmail}</td>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${safe.orgEmail}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #64748B;">연락처</td>
-                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${orgPhone}</td>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #E2E8F0; color: #1E293B;">${safe.orgPhone}</td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 12px 0; color: #64748B;">신청일시</td>
-                                    <td style="padding: 12px 0; color: #1E293B;">${appliedAt}</td>
+                                    <td style="padding: 12px 0; color: #1E293B;">${safe.appliedAt}</td>
                                 </tr>
                             </table>
                             <div style="margin-top: 20px; text-align: center;">
