@@ -15,6 +15,7 @@ import { z } from "zod";
 import { parseInput, docId } from "../utils/validateInput";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { assertCallerActive } from "../utils/callerGuard";
 
 const inputSchema = z.object({ uid: docId("재활성화할 사용자 UID가 필요합니다.") });
 
@@ -43,6 +44,8 @@ export const reactivateUser = onCall(
             if (callerRole !== "admin" && callerRole !== "superAdmin") {
                 throw new HttpsError("permission-denied", "관리자만 직원을 재활성화할 수 있습니다.");
             }
+            // 비활성화된 관리자의 남은 ID 토큰(최대 1시간)으로는 못 한다 — utils/callerGuard.ts
+            await assertCallerActive(request.auth, callerDoc.data());
 
             // 2. 대상 존재 확인 + 교차 기관 차단
             const targetDoc = await db.collection("users").doc(uid).get();
