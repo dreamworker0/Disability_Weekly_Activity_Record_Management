@@ -118,6 +118,9 @@
     "browserslist": "^4.28.8",
     "fast-uri": "^4.1.4",
     "@humanfs/node": "^0.16.8",
-    "@xmldom/xmldom": "^0.9.12"
+    "@xmldom/xmldom": "^0.9.12",
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "^1.14.4"
+    }
   }
 }
