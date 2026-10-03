@@ -11,6 +11,7 @@
  *    위해서다(ADR-0020). 보류된 주에는 ERROR 알림이 사유와 함께 나간다.
  */
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { revokeManyUserAccess } from "../utils/authRevocation";
 import { detachOrgMembers } from "../utils/orgMembers";
 import { log } from "../utils/helpers";
@@ -53,6 +54,13 @@ export async function runAutoPurgeOrgs(): Promise<void> {
                 const orgName = (orgDoc.data().name as string) || orgId;
 
                 try {
+                    // Storage 의 기관 파일(고유번호증 원본 등)부터 지운다. 예전에는 문서만 지워서
+                    // 승인 후 30일 정리(cleanupCertificateImages, approved/rejected/pending 대상) 전에
+                    // 탈퇴·삭제된 기관의 증빙서류가 영구히 남았다 — 대표자 성명·주소가 담긴 개인정보다.
+                    // 문서보다 **먼저** 지운다: 여기서 실패하면 기관 문서가 남아 다음 주에 다시 시도된다
+                    // (문서를 먼저 지우면 더는 purge 대상이 아니라 파일이 영영 남는다).
+                    await getStorage().bucket().deleteFiles({ prefix: `organizations/${orgId}/` });
+
                     const usersSnap = await db
                         .collection("users")
                         .where("organizationId", "==", orgId)

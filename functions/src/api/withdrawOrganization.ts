@@ -14,6 +14,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeManyUserAccess } from "../utils/authRevocation";
 import { detachOrgMembers } from "../utils/orgMembers";
+import { assertCallerActive } from "../utils/callerGuard";
 import { z } from "zod";
 import { boundedString, parseInput, trimmed, optionalInput } from "../utils/validateInput";
 
@@ -51,6 +52,8 @@ export const withdrawOrganization = onCall(
                     "기관 관리자만 기관을 탈퇴할 수 있습니다."
                 );
             }
+            // 비활성화된 관리자의 남은 ID 토큰(최대 1시간)으로 기관 전체를 탈퇴시키지 못하게 한다.
+            await assertCallerActive(request.auth, callerData);
 
             // 4. 기관 존재/상태 확인
             const orgRef = db.collection("organizations").doc(orgId);

@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 백업·기기 이전 금지: WebView 저장소(로그인 토큰·IndexedDB 오프라인 캐시)에 이용자 민감정보
+         (장애유형·활동기록)가 들어 있다. adb 백업·클라우드 백업으로 기기 밖에 복사되거나 다른 기기로
+         복원되면 안 된다. Android 12+ 는 allowBackup 만으로 기기 간 이전을 막지 못해
+         dataExtractionRules 로 함께 막는다. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

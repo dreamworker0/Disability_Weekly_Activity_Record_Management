@@ -7,6 +7,8 @@ import { parseInput, docId } from "../utils/validateInput";
 import { loadFeedbackImageParts } from "../utils/feedbackImage";
 import { createGenAI } from "../utils/lazyDeps";
 import { buildFeedbackDraftPrompt, buildPastExamplesText } from "../utils/feedbackPrompt";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { getRateLimits } from "../utils/constants";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
@@ -49,6 +51,11 @@ export const regenerateFeedbackDraft = onCall(
         if (request.auth.token.role !== "superAdmin") {
             throw new HttpsError("permission-denied", "시스템 관리자만 권한이 있습니다.");
         }
+
+        // 한도 값(DEFAULT_RATE_LIMITS.regenerateFeedbackDraft)은 정의돼 있었지만 호출부가 없었다.
+        // superAdmin 전용이라도 버튼 연타·스크립트 실수가 곧 Gemini 비용이므로 실제로 건다.
+        const rl = await getRateLimits("regenerateFeedbackDraft");
+        await checkRateLimitByUid("regenerateFeedbackDraft", request.auth.uid, rl.max, rl.windowSec, { failClosed: true });
 
         const { feedbackId } = parseInput(inputSchema, request.data);
 
