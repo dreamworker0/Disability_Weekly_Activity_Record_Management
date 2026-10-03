@@ -271,9 +271,18 @@ describe('useActivityRecordModal — 활동기록 작성 플로우', () => {
    *
    * 타이머 발화와 정리 사이의 경쟁이라 간헐적으로만 터졌고, master 푸시가 곧 배포인
    * 이 저장소에서는 배포 파이프라인이 무작위로 빨강이 된다는 뜻이었다.
+   *
+   * ⚠️ 판정은 **훅이 건 그 150ms 타이머**로 한정한다. 예전에는 `vi.getTimerCount() === 0`
+   * (환경 전체의 가짜 타이머 수)으로 봤는데, 러너가 느리면 React·testing-library 가 건
+   * 타이머까지 세져서 이 테스트 자체가 간헐적으로 실패했다(2026-10-03 master CI —
+   * "expected 2 to be 0", 훅 코드는 정상). 회귀 방지 테스트가 같은 종류의 무작위 빨강을
+   * 만들면 안 된다.
    */
-  it('언마운트 후 남은 타이머가 없다 (사라진 트리에 setState 하지 않는다)', async () => {
+  it('언마운트하면 저장 후 건 타이머가 취소된다 (사라진 트리에 setState 하지 않는다)', async () => {
     vi.useFakeTimers();
+    // 가짜 타이머를 깐 **뒤에** 감싸야 훅이 부르는 가짜 setTimeout/clearTimeout 을 본다.
+    const setSpy = vi.spyOn(globalThis, 'setTimeout');
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
     try {
       const { result, unmount } = renderHook(() => useActivityRecordModal(makeProps()));
 
@@ -281,16 +290,22 @@ describe('useActivityRecordModal — 활동기록 작성 플로우', () => {
         await result.current.handleSaveAll();
       });
 
-      // 저장이 끝나면 편집 상태를 되돌리는 타이머가 걸려 있다.
-      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      // 저장이 끝나면 편집 상태를 되돌리는 150ms 타이머가 걸려 있다.
+      const editResetTimers = setSpy.mock.calls
+        .map((call, i) => ({ ms: call[1], id: setSpy.mock.results[i]?.value }))
+        .filter((t) => t.ms === 150)
+        .map((t) => t.id);
+      expect(editResetTimers).toHaveLength(1);
 
       unmount();
 
       // 언마운트가 그 타이머를 거둬 가야 한다. 남아 있으면 아래 advance 에서 발화하고,
       // 실제 CI 에서는 jsdom 정리 뒤에 발화해 `window is not defined` 로 터졌다.
-      expect(vi.getTimerCount()).toBe(0);
+      expect(clearSpy.mock.calls.map((call) => call[0])).toContain(editResetTimers[0]);
       act(() => { vi.advanceTimersByTime(1000); });
     } finally {
+      setSpy.mockRestore();
+      clearSpy.mockRestore();
       vi.useRealTimers();
     }
   });
