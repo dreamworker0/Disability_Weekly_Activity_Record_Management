@@ -7,6 +7,13 @@
 import { getRemoteConfig } from "firebase-admin/remote-config";
 import { log } from "./helpers";
 
+/**
+ * 비로그인 문의(submitPublicFeedback)가 feedbacks 문서에 넣는 authorUid.
+ * 클라이언트는 rules 상 authorUid 를 자기 uid 로만 쓸 수 있으므로 이 값을 흉내 낼 수 없다.
+ * generateFeedbackDraft 는 이 값이면 콜러블이 이미 세 겹으로 센 것으로 보고 다시 세지 않는다.
+ */
+export const PUBLIC_INQUIRY_AUTHOR_UID = "public-inquiry";
+
 // === Rate Limit 기본값 (Remote Config fallback) ===
 export const DEFAULT_RATE_LIMITS = {
 
@@ -31,6 +38,11 @@ export const DEFAULT_RATE_LIMITS = {
     // 반드시 Remote Config 로 조일 수 있는 이 표에 둔다.
     askAI: { max: 5, windowSec: 60 },                        // uid당 분당 5회
     regenerateFeedbackDraft: { max: 20, windowSec: 3600 },   // uid당 시간당 20회 (superAdmin 전용)
+    // 로그인 사용자의 앱 내 건의(feedbacks 직접 생성) → generateFeedbackDraft 트리거.
+    // 콜러블이 아니라 **클라이언트가 쓸 수 있는 문서의 생성 트리거**라 호출부 상한이 없었다 —
+    // 로그인만 하면 addDoc 반복으로 Gemini(이미지 최대 5장) + Discord 를 무제한 발화시킬 수
+    // 있었다. 트리거 안에서 작성자 uid 로 센다. 정상 건의는 하루 몇 건 수준이다.
+    feedbackDraft: { max: 5, windowSec: 3600 },              // 작성자 uid당 시간당 5회
 
     // 미인증 제출 — uid 가 없어 이메일을 키로 쓴다(호출부 주석 참고).
     // **이메일은 공격자가 정하는 값**이라 이 키만으로는 상한이 없는 것과 같다. 그래서

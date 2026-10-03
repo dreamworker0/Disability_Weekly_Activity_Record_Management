@@ -125,6 +125,41 @@ describe('feedbacks — create authorization', () => {
   });
 });
 
+// message 는 생성 트리거가 Gemini 프롬프트·Discord 알림에 그대로 싣는다. 상한이 없으면
+// 문서 한도(1MB) 가까운 본문으로 호출당 비용을 키울 수 있었다. 화면 상한(2000자)과 맞춘다.
+describe('feedbacks — message 길이 상한', () => {
+  const create = (message: unknown) =>
+    setDoc(doc(authed(env, EMP_A.uid, EMP_A.claims).firestore(), 'feedbacks', 'fm'), {
+      authorUid: EMP_A.uid,
+      message,
+      status: 'unread',
+      createdAt: new Date(),
+    });
+
+  it('2000자까지는 허용', async () => {
+    await assertSucceeds(create('가'.repeat(2000)));
+  });
+
+  it('2001자는 거부', async () => {
+    await assertFails(create('가'.repeat(2001)));
+  });
+
+  it('문자열이 아닌 message 는 거부', async () => {
+    await assertFails(create({ text: 'x' }));
+  });
+
+  it('message 없이 만들 수 없다', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'feedbacks', 'fm2'), {
+        authorUid: EMP_A.uid,
+        status: 'unread',
+        createdAt: new Date(),
+      }),
+    );
+  });
+});
+
 describe('feedbacks — read authorization', () => {
   const seedFeedback = async (id: string) => {
     await env.withSecurityRulesDisabled(async (ctx) => {
