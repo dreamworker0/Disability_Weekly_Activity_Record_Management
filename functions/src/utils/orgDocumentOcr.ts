@@ -166,10 +166,43 @@ export async function downloadFileAsBase64(filePath: string): Promise<{ base64: 
 }
 
 /**
- * 기관명 정규화 — 공백 제거 + 소문자화. 대조(nameMatch) 시 표기 차이를 흡수한다.
+ * 기관명 정규화 — 공백·문장부호 제거 + 소문자화. 대조(nameMatch) 시 표기 차이를 흡수한다.
+ * 괄호 약칭 법인 표기((사)·(재)·(복)·(주))는 풀어 쓴 형태와 같게 본다.
  */
 export function normalizeName(name: string): string {
-    return name.replace(/\s+/g, "").toLowerCase();
+    return name
+        .replace(/\(\s*사\s*\)/g, "사단법인")
+        .replace(/\(\s*재\s*\)/g, "재단법인")
+        .replace(/\(\s*복\s*\)/g, "사회복지법인")
+        .replace(/\(\s*주\s*\)/g, "주식회사")
+        .replace(/[\s()[\]{}·.,\-_'"]/g, "")
+        .toLowerCase();
+}
+
+/** 부분 일치를 인정하는 신청 기관명의 최소 길이(정규화 후). "복지관" 같은 일반명사 차단. */
+const MIN_SUFFIX_MATCH_LENGTH = 4;
+
+/**
+ * 신청 기관명과 서류상 기관명이 같은 기관을 가리키는지.
+ *
+ * - 정규화 후 **완전 일치**, 또는
+ * - 서류명이 신청명으로 **끝나고** 신청명이 충분히 길 때 — 서류에는 운영 법인까지 적히는 경우
+ *   (`사회복지법인 OO재단 OO복지관` ↔ 신청 `OO복지관`)를 정상으로 본다.
+ *
+ * 예전에는 양방향 `includes` 였다. 그러면 서류상 이름이 `복지관` 처럼 짧은 일반명사여도
+ * 그 말이 들어간 **어떤 신청명과도** 일치로 판정돼, 자동승인(사람 심사 없이 기관 admin 발급)의
+ * 첫 조건이 사실상 무의미했다. 서류명이 신청명의 일부인 방향(신청명이 더 긴 경우)은
+ * 서류가 신청 기관을 특정하지 못한다는 뜻이라 일치로 보지 않는다.
+ *
+ * ⚠️ 이 대조는 **서류가 진짜라는 가정** 위에서만 의미가 있다. 이미지 위조는 막지 못한다 —
+ * 그건 외부 대조(국세청 사업자 상태조회 등)의 몫이다.
+ */
+export function isSameOrgName(appliedName: string, documentName: string): boolean {
+    const applied = normalizeName(appliedName);
+    const extracted = normalizeName(documentName);
+    if (!applied || !extracted) return false;
+    if (applied === extracted) return true;
+    return applied.length >= MIN_SUFFIX_MATCH_LENGTH && extracted.endsWith(applied);
 }
 
 /**
@@ -248,12 +281,9 @@ export async function analyzeOrgDocument(
         console.error("OCR JSON 파싱 실패:", parseErr);
     }
 
-    // 기관명 대조 — 신청 기관명(orgName)과 서류상 기관명(extractedName)을 정규화 후 비교.
-    // 표기 차이를 흡수하기 위해 완전일치 또는 한쪽이 다른 쪽을 포함하면 일치로 본다.
+    // 기관명 대조 — 신청 기관명(orgName)과 서류상 기관명(extractedName). 규칙은 isSameOrgName 참고.
     if (typeof orgName === "string" && orgName.trim() && result.extractedName) {
-        const applied = normalizeName(orgName);
-        const extracted = normalizeName(result.extractedName);
-        result.nameMatch = applied === extracted || applied.includes(extracted) || extracted.includes(applied);
+        result.nameMatch = isSameOrgName(orgName, result.extractedName);
     }
     // aiVerified: 기관명이 일치하고 고유번호까지 추출된 경우 자동 검증 통과로 표시.
     // (운영자 최종 승인 보조 신호 — 판정 규칙은 필요 시 조정 가능)
