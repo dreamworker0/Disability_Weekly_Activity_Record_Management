@@ -27,10 +27,18 @@ jobs:
   # workflow_run 트리거에는 paths-ignore가 없어 워크플로/문서만 바뀐 푸시도 이벤트가
   # 오므로, 여기서 diff로 걸러 기존 paths-ignore('.github/**', '**.md') 의미를 유지한다.
   gate:
-    # 러너 전환 스위치 — ci.yml 의 CI_RUNNER 와 같은 방식이되 배포는 따로 끊는다.
-    # 예산이 리셋되면 DEPLOY_RUNNER 만 지워 배포를 호스티드로 되돌릴 수 있다
-    # (로컬 러너는 PC 가 꺼져 있으면 큐에 쌓여 배포가 늦어진다).
-    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    # ⛔ 배포는 **항상 GitHub 호스티드**에서 돈다. 셀프호스티드로 되돌리지 말 것.
+    #
+    # 예전에는 vars.DEPLOY_RUNNER=self-hosted 로 PC(WSL) 러너에서 돌렸다(분 예산 절감).
+    # 그런데 그 러너는 **PR CI 와 같은 상주 러너**다 — PR·Dependabot 이 올린 코드가
+    # `npm ci`(install 스크립트 포함)로 돌고, ~/.npm·npx 캐시·러너 바이너리가 잡 사이에
+    # 그대로 남는다. 악성 패키지 하나가 그 캐시를 오염시키면 다음 배포 잡이 쓰는 운영
+    # 서비스 계정 키(프로젝트 전체 권한)를 가져갈 수 있었다. 같은 WSL 의 다른 리포 러너가
+    # 뚫려도 마찬가지다. 호스티드는 잡마다 새 VM 이라 이 경로가 없다.
+    # 비용: 배포 1회 ~5분(2026-09 기준 월 ~430분). 예산이 바닥나면 OPERATIONS.md 의
+    # 긴급 수동 배포 경로를 쓴다 — 변수 하나로 조용히 셀프호스티드에 되돌아가는 스위치는
+    # 일부러 남기지 않았다.
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -71,7 +79,8 @@ jobs:
   deploy:
     needs: gate
     if: needs.gate.outputs.deploy == 'true'
-    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+    # 호스티드 고정 — 위 gate 주석 참고.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       TZ: "Asia/Seoul"
@@ -87,11 +96,12 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
         with:
           node-version: 22
-          # 셀프호스티드(DEPLOY_RUNNER)에서는 $HOME 이 잡 사이에 유지돼 ~/.npm 이 이미
-          # 따뜻하다. 그런데 이 액션은 잡이 끝날 때마다 캐시를 GitHub 로 업로드해
-          # 러너를 붙잡는다 — 받아 올 이유가 없는 것을 올려 보내는 셈이다. 그래서 뺐다.
-          # 호스티드로 되돌아가면 설치가 느려지지만 그 경로는 PC 가 꺼졌을 때만 쓴다.
-          # 계속 호스티드인 lighthouse.yml 은 cache: npm 을 그대로 둔다.
+          # 호스티드 고정이므로 GitHub 캐시를 쓴다(셀프호스티드 시절에는 ~/.npm 이 상주해
+          # 꺼 두었다). functions/ 의 lockfile 도 키에 넣어 두 번의 npm ci 가 함께 덕을 본다.
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
 
       - name: Install dependencies
         run: npm ci
