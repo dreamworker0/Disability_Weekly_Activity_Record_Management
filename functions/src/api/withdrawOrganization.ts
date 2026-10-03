@@ -13,6 +13,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeManyUserAccess } from "../utils/authRevocation";
+import { detachOrgMembers } from "../utils/orgMembers";
 import { z } from "zod";
 import { boundedString, parseInput, trimmed, optionalInput } from "../utils/validateInput";
 
@@ -66,17 +67,15 @@ export const withdrawOrganization = onCall(
 
             // 5. 소속 직원 문서 일괄 삭제 + 기관 상태 전환 (deleteOrganization 패턴 재사용)
             //    직원 문서 삭제 → 재로그인 시 초대 코드 화면으로 이동 (기존 동작과 동일)
+            //    superAdmin 은 지우지·회수하지 않고 소속만 끊는다 — admin 이 이 경로로 플랫폼
+            //    운영자 권한을 박탈할 수 없어야 한다(utils/orgMembers.ts).
             const usersSnap = await db
                 .collection("users")
                 .where("organizationId", "==", orgId)
                 .get();
 
-            const memberUids = usersSnap.docs.map((userDoc) => userDoc.id);
-
             const batch = db.batch();
-            usersSnap.docs.forEach((userDoc) => {
-                batch.delete(userDoc.ref);
-            });
+            const { revokeUids, keptSuperAdminUids } = detachOrgMembers(batch, usersSnap.docs);
             batch.update(orgRef, {
                 status: "withdrawn",
                 withdrawnAt: FieldValue.serverTimestamp(),
@@ -90,10 +89,11 @@ export const withdrawOrganization = onCall(
             // 탈퇴 확정 후 구성원 접근 즉시 회수 — 문서 삭제만으로는 이미 발급된 ID 토큰(~1h)이
             // 살아있어 탈퇴 기관 데이터에 계속 접근 가능하다. (commit 이후에 회수해, commit 실패 시
             // 활성 기관 구성원을 잘못 잠그지 않도록 한다.)
-            await revokeManyUserAccess(memberUids);
+            await revokeManyUserAccess(revokeUids);
 
             console.log(
-                `[withdrawOrganization] 탈퇴 완료: orgId=${orgId}, by=${uid}, reason=${reason}, users=${usersSnap.size}`
+                `[withdrawOrganization] 탈퇴 완료: orgId=${orgId}, by=${uid}, reason=${reason}, ` +
+                `users=${revokeUids.length}, keptSuperAdmins=${keptSuperAdminUids.length}`
             );
 
             return { success: true, orgId };
