@@ -30,8 +30,8 @@ export default function PrivacyPage() {
                 <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-soft p-6 md:p-8 space-y-8">
                     <div className="text-center border-b border-surface-100 dark:border-surface-700 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">개인정보 처리방침</h1>
-                        <p className="text-sm text-surface-500 dark:text-surface-400">시행일: 2026년 8월 4일</p>
-                        <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">공고일: 2026년 7월 28일 (제8조의2 접속기록 조항 추가 공고: 2026년 8월 3일) · 이전 처리방침 시행일: 2026년 2월 1일</p>
+                        <p className="text-sm text-surface-500 dark:text-surface-400">시행일: 2026년 10월 11일</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">공고일: 2026년 10월 4일 · 이전 처리방침 시행일: 2026년 8월 4일</p>
                     </div>
 
                     {/* 제1조 */}
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
                             <div className="bg-surface-50 dark:bg-surface-800 rounded-xl p-4 space-y-2">
                                 <p className="font-medium text-surface-700 dark:text-surface-300">필수 수집 항목</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2">
-                                    <li>이메일 주소 (Google 로그인을 통해 자동 수집)</li>
+                                    <li>Google 계정의 이메일 주소, 이름, 프로필 사진 (Google 로그인을 통해 자동 수집)</li>
                                     <li>직원 및 대상자의 이름, 성별, 장애유형, 생년월일</li>
                                 </ul>
                             </div>
@@ -52,15 +52,26 @@ export default function PrivacyPage() {
                                 <p className="font-medium text-surface-700 dark:text-surface-300">선택 수집 항목</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2">
                                     <li>연락처(전화번호) (직원 등록 및 알림 발송 시)</li>
+                                    <li>직원의 직위·부서 (기관관리자가 직원 정보를 등록하는 경우)</li>
                                     <li>대상자의 특이사항 및 복용 약물 정보</li>
                                 </ul>
                             </div>
 
+                            <div className="bg-surface-50 dark:bg-surface-800 rounded-xl p-4 space-y-2">
+                                <p className="font-medium text-surface-700 dark:text-surface-300">서비스 이용 과정에서 자동으로 생성·수집되는 항목</p>
+                                <ul className="list-disc list-inside space-y-1 ml-2">
+                                    <li>계정 식별자(UID)</li>
+                                    <li>접속 일시, 접속지 정보(IP 주소·브라우저 정보) — 제8조의2에 따라 보관</li>
+                                    <li>푸시 알림 수신용 기기 토큰 (알림 수신을 허용한 경우)</li>
+                                </ul>
+                            </div>
+
                             <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 dark:bg-blue-900/20 dark:border-blue-800">
-                                <p className="font-medium text-blue-800 dark:text-blue-300 mb-1">🔒 비밀번호 미저장</p>
+                                <p className="font-medium text-blue-800 dark:text-blue-300 mb-1">🔒 비밀번호 미저장 · 최소 정보만 수신</p>
                                 <p className="text-blue-700 dark:text-blue-400 text-xs">
                                     본 서비스는 Google OAuth 2.0을 통해 인증하며,
                                     비밀번호를 직접 저장하거나 관리하지 않습니다.
+                                    Google 로그인 시 이메일 주소·이름·프로필 사진 외의 Google 계정 정보(연락처, 드라이브, 메일 등)에는 접근하지 않습니다.
                                 </p>
                             </div>
                         </div>
@@ -75,6 +86,8 @@ export default function PrivacyPage() {
                                 <li>장애인 주간활동지원 서비스 계획 수립 및 관리</li>
                                 <li>활동지원 기록부 작성 및 통계 처리</li>
                                 <li>서비스 운영 관련 주요 공지사항 전달</li>
+                                <li>앱 푸시 알림 및 카카오 알림톡 발송</li>
+                                <li>개인정보 보호를 위한 접속기록 관리 및 부정 접근 확인</li>
                             </ul>
                         </div>
                     </section>
@@ -417,10 +430,10 @@ export default function PrivacyPage() {
                     </section>
 
                     <div className="border-t border-surface-100 dark:border-surface-700 pt-4 text-center space-y-1">
-                        <p className="text-xs text-surface-500 dark:text-surface-400">본 개인정보 처리방침은 2026년 8월 4일부터 시행됩니다.</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400">본 개인정보 처리방침은 2026년 10월 11일부터 시행됩니다.</p>
                         <p className="text-xs text-surface-500 dark:text-surface-400">
-                            개정 내용: 제3조 AI 처리 범위 명확화, 제7조(처리업무 위탁) · 제8조(국외 이전) · 제12조(개인정보 보호책임자) 신설,
-                            제8조의2(접속기록의 생성 및 보관) 신설 — 2026년 8월 3일 추가 공고
+                            개정 내용: 제1조 수집 항목 명확화(Google 로그인으로 받는 이름·프로필 사진, 직원 직위·부서,
+                            자동 생성 항목인 계정 식별자·접속 정보·푸시 알림 기기 토큰 명시), 제2조 이용 목적 보완
                         </p>
                     </div>
                 </div>
