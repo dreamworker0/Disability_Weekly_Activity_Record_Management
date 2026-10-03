@@ -6,6 +6,8 @@
  * 회수해서, 기관 admin 한 명이 플랫폼 운영자 권한을 없앨 수 있었다.
  */
 const revokeManyUserAccess = jest.fn().mockResolvedValue(undefined);
+// 호출자 유효성(비활성화·토큰 폐기) 검사는 callerGuard.test.ts 가 따로 본다 — 여기서는 통과시킨다.
+jest.mock("../utils/callerGuard", () => ({ assertCallerActive: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("../utils/authRevocation", () => ({
     revokeManyUserAccess: (...args: unknown[]) => revokeManyUserAccess(...args),
 }));

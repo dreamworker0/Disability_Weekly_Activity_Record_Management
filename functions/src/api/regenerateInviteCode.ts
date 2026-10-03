@@ -29,6 +29,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 import { log } from "../utils/helpers";
+import { assertCallerActive } from "../utils/callerGuard";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
 import { z } from "zod";
 import { parseInput, docId, optionalInput } from "../utils/validateInput";
@@ -65,6 +66,8 @@ export const regenerateInviteCode = onCall(
             if (callerRole !== "admin" && callerRole !== "superAdmin") {
                 throw new HttpsError("permission-denied", "기관 관리자만 초대코드를 재발급할 수 있습니다.");
             }
+            // 비활성화된 관리자의 남은 ID 토큰(최대 1시간)으로는 못 한다 — utils/callerGuard.ts
+            await assertCallerActive(request.auth, caller);
 
             // listOrgMembers 와 같은 규칙 — 선택 입력이고, 없으면 호출자 기관이다.
             const { orgId: requestedOrgId } = parseInput(inputSchema, request.data ?? {});

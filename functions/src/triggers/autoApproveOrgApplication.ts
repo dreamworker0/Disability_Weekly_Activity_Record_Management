@@ -177,7 +177,10 @@ export const autoApproveOrgApplication = onDocumentCreated(
             });
 
             if (outcome.approved) {
-                console.log(`[AutoApprove] 자동 승인 확정: ${orgName} (${orgId}), 초대코드: ${outcome.inviteCode}`);
+                // 초대코드는 남기지 않는다 — 새로 승인된 기관의 코드는 "처음 가입하는 사람이 관리자가
+                // 되는" 자격증명이라, Cloud Logging 열람 권한만 있는 사람이 기관을 가로챌 수 있다.
+                // 코드는 신청자에게 알림톡으로 가고, 필요하면 superAdmin 화면에서 확인한다.
+                console.log(`[AutoApprove] 자동 승인 확정: ${orgName} (${orgId}), 초대코드 발급됨`);
                 // 비멱등 발송(알림톡/이메일)은 승인을 실제로 성사시킨 이 실행에서만 1회 수행.
                 await sendApprovalSideEffects(orgId, after, outcome.inviteCode, "AutoApprove");
             } else {

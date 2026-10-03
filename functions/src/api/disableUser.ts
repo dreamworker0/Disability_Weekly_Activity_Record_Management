@@ -11,6 +11,7 @@ import { z } from "zod";
 import { parseInput, docId } from "../utils/validateInput";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeUserAccess } from "../utils/authRevocation";
+import { assertCallerActive } from "../utils/callerGuard";
 
 const inputSchema = z.object({ uid: docId("비활성화할 사용자 UID가 필요합니다.") });
 
@@ -40,6 +41,8 @@ export const disableUser = onCall(
             if (callerRole !== "admin" && callerRole !== "superAdmin") {
                 throw new HttpsError("permission-denied", "관리자만 직원을 비활성화할 수 있습니다.");
             }
+            // 비활성화된 관리자의 남은 ID 토큰(최대 1시간)으로는 못 한다 — utils/callerGuard.ts
+            await assertCallerActive(request.auth, callerDoc.data());
 
             // 2. 대상 사용자 존재 확인 + 교차 기관 검증 (reactivateUser 와 같은 가드를 쓴다)
             const targetDoc = await db.collection("users").doc(uid).get();
