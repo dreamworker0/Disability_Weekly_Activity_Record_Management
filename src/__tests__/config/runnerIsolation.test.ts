@@ -1,0 +1,62 @@
+/**
+ * 배포 러너 격리 — 운영 키를 쓰는 잡과 신뢰하지 않는 코드를 돌리는 상주 러너를 섞지 않는다.
+ *
+ * ## 왜 테스트로 묶는가
+ *
+ * 한때 배포(deploy.yml)가 `vars.DEPLOY_RUNNER=self-hosted` 로 PC(WSL) 러너에서 돌았다. 그 러너는
+ * PR CI 와 **같은 상주 러너**라 PR·Dependabot 코드가 `npm ci`(install 스크립트 포함)로 돌고,
+ * ~/.npm·npx 캐시·러너 바이너리가 잡 사이에 남는다. 악성 패키지 하나가 그 캐시를 오염시키면
+ * 다음 배포 잡의 운영 서비스 계정 키(프로젝트 전체 권한)를 가져갈 수 있었다.
+ *
+ * 설정 한 줄(`runs-on`)이 이 경계를 정하고, 예산 압박으로 되돌리고 싶어지기 쉬운 자리라
+ * 여기서 못 박는다:
+ *  - deploy.yml 의 모든 잡은 **ubuntu-latest 리터럴**이다(변수 스위치 없음)
+ *  - ci.yml 은 Dependabot PR 을 **PR 작성자 기준**으로 호스티드에 보낸다
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+
+const workflow = (name: string) =>
+    readFileSync(resolve(__dirname, `../../../.github/workflows/${name}`), 'utf8');
+
+/** 주석을 뺀 `runs-on:` 줄의 값들 */
+const runsOnValues = (yml: string) =>
+    yml
+        .split('\n')
+        .filter((l) => /^\s*runs-on:/.test(l))
+        .map((l) => l.replace(/^\s*runs-on:\s*/, '').trim());
+
+describe('deploy.yml — 호스티드 고정', () => {
+    const deploy = workflow('deploy.yml');
+
+    it('모든 잡의 runs-on 이 ubuntu-latest 리터럴이다', () => {
+        const values = runsOnValues(deploy);
+        expect(values.length).toBeGreaterThanOrEqual(2); // gate + deploy
+        for (const v of values) expect(v).toBe('ubuntu-latest');
+    });
+
+    it('러너를 바꾸는 변수 스위치를 쓰지 않는다', () => {
+        const code = deploy.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+        expect(code).not.toMatch(/vars\.DEPLOY_RUNNER/);
+        expect(code).not.toMatch(/self-hosted/);
+    });
+});
+
+describe('ci.yml — Dependabot PR 은 호스티드', () => {
+    const [runsOn] = runsOnValues(workflow('ci.yml'));
+
+    it('Dependabot 이 작성한 PR 이면 ubuntu-latest 로 간다', () => {
+        expect(runsOn).toContain("github.event.pull_request.user.login == 'dependabot[bot]'");
+        // 그 조건이 CI_RUNNER(셀프호스티드)보다 **먼저** 평가돼야 한다
+        expect(runsOn.indexOf('dependabot[bot]')).toBeLessThan(runsOn.indexOf('vars.CI_RUNNER'));
+    });
+
+    it('판정에 github.actor 를 쓰지 않는다 (사람이 재실행하면 값이 바뀐다)', () => {
+        expect(runsOn).not.toContain('github.actor');
+    });
+
+    it('master push 는 계속 호스티드다', () => {
+        expect(runsOn).toContain("github.event_name == 'push'");
+    });
+});
