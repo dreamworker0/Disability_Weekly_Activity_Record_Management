@@ -11,6 +11,3 @@ export type Organization = z.infer<typeof organizationSchema> & {
     employeeMenuPermissions?: Partial<Record<AdminMenuKey, EmployeeMenuPermission>>;
 };
 
-/** createOrganization에 전달할 데이터 */
-export type CreateOrgData = Omit<Organization, 'id' | 'status' | 'createdAt' | 'approvedAt' | 'rejectedAt' | 'deletedAt' | 'inviteCode'>;
-
