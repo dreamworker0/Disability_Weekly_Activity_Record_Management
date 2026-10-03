@@ -3,7 +3,7 @@
  */
 import {
     doc, getDoc, updateDoc,
-    collection, query, where, getDocs, addDoc, getCountFromServer,
+    collection, query, where, getDocs, getCountFromServer,
     orderBy, limit, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -71,20 +71,8 @@ export const regenerateInviteCode = async (orgId: string) => {
 // 기관 CRUD
 // ========================
 
-// 기관 생성
-export const createOrganization = async (data: Partial<Organization>) => {
-    try {
-        const docRef = await addDoc(collection(db, 'organizations'), {
-            ...data,
-            status: 'pending',
-            createdAt: serverTimestamp(),
-        });
-        return docRef.id;
-    } catch (error) {
-        captureError(error, { context: 'createOrganization', data });
-        throw error;
-    }
-};
+// 기관 생성은 클라이언트 경로가 없다 — Admin SDK(submitOrgApplication)만 만들고,
+// firestore.rules 가 클라이언트 create 를 전면 차단한다.
 
 // 기관 조회
 export const getOrganization = async (orgId: string) => {

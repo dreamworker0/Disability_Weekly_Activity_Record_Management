@@ -173,15 +173,13 @@ export default function TodayDashboard() {
 
       // 상태 결정:
       //  - 결석: 항상 'absent'
-      //  - 출석 신규: 'pending_review'(관리자 검토 대기)
-      //  - 출석 편집 + 기존이 결석: 'pending_review'로 복귀
-      //  - 출석 편집(그 외): 기존 상태 유지(status 미포함)
-      let statusPayload: { status?: 'absent' | 'pending_review' } = {};
-      if (isAbsent) {
-        statusPayload = { status: 'absent' };
-      } else if (activeModal.mode === 'create' || activeModal.originalStatus === 'absent') {
-        statusPayload = { status: 'pending_review' };
-      }
+      //  - 출석(신규·편집 모두): 'pending_review'(관리자 검토 대기)
+      // 관리자가 이미 확인(completed)한 기록을 고쳐도 검토 대기로 돌아간다 — firestore.rules 가
+      // 작성자 경로의 결과 상태를 pending_review/absent 로 제한하므로, 기존 상태를 유지하면
+      // 확인된 기록의 수정이 permission-denied 로 막힌다.
+      const statusPayload: { status: 'absent' | 'pending_review' } = {
+        status: isAbsent ? 'absent' : 'pending_review',
+      };
 
       const recordPayload = {
         beneficiaryId: activeModal.beneficiaryId,
