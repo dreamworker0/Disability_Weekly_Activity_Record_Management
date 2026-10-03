@@ -20,6 +20,8 @@ const mockUserGet = jest.fn();
 const mockUserUpdate = jest.fn();
 const mockRevokeUserAccess = jest.fn();
 
+// 호출자 유효성(비활성화·토큰 폐기) 검사는 callerGuard.test.ts 가 따로 본다 — 여기서는 통과시킨다.
+jest.mock("../utils/callerGuard", () => ({ assertCallerActive: jest.fn().mockResolvedValue(undefined) }));
 jest.mock("firebase-functions/v2/https", () => {
     class HttpsError extends Error {
         code: string;

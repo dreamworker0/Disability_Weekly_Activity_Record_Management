@@ -26,7 +26,13 @@ const inputSchema = z.object({
     imageBase64: z.string({ error: IMAGE_REQUIRED })
         .min(1, IMAGE_REQUIRED)
         .max(MAX_BASE64_SIZE, "이미지 크기가 너무 큽니다 (최대 5MB)."),
-    imageMimeType: trimmed(IMAGE_REQUIRED, 100),
+    // 허용 목록 — 이 값은 Storage 객체의 contentType 으로 그대로 저장된다. 비인증 호출자가
+    // text/html·image/svg+xml 같은 값을 정할 수 있으면 증빙서류 경로에 브라우저가 문서로
+    // 렌더하는 파일을 올릴 수 있다. 앱은 이미지를 JPEG 로 변환해 보내고 PDF 만 원본으로
+    // 보내지만(useOrgApplication.ts), OCR 이 읽는 형식(png·webp)까지는 받아 준다.
+    imageMimeType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"], {
+        error: "지원하지 않는 파일 형식입니다. JPG·PNG·PDF 파일을 올려 주세요.",
+    }),
 });
 type SubmitApplicationPayload = z.infer<typeof inputSchema>;
 

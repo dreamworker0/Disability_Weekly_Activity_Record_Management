@@ -147,6 +147,34 @@ export const confirmPayment = onCall(
                     "deadline-exceeded",
                     "주문 유효 시간이 만료되었습니다. 다시 결제를 시작해 주세요."
                 );
+            } else if (order.orgId && order.billingMonth) {
+                // 같은 기관·청구월의 **다른** 주문이 이미 결제됐거나 처리 중이면 선점하지 않는다.
+                //
+                // createOrder 도 같은 달 PAID 를 확인하지만 **주문을 만들 때 한 번**뿐이다. 탭 두 개에서
+                // 결제를 시작하면 PENDING 주문이 둘 생기고, 이 트랜잭션은 자기 주문 문서만 잠그므로
+                // 둘 다 승인돼 같은 달이 두 번 청구됐다. 여기서 다시 확인해야 경합이 닫힌다(트랜잭션
+                // 안의 쿼리 읽기라 동시에 선점하려는 쪽은 재시도되며 서로를 보게 된다).
+                // 좌초 회수 분기(위)에는 걸지 않는다 — 그 주문은 이미 토스 승인이 오갔을 수 있어,
+                // 막으면 실제 승인 여부를 확인할 길이 없어진다.
+                const siblings = await tx.get(
+                    db.collection("orders")
+                        .where("orgId", "==", order.orgId)
+                        .where("billingMonth", "==", order.billingMonth),
+                );
+                const conflict = siblings.docs.find((d) =>
+                    d.id !== orderId && ["PAID", "PROCESSING"].includes(String(d.data().status)),
+                );
+                if (conflict) {
+                    log("WARNING", "confirmPayment", "같은 청구월의 다른 주문이 결제됨/처리 중 — 이중 청구 차단", {
+                        orderId,
+                        conflictOrderId: conflict.id,
+                        conflictStatus: conflict.data().status,
+                    });
+                    throw new HttpsError(
+                        "already-exists",
+                        "이번 달 결제가 이미 완료되었거나 다른 창에서 진행 중입니다. 결제 내역을 확인해 주세요.",
+                    );
+                }
             }
 
             tx.update(orderRef, { status: "PROCESSING", processingAt: Date.now() });
