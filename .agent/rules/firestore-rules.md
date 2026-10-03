@@ -100,7 +100,8 @@ match /collectionName/{docId} {
 |---------|------|--------|
 | 기관 공용 데이터 (직원 위임 가능) | 위 표준 템플릿 (`canWriteMenu`) | `beneficiaries`, `programs`, `activityPlans` |
 | 관리자 전용 관리 | write에 `isOrgAdmin(...) \|\| isSuperAdmin()` | `substituteStaff`, 기관 설정 서브컬렉션 |
-| 작성자 보호가 필요한 데이터 | `createdBy == request.auth.uid` 고정 + 위변조 필드 diff 차단 | `activityRecords` (14일 자가수정 창) |
+| 작성자 보호가 필요한 데이터 | `createdBy == request.auth.uid` 고정 + 위변조 필드 diff 차단 + `createdAt == request.time` + 작성자가 쓸 수 있는 상태값 제한 | `activityRecords` (14일 자가수정 창, 직원은 `pending_review`/`absent`만) |
+| 서버만 생성하는 데이터 (생성 트리거가 부수효과를 냄) | `allow create: if false;` + read/update 는 별도 | `organizations` (submitOrgApplication 전용 — 클라이언트 생성은 알림 메일 스팸 경로였다) |
 | 개인 데이터 | `resource.data.userId == request.auth.uid` | `favorites` |
 | 시스템/서버 전용 | `allow write: if false;` (Cloud Functions Admin SDK만 쓰기) | `system`, `orders`, `organizations/{orgId}/stats` |
 
