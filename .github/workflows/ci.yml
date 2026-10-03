@@ -37,7 +37,13 @@ jobs:
     #
     # 리포 변수 CI_RUNNER 를 지우면 PR 도 즉시 ubuntu-latest 로 되돌아간다.
     # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것(dcb2166 참고).
-    runs-on: ${{ (github.event_name == 'push' && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
+    #
+    # ⛔ **Dependabot PR 은 항상 호스티드.** 그 PR 의 내용은 외부 npm 패키지의 새 버전이고,
+    # `npm ci` 가 install 스크립트를 실행한다. 상주 러너에서 돌리면 악성 버전 하나가
+    # ~/.npm·npx 캐시나 러너 바이너리에 남아 이후 잡(같은 PC 의 다른 리포 포함)으로 번질 수
+    # 있다. 사람 PR 은 작성자가 협업자뿐이라 로컬에 둔다. 판정은 PR **작성자**로 한다 —
+    # github.actor 는 사람이 재실행하면 바뀌어 Dependabot 코드가 로컬로 새어 들어간다.
+    runs-on: ${{ ((github.event_name == 'push' || github.event.pull_request.user.login == 'dependabot[bot]') && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
     # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
     timeout-minutes: 25
     env:
