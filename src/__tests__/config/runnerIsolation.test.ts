@@ -60,3 +60,29 @@ describe('ci.yml — Dependabot PR 은 호스티드', () => {
         expect(runsOn).toContain("github.event_name == 'push'");
     });
 });
+
+/**
+ * 배포 인증은 Workload Identity Federation — 장기 JSON 키(FIREBASE_SERVICE_ACCOUNT)를 쓰지 않는다.
+ * GCP 공급자 조건이 `deploy.yml@refs/heads/master` 로 묶여 있으므로, 이 파일 이름·브랜치를
+ * 바꾸면 GCP 쪽 조건도 함께 바꿔야 한다.
+ */
+describe('deploy.yml — 키 없는 배포 인증 (WIF)', () => {
+    const deploy = workflow('deploy.yml');
+    const code = deploy.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+
+    it('서비스 계정 JSON 키 시크릿을 읽지 않는다', () => {
+        expect(code).not.toMatch(/secrets\.FIREBASE_SERVICE_ACCOUNT/);
+    });
+
+    it('google-github-actions/auth 를 SHA 로 고정해 쓰고, 공급자를 지정한다', () => {
+        expect(code).toMatch(/uses: google-github-actions\/auth@[0-9a-f]{40}/);
+        expect(code).toContain('workloadIdentityPools/github/providers/github-deploy');
+    });
+
+    it('id-token: write 는 deploy 잡에만 있다 (gate 잡·워크플로 전체에는 없다)', () => {
+        const matches = code.match(/id-token:\s*write/g) ?? [];
+        expect(matches).toHaveLength(1);
+        const gateBlock = code.slice(code.indexOf('  gate:'), code.indexOf('  deploy:'));
+        expect(gateBlock).not.toMatch(/id-token/);
+    });
+});

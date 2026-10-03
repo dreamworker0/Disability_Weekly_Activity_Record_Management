@@ -82,6 +82,13 @@ jobs:
     # 호스티드 고정 — 위 gate 주석 참고.
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # 잡 단위 permissions 는 워크플로 단위를 **대체**한다 — 위 두 권한을 다시 적는다.
+    # id-token: write 는 Workload Identity Federation(아래 "Authenticate to Google Cloud")이
+    # GitHub OIDC 토큰을 받기 위한 것이고, 이 잡에만 준다(gate 잡은 받지 않는다).
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     env:
       TZ: "Asia/Seoul"
 
@@ -190,25 +197,30 @@ jobs:
       - name: Security audit
         run: npm run audit
 
+      # ── GCP 인증: Workload Identity Federation (장기 JSON 키 없음) ─────────────────
+      #
+      # 예전에는 FIREBASE_SERVICE_ACCOUNT 시크릿(배포 SA 의 JSON 키)을 파일로 내려 썼다.
+      # 그 키는 만료가 없고, 새면 폐기 전까지 프로젝트 전체 권한이 그대로 살아 있다.
+      # 이제 GitHub 가 실행마다 발급하는 OIDC 토큰을 짧은 수명의 GCP 자격증명으로 바꾼다.
+      # GCP 쪽 공급자(github-deploy)는 아래 조건일 때만 토큰을 받아 준다:
+      #   repository_id == 1228469132  &&  workflow_ref == <이 리포>/.github/workflows/deploy.yml@refs/heads/master
+      # 즉 다른 워크플로·PR 브랜치·포크·다른 리포에서는 이 SA 를 빌릴 수 없다. 이 파일의
+      # 경로나 브랜치 이름을 바꾸면 공급자 조건도 같이 바꿔야 한다(안 바꾸면 여기서 실패한다).
+      # 설정 절차·되돌리기: PR #359 본문.
+      #
+      # 자격증명 파일은 워크스페이스(gha-creds-*.json)에 생기고 GOOGLE_APPLICATION_CREDENTIALS
+      # 로 내보내진다. 잡이 끝나면 VM 째 폐기된다(호스티드 고정 — 위 gate 주석).
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/530851143280/locations/global/workloadIdentityPools/github/providers/github-deploy
+          service_account: github-action-1228469132@disability-record-app.iam.gserviceaccount.com
+
       # `storage` 가 여기 없으면 firebase.json 이 storage.rules 를 선언해도 **자동 배포되지
       # 않는다**. 2026-09 까지 실제로 빠져 있어서 "master 푸시 = 배포" 가 Storage 규칙에는
       # 거짓이었다 — 머지된 storage.rules 변경이 조용히 프로덕션에 나가지 않았다.
       - name: Deploy Functions & Rules & Indexes
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          # 키 파일은 trap 으로 지운다 — 끝의 rm -f 는 배포가 실패하면(set -e) 돌지 않는다.
-          # 호스티드는 VM 째 폐기되지만 셀프호스티드(DEPLOY_RUNNER)는 /tmp 에 운영 서비스
-          # 계정 키가 그대로 남는다.
-          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
-          # 셀프호스티드 러너(DEPLOY_RUNNER=self-hosted)에서는 "command not found" 로 막힌다.
-          # node 는 위 Setup Node 22 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
-          # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
-          node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
-          npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes,storage --force --project disability-record-app
+        run: npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes,storage --force --project disability-record-app
 
 
 
@@ -223,18 +235,8 @@ jobs:
         # 한다(콘텐츠 무변경이거나 릴리스 재시도 레이스 시). 라이브 갱신은 정상 완료되므로
         # (Last-Modified 갱신으로 확인) 이 특정 메시지만 성공으로 처리한다. 그 외 오류는 실패.
         # 액션(action-hosting-deploy)도 동일 증상이라 액션→CLI 전환만으로는 해결되지 않음.
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        # 인증은 위 "Authenticate to Google Cloud" 가 내보낸 GOOGLE_APPLICATION_CREDENTIALS 를 쓴다.
         run: |
-          export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
-          # 위 Functions 스텝과 같은 이유로 trap 으로 지운다.
-          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
-          echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          # jq 대신 node 로 검증한다 — jq 는 ubuntu-latest 에만 기본 설치돼 있어
-          # 셀프호스티드 러너(DEPLOY_RUNNER=self-hosted)에서는 "command not found" 로 막힌다.
-          # node 는 위 Setup Node 22 가 보장한다. 빈 파일·잘린 값·JSON 이 아닌 값을
-          # 모두 비정상 종료로 잡는 것은 확인했다(2026-09-14).
-          node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$GOOGLE_APPLICATION_CREDENTIALS"
           set +e
           OUT=$(npx firebase-tools deploy --only hosting --force --project disability-record-app 2>&1)
           CODE=$?
