@@ -1,5 +1,14 @@
 {
   "projects": {
     "default": "disability-record-app"
+  },
+  "targets": {
+    "disability-record-app": {
+      "storage": {
+        "main": [
+          "disability-record-app.firebasestorage.app"
+        ]
+      }
+    }
   }
 }
