@@ -13,6 +13,8 @@ import { maskEmail } from "../utils/maskPii";
 import { FeedbackImagePart, loadFeedbackImageParts } from "../utils/feedbackImage";
 import { createGenAI } from "../utils/lazyDeps";
 import { buildFeedbackDraftPrompt, buildPastExamplesText } from "../utils/feedbackPrompt";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { getRateLimits, PUBLIC_INQUIRY_AUTHOR_UID } from "../utils/constants";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
@@ -60,6 +62,26 @@ export const generateFeedbackDraft = onDocumentCreated(
         if (!message.trim()) {
             console.log("[generateFeedbackDraft] 빈 의견 — 초안 생성 건너뜀");
             return;
+        }
+
+        // --- 작성자별 상한 ---
+        // feedbacks 는 로그인 사용자가 직접 만들 수 있는 문서라, 이 트리거가 사실상 공개
+        // 엔드포인트다. 상한이 없으면 addDoc 반복으로 Gemini(이미지 최대 5장) + Discord 를
+        // 무제한 발화시킬 수 있다. 비로그인 문의는 submitPublicFeedback 이 이미 세 겹으로
+        // 셌으므로 다시 세지 않는다. 초과·저장소 장애(failClosed)면 Gemini·Discord 만 건너뛴다 —
+        // 의견 문서 자체는 남아 superAdmin 의 건의 관리 화면에서 그대로 보인다.
+        const authorUid = typeof data.authorUid === "string" && data.authorUid ? data.authorUid : "unknown";
+        if (authorUid !== PUBLIC_INQUIRY_AUTHOR_UID) {
+            try {
+                const rl = await getRateLimits("feedbackDraft");
+                await checkRateLimitByUid("feedbackDraft", authorUid, rl.max, rl.windowSec, { failClosed: true });
+            } catch (err: unknown) {
+                console.warn(
+                    `[generateFeedbackDraft] 작성자 상한 초과/확인 불가 — 초안·알림 건너뜀: ` +
+                    `feedback=${event.params.feedbackId}, author=${authorUid}, ${(err as Error).message}`,
+                );
+                return;
+            }
         }
 
         // --- 디스코드 알림 ---

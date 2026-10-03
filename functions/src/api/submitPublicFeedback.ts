@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { checkRateLimitByUid, checkGlobalRateLimit, clientIpOf } from "../utils/rateLimit";
-import { getRateLimits } from "../utils/constants";
+import { getRateLimits, PUBLIC_INQUIRY_AUTHOR_UID } from "../utils/constants";
 import { z } from "zod";
 import { parseInput, trimmed } from "../utils/validateInput";
 
@@ -76,7 +76,7 @@ export const submitPublicFeedback = onCall(
             
             await db.collection("feedbacks").add({
                 type: 'inquiry', // 퍼블릭 문의 명시
-                authorUid: 'public-inquiry', // 익명 처리 (DB 필수 항목 회피)
+                authorUid: PUBLIC_INQUIRY_AUTHOR_UID, // 익명 처리 (DB 필수 항목 회피)
                 userName: userName.trim(),
                 userEmail: safeEmail,
                 message: message.trim(),
