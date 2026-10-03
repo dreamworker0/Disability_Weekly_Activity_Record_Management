@@ -149,30 +149,17 @@ service cloud.firestore {
       allow read: if isSuperAdmin()
                   || isOrgMember(orgId)
                   || (isSignedIn() && resource.data.applicantUid == request.auth.uid);
-      // create 시에도 update 와 동일한 위변조 방어를 건다. status 를 'pending' 으로 강제하고
-      // 승인/검증/생명주기/권한 필드를 주입하지 못하게 막지 않으면, 로그인만 한 사용자가
-      // status:'approved' + inviteCode + aiVerified 로 기관을 만들어 superAdmin 승인·OCR·결제를
-      // 전면 우회하고 스스로 admin 이 될 수 있다(joinOrganization 은 approved + 코드만 검증).
-      // 정식 신청은 Admin SDK(submitOrgApplication)로 rules 를 우회해 생성되므로 영향 없다.
+      // 클라이언트 create 는 전면 금지 — 기관 문서는 Admin SDK(submitOrgApplication)로만 만든다.
       //
-      // uniqueNumberImageUrl 은 **검증 결과가 아니라 검증 입력**이지만 같은 이유로 막는다:
-      // 이 필드가 있는 문서가 생기면 autoApproveOrgApplication 트리거가 그 경로를 Admin SDK 로
-      // 내려받아 OCR 하고, 조건을 만족하면 사람 심사 없이 승인 + 초대코드 발급 + 알림톡 발송까지
-      // 간다. 즉 클라이언트가 이 필드를 넣을 수 있으면 submitOrgApplication 의 App Check·
-      // 레이트리밋·서류 사전확인을 전부 건너뛴 자동승인 경로가 열린다.
-      // uniqueNumber/address 는 그 OCR 이 채우는 출력 필드다(선주입 시 중복검사 교란).
-      allow create: if isSignedIn()
-                    && request.resource.data.keys().hasAll(['name', 'applicantUid'])
-                    && request.resource.data.applicantUid == request.auth.uid
-                    && request.resource.data.status == 'pending'
-                    && !request.resource.data.keys().hasAny([
-                          'aiVerified', 'aiVerifyDetail', 'aiVerifyError',
-                          'uniqueNumberImageUrl', 'uniqueNumber', 'address',
-                          'approvedAt', 'rejectedAt', 'rejectionReason', 'deletedAt',
-                          'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
-                          'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy',
-                          'inviteCode', 'inviteCodeIssuedAt', 'employeeMenuPermissions'
-                       ]);
+      // 예전에는 status:'pending' 강제 + 승인/검증/초대코드 필드 주입 차단 조건으로 열어 두었다.
+      // 그 조건은 자가승인·OCR 우회는 막았지만, 생성 자체가 부수효과를 내는 문제는 못 막았다:
+      //  - notifyNewApplication 트리거가 생성마다 Discord + 운영자 Gmail 을 발송한다. 로그인만
+      //    하면 submitOrgApplication 의 App Check·3중 레이트리밋을 건너뛰고 무제한 반복할 수
+      //    있었다(운영자 수신함 스팸 + Gmail 일일 한도 소진 → 실제 승인 메일까지 막힘).
+      //  - 퍼지된 기관과 같은 ID 로 문서를 새로 만들어 applicantUid 를 자기 uid 로 두면,
+      //    storage.rules 의 신청자 fallback 을 통과해 남아 있는 고유번호증 원본을 읽을 수 있었다.
+      // 정식 경로가 이 규칙을 쓰지 않으므로(Admin SDK 는 rules 우회) 막아도 기능 영향이 없다.
+      allow create: if false;
       // 기관 admin은 운영 필드만 수정 가능. 승인 상태(status)·생명주기 타임스탬프·
       // OCR 검증 결과(aiVerified 등)·신청자 식별값은 플랫폼/Cloud Functions 전용이므로
       // 테넌트 admin 이 위변조(자가 승인, 삭제 해제, 검증 위조)하지 못하도록 차단한다.
@@ -432,17 +419,40 @@ service cloud.firestore {
     match /activityRecords/{docId} {
       allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
       // 작성자(createdBy)를 본인 uid로 고정 — 작성 권한·14일 자가수정 창의 위변조 방지
+      //
+      // 메뉴 쓰기 권한이 없는 직원(작성자 경로)은 두 가지를 더 지킨다:
+      //  - status 는 비어 있거나 'pending_review'/'absent' 만. 'completed' 는 관리자 확인
+      //    (confirmActivityRecord)으로만 되는 값이고, 월별활동기록지는 completed 만 실적으로
+      //    센다 — 직원이 바로 completed 로 만들면 검토 없이 확정 실적이 된다. 'hidden' 은
+      //    계획 슬롯을 지우는 관리자 기능이다.
+      //  - createdAt 은 서버 시각(serverTimestamp)이어야 한다. 아래 14일 창의 기준값이라,
+      //    미래 시각을 넣거나 빼 두면 수정 창이 영구히 열린다.
+      // 관리자·위임 직원은 canWriteMenu 경로로 기존처럼 어떤 상태로든 만들 수 있다.
+      // 직원 경로를 먼저 둔 것은 흔한 요청에서 canWriteMenu 의 get() 을 아끼기 위해서다.
       allow create: if (isOrgMember(request.resource.data.orgId)
-                        && request.resource.data.createdBy == request.auth.uid)
+                        && request.resource.data.createdBy == request.auth.uid
+                        && (
+                             (request.resource.data.createdAt == request.time
+                              && request.resource.data.get('status', null) in [null, 'pending_review', 'absent'])
+                             || canWriteMenu(request.resource.data.orgId, 'activityRecords')
+                             || canWriteMenu(request.resource.data.orgId, 'monthlyActivityReport')
+                           ))
                     || isSuperAdmin();
       allow update: if (
                          (
                            isOrgMember(resource.data.orgId)
                            && request.auth.uid == resource.data.createdBy
-                           && request.time < resource.data.get('createdAt', request.time) + duration.value(14, 'd')
+                           // createdAt 이 없거나 타임스탬프가 아니면 창을 닫는다(fail-closed).
+                           // 예전 get('createdAt', request.time) 폴백은 값이 없을 때 창을 항상 열었다.
+                           && resource.data.get('createdAt', null) is timestamp
+                           && request.time < resource.data.createdAt + duration.value(14, 'd')
                            // 작성자·작성시각 위변조 차단 — createdAt 을 갱신해 14일 자가수정 창을
                            // 무한 연장하는 행위 방지 (관리자 경로는 canWriteMenu 로 허용됨)
                            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy', 'createdAt'])
+                           // 수정 결과도 create 와 같은 상태만 허용 — 직원이 스스로 completed 로
+                           // 올리거나, 관리자가 확인한 기록을 completed 그대로 고치지 못한다.
+                           // 확인된 기록을 고치면 pending_review 로 돌아가 다시 검토받는다.
+                           && request.resource.data.get('status', null) in [null, 'pending_review', 'absent']
                          )
                          || canWriteMenu(resource.data.orgId, 'activityRecords')
                          || canWriteMenu(resource.data.orgId, 'monthlyActivityReport')

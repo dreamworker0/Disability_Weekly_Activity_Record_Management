@@ -159,19 +159,45 @@ describe('organizations — admin update field guard', () => {
   });
 });
 
-describe('organizations — create field guard', () => {
-  // 클라이언트 create 경로(rules 적용 대상). 정식 신청은 Admin SDK(submitOrgApplication)로
-  // rules 를 우회하므로 아래 제약은 그 경로에 영향을 주지 않는다.
+describe('organizations — 클라이언트 create 전면 차단', () => {
+  // 정식 신청은 Admin SDK(submitOrgApplication)로 rules 를 우회하므로 이 차단과 무관하다.
+  // 클라이언트 create 가 열려 있으면 notifyNewApplication 트리거가 생성마다 운영자 Gmail·
+  // Discord 를 발송해, submitOrgApplication 의 App Check·레이트리밋을 건너뛴 스팸 경로가 된다.
+  // 아래의 필드 주입 케이스들은 예전 필드 가드 시절의 회귀 방지로 남겨 둔다.
   const NEW_ORG = 'org-new';
 
-  it('signed-in user CAN create a pending org for themselves', async () => {
+  it('signed-in user CANNOT create even a plain pending org (notification spam path)', async () => {
     const ctx = authed(env, 'applicant-X', {});
-    await assertSucceeds(
+    await assertFails(
       setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
         name: '새기관',
         applicantUid: 'applicant-X',
         status: 'pending',
         createdAt: new Date(),
+      }),
+    );
+  });
+
+  // 퍼지된 기관 ID 로 문서를 다시 만들어 storage.rules 의 신청자 fallback 으로
+  // 남아 있는 고유번호증 원본을 읽던 경로.
+  it('CANNOT re-create a purged org id to claim applicantUid', async () => {
+    const ctx = authed(env, 'former-employee', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', ORG_A), {
+        name: '재생성',
+        applicantUid: 'former-employee',
+        status: 'pending',
+      }),
+    );
+  });
+
+  it('superAdmin also cannot create from the client (server-only collection)', async () => {
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'organizations', NEW_ORG), {
+        name: '새기관',
+        applicantUid: SUPER.uid,
+        status: 'pending',
       }),
     );
   });
