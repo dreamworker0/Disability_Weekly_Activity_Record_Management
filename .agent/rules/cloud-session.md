@@ -86,14 +86,17 @@ npm 표준 포맷(2칸)으로 한 번 정규화해 원인을 없앴고, 세션 �
   (`npm run test:e2e:emulator`). 굳이 실 프로젝트가 필요하면 프로덕션이 아닌 별도 dev 프로젝트를 쓴다.
 - FCM 푸시·App Check·Sentry·결제 UI를 **클라우드 세션에서 실제로 동작시켜야 하면** 환경 설정에 해당 변수를 추가해야 한다. 없는 상태의 실패를 코드 버그로 오진하지 말 것.
 - Vite 는 `VITE_` 접두사가 붙은 OS 환경변수도 그대로 읽으므로, 환경 설정에 값을 넣었다면 `.env.local` 은 필요 없다.
-- **배포 산출물은 영향받지 않는다**: `ci.yml`·`deploy.yml`·`preview.yml` 은 `ENV_FILE` 시크릿으로 `.env` 를 만들어 빌드한다.
+- **배포 산출물은 영향받지 않는다**: `ci.yml`·`deploy.yml` 은 `ENV_FILE` 시크릿으로 `.env` 를 만들어 빌드한다.
 
 ## 4. 앱 화면을 사용자 브라우저로 직접 볼 수 없다
 
-`npm run dev`(localhost:5173)는 컨테이너 안에서만 열린다. 사용자에게 화면을 보여줄 방법은 두 가지다:
+`npm run dev`(localhost:5173)는 컨테이너 안에서만 열린다. 사용자에게 화면을 보여주는 방법은
+**Playwright 스크린샷**이다 — 세션 안에서 캡처해 전달한다. 로그인·실데이터가 필요한 화면은 에뮬레이터 E2E 로 띄운다 → [run-app 스킬](../../.claude/skills/run-app/SKILL.md)
 
-1. **PR 프리뷰 채널** — PR 을 열면 `preview.yml` 이 Firebase Hosting 프리뷰 채널에 배포하고 URL 을 PR 에 코멘트한다. 사용자가 폰·PC 에서 실물로 확인할 수 있는 유일한 경로다. (단 `**.md`·`docs/**` 만 바뀐 PR 은 실행되지 않는다.)
-2. **Playwright 스크린샷** — 세션 안에서 캡처해 전달한다. 로그인·실데이터가 필요한 화면은 에뮬레이터 E2E 로 띄운다 → [run-app 스킬](../../.claude/skills/run-app/SKILL.md)
+> PR 프리뷰 채널(`preview.yml`)은 **2026-10-03 제거했다.** PR 브랜치 코드를 빌드한 같은 잡이
+> 운영 배포 키(`FIREBASE_SERVICE_ACCOUNT`)를 받고 있었고, Hosting 관리 권한은 프리뷰 채널뿐
+> 아니라 라이브 사이트에도 배포할 수 있다(채널 전용 역할이 없다). 운영 배포가 키 없는 WIF 로
+> 옮겨 가면서 마지막 키 사용처였다. 되살리지 말 것 — 필요하면 별도 프로젝트·별도 SA 로 설계한다.
 
 ## 5. Playwright 브라우저는 프리설치본을 쓴다
 
