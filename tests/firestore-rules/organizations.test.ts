@@ -134,6 +134,28 @@ describe('organizations — admin update field guard', () => {
     );
   });
 
+  // 자동승인 트리거는 같은 uniqueNumber 가 pending/approved 기관에 있으면 멈춘다 — admin 이 남의
+  // 고유번호를 자기 기관에 써 넣으면 그 진짜 기관의 신청이 수동 심사에 묶인다.
+  it.each([
+    ['uniqueNumber', '123-82-45678'],
+    ['uniqueNumberImageUrl', 'organizations/other/uniqueNumberImage.jpg'],
+    ['certificateImageDeletedAt', null],
+  ])('admin CANNOT change verification field %s', async (field, value) => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { [field]: value }),
+    );
+  });
+
+  it('superAdmin CAN still set uniqueNumber', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'organizations', ORG_A), { uniqueNumber: '123-82-45678' }),
+    );
+  });
+
   it('admin of another org CANNOT update org A', async () => {
     await seedOrg(ORG_A, 'applicant-A');
     const ctx = authed(env, ADMIN_B.uid, ADMIN_B.claims);

@@ -178,13 +178,20 @@ service cloud.firestore {
       // inviteCodeIssuedAt(발급 시각)도 같이 막는다. 이 값은 관리자가 "이 코드가 언제 나갔나"를
       // 보고 재발급을 판단하는 근거인데, 테넌트가 고칠 수 있으면 오래된 코드를 방금 발급한
       // 것처럼 보이게 만들 수 있다 — 근거가 아니라 장식이 된다.
+      //
+      // 고유번호·증빙서류 필드(uniqueNumber·uniqueNumberImageUrl·certificateImageDeletedAt)도
+      // 검증 결과라 막는다. autoApproveOrgApplication 은 같은 uniqueNumber 가 pending/approved
+      // 기관에 이미 있으면 자동승인을 멈춘다 — admin 이 **남의 기관 고유번호를 자기 기관에 써
+      // 넣으면** 그 진짜 기관의 신청이 중복으로 걸려 수동 심사에 묶인다. 서류 경로는
+      // superAdmin 화면의 링크로 쓰이고, 삭제 표시는 파기 이력이다.
       allow update: if (isOrgAdmin(orgId)
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
                               'status', 'applicantUid', 'aiVerified', 'aiVerifyDetail', 'aiVerifyError',
                               'approvedAt', 'rejectedAt', 'rejectionReason', 'deletedAt', 'createdAt',
                               'firstEmployeeRegisteredAt', 'timeToFirstEmployeeDays',
                               'withdrawnAt', 'withdrawalReason', 'withdrawalReasonDetail', 'withdrawnBy',
-                              'inviteCode', 'inviteCodeIssuedAt'
+                              'inviteCode', 'inviteCodeIssuedAt',
+                              'uniqueNumber', 'uniqueNumberImageUrl', 'certificateImageDeletedAt'
                            ]))
                     || isSuperAdmin()
                     || (isSignedIn()
