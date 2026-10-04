@@ -11,15 +11,21 @@ import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { getAccessLogsByMonth, getAuditReviews, addAuditReview } from '../../lib/firestore/accessLogs';
-import { getOrganizationMembers } from '../../lib/firestore';
+import { getOrganizationMembers, getBeneficiaries } from '../../lib/firestore';
 import type { AccessLog, AuditReview } from '../../schemas/accessLog';
 import {
     ACTION_LABEL,
     ANOMALY_HINT,
     ANOMALY_LABEL,
     DENY_REASON_LABEL,
+    RESOURCE_LABEL,
+    ROLE_LABEL,
+    SCREEN_LABEL,
+    describeChangedFields,
     detectAnomalies,
+    groupAccessLogs,
     summarizeAccessLogs,
+    type AccessLogGroup,
     type AnomalyKind,
 } from '../../lib/accessLogReview';
 import { logger } from '../../lib/logger';
@@ -30,6 +36,10 @@ interface Props {
 }
 
 const CARD = 'glass-card p-4 text-center';
+/** 한 페이지 줄 수 — 한 달치가 10만 건을 넘기도 해서 전부 그리면 브라우저가 멈춘다 */
+const PAGE_SIZE = 50;
+
+const fmt = (n: number) => n.toLocaleString('ko-KR');
 
 function formatAt(iso: string): string {
     const ms = Date.parse(iso);
@@ -40,14 +50,51 @@ function formatAt(iso: string): string {
     return `${p(kst.getUTCMonth() + 1)}/${p(kst.getUTCDate())} ${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())}`;
 }
 
-/** 처리 대상을 한 줄로 — 식별자를 그대로 늘어놓지 않고 규모·조건 위주로 보여준다 */
-function describeTarget(log: AccessLog): string {
+/** 이름 목록을 '곽준용, 김용선 외 3명' 꼴로 */
+function summarizeNames(list: string[]): string {
+    if (list.length <= 2) return list.join(', ');
+    return `${list.slice(0, 2).join(', ')} 외 ${fmt(list.length - 2)}명`;
+}
+
+/**
+ * 처리 대상을 한 줄로 — 식별자·필드명 대신 사람이 읽을 수 있는 말로.
+ * 정보주체는 로그에 ID 로만 있으므로(개인정보 값 미기록 원칙) 여기서 이름을 붙인다.
+ */
+function describeTarget(
+    group: AccessLogGroup,
+    beneficiaryNames: Record<string, string>,
+    memberNames: Record<string, string>,
+): string {
+    const log = group.first;
     if (log.action === 'loginDenied') return DENY_REASON_LABEL[log.denyReason] ?? DENY_REASON_LABEL.unknown;
     if (log.action === 'login' || log.action === 'logout') return log.ip ? `IP ${log.ip}` : '-';
+
     const parts: string[] = [];
-    if (log.subjectCount > 0) parts.push(`${log.subjectCount}명`);
+    if (group.logs.length > 1) parts.push(`${fmt(group.logs.length)}건`);
+
+    const nameDict = log.resource === 'users' ? memberNames : beneficiaryNames;
+    const subjectNames = new Set<string>();
+    let unknownSubjects = 0;
+    let bulkSubjects = 0;
+    for (const l of group.logs) {
+        bulkSubjects += l.subjectIds.length === 0 ? l.subjectCount : 0;
+        for (const id of l.subjectIds) {
+            const name = nameDict[id];
+            if (name) subjectNames.add(name);
+            else unknownSubjects += 1;
+        }
+    }
+    const who: string[] = [];
+    if (subjectNames.size > 0) who.push(summarizeNames([...subjectNames]));
+    if (unknownSubjects > 0 && subjectNames.size === 0) who.push(`${log.resource === 'users' ? '직원' : '이용자'} ${fmt(unknownSubjects)}명`);
+    if (bulkSubjects > 0) who.push(`${fmt(bulkSubjects)}명`);
+    if (who.length > 0) parts.push(who.join(' · '));
+
     if (log.queryCond) parts.push(log.queryCond);
-    if (log.changedFields.length > 0) parts.push(`변경: ${log.changedFields.join(', ')}`);
+    if (log.action === 'update') {
+        const fields = describeChangedFields([...new Set(group.logs.flatMap(l => l.changedFields))]);
+        if (fields) parts.push(`변경 항목: ${fields}`);
+    }
     return parts.join(' · ') || '-';
 }
 
@@ -59,8 +106,11 @@ export default function AccessLogTab({ yearMonth }: Props) {
     const [logs, setLogs] = useState<AccessLog[]>([]);
     const [reviews, setReviews] = useState<AuditReview[]>([]);
     const [names, setNames] = useState<Record<string, string>>({});
+    const [roles, setRoles] = useState<Record<string, string>>({});
+    const [beneficiaryNames, setBeneficiaryNames] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(true);
     const [onlyAnomaly, setOnlyAnomaly] = useState(false);
+    const [page, setPage] = useState(1);
     const [note, setNote] = useState('');
     const [actionTaken, setActionTaken] = useState('');
     const [saving, setSaving] = useState(false);
@@ -69,19 +119,30 @@ export default function AccessLogTab({ yearMonth }: Props) {
         if (!orgId) return;
         setLoading(true);
         try {
-            const [logRows, reviewRows, members] = await Promise.all([
+            const [logRows, reviewRows, members, beneficiaries] = await Promise.all([
                 getAccessLogsByMonth(orgId, yearMonth),
                 getAuditReviews(orgId),
                 // 로그에는 UID 만 있다(개인정보 값을 로그에 담지 않기 때문). 이름은 여기서 붙인다.
                 getOrganizationMembers(orgId).catch(() => []),
+                getBeneficiaries(orgId).catch(() => []),
             ]);
             setLogs(logRows);
             setReviews(reviewRows);
+            setPage(1);
             const map: Record<string, string> = {};
-            for (const m of members as { id?: string; name?: string; email?: string }[]) {
-                if (m.id) map[m.id] = m.name || m.email || m.id;
+            const roleMap: Record<string, string> = {};
+            for (const m of members as { id?: string; name?: string; email?: string; role?: string }[]) {
+                if (!m.id) continue;
+                map[m.id] = m.name || m.email || m.id;
+                if (m.role) roleMap[m.id] = m.role;
             }
             setNames(map);
+            setRoles(roleMap);
+            const benMap: Record<string, string> = {};
+            for (const b of beneficiaries) {
+                if (b.id && b.name) benMap[b.id] = b.name;
+            }
+            setBeneficiaryNames(benMap);
         } catch (err) {
             logger.error('[AccessLogTab] 접속기록 조회 실패:', err);
             showToast('접속기록을 불러오지 못했습니다.', 'error');
@@ -97,6 +158,12 @@ export default function AccessLogTab({ yearMonth }: Props) {
     const visibleLogs = useMemo(
         () => (onlyAnomaly ? logs.filter(l => anomalies.has(l.id)) : logs),
         [logs, anomalies, onlyAnomaly],
+    );
+    const groups = useMemo(() => groupAccessLogs(visibleLogs, anomalies), [visibleLogs, anomalies]);
+    const totalPages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+    const pagedGroups = useMemo(
+        () => groups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+        [groups, page],
     );
 
     const reviewForMonth = reviews.find(r => r.targetYearMonth === yearMonth);
@@ -140,22 +207,22 @@ export default function AccessLogTab({ yearMonth }: Props) {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className={CARD}>
                     <div className="text-xs text-surface-500">전체 기록</div>
-                    <div className="text-2xl font-bold text-surface-900 dark:text-surface-100">{summary.total}</div>
+                    <div className="text-2xl font-bold text-surface-900 dark:text-surface-100">{fmt(summary.total)}</div>
                 </div>
                 <div className={CARD}>
                     <div className="text-xs text-surface-500">접속한 사람</div>
-                    <div className="text-2xl font-bold text-surface-900 dark:text-surface-100">{summary.actorCount}</div>
+                    <div className="text-2xl font-bold text-surface-900 dark:text-surface-100">{fmt(summary.actorCount)}</div>
                 </div>
                 <div className={CARD}>
                     <div className="text-xs text-surface-500">다운로드·출력</div>
                     <div className="text-2xl font-bold text-surface-900 dark:text-surface-100">
-                        {(summary.byAction.export ?? 0) + (summary.byAction.print ?? 0)}
+                        {fmt((summary.byAction.export ?? 0) + (summary.byAction.print ?? 0))}
                     </div>
                 </div>
                 <div className={`${CARD} ${summary.anomalyCount > 0 ? 'ring-1 ring-amber-400' : ''}`}>
                     <div className="text-xs text-surface-500">확인 필요</div>
                     <div className={`text-2xl font-bold ${summary.anomalyCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-surface-900 dark:text-surface-100'}`}>
-                        {summary.anomalyCount}
+                        {fmt(summary.anomalyCount)}
                     </div>
                 </div>
             </div>
@@ -172,7 +239,7 @@ export default function AccessLogTab({ yearMonth }: Props) {
                             .filter(kind => summary.byAnomaly[kind] > 0)
                             .map(kind => (
                                 <li key={kind}>
-                                    <strong>{ANOMALY_LABEL[kind]} {summary.byAnomaly[kind]}건</strong> — {ANOMALY_HINT[kind]}
+                                    <strong>{ANOMALY_LABEL[kind]} {fmt(summary.byAnomaly[kind])}건</strong> — {ANOMALY_HINT[kind]}
                                 </li>
                             ))}
                     </ul>
@@ -184,14 +251,14 @@ export default function AccessLogTab({ yearMonth }: Props) {
                     <input
                         type="checkbox"
                         checked={onlyAnomaly}
-                        onChange={(e) => setOnlyAnomaly(e.target.checked)}
+                        onChange={(e) => { setOnlyAnomaly(e.target.checked); setPage(1); }}
                         className="w-4 h-4"
                         aria-label="확인이 필요한 기록만 보기"
                     />
                     확인이 필요한 기록만 보기
                 </label>
                 <span className="text-xs text-surface-500">
-                    {visibleLogs.length}건 표시 · 시각은 한국 시간(KST) 기준
+                    {fmt(visibleLogs.length)}건 · 같은 분에 같은 작업은 한 줄로 묶어 {fmt(groups.length)}줄 · 시각은 한국 시간(KST) 기준
                 </span>
             </div>
 
@@ -214,11 +281,14 @@ export default function AccessLogTab({ yearMonth }: Props) {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
-                            {visibleLogs.map(log => {
-                                const kinds = anomalies.get(log.id);
+                            {pagedGroups.map(group => {
+                                const log = group.first;
+                                const kinds = group.anomalies.length > 0 ? group.anomalies : undefined;
+                                const target = describeTarget(group, beneficiaryNames, names);
+                                const role = roles[log.actorUid] || log.actorRole;
                                 return (
                                     <tr
-                                        key={log.id}
+                                        key={group.id}
                                         className={kinds ? 'bg-amber-50/60 dark:bg-amber-900/10' : 'hover:bg-surface-50 dark:hover:bg-surface-800/50'}
                                     >
                                         <td className="px-3 py-2 whitespace-nowrap">{formatAt(log.at)}</td>
@@ -226,16 +296,16 @@ export default function AccessLogTab({ yearMonth }: Props) {
                                             <div className="font-medium text-surface-900 dark:text-surface-100">
                                                 {names[log.actorUid] || (log.actorRole === 'system' ? '시스템' : log.actorUid.slice(0, 8))}
                                             </div>
-                                            <div className="text-xs text-surface-500">{log.actorRole}</div>
+                                            <div className="text-xs text-surface-500">{ROLE_LABEL[role] ?? ''}</div>
                                         </td>
                                         <td className="px-3 py-2 whitespace-nowrap">
                                             {ACTION_LABEL[log.action] ?? log.action}
-                                            <span className="block text-xs text-surface-500">{log.resource}</span>
+                                            <span className="block text-xs text-surface-500">{RESOURCE_LABEL[log.resource] ?? log.resource}</span>
                                         </td>
-                                        <td className="px-3 py-2 max-w-xs truncate" title={describeTarget(log)}>
-                                            {describeTarget(log)}
+                                        <td className="px-3 py-2 max-w-xs truncate" title={target}>
+                                            {target}
                                         </td>
-                                        <td className="px-3 py-2 text-xs text-surface-500">{log.screen || '-'}</td>
+                                        <td className="px-3 py-2 text-xs text-surface-500">{SCREEN_LABEL[log.screen] ?? (log.screen || '-')}</td>
                                         <td className="px-3 py-2">
                                             {kinds && (
                                                 <div className="flex flex-wrap gap-1">
@@ -256,6 +326,34 @@ export default function AccessLogTab({ yearMonth }: Props) {
                             })}
                         </tbody>
                     </table>
+                )}
+                {totalPages > 1 && (
+                    <nav className="flex items-center justify-between gap-2 px-3 py-3 border-t border-surface-100 dark:border-surface-800 text-sm" aria-label="접속기록 페이지">
+                        <span className="text-surface-500">
+                            {fmt(groups.length)}줄 중 {fmt((page - 1) * PAGE_SIZE + 1)}–{fmt(Math.min(page * PAGE_SIZE, groups.length))}
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setPage(p => Math.max(1, p - 1))}
+                                disabled={page === 1}
+                                className="px-3 py-1 rounded-md border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 disabled:opacity-40"
+                                aria-label="이전 페이지"
+                            >
+                                이전
+                            </button>
+                            <span className="text-surface-600 dark:text-surface-300" aria-live="polite">{fmt(page)} / {fmt(totalPages)}</span>
+                            <button
+                                type="button"
+                                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                                disabled={page === totalPages}
+                                className="px-3 py-1 rounded-md border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 disabled:opacity-40"
+                                aria-label="다음 페이지"
+                            >
+                                다음
+                            </button>
+                        </div>
+                    </nav>
                 )}
             </div>
 

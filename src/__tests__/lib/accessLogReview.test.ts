@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+    describeChangedFields,
     detectAnomalies,
+    groupAccessLogs,
     kstDate,
     kstHour,
     summarizeAccessLogs,
@@ -157,5 +159,34 @@ describe('요약', () => {
 
         expect(summary.anomalyCount).toBe(1);
         expect(summary.byAnomaly.nightAccess + summary.byAnomaly.bulkDownload).toBe(2);
+    });
+});
+
+describe('권한 변경 오분류 걸러내기', () => {
+    it('활동계획·활동기록에 찍힌 권한 변경 표시는 무시한다 (2026-10 이전 트리거가 status 를 권한으로 오인)', () => {
+        const wrong = log({ action: 'delete', resource: 'activityPlans', isPermissionChange: true });
+        const real = log({ action: 'update', resource: 'organizations', isPermissionChange: true });
+        const result = detectAnomalies([wrong, real]);
+        expect(result.has(wrong.id)).toBe(false);
+        expect(result.get(real.id)).toEqual(['permissionChange']);
+    });
+});
+
+describe('화면 표시용 묶음·문구', () => {
+    it('같은 사람·같은 분·같은 자료·같은 작업은 한 줄로 묶는다', () => {
+        const a = log({ action: 'delete', resource: 'activityPlans', at: '2026-09-21T15:11:05.000Z' });
+        const b = log({ action: 'delete', resource: 'activityPlans', at: '2026-09-21T15:11:40.000Z' });
+        const otherMin = log({ action: 'delete', resource: 'activityPlans', at: '2026-09-21T15:12:00.000Z' });
+        const login1 = log({ action: 'login', resource: 'session', at: '2026-09-21T15:12:00.000Z' });
+        const login2 = log({ action: 'login', resource: 'session', at: '2026-09-21T15:12:00.000Z' });
+        const groups = groupAccessLogs([a, b, otherMin, login1, login2], detectAnomalies([a, b, otherMin]));
+        expect(groups.map(g => g.logs.length)).toEqual([2, 1, 1, 1]);
+        expect(groups[0].anomalies).toEqual(['nightAccess']);
+    });
+
+    it('변경 항목은 한국어로, 시스템 필드는 빼고, 모르는 필드는 기타 항목으로 접는다', () => {
+        expect(describeChangedFields(['_auditBulk', 'createdAt', 'startTime', 'endTime', 'programCategory', 'weirdField']))
+            .toBe('시간, 프로그램, 기타 항목');
+        expect(describeChangedFields(['updatedAt', 'createdBy'])).toBe('');
     });
 });
