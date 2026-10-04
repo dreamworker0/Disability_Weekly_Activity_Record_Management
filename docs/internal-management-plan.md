@@ -207,7 +207,13 @@ gcloud storage buckets update gs://<버킷> --lock-retention-period
 > ⚠️ **이 조항은 2026-09-02 이전까지 사실과 달랐다.** TTL 정책은 2026-08-02 22:57(UTC)에 설정됐다가
 > 같은 날 23:33 에 **해제**됐고, 이 문서에는 계속 "2026-08-03 적용·상태 ACTIVE" 로 적혀 있었다.
 > 2026-09-02 접속기록 아카이브 장애를 조사하다 `gcloud firestore fields ttls list` 가 0건을 반환해
-> 발견했고, 같은 날 재적용했다. 해제 경위는 확인되지 않았다.
+> 발견했고, 같은 날 재적용했다.
+>
+> **해제 경위 (2026-10-05 확인)** — 배포 워크플로가 매번 `firebase deploy --only firestore:indexes --force` 를
+> 실행하는데, `firestore.indexes.json` 의 `fieldOverrides` 가 비어 있어 **배포할 때마다 콘솔에서 켠 TTL 설정이
+> 지워졌다.** 9-02 재적용분도 다음 배포에서 다시 꺼져 10-05 에 0건으로 재발견됐다. 이제 TTL 은
+> `firestore.indexes.json` 의 `fieldOverrides`(`accessLogs.expireAt`, `"ttl": true`)에 코드로 선언되어
+> 배포가 오히려 매번 다시 켠다. **콘솔/gcloud 로만 켜는 방식으로 되돌리지 말 것.**
 >
 > **파기 누락은 없었다** — 로깅 시작이 2026-08-03 이고 최단 보존기간이 2년이라, 미적용 기간 중
 > 파기 대상이 된 기록이 없다. 다만 그대로 방치됐다면 2028-08 부터 초과 보관이 됐을 것이다.

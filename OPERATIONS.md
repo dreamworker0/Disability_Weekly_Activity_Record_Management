@@ -283,9 +283,14 @@ CI 어디에도 걸리지 않고, 내부관리계획에는 "적용·상태 ACTIV
 # 확인 — 월 1회 접속기록 점검 때 함께 본다 (내부관리계획 §7.6)
 gcloud firestore fields ttls list --project=<프로젝트ID>
 
-# 0건이면 꺼진 것이다. 재적용:
+# 0건이면 꺼진 것이다. 급할 때 즉시 재적용:
 gcloud firestore fields ttls update expireAt --collection-group=accessLogs --enable-ttl --project=<프로젝트ID>
 ```
+
+> **꺼졌던 원인은 배포였다 (2026-10-05 확인).** `deploy.yml` 의 `firestore:indexes --force` 가
+> `firestore.indexes.json` 에 없는 필드 설정을 지운다. 지금은 TTL 이 그 파일의 `fieldOverrides` 에
+> 선언돼 있어 배포가 다시 켠다. gcloud 로 켠 것은 다음 배포 전까지의 응급조치일 뿐이니,
+> 0건이 다시 나오면 `fieldOverrides` 에서 선언이 빠지지 않았는지부터 본다.
 
 `state: ACTIVE` 가 나오면 정상이다. 켜는 순간 `expireAt` 이 이미 지난 문서는 24시간 내 삭제되므로,
 보존기간을 줄이는 방향의 변경과 함께 켜지 않는다.
