@@ -161,7 +161,7 @@ function LogManager() {
                                                 ) : row.program ? (
                                                     <span className="bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300 px-2 py-0.5 rounded-full text-xs">{row.program}</span>
                                                 ) : (
-                                                    <span className="text-xs text-surface-400">미지정</span>
+                                                    <span className="text-xs text-surface-500 dark:text-surface-400">미지정</span>
                                                 )}
                                             </td>
                                             <td className="px-4 py-3">{row.staffName || '-'}</td>
@@ -245,7 +245,7 @@ function LogManager() {
                         ) : (
                             <div className="p-10 text-center text-surface-500">
                                 <p>해당 월의 프로그램 변경 이력이 없습니다.</p>
-                                <p className="mt-2 text-xs text-surface-400">
+                                <p className="mt-2 text-xs text-surface-500 dark:text-surface-400">
                                     활동기록 관리의 「공통 프로그램 변경」으로 반 전체를 한 번에 바꾼 내역만 남습니다. 개별 기록 수정은 여기에 기록되지 않습니다.
                                 </p>
                             </div>
