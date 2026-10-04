@@ -38,6 +38,17 @@ const DENIAL_THRESHOLD = 3;
 
 const EXPORT_ACTIONS = new Set(['export', 'print']);
 
+/**
+ * 권한 필드를 가진 컬렉션 — 서버 `functions/src/utils/auditLog.ts` 의 PERMISSION_RESOURCES 와 같다.
+ * 2026-10 이전 트리거는 활동계획·활동기록의 `status` 까지 권한 변경으로 찍었으므로,
+ * 이미 쌓인 기록도 여기서 한 번 더 걸러 점검 화면에 오분류가 쏟아지지 않게 한다.
+ */
+const PERMISSION_RESOURCES = new Set(['users', 'organizations']);
+
+export function isRealPermissionChange(log: AccessLog): boolean {
+    return log.isPermissionChange && PERMISSION_RESOURCES.has(log.resource);
+}
+
 /** ISO 문자열 → KST 시(0~23). 파싱 불가면 -1 (판정에서 제외) */
 export function kstHour(iso: string): number {
     const ms = Date.parse(iso);
@@ -94,7 +105,7 @@ export function detectAnomalies(logs: AccessLog[]): Map<string, AnomalyKind[]> {
         if (EXPORT_ACTIONS.has(log.action) && log.subjectCount >= BULK_SUBJECT_THRESHOLD) {
             add(log.id, 'bulkDownload');
         }
-        if (log.isPermissionChange) {
+        if (isRealPermissionChange(log)) {
             add(log.id, 'permissionChange');
         }
     }
@@ -165,4 +176,121 @@ export const DENY_REASON_LABEL: Record<string, string> = {
     orgDeleted: '삭제된 기관',
     noUserDoc: '사용자 정보 없음',
     unknown: '사유 미상',
+};
+
+/** 처리 대상 자료 이름 — 컬렉션명을 그대로 보여주면 사람이 읽을 수 없다 */
+export const RESOURCE_LABEL: Record<string, string> = {
+    session: '로그인',
+    activityRecords: '활동기록',
+    activityPlans: '활동계획',
+    beneficiaries: '이용자 정보',
+    users: '직원 계정',
+    beneficiaryMonthlyActivities: '월별 이용 정보',
+    voucherPayments: '바우처 결제',
+    classMatchings: '반별 매칭',
+    hourHistories: '급여량 이력',
+    organizations: '기관 권한 설정',
+    accessLogs: '접속기록',
+    programChangeLogs: '프로그램 변경 이력',
+};
+
+export const ROLE_LABEL: Record<string, string> = {
+    superAdmin: '플랫폼 관리자',
+    admin: '기관 관리자',
+    employee: '직원',
+    system: '시스템',
+};
+
+/**
+ * 변경 항목 이름. 여기 없는 필드는 '기타 항목'으로 접는다 — 내부 필드명이 새어 나가지 않게.
+ * 시작·종료처럼 짝을 이루는 필드는 같은 낱말로 묶여 한 번만 나온다.
+ */
+const FIELD_LABEL: Record<string, string> = {
+    date: '날짜', timeSlot: '시간대', startTime: '시간', endTime: '시간',
+    programCategory: '프로그램', programName: '프로그램',
+    supportContent: '활동 내용', activityContent: '활동 내용',
+    activityNote: '메모', specialNote: '특이사항', observationNote: '관찰 내용',
+    bodyTemp: '체온', arrivalTime: '등·하원 시간', departureTime: '등·하원 시간',
+    status: '상태', substituteStaffId: '대체인력', substituteStaffName: '대체인력', substituteStaffNameOverride: '대체인력',
+    paymentApproved: '결제 확인', paymentModified: '결제 확인',
+    name: '이름', phone: '연락처', email: '이메일', address: '주소', birthDate: '생년월일',
+    disabilityType: '장애유형', disabilityGrade: '장애정도', allottedHours: '급여량', note: '특이사항',
+    reducedHoursReason: '축소 사유', role: '역할(권한)', isActive: '계정 사용 여부',
+    employeeMenuPermissions: '직원 메뉴 권한', group: '반', staffId: '담당자', staffIds: '담당자', staffNameOverride: '담당자',
+};
+
+/** 사람에게 의미 없는 시스템 필드 — 변경 항목에서 뺀다 */
+const INTERNAL_FIELDS = new Set([
+    '_auditBulk', 'id', 'orgId', 'organizationId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy',
+    'syncSource', 'lastSyncedAt', 'beneficiaryId', 'beneficiaryName', 'yearMonth',
+]);
+
+export function describeChangedFields(fields: string[]): string {
+    const labels: string[] = [];
+    let hasOther = false;
+    for (const f of fields) {
+        if (INTERNAL_FIELDS.has(f)) continue;
+        const label = FIELD_LABEL[f];
+        if (!label) hasOther = true;
+        else if (!labels.includes(label)) labels.push(label);
+    }
+    if (hasOther) labels.push('기타 항목');
+    return labels.join(', ');
+}
+
+/**
+ * 화면에 한 줄로 보여줄 묶음. 같은 사람이 같은 분(KST)에 같은 자료를 같은 방식으로 처리한 기록은
+ * 일괄 작업 한 번이므로 한 줄로 접는다(예: 활동계획 일괄 삭제 300건 → 1줄). 원본 기록은 그대로 둔다.
+ */
+export interface AccessLogGroup {
+    /** 묶음의 첫 기록 ID (React key) */
+    id: string;
+    logs: AccessLog[];
+    first: AccessLog;
+    anomalies: AnomalyKind[];
+}
+
+const GROUPABLE_ACTIONS = new Set(['create', 'update', 'delete', 'read']);
+
+export function groupAccessLogs(
+    logs: AccessLog[],
+    anomalies: Map<string, AnomalyKind[]>,
+): AccessLogGroup[] {
+    const groups: AccessLogGroup[] = [];
+    let current: AccessLogGroup | null = null;
+    let currentKey = '';
+    for (const log of logs) {
+        const key = GROUPABLE_ACTIONS.has(log.action)
+            ? `${log.actorUid}|${log.action}|${log.resource}|${log.at.slice(0, 16)}`
+            : '';
+        if (current && key && key === currentKey) {
+            current.logs.push(log);
+        } else {
+            current = { id: log.id, logs: [log], first: log, anomalies: [] };
+            groups.push(current);
+            currentKey = key;
+        }
+        for (const kind of anomalies.get(log.id) ?? []) {
+            if (!current.anomalies.includes(kind)) current.anomalies.push(kind);
+        }
+    }
+    return groups;
+}
+
+/** 화면(컴포넌트) 이름 → 메뉴 이름. 없으면 원래 값을 그대로 보여준다 */
+export const SCREEN_LABEL: Record<string, string> = {
+    ActivityPlanBulkUploadModal: '활동계획 엑셀 업로드',
+    ActivityRecordBulkUploadModal: '활동기록 엑셀 업로드',
+    ActivityRecordManager: '활동기록 관리',
+    BeneficiaryManager: '이용자 관리',
+    ClassMatchingManager: '반별 매칭',
+    EmployeeManager: '직원/제공인력',
+    LogManager: '기록 관리',
+    MonthlyActivityPlanPrintView: '활동계획지 출력',
+    MonthlyActivityPrintView: '활동 기록지 출력',
+    MonthlyActivityReport: '활동 기록지',
+    MyRecords: '내 기록',
+    ProgramPerformanceTab: '통계',
+    SuperAdminDashboard: '플랫폼 관리',
+    SuperAdminOrgDetail: '플랫폼 관리',
 };
