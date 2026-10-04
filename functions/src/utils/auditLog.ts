@@ -31,13 +31,21 @@ const PERMISSION_FIELDS = new Set([
     "employeeMenuPermissions",
 ]);
 
-export function isPermissionChange(changedFields: string[]): boolean {
+/**
+ * 권한 필드를 가진 컬렉션. `status` 는 활동계획·활동기록에도 있는 흔한 이름이라,
+ * 컬렉션을 가리지 않으면 계획 일괄 삭제 한 번에 수천 건이 '권한 변경'(3년 보관)으로 오분류된다.
+ */
+const PERMISSION_RESOURCES = new Set(["users", "organizations"]);
+
+/** resource 를 주면 권한 필드를 가진 컬렉션(users·organizations)일 때만 권한 변경으로 본다 */
+export function isPermissionChange(changedFields: string[], resource?: string): boolean {
+    if (resource !== undefined && !PERMISSION_RESOURCES.has(resource)) return false;
     return changedFields.some(field => PERMISSION_FIELDS.has(field));
 }
 
 /** 이 기록을 며칠 보관할지 — 권한 변경이 섞여 있으면 긴 쪽(3년)을 따른다 */
-export function retentionDaysFor(changedFields: string[]): number {
-    return isPermissionChange(changedFields) ? PERMISSION_RETENTION_DAYS : AUDIT_RETENTION_DAYS;
+export function retentionDaysFor(changedFields: string[], resource?: string): number {
+    return isPermissionChange(changedFields, resource) ? PERMISSION_RETENTION_DAYS : AUDIT_RETENTION_DAYS;
 }
 
 /**
