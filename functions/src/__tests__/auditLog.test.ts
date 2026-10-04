@@ -119,6 +119,14 @@ describe("auditLog — 접속기록 공통 로직", () => {
             expect(isPermissionChange(["name", "phone"])).toBe(false);
         });
 
+        it("활동계획·활동기록의 status 는 권한이 아니다 — 계획 일괄 삭제가 권한 변경으로 쏟아지던 오분류", () => {
+            expect(isPermissionChange(["date", "status"], "activityPlans")).toBe(false);
+            expect(isPermissionChange(["status"], "activityRecords")).toBe(false);
+            expect(retentionDaysFor(["status"], "activityPlans")).toBe(AUDIT_RETENTION_DAYS);
+            expect(isPermissionChange(["status"], "users")).toBe(true);
+            expect(isPermissionChange(["employeeMenuPermissions"], "organizations")).toBe(true);
+        });
+
         it("권한 변경이 섞여 있으면 긴 쪽(3년)을 따른다 — 한 문서에 두 트랙을 담을 수 없다", () => {
             expect(retentionDaysFor(["name"])).toBe(AUDIT_RETENTION_DAYS);
             expect(retentionDaysFor(["name", "role"])).toBe(PERMISSION_RETENTION_DAYS);

@@ -1,15 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useAuditView } from '../../hooks/useAuditView';
-import { getActivityRecordsByMonth } from '../../lib/firestore/activityRecords';
+import { fetchMonthlyOrgData } from '../../lib/firestore/monthlyOrgData';
 import { getProgramChangeLogsByMonth } from '../../lib/firestore/programChangeLogs';
-import type { ActivityRecord } from '../../types/activityRecord';
+import { buildActivityLogRows, type ActivityLogRow } from '../../lib/activityLogRows';
 import type { ProgramChangeLog } from '../../schemas/programChangeLog';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 import AccessLogTab from './AccessLogTab';
 
 type LogTab = 'activity' | 'program' | 'access';
+
+/** 활동기록 조회 한 페이지 행 수 — 기관 전체 한 달치는 수천 줄이라 한 번에 그리면 무겁고 읽기도 어렵다 */
+const PAGE_SIZE = 50;
 
 /**
  * 탭별 접속기록 표기. **탭마다 실제로 무엇을 열었는지와 일치해야 한다** —
@@ -33,9 +36,17 @@ function LogManager() {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     });
     
-    const [activities, setActivities] = useState<ActivityRecord[]>([]);
+    const [activities, setActivities] = useState<ActivityLogRow[]>([]);
     const [programLogs, setProgramLogs] = useState<ProgramChangeLog[]>([]);
     const [loading, setLoading] = useState(false);
+    const [loadError, setLoadError] = useState(false);
+    const [page, setPage] = useState(1);
+
+    const totalPages = Math.max(1, Math.ceil(activities.length / PAGE_SIZE));
+    const pagedActivities = useMemo(
+        () => activities.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+        [activities, page],
+    );
 
     useEffect(() => {
         if (!userData?.organizationId) return;
@@ -43,16 +54,22 @@ function LogManager() {
         if (activeTab === 'access') return;
         const fetchData = async () => {
             setLoading(true);
+            setLoadError(false);
             try {
                 if (activeTab === 'activity') {
-                    const data = await getActivityRecordsByMonth(userData.organizationId as string, yearMonth);
-                    setActivities(data);
+                    // 제공인력(반 매칭 담당자) 이름을 채우려면 매칭·직원 명단이 함께 필요하다
+                    const data = await fetchMonthlyOrgData(userData.organizationId as string, yearMonth, {
+                        records: true, classMatchings: true, members: true,
+                    });
+                    setActivities(buildActivityLogRows(data.records ?? [], data.classMatchings ?? [], data.members ?? []));
+                    setPage(1);
                 } else {
                     const data = await getProgramChangeLogsByMonth(userData.organizationId as string, yearMonth);
                     setProgramLogs(data);
                 }
             } catch (error) {
                 logger.error('데이터 조회 오류:', error);
+                setLoadError(true);
             } finally {
                 setLoading(false);
             }
@@ -113,8 +130,11 @@ function LogManager() {
                         <AccessLogTab yearMonth={yearMonth} />
                     ) : loading ? (
                         <div className="p-10 text-center text-surface-500">데이터를 불러오는 중입니다...</div>
+                    ) : loadError ? (
+                        <div className="p-10 text-center text-red-500" role="alert">데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>
                     ) : activeTab === 'activity' ? (
                         activities.length > 0 ? (
+                            <>
                             <table className="w-full text-sm text-left">
                                 <thead className="text-xs text-surface-500 dark:text-surface-400 uppercase bg-surface-50 dark:bg-surface-800/50">
                                     <tr>
@@ -126,24 +146,59 @@ function LogManager() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
-                                    {activities.map(record => (
-                                        <tr key={record.id} className="hover:bg-surface-50 dark:hover:bg-surface-800/50">
-                                            <td className="px-4 py-3 font-medium text-surface-900 dark:text-surface-100">{record.beneficiaryName}</td>
+                                    {pagedActivities.map(row => (
+                                        <tr key={row.id} className="hover:bg-surface-50 dark:hover:bg-surface-800/50">
+                                            <td className="px-4 py-3 font-medium text-surface-900 dark:text-surface-100">{row.beneficiaryName}</td>
                                             <td className="px-4 py-3">
-                                                <div>{record.date}</div>
-                                                <div className="text-xs text-surface-500">{record.startTime} ~ {record.endTime}</div>
+                                                <div>{row.date}</div>
+                                                {row.startTime && row.endTime && (
+                                                    <div className="text-xs text-surface-500">{row.startTime} ~ {row.endTime}</div>
+                                                )}
                                             </td>
                                             <td className="px-4 py-3">
-                                                <span className="bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300 px-2 py-0.5 rounded-full text-xs">
-                                                    {record.programCategory}
-                                                </span>
+                                                {row.isAbsent ? (
+                                                    <span className="bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 px-2 py-0.5 rounded-full text-xs">결석</span>
+                                                ) : row.program ? (
+                                                    <span className="bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300 px-2 py-0.5 rounded-full text-xs">{row.program}</span>
+                                                ) : (
+                                                    <span className="text-xs text-surface-500 dark:text-surface-400">미지정</span>
+                                                )}
                                             </td>
-                                            <td className="px-4 py-3">{record.substituteStaffName || '담당자'}</td>
-                                            <td className="px-4 py-3 truncate max-w-xs" title={record.supportContent}>{record.supportContent || '-'}</td>
+                                            <td className="px-4 py-3">{row.staffName || '-'}</td>
+                                            <td className="px-4 py-3 truncate max-w-xs" title={row.content}>{row.content || '-'}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
+                            {totalPages > 1 && (
+                                <nav className="flex items-center justify-between gap-2 px-4 py-3 border-t border-surface-100 dark:border-surface-800 text-sm" aria-label="활동기록 페이지">
+                                    <span className="text-surface-500">
+                                        총 {activities.length}건 · {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, activities.length)}번째
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                                            disabled={page === 1}
+                                            className="px-3 py-1 rounded-md border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 disabled:opacity-40"
+                                            aria-label="이전 페이지"
+                                        >
+                                            이전
+                                        </button>
+                                        <span className="text-surface-600 dark:text-surface-300" aria-live="polite">{page} / {totalPages}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                                            disabled={page === totalPages}
+                                            className="px-3 py-1 rounded-md border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 disabled:opacity-40"
+                                            aria-label="다음 페이지"
+                                        >
+                                            다음
+                                        </button>
+                                    </div>
+                                </nav>
+                            )}
+                            </>
                         ) : (
                             <div className="p-10 text-center text-surface-500">해당 월의 활동기록이 없습니다.</div>
                         )
@@ -188,7 +243,12 @@ function LogManager() {
                                 </tbody>
                             </table>
                         ) : (
-                            <div className="p-10 text-center text-surface-500">해당 월의 프로그램 변경 이력이 없습니다.</div>
+                            <div className="p-10 text-center text-surface-500">
+                                <p>해당 월의 프로그램 변경 이력이 없습니다.</p>
+                                <p className="mt-2 text-xs text-surface-500 dark:text-surface-400">
+                                    활동기록 관리의 「공통 프로그램 변경」으로 반 전체를 한 번에 바꾼 내역만 남습니다. 개별 기록 수정은 여기에 기록되지 않습니다.
+                                </p>
+                            </div>
                         )
                     )}
                 </div>

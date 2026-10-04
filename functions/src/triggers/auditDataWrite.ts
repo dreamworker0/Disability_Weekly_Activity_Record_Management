@@ -94,7 +94,7 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
     const changedFields = diffChangedFields(before, after);
     if (action === "update" && !isMeaningfulChange(changedFields)) return;
 
-    const permissionChange = isPermissionChange(changedFields);
+    const permissionChange = isPermissionChange(changedFields, resource);
     if (PERMISSION_ONLY_COLLECTIONS.has(resource) && !permissionChange) return;
 
     const docId = event.params.docId ?? Object.values(event.params)[0] ?? "";
@@ -113,7 +113,7 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
         changedFields,
         source: "trigger",
         // 접근권한 변경은 3년 트랙(고시 제5조) — 접속기록 2년보다 길다.
-        expireAt: expireAtFrom(now, retentionDaysFor(changedFields)),
+        expireAt: expireAtFrom(now, retentionDaysFor(changedFields, resource)),
         ...(permissionChange ? { isPermissionChange: true } : {}),
     };
 
