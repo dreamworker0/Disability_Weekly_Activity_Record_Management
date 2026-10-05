@@ -6,6 +6,7 @@ import {
     expireAtFrom,
     isMeaningfulChange,
     isPermissionChange,
+    pickBulkDeleteIntent,
     readBulkMarker,
     resolveLogOrgId,
     resolveSubjectIds,
@@ -217,5 +218,21 @@ describe("auditLog — 접속기록 공통 로직", () => {
             expect(toYearMonthKst(new Date("2026-07-31T15:30:00.000Z"))).toBe("2026-08");
             expect(toYearMonthKst(new Date("2026-07-31T14:00:00.000Z"))).toBe("2026-07");
         });
+    });
+});
+
+describe("pickBulkDeleteIntent", () => {
+    it("신청자·자료 종류가 맞는 신청만 고른다", () => {
+        const c = [
+            { bulkId: "x", actorUid: "other", resource: "activityPlans", n: 5 },
+            { bulkId: "y", actorUid: "me", resource: "activityRecords", n: 5 },
+            { bulkId: "z", actorUid: "me", resource: "activityPlans", n: 7 },
+        ];
+        expect(pickBulkDeleteIntent(c, "me", "activityPlans")).toEqual({ bulkId: "z", n: 7 });
+        expect(pickBulkDeleteIntent(c, "nobody", "activityPlans")).toBeNull();
+    });
+    it("n 이 없으면 docIds 수를 쓰고, bulkId 가 없으면 무시한다", () => {
+        expect(pickBulkDeleteIntent([{ bulkId: "a", actorUid: "me", resource: "r", docIds: ["1", "2"] }], "me", "r")).toEqual({ bulkId: "a", n: 2 });
+        expect(pickBulkDeleteIntent([{ actorUid: "me", resource: "r", n: 3 }], "me", "r")).toBeNull();
     });
 });

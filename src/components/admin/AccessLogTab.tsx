@@ -77,7 +77,8 @@ function describeTarget(
     let unknownSubjects = 0;
     let bulkSubjects = 0;
     for (const l of group.logs) {
-        bulkSubjects += l.subjectIds.length === 0 ? l.subjectCount : 0;
+        // 일괄 요약 기록의 subjectCount 는 문서 건수라 '명'으로 세지 않는다 (건수는 queryCond 에 있다)
+        bulkSubjects += l.subjectIds.length === 0 && !l.isBulk ? l.subjectCount : 0;
         for (const id of l.subjectIds) {
             const name = nameDict[id];
             if (name) subjectNames.add(name);
