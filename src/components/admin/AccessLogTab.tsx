@@ -7,12 +7,18 @@
  * 점검 결과를 남기는 칸을 같은 화면에 둔다.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import { ShieldCheck, Wand2 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { getAccessLogsByMonth, getAuditReviews, addAuditReview } from '../../lib/firestore/accessLogs';
+import { useConfirm } from '../../hooks/useConfirm';
+import {
+    getAccessLogsByMonth, getAuditReviews, addAuditReview,
+    getKnownPatterns, addKnownPattern, deleteKnownPattern,
+} from '../../lib/firestore/accessLogs';
 import { getOrganizationMembers, getBeneficiaries } from '../../lib/firestore';
-import type { AccessLog, AuditReview } from '../../schemas/accessLog';
+import type { AccessLog, AuditKnownPattern, AuditReview } from '../../schemas/accessLog';
+import { CONFIRM_PLACEHOLDER, buildReviewDraft, splitAnomalies } from '../../lib/auditReviewAssist';
+import AnomalyReviewPanel from './AnomalyReviewPanel';
 import {
     ACTION_LABEL,
     ANOMALY_HINT,
@@ -116,6 +122,9 @@ export default function AccessLogTab({ yearMonth }: Props) {
     const [totalCount, setTotalCount] = useState(0);
     const [excludedThemeCount, setExcludedThemeCount] = useState(0);
     const [reviews, setReviews] = useState<AuditReview[]>([]);
+    const [patterns, setPatterns] = useState<AuditKnownPattern[]>([]);
+    const { confirm } = useConfirm();
+    const canManagePatterns = userData?.role === 'admin';
     const [names, setNames] = useState<Record<string, string>>({});
     const [roles, setRoles] = useState<Record<string, string>>({});
     const [beneficiaryNames, setBeneficiaryNames] = useState<Record<string, string>>({});
@@ -131,14 +140,17 @@ export default function AccessLogTab({ yearMonth }: Props) {
         if (!orgId) return;
         setLoading(true);
         try {
-            const [monthly, reviewRows, members, beneficiaries] = await Promise.all([
+            const [monthly, reviewRows, members, beneficiaries, patternRows] = await Promise.all([
                 getAccessLogsByMonth(orgId, yearMonth),
                 getAuditReviews(orgId),
                 // 로그에는 UID 만 있다(개인정보 값을 로그에 담지 않기 때문). 이름은 여기서 붙인다.
                 getOrganizationMembers(orgId).catch(() => []),
                 getBeneficiaries(orgId).catch(() => []),
+                // 정상 패턴을 못 읽어도 점검은 된다 — 모든 징후가 "새로 확인할 것"으로 보일 뿐이다
+                getKnownPatterns(orgId).catch(() => [] as AuditKnownPattern[]),
             ]);
             setLogs(monthly.logs);
+            setPatterns(patternRows);
             setTotalCount(monthly.totalCount);
             setExcludedThemeCount(monthly.excludedThemeCount);
             setReviews(reviewRows);
@@ -170,10 +182,16 @@ export default function AccessLogTab({ yearMonth }: Props) {
     const anomalies = useMemo(() => detectAnomalies(logs), [logs]);
     const summary = useMemo(() => summarizeAccessLogs(logs, anomalies), [logs, anomalies]);
     // 필터는 **보는 범위만** 좁힌다. 위 요약·이상징후 집계는 월 전체 기준 그대로다(점검은 전수 확인).
+    const split = useMemo(() => splitAnomalies(logs, anomalies, patterns), [logs, anomalies, patterns]);
+    const nameOf = useCallback(
+        (uid: string) => names[uid] || (uid.startsWith('system') ? '시스템' : uid.slice(0, 8)),
+        [names],
+    );
     const visibleLogs = useMemo(() => {
-        const base = onlyAnomaly ? logs.filter(l => anomalies.has(l.id)) : logs;
+        // '새로 확인할 기록만' — 이전에 확인한 정상 패턴은 빼고 본다
+        const base = onlyAnomaly ? logs.filter(l => split.newIds.has(l.id)) : logs;
         return filterAccessLogs(base, filter);
-    }, [logs, anomalies, onlyAnomaly, filter]);
+    }, [logs, split, onlyAnomaly, filter]);
     const filterOptions = useMemo(() => {
         const actorIds = [...new Set(logs.map(l => l.actorUid).filter(Boolean))];
         const label = (uid: string) => names[uid] || (uid.startsWith('system') ? '시스템' : uid.slice(0, 8));
@@ -195,13 +213,56 @@ export default function AccessLogTab({ yearMonth }: Props) {
     );
 
     const reviewForMonth = reviews.find(r => r.targetYearMonth === yearMonth);
+    const draft = useMemo(
+        () => buildReviewDraft({ yearMonth, totalCount, logs, anomalies, patterns, nameOf }),
+        [yearMonth, totalCount, logs, anomalies, patterns, nameOf],
+    );
 
-    const handleSaveReview = async () => {
+    const handleAddPattern = async (kind: AnomalyKind, actorUid: string, patternNote: string) => {
         if (!orgId || !userData) return;
-        if (!note.trim()) {
-            showToast('점검 소견을 입력해 주세요. 무엇을 확인했는지가 기록의 핵심입니다.', 'warning');
-            return;
+        try {
+            await addKnownPattern(orgId, {
+                kind,
+                actorUid,
+                note: patternNote,
+                createdBy: userData.id,
+                createdByName: userData.name || userData.email || userData.id,
+            });
+            setPatterns(await getKnownPatterns(orgId));
+            showToast(`${nameOf(actorUid)}의 ${ANOMALY_LABEL[kind]}을 정상 패턴으로 표시했습니다.`, 'success');
+        } catch (err) {
+            logger.error('[AccessLogTab] 정상 패턴 저장 실패:', err);
+            showToast('정상 패턴을 저장하지 못했습니다.', 'error');
         }
+    };
+
+    const handleRemovePattern = async (pattern: AuditKnownPattern) => {
+        if (!orgId) return;
+        const ok = await confirm({
+            title: '정상 패턴 해제',
+            message: `${nameOf(pattern.actorUid)}의 심야 접속을 다시 '새로 확인할 기록'으로 되돌릴까요?`,
+            confirmColor: 'warning',
+        });
+        if (!ok) return;
+        try {
+            await deleteKnownPattern(orgId, pattern.id);
+            setPatterns(await getKnownPatterns(orgId));
+        } catch (err) {
+            logger.error('[AccessLogTab] 정상 패턴 해제 실패:', err);
+            showToast('정상 패턴을 해제하지 못했습니다.', 'error');
+        }
+    };
+
+    const fillDraft = () => {
+        setNote(draft.note);
+        setActionTaken(draft.actionTaken === '해당 없음' ? '' : draft.actionTaken);
+        if (draft.needsInput) {
+            showToast(`초안의 "${CONFIRM_PLACEHOLDER}" 부분을 확인한 내용으로 바꿔 주세요.`, 'info');
+        }
+    };
+
+    const saveReview = async (reviewNote: string, reviewAction: string) => {
+        if (!orgId || !userData) return;
         setSaving(true);
         try {
             await addAuditReview(orgId, {
@@ -210,8 +271,8 @@ export default function AccessLogTab({ yearMonth }: Props) {
                 reviewedByName: userData.name || userData.email || userData.id,
                 logCount: totalCount,
                 anomalyCount: summary.anomalyCount,
-                note: note.trim(),
-                actionTaken: actionTaken.trim() || '해당 없음',
+                note: reviewNote,
+                actionTaken: reviewAction || '해당 없음',
             });
             setNote('');
             setActionTaken('');
@@ -223,6 +284,27 @@ export default function AccessLogTab({ yearMonth }: Props) {
         } finally {
             setSaving(false);
         }
+    };
+
+    const handleSaveReview = async () => {
+        if (!note.trim()) {
+            showToast('점검 소견을 입력해 주세요. 무엇을 확인했는지가 기록의 핵심입니다.', 'warning');
+            return;
+        }
+        if (note.includes(CONFIRM_PLACEHOLDER)) {
+            showToast(`"${CONFIRM_PLACEHOLDER}" 부분을 실제로 확인한 내용으로 바꿔 주세요.`, 'warning');
+            return;
+        }
+        await saveReview(note.trim(), actionTaken.trim());
+    };
+
+    /** 새로 확인할 것이 없을 때 — 초안을 보여 주고 확인 한 번으로 남긴다 (기록은 고칠 수 없으므로 확인을 받는다) */
+    const handleQuickReview = async () => {
+        const ok = await confirm({
+            title: `${yearMonth} 점검 기록 남기기`,
+            message: `다음 내용으로 점검 기록을 남깁니다. 남긴 뒤에는 수정·삭제할 수 없습니다.\n\n${draft.note}`,
+        });
+        if (ok) await saveReview(draft.note, '');
     };
 
     if (loading) {
@@ -247,11 +329,14 @@ export default function AccessLogTab({ yearMonth }: Props) {
                         {fmt((summary.byAction.export ?? 0) + (summary.byAction.print ?? 0))}
                     </div>
                 </div>
-                <div className={`${CARD} ${summary.anomalyCount > 0 ? 'ring-1 ring-amber-400' : ''}`}>
-                    <div className="text-xs text-surface-500">확인 필요</div>
-                    <div className={`text-2xl font-bold ${summary.anomalyCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-surface-900 dark:text-surface-100'}`}>
-                        {fmt(summary.anomalyCount)}
+                <div className={`${CARD} ${split.newIds.size > 0 ? 'ring-1 ring-amber-400' : ''}`}>
+                    <div className="text-xs text-surface-500">새로 확인할 기록</div>
+                    <div className={`text-2xl font-bold ${split.newIds.size > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-surface-900 dark:text-surface-100'}`}>
+                        {fmt(split.newIds.size)}
                     </div>
+                    {split.knownIds.size > 0 && (
+                        <div className="text-xs text-surface-500 mt-1">이전 확인 패턴 {fmt(split.knownIds.size)}건 별도</div>
+                    )}
                 </div>
             </div>
 
@@ -264,21 +349,17 @@ export default function AccessLogTab({ yearMonth }: Props) {
 
             {/* 이상징후 안내 */}
             {summary.anomalyCount > 0 && (
-                <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 p-4">
-                    <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300 mb-2">
-                        <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-                        확인이 필요한 기록이 있습니다
-                    </div>
-                    <ul className="text-sm text-amber-800 dark:text-amber-200 space-y-1">
-                        {(Object.keys(summary.byAnomaly) as AnomalyKind[])
-                            .filter(kind => summary.byAnomaly[kind] > 0)
-                            .map(kind => (
-                                <li key={kind}>
-                                    <strong>{ANOMALY_LABEL[kind]} {fmt(summary.byAnomaly[kind])}건</strong> — {ANOMALY_HINT[kind]}
-                                </li>
-                            ))}
-                    </ul>
-                </div>
+                <AnomalyReviewPanel
+                    logs={logs}
+                    anomalies={anomalies}
+                    patterns={patterns}
+                    newCount={split.newIds.size}
+                    knownCount={split.knownIds.size}
+                    nameOf={nameOf}
+                    canManagePatterns={canManagePatterns}
+                    onAddPattern={handleAddPattern}
+                    onRemovePattern={handleRemovePattern}
+                />
             )}
 
             <LogFilterBar
@@ -299,9 +380,9 @@ export default function AccessLogTab({ yearMonth }: Props) {
                         checked={onlyAnomaly}
                         onChange={(e) => { setOnlyAnomaly(e.target.checked); setPage(1); }}
                         className="w-4 h-4"
-                        aria-label="확인이 필요한 기록만 보기"
+                        aria-label="새로 확인할 기록만 보기"
                     />
-                    확인이 필요한 기록만 보기
+                    새로 확인할 기록만 보기
                 </label>
                 <span className="text-xs text-surface-500">
                     {fmt(visibleLogs.length)}건 · 같은 분에 같은 작업은 한 줄로 묶어 {fmt(groups.length)}줄 · 시각은 한국 시간(KST) 기준
@@ -332,12 +413,13 @@ export default function AccessLogTab({ yearMonth }: Props) {
                             {pagedGroups.map(group => {
                                 const log = group.first;
                                 const kinds = group.anomalies.length > 0 ? group.anomalies : undefined;
+                                const isKnownRow = !!kinds && group.logs.every(l => !split.newIds.has(l.id));
                                 const target = describeTarget(group, beneficiaryNames, names);
                                 const role = roles[log.actorUid] || log.actorRole;
                                 return (
                                     <tr
                                         key={group.id}
-                                        className={kinds ? 'bg-amber-50/60 dark:bg-amber-900/10' : 'hover:bg-surface-50 dark:hover:bg-surface-800/50'}
+                                        className={kinds && !isKnownRow ? 'bg-amber-50/60 dark:bg-amber-900/10' : 'hover:bg-surface-50 dark:hover:bg-surface-800/50'}
                                     >
                                         <td className="px-3 py-2 whitespace-nowrap">{formatAt(log.at)}</td>
                                         <td className="px-3 py-2">
@@ -360,10 +442,12 @@ export default function AccessLogTab({ yearMonth }: Props) {
                                                     {kinds.map(kind => (
                                                         <span
                                                             key={kind}
-                                                            title={ANOMALY_HINT[kind]}
-                                                            className="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+                                                            title={isKnownRow ? '이전에 정상 패턴으로 확인한 기록' : ANOMALY_HINT[kind]}
+                                                            className={`px-2 py-0.5 rounded-full text-xs ${isKnownRow
+                                                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
+                                                                : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'}`}
                                                         >
-                                                            {ANOMALY_LABEL[kind]}
+                                                            {ANOMALY_LABEL[kind]}{isKnownRow ? ' · 확인된 패턴' : ''}
                                                         </span>
                                                     ))}
                                                 </div>
@@ -422,6 +506,37 @@ export default function AccessLogTab({ yearMonth }: Props) {
                         </div>
                         <div className="text-surface-600 dark:text-surface-400 mt-1">소견: {reviewForMonth.note}</div>
                         <div className="text-surface-600 dark:text-surface-400">조치: {reviewForMonth.actionTaken}</div>
+                    </div>
+                )}
+
+                {!reviewForMonth && logs.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {!draft.needsInput && (
+                            <button
+                                type="button"
+                                onClick={handleQuickReview}
+                                disabled={saving}
+                                className="btn-primary flex items-center gap-1"
+                                aria-label="새로 확인할 기록이 없으므로 초안대로 점검 기록 남기기"
+                            >
+                                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                                {split.newIds.size === 0 && split.knownIds.size === 0 ? '이상 없음으로 점검 기록 남기기' : '초안대로 점검 기록 남기기'}
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={fillDraft}
+                            className="flex items-center gap-1 px-3 py-2 text-sm rounded-md border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:hover:bg-surface-800"
+                            aria-label="점검 소견 초안 만들기"
+                        >
+                            <Wand2 className="w-4 h-4" aria-hidden="true" />
+                            점검 초안 만들기
+                        </button>
+                        <span className="text-xs text-surface-600 dark:text-surface-400">
+                            {draft.needsInput
+                                ? `새로 확인할 기록이 있어 초안에 "${CONFIRM_PLACEHOLDER}" 자리가 생깁니다. 확인한 내용을 채운 뒤 남겨 주세요.`
+                                : '새로 확인할 기록이 없어 초안 그대로 바로 남길 수 있습니다.'}
+                        </span>
                     </div>
                 )}
 

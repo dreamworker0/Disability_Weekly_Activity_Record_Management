@@ -6,10 +6,13 @@
  * 클라이언트 계측(`src/lib/auditLog.ts`)이 담당하고, 이 파일은 **점검(읽기)** 만 맡는다.
  * 보안 규칙상 기관 admin·superAdmin 만 읽을 수 있다 — 로그도 개인정보다.
  */
-import { addDoc, collection, getCountFromServer, getDocs, query, serverTimestamp, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getCountFromServer, getDocs, query, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { logger } from '../logger';
-import { AccessLogSchema, AuditReviewSchema, type AccessLog, type AuditReview } from '../../schemas/accessLog';
+import {
+    AccessLogSchema, AuditKnownPatternSchema, AuditReviewSchema,
+    type AccessLog, type AuditKnownPattern, type AuditReview,
+} from '../../schemas/accessLog';
 import { fromFirestore } from '../../schemas/common';
 
 /** 월 접속기록 조회 결과 */
@@ -121,4 +124,31 @@ export async function getAuditReviews(orgId: string): Promise<AuditReview[]> {
     return snap.docs
         .map(d => fromFirestore(d, AuditReviewSchema))
         .sort((a, b) => (b.reviewedAt || '').localeCompare(a.reviewedAt || ''));
+}
+
+export interface AuditKnownPatternInput {
+    kind: string;
+    actorUid: string;
+    note: string;
+    createdBy: string;
+    createdByName: string;
+}
+
+/** 점검의 정상 패턴 전체 — 기관당 몇 건이라 통째로 읽는다 */
+export async function getKnownPatterns(orgId: string): Promise<AuditKnownPattern[]> {
+    const snap = await getDocs(collection(db, 'organizations', orgId, 'auditKnownPatterns'));
+    return snap.docs.map(d => fromFirestore(d, AuditKnownPatternSchema));
+}
+
+/** 정상 패턴 등록. 규칙상 기관 admin 만, 등록자는 본인으로 고정된다 */
+export async function addKnownPattern(orgId: string, input: AuditKnownPatternInput): Promise<void> {
+    await addDoc(collection(db, 'organizations', orgId, 'auditKnownPatterns'), {
+        ...input,
+        createdAt: serverTimestamp(),
+    });
+}
+
+/** 정상 패턴 해제 — 그다음부터 그 사람의 징후는 다시 "새로 확인할 것"이 된다 */
+export async function deleteKnownPattern(orgId: string, patternId: string): Promise<void> {
+    await deleteDoc(doc(db, 'organizations', orgId, 'auditKnownPatterns', patternId));
 }

@@ -39,6 +39,24 @@ export const AccessLogSchema = z.object({
 export type AccessLog = z.infer<typeof AccessLogSchema>;
 
 /**
+ * 접속기록 점검의 **정상 패턴** — 관리자가 한 번 확인한 반복 징후(현재는 심야 접속만, 사람 단위).
+ * 경로: organizations/{orgId}/auditKnownPatterns/{patternId}
+ * 다음 달부터 그 사람의 심야 접속은 "새로 확인할 것"이 아니라 "이전에 확인한 패턴"으로 표시된다.
+ * 등록자·시각이 남고, 관리자가 해제(삭제)할 수 있다. 내용 수정은 불가 — 바꾸려면 해제 후 다시 등록.
+ */
+export const AuditKnownPatternSchema = z.object({
+    id: z.string().catch(''),
+    kind: z.string().catch(''),
+    actorUid: z.string().catch(''),
+    note: z.string().catch(''),
+    createdBy: z.string().catch(''),
+    createdByName: z.string().catch(''),
+    createdAt: dateStringOrTimestamp.catch(''),
+});
+
+export type AuditKnownPattern = z.infer<typeof AuditKnownPatternSchema>;
+
+/**
  * 접속기록 점검 이력. 경로: organizations/{orgId}/auditReviews/{reviewId}
  *
  * **감사에서 실제로 요구받는 것은 로그가 아니라 "점검했다는 기록"이다.**
