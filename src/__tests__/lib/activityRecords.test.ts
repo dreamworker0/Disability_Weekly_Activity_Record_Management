@@ -264,6 +264,13 @@ describe('activityRecords lib', () => {
             expect(mockBatchDelete).toHaveBeenCalledTimes(2);
             expect(mockBatchDelete).toHaveBeenCalledWith('old-ref-1');
             expect(mockBatchDelete).toHaveBeenCalledWith('old-ref-2');
+            // 삭제와 같은 배치에 일괄 삭제 감사 요약 신청을 남긴다 (트리거가 작업당 1건으로 접는다)
+            expect(mockBatchSet).toHaveBeenCalledWith(undefined, expect.objectContaining({
+                actorUid: 'user1',
+                resource: 'activityRecords',
+                n: 2,
+                bulkId: expect.any(String),
+            }));
         });
 
         it('업로드 후 localCache 를 무효화한다 (60초 stale 방지 + 하이브리드 리스너 재동기화 트리거)', async () => {

@@ -213,7 +213,8 @@ export async function uploadActivityRecordsBatch(
     // 한 조합의 삭제·삽입은 같은 커밋에 들어가므로, 실패해도 그 조합은 원래대로 남는다.
     return await replaceByKeyPairsBatch(COL, orgId, records, {
       keyFields: ['date', 'beneficiaryId'],
-      auditBulkId: newAuditBulkId(), // 대량 생성 감사 요약 (배치당 1건)
+      auditBulkId: newAuditBulkId(), // 대량 생성·삭제 감사 요약 (작업당 1건)
+      actorUid: uid,
       keyOf: r => (r.date && r.beneficiaryId) ? [r.date, r.beneficiaryId] : null,
       describeKey: ([date, benId]) => `${date} ${nameById.get(benId) || benId}`,
       buildDoc: r => {
