@@ -104,6 +104,8 @@ export default function AccessLogTab({ yearMonth }: Props) {
     const orgId = userData?.organizationId;
 
     const [logs, setLogs] = useState<AccessLog[]>([]);
+    const [totalCount, setTotalCount] = useState(0);
+    const [excludedThemeCount, setExcludedThemeCount] = useState(0);
     const [reviews, setReviews] = useState<AuditReview[]>([]);
     const [names, setNames] = useState<Record<string, string>>({});
     const [roles, setRoles] = useState<Record<string, string>>({});
@@ -119,14 +121,16 @@ export default function AccessLogTab({ yearMonth }: Props) {
         if (!orgId) return;
         setLoading(true);
         try {
-            const [logRows, reviewRows, members, beneficiaries] = await Promise.all([
+            const [monthly, reviewRows, members, beneficiaries] = await Promise.all([
                 getAccessLogsByMonth(orgId, yearMonth),
                 getAuditReviews(orgId),
                 // 로그에는 UID 만 있다(개인정보 값을 로그에 담지 않기 때문). 이름은 여기서 붙인다.
                 getOrganizationMembers(orgId).catch(() => []),
                 getBeneficiaries(orgId).catch(() => []),
             ]);
-            setLogs(logRows);
+            setLogs(monthly.logs);
+            setTotalCount(monthly.totalCount);
+            setExcludedThemeCount(monthly.excludedThemeCount);
             setReviews(reviewRows);
             setPage(1);
             const map: Record<string, string> = {};
@@ -180,7 +184,7 @@ export default function AccessLogTab({ yearMonth }: Props) {
                 targetYearMonth: yearMonth,
                 reviewedBy: userData.id,
                 reviewedByName: userData.name || userData.email || userData.id,
-                logCount: summary.total,
+                logCount: totalCount,
                 anomalyCount: summary.anomalyCount,
                 note: note.trim(),
                 actionTaken: actionTaken.trim() || '해당 없음',
@@ -207,7 +211,7 @@ export default function AccessLogTab({ yearMonth }: Props) {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className={CARD}>
                     <div className="text-xs text-surface-500">전체 기록</div>
-                    <div className="text-2xl font-bold text-surface-900 dark:text-surface-100">{fmt(summary.total)}</div>
+                    <div className="text-2xl font-bold text-surface-900 dark:text-surface-100">{fmt(totalCount)}</div>
                 </div>
                 <div className={CARD}>
                     <div className="text-xs text-surface-500">접속한 사람</div>
@@ -226,6 +230,13 @@ export default function AccessLogTab({ yearMonth }: Props) {
                     </div>
                 </div>
             </div>
+
+            {excludedThemeCount > 0 && (
+                <p className="text-xs text-surface-600 dark:text-surface-400 rounded-lg bg-surface-50 dark:bg-surface-800/50 px-3 py-2" role="note">
+                    화면 설정(다크 모드) 자동 저장 기록 <strong>{fmt(excludedThemeCount)}건</strong>은 개인정보 처리가 아니어서
+                    목록과 확인 필요 집계에서 제외했습니다. 원본 기록은 보관 기간 동안 그대로 보존됩니다.
+                </p>
+            )}
 
             {/* 이상징후 안내 */}
             {summary.anomalyCount > 0 && (
