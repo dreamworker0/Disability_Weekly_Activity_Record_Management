@@ -8,6 +8,20 @@ import type { ProgramChangeLog } from '../../schemas/programChangeLog';
 import { logger } from '../../lib/logger';
 import ErrorBoundary from '../common/ErrorBoundary';
 import AccessLogTab from './AccessLogTab';
+import LogFilterBar from './LogFilterBar';
+import {
+    EMPTY_ACTIVITY_FILTER,
+    EMPTY_PROGRAM_CHANGE_FILTER,
+    filterActivityLogRows,
+    filterProgramChangeLogs,
+    isFilterActive,
+    uniqueSorted,
+    type ActivityLogFilter,
+    type ProgramChangeFilter,
+} from '../../lib/logFilters';
+
+const fmt = (n: number) => n.toLocaleString('ko-KR');
+const toOptions = (values: string[]) => values.map(v => ({ value: v, label: v }));
 
 type LogTab = 'activity' | 'program' | 'access';
 
@@ -41,11 +55,32 @@ function LogManager() {
     const [loading, setLoading] = useState(false);
     const [loadError, setLoadError] = useState(false);
     const [page, setPage] = useState(1);
+    const [activityFilter, setActivityFilter] = useState<ActivityLogFilter>(EMPTY_ACTIVITY_FILTER);
+    const [programFilter, setProgramFilter] = useState<ProgramChangeFilter>(EMPTY_PROGRAM_CHANGE_FILTER);
 
-    const totalPages = Math.max(1, Math.ceil(activities.length / PAGE_SIZE));
+    // 필터가 바뀌면 첫 페이지로 — 3페이지를 보다가 좁히면 빈 페이지가 남는다
+    const updateActivityFilter = (patch: Partial<ActivityLogFilter>) => {
+        setActivityFilter(f => ({ ...f, ...patch }));
+        setPage(1);
+    };
+    const updateProgramFilter = (patch: Partial<ProgramChangeFilter>) => setProgramFilter(f => ({ ...f, ...patch }));
+
+    const filteredActivities = useMemo(() => filterActivityLogRows(activities, activityFilter), [activities, activityFilter]);
+    const filteredProgramLogs = useMemo(() => filterProgramChangeLogs(programLogs, programFilter), [programLogs, programFilter]);
+    const activityOptions = useMemo(() => ({
+        beneficiaries: toOptions(uniqueSorted(activities.map(r => r.beneficiaryName))),
+        programs: toOptions(uniqueSorted(activities.map(r => r.program))),
+        staff: toOptions(uniqueSorted(activities.map(r => r.staffName))),
+    }), [activities]);
+    const programOptions = useMemo(() => ({
+        groups: toOptions(uniqueSorted(programLogs.map(l => l.group))),
+        changedBy: toOptions(uniqueSorted(programLogs.map(l => l.changedByName))),
+    }), [programLogs]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredActivities.length / PAGE_SIZE));
     const pagedActivities = useMemo(
-        () => activities.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-        [activities, page],
+        () => filteredActivities.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+        [filteredActivities, page],
     );
 
     useEffect(() => {
@@ -135,6 +170,28 @@ function LogManager() {
                     ) : activeTab === 'activity' ? (
                         activities.length > 0 ? (
                             <>
+                            <div className="p-4 border-b border-surface-100 dark:border-surface-800">
+                                <LogFilterBar
+                                    search={{
+                                        id: 'activity-log-search',
+                                        label: '활동기록 검색',
+                                        placeholder: '이용자·프로그램·제공인력·내용 검색',
+                                        value: activityFilter.query,
+                                        onChange: query => updateActivityFilter({ query }),
+                                    }}
+                                    selects={[
+                                        { id: 'activity-filter-beneficiary', label: '이용자', value: activityFilter.beneficiary, options: activityOptions.beneficiaries, onChange: beneficiary => updateActivityFilter({ beneficiary }) },
+                                        { id: 'activity-filter-program', label: '프로그램', value: activityFilter.program, options: activityOptions.programs, onChange: program => updateActivityFilter({ program }) },
+                                        { id: 'activity-filter-staff', label: '제공인력', value: activityFilter.staff, options: activityOptions.staff, onChange: staff => updateActivityFilter({ staff }) },
+                                    ]}
+                                    active={isFilterActive(activityFilter)}
+                                    onReset={() => updateActivityFilter(EMPTY_ACTIVITY_FILTER)}
+                                    resultText={isFilterActive(activityFilter) ? `${fmt(activities.length)}건 중 ${fmt(filteredActivities.length)}건` : undefined}
+                                />
+                            </div>
+                            {filteredActivities.length === 0 ? (
+                                <div className="p-10 text-center text-surface-500">검색 결과가 없습니다.</div>
+                            ) : (
                             <table className="w-full text-sm text-left">
                                 <thead className="text-xs text-surface-500 dark:text-surface-400 uppercase bg-surface-50 dark:bg-surface-800/50">
                                     <tr>
@@ -170,10 +227,11 @@ function LogManager() {
                                     ))}
                                 </tbody>
                             </table>
+                            )}
                             {totalPages > 1 && (
                                 <nav className="flex items-center justify-between gap-2 px-4 py-3 border-t border-surface-100 dark:border-surface-800 text-sm" aria-label="활동기록 페이지">
                                     <span className="text-surface-500">
-                                        총 {activities.length}건 · {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, activities.length)}번째
+                                        총 {fmt(filteredActivities.length)}건 · {fmt((page - 1) * PAGE_SIZE + 1)}–{fmt(Math.min(page * PAGE_SIZE, filteredActivities.length))}번째
                                     </span>
                                     <div className="flex items-center gap-2">
                                         <button
@@ -204,6 +262,28 @@ function LogManager() {
                         )
                     ) : (
                         programLogs.length > 0 ? (
+                            <>
+                            <div className="p-4 border-b border-surface-100 dark:border-surface-800">
+                                <LogFilterBar
+                                    search={{
+                                        id: 'program-log-search',
+                                        label: '프로그램 변경 이력 검색',
+                                        placeholder: '프로그램·변경 사유 검색',
+                                        value: programFilter.query,
+                                        onChange: query => updateProgramFilter({ query }),
+                                    }}
+                                    selects={[
+                                        { id: 'program-filter-group', label: '반', value: programFilter.group, options: programOptions.groups, onChange: group => updateProgramFilter({ group }) },
+                                        { id: 'program-filter-changed-by', label: '변경자', value: programFilter.changedBy, options: programOptions.changedBy, onChange: changedBy => updateProgramFilter({ changedBy }) },
+                                    ]}
+                                    active={isFilterActive(programFilter)}
+                                    onReset={() => setProgramFilter(EMPTY_PROGRAM_CHANGE_FILTER)}
+                                    resultText={isFilterActive(programFilter) ? `${fmt(programLogs.length)}건 중 ${fmt(filteredProgramLogs.length)}건` : undefined}
+                                />
+                            </div>
+                            {filteredProgramLogs.length === 0 ? (
+                                <div className="p-10 text-center text-surface-500">검색 결과가 없습니다.</div>
+                            ) : (
                             <table className="w-full text-sm text-left">
                                 <thead className="text-xs text-surface-500 dark:text-surface-400 uppercase bg-surface-50 dark:bg-surface-800/50">
                                     <tr>
@@ -217,7 +297,7 @@ function LogManager() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-surface-100 dark:divide-surface-800">
-                                    {programLogs.map(log => (
+                                    {filteredProgramLogs.map(log => (
                                         <tr key={log.id} className="hover:bg-surface-50 dark:hover:bg-surface-800/50">
                                             <td className="px-4 py-3 whitespace-nowrap text-xs text-surface-500">
                                                 {log.timestamp ? log.timestamp.replace('T', ' ').slice(0, 16) : '-'}
@@ -242,6 +322,8 @@ function LogManager() {
                                     ))}
                                 </tbody>
                             </table>
+                            )}
+                            </>
                         ) : (
                             <div className="p-10 text-center text-surface-500">
                                 <p>해당 월의 프로그램 변경 이력이 없습니다.</p>
