@@ -38,7 +38,9 @@ const renderModal = (props: Partial<React.ComponentProps<typeof DailyPlanTemplat
 
 const dayTab = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}요일`) });
 
-describe('DailyPlanTemplateModal — 휴무 요일', () => {
+// 첫 테스트가 모달(과 그 import 트리)의 첫 렌더 비용을 혼자 떠안는다. CI 커버리지(v8) 계측까지
+// 겹치면 기본 5초를 넘겨 무관한 PR 이 실패했다(2026-10-05, 5.5초). 로직이 느린 게 아니라 콜드 로드다.
+describe('DailyPlanTemplateModal — 휴무 요일', { timeout: 20_000 }, () => {
   it('주말 제외 기관에서는 토·일 탭이 잠긴다', () => {
     renderModal({ nonWorkingWeekdays: [6, 0] });
 
