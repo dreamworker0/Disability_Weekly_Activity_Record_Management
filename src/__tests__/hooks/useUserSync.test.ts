@@ -449,13 +449,18 @@ describe('useUserSync', () => {
     // 브라우저가 App Check 토큰을 못 받으면 모든 Firestore 요청이 거부된다. ID 토큰 갱신으로는
     // 풀리지 않고, 자동 복구(로그아웃 + 캐시 삭제)는 계정에 문제없는 사용자를 내쫓기만 한다.
     describe('App Check 차단 상태의 거부', () => {
+        // ⚠️ 콜백은 렌더 **직후 지역 변수로 고정**한다. 앞 테스트들이 실제 타이머로 예약한 재구독
+        //    (1s 백오프)이 늦게 터지면 공유 변수 captureUser*Callback 을 옛 훅의 것으로 덮어써,
+        //    스냅샷이 엉뚱한 훅으로 가 간헐적으로 실패했다(부하 시 10s 타임아웃).
         it('토큰 갱신·재시도·자동 복구 없이 멈춘다', async () => {
             reportAppCheckFailure('appCheck/fetch-status-error');
             const user = makeFirebaseUser('uid-appcheck');
             const { result } = renderHook(() => useUserSync(user as never));
+            const onError = captureUserErrCallback;
+            const subscribedCount = onSnapshotCallCount;
 
             await act(async () => {
-                captureUserErrCallback({ code: 'permission-denied' });
+                onError({ code: 'permission-denied' });
             });
 
             await waitFor(() => expect(result.current.loading).toBe(false));
@@ -463,22 +468,24 @@ describe('useUserSync', () => {
             expect(mockRefreshToken).not.toHaveBeenCalled();
             expect(mockLogout).not.toHaveBeenCalled();
             expect(mockResetFirestoreCache).not.toHaveBeenCalled();
-            expect(onSnapshotCallCount).toBe(1);   // 재구독하지 않는다
+            expect(onSnapshotCallCount).toBe(subscribedCount);   // 재구독하지 않는다
         });
 
         it('캐시로 이미 받은 사용자 정보는 지우지 않는다 — 화면은 배너와 함께 계속 보인다', async () => {
             const user = makeFirebaseUser('uid-appcheck-cached');
             const { result } = renderHook(() => useUserSync(user as never));
+            const onSnap = captureUserCallback;
+            const onError = captureUserErrCallback;
 
             await act(async () => {
-                captureUserCallback(makeSnap(true, { name: '직원', role: 'employee' }, 'uid-appcheck-cached'));
-                await mockRefreshTokenSilently.mock.results[0]?.value;
+                onSnap(makeSnap(true, { name: '직원', role: 'employee' }, 'uid-appcheck-cached'));
+                await mockRefreshTokenSilently.mock.results.at(-1)?.value;
             });
             await waitFor(() => expect(result.current.userData).not.toBeNull());
 
             reportAppCheckFailure('appCheck/fetch-status-error');
             await act(async () => {
-                captureUserErrCallback({ code: 'permission-denied' });
+                onError({ code: 'permission-denied' });
             });
 
             expect(result.current.userData?.name).toBe('직원');
