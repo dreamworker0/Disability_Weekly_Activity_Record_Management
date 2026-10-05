@@ -190,4 +190,11 @@ describe('화면 표시용 묶음·문구', () => {
             .toBe('시간, 프로그램, 기타 항목');
         expect(describeChangedFields(['updatedAt', 'createdBy'])).toBe('');
     });
+
+    it('운영 기록에 실제로 나온 필드는 기타 항목으로 접히지 않는다', () => {
+        expect(describeChangedFields(['lastSeenReleaseDate'])).toBe('새 소식 확인');
+        expect(describeChangedFields(['department', 'position', 'providerId', 'status'])).toBe('부서, 직위, 제공인력번호, 상태');
+        expect(describeChangedFields(['program', 'programMainCategory', 'programMidCategory'])).toBe('프로그램, 프로그램 분류');
+        expect(describeChangedFields(['history', 'terminationDate'])).toBe('변경 이력, 종결일');
+    });
 });
