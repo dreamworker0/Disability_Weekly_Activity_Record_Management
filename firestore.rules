@@ -297,6 +297,20 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // 접속기록 점검의 **정상 패턴** — 관리자가 확인한 반복 징후(심야 접속만)를 사람 단위로 표시한다.
+      // 점검 판단의 근거라 등록자를 토큰과 대조하고, 내용은 고칠 수 없다(해제=삭제 후 재등록).
+      match /auditKnownPatterns/{patternId} {
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
+        allow create: if isOrgAdmin(orgId)
+                      && request.resource.data.createdBy == request.auth.uid
+                      && request.resource.data.kind == 'nightAccess'
+                      && request.resource.data.actorUid is string
+                      && request.resource.data.note is string
+                      && request.resource.data.note.size() <= 200;
+        allow update: if false;
+        allow delete: if isOrgAdmin(orgId);
+      }
+
       // 접속기록 **점검 이력** — 감사에서 실제로 요구받는 것은 로그가 아니라 '점검했다는 기록'이다.
       // 점검 주체(기관 admin·superAdmin)만 남기고, 남긴 뒤에는 고칠 수 없다 —
       // 점검 기록을 나중에 손볼 수 있으면 점검 자체의 증거력이 사라진다.

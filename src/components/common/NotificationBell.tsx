@@ -35,6 +35,7 @@ function getNotificationIcon(type?: string) {
         case 'approval': return '✅';
         case 'rejection': return '❌';
         case 'admin_notice': return '📢';
+        case 'audit_review_reminder': return '🛡️';
         default: return 'ℹ️';
     }
 }
