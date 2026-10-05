@@ -12,6 +12,8 @@
  */
 const mockLog = jest.fn();
 jest.mock("../utils/helpers", () => ({ log: (...a: unknown[]) => mockLog(...a) }));
+// 새벽 정비의 점검 알림 작업이 import 한다 — 모듈 로드 시 getFirestore() 를 부르므로 배선 검증에선 막아 둔다
+jest.mock("../utils/sendNotification", () => ({ createInAppNotification: jest.fn(), sendPushToUser: jest.fn() }));
 
 import {
     runMaintenanceTasks,
@@ -201,7 +203,7 @@ describe("runMaintenanceTasks — 선행 성공 조건(requires)", () => {
  */
 describe("정비 배치 배선", () => {
     // 러너 모듈은 실제 스케줄러 핸들러를 import 하므로, 모듈 평가만 되도록 최소 목킹한다.
-    it("새벽·주간 작업 목록이 겹치지 않고, 기대한 7개를 정확히 덮는다", async () => {
+    it("새벽·주간 작업 목록이 겹치지 않고, 기대한 작업을 정확히 덮는다", async () => {
         const { NIGHTLY_TASKS } = await import("../scheduler/nightlyMaintenance");
         const { WEEKLY_TASKS } = await import("../scheduler/weeklyMaintenance");
 
@@ -211,9 +213,10 @@ describe("정비 배치 배선", () => {
         // (1) 교집합 없음
         expect(nightly.filter((n) => weekly.includes(n))).toEqual([]);
 
-        // (2) 합치기 전 개별 스케줄 함수였던 7개가 하나도 빠지지 않았다
+        // (2) 합치기 전 개별 스케줄 함수였던 7개 + 2026-10 추가된 점검 알림이 하나도 빠지지 않았다
         expect([...nightly, ...weekly].sort()).toEqual([
             "auditOrphanReferences",
+            "auditReviewReminder",
             "autoPurgeOrgs",
             "backupFirestore",
             "cleanupCertificateImages",
