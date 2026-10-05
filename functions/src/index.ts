@@ -75,7 +75,7 @@ export {
 // 두지 않고 두 러너로 묶었다 — 사유·트레이드오프는 scheduler/maintenanceRunner.ts.
 //
 //   nightlyMaintenance = syncTerminatedBeneficiaries + reconcileRevokedAccess
-//                        + cleanupCertificateImages + syncHolidays
+//                        + cleanupCertificateImages + syncHolidays + auditReviewReminder(매월 1·8일)
 //   weeklyMaintenance  = backupFirestore + autoPurgeOrgs + auditOrphanReferences
 //
 // 개별 작업을 되살릴 때는 여기 export 를 늘리기 전에 위 러너에서 빼야 한다 —
