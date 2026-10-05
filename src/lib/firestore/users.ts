@@ -15,6 +15,7 @@ import { captureError } from '../sentry';
 import { localCache } from '../localCache';
 import { logger } from '../logger';
 import { callWithTokenRefresh } from '../callable';
+import { isAppCheckBlocked } from '../appCheckStatus';
 
 const userConverter = createZodConverter(userSchema);
 
@@ -169,6 +170,14 @@ export const getOrgMemberDirectory = async (orgId: string): Promise<User[]> => {
             && (code.includes('unauthenticated') || code.includes('permission-denied'));
         if (cancelledBySignOut) {
             logger.info('[getOrgMemberDirectory] 로그아웃과 겹쳐 로스터 조회가 취소되었습니다.');
+            return [];
+        }
+
+        // App Check 차단으로 거부된 것은 이 조회의 실패가 아니다 — 원인은 firebase.ts 가 차단으로
+        // 바뀌는 순간 한 번 Sentry 에 올리고(`[AppCheck] 토큰 발급 실패`), 화면은 배너·안내 화면이
+        // 알린다. 여기서 또 error 로 올리면 같은 사건이 'Unauthenticated' 이슈로 따로 쌓인다.
+        if (isAppCheckBlocked()) {
+            logger.info('[getOrgMemberDirectory] App Check 차단 상태라 로스터 조회가 거부되었습니다.');
             return [];
         }
 

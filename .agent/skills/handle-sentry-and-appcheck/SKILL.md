@@ -112,6 +112,19 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 - **에뮬레이터 모드**(`VITE_USE_EMULATORS === 'true'`): App Check 초기화 자체를 건너뛴다.
 - **동기 초기화 필수**: App Check를 지연 로딩하면 Firestore WebChannel이 프로바이더를 영원히 기다려 무한 로딩이 발생한다. 초기화 위치를 옮기지 말 것.
 - 초기화는 `try-catch`로 감싸져 있어 실패해도 앱은 뜬다 (`console.warn`만).
+- **토큰 발급 실패 감시 (2026-10-05~)**: `watchAppCheckToken` 이 `onTokenChanged` 로 결과를 받아
+  `src/lib/appCheckStatus.ts`(의존성 없는 단일 저장소)에 반영한다. 차단으로 **처음 바뀔 때만**
+  `logger.warn('[AppCheck] 토큰 발급 실패 …')` 로 Sentry 에 올린다. 이 값을 보는 곳:
+  `AuthGuard`(사용자 정보 없음 + 차단 → `/invite` 대신 `AppCheckBlockedScreen`),
+  `AppCheckBlockedBanner`(캐시 화면 위 안내), `useUserSync`(재시도·자동 복구 생략 — 로그아웃·캐시
+  삭제는 계정이 멀쩡한 사용자를 내쫓기만 한다), `callable.ts`(ID 토큰 갱신 재시도 생략).
+  - 사례: Sentry `FirebaseError: Unauthenticated` + 함수 로그 `verifications: {auth: VALID, app: MISSING}`
+    = ID 토큰이 아니라 App Check 토큰 누락이다(`enforceAppCheck: true` 함수는 SDK 가 영어 문구로 거부).
+  - ⚠️ **디버그 토큰 모드(DEV)에서는 실패해도 리스너에 알리지 않는다**(SDK 의 debug 분기가 notify 전에
+    return). 로컬에서 차단 경로를 재현하려면 `self.FIREBASE_APPCHECK_DEBUG_TOKEN` 대입을 막고
+    (`Object.defineProperty` 로 setter 무력화) IndexedDB `firebase-app-check-database` 를 지운 뒤
+    `firebase.ts` 를 불러온다 — DEV 의 CustomProvider 가 거부해 provider 경로로 실패한다.
+  - reCAPTCHA 스크립트 자체가 막혀 토큰 요청이 **끝나지 않는** 경우는 오류가 오지 않아 감지되지 않는다.
 - **CSP**: reCAPTCHA v3 는 `https://www.google.com` 에서 스크립트를 받고(`script-src`),
   위젯 iframe 을 띄우고(`frame-src`), 클라이언트 로깅을 보낸다(`connect-src`, `recaptcha/api2/clr`).
   `firebase.json` 의 CSP 에 세 directive 모두 두는 것이 맞다.
