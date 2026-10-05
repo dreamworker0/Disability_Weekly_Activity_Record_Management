@@ -5,7 +5,7 @@
  * 반 단위 공통 프로그램 일괄변경 시 누가/언제/어느 반·날짜·시간대를
  * 어떤 프로그램으로/왜 바꿨는지 1건씩 추적용 로그를 남긴다 (쓰기 후 불변).
  */
-import { collection, addDoc, getDocs, query, where, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, getCountFromServer, getDocs, limit, query, where, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { ProgramChangeLogSchema, type ProgramChangeLog } from '../../schemas/programChangeLog';
 import { fromFirestore } from '../../schemas/common';
@@ -50,4 +50,14 @@ export async function getProgramChangeLogsByMonth(
   return snap.docs
     .map(d => fromFirestore(d, ProgramChangeLogSchema))
     .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+}
+
+/**
+ * 이 기관에 공통 프로그램 변경 이력이 한 건이라도 있는가.
+ * 기록 관리의 '프로그램 변경 이력' 탭은 이력이 있는 기관에만 보인다 — 2026-10 기준 승인 기관 9곳
+ * 모두 0건이라 빈 탭이 "아무것도 안 보인다"는 혼란만 줬다. 집계 쿼리라 읽기 1건 수준이다.
+ */
+export async function hasAnyProgramChangeLog(orgId: string): Promise<boolean> {
+    const snap = await getCountFromServer(query(collection(db, 'organizations', orgId, 'programChangeLogs'), limit(1)));
+    return snap.data().count > 0;
 }
