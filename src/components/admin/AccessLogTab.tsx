@@ -29,6 +29,14 @@ import {
     type AnomalyKind,
 } from '../../lib/accessLogReview';
 import { logger } from '../../lib/logger';
+import LogFilterBar from './LogFilterBar';
+import {
+    EMPTY_ACCESS_FILTER,
+    filterAccessLogs,
+    isFilterActive,
+    uniqueSorted,
+    type AccessLogFilter,
+} from '../../lib/logFilters';
 
 interface Props {
     /** 상위(LogManager)가 관리하는 조회 월 'YYYY-MM' */
@@ -113,6 +121,7 @@ export default function AccessLogTab({ yearMonth }: Props) {
     const [beneficiaryNames, setBeneficiaryNames] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(true);
     const [onlyAnomaly, setOnlyAnomaly] = useState(false);
+    const [filter, setFilter] = useState<AccessLogFilter>(EMPTY_ACCESS_FILTER);
     const [page, setPage] = useState(1);
     const [note, setNote] = useState('');
     const [actionTaken, setActionTaken] = useState('');
@@ -160,10 +169,24 @@ export default function AccessLogTab({ yearMonth }: Props) {
 
     const anomalies = useMemo(() => detectAnomalies(logs), [logs]);
     const summary = useMemo(() => summarizeAccessLogs(logs, anomalies), [logs, anomalies]);
-    const visibleLogs = useMemo(
-        () => (onlyAnomaly ? logs.filter(l => anomalies.has(l.id)) : logs),
-        [logs, anomalies, onlyAnomaly],
-    );
+    // 필터는 **보는 범위만** 좁힌다. 위 요약·이상징후 집계는 월 전체 기준 그대로다(점검은 전수 확인).
+    const visibleLogs = useMemo(() => {
+        const base = onlyAnomaly ? logs.filter(l => anomalies.has(l.id)) : logs;
+        return filterAccessLogs(base, filter);
+    }, [logs, anomalies, onlyAnomaly, filter]);
+    const filterOptions = useMemo(() => {
+        const actorIds = [...new Set(logs.map(l => l.actorUid).filter(Boolean))];
+        const label = (uid: string) => names[uid] || (uid.startsWith('system') ? '시스템' : uid.slice(0, 8));
+        return {
+            actors: actorIds.map(uid => ({ value: uid, label: label(uid) })).sort((a, b) => a.label.localeCompare(b.label, 'ko')),
+            actions: uniqueSorted(logs.map(l => l.action)).map(a => ({ value: a, label: ACTION_LABEL[a] ?? a })),
+            resources: uniqueSorted(logs.map(l => l.resource)).map(r => ({ value: r, label: RESOURCE_LABEL[r] ?? r })),
+        };
+    }, [logs, names]);
+    const updateFilter = (patch: Partial<AccessLogFilter>) => {
+        setFilter(f => ({ ...f, ...patch }));
+        setPage(1);
+    };
     const groups = useMemo(() => groupAccessLogs(visibleLogs, anomalies), [visibleLogs, anomalies]);
     const totalPages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
     const pagedGroups = useMemo(
@@ -258,6 +281,17 @@ export default function AccessLogTab({ yearMonth }: Props) {
                 </div>
             )}
 
+            <LogFilterBar
+                selects={[
+                    { id: 'access-filter-actor', label: '계정', value: filter.actorUid, options: filterOptions.actors, onChange: actorUid => updateFilter({ actorUid }) },
+                    { id: 'access-filter-action', label: '수행업무', value: filter.action, options: filterOptions.actions, onChange: action => updateFilter({ action }) },
+                    { id: 'access-filter-resource', label: '자료', value: filter.resource, options: filterOptions.resources, onChange: resource => updateFilter({ resource }) },
+                ]}
+                active={isFilterActive(filter)}
+                onReset={() => updateFilter(EMPTY_ACCESS_FILTER)}
+                resultText={isFilterActive(filter) ? '위 요약·확인 필요 건수는 필터와 무관하게 월 전체 기준입니다.' : undefined}
+            />
+
             <div className="flex items-center justify-between gap-3 flex-wrap">
                 <label className="flex items-center gap-2 text-sm text-surface-700 dark:text-surface-300">
                     <input
@@ -278,7 +312,9 @@ export default function AccessLogTab({ yearMonth }: Props) {
             <div className="overflow-x-auto">
                 {visibleLogs.length === 0 ? (
                     <div className="p-10 text-center text-surface-500">
-                        {logs.length === 0 ? '해당 월의 접속기록이 없습니다.' : '확인이 필요한 기록이 없습니다.'}
+                        {logs.length === 0
+                            ? '해당 월의 접속기록이 없습니다.'
+                            : isFilterActive(filter) ? '조건에 맞는 기록이 없습니다.' : '확인이 필요한 기록이 없습니다.'}
                     </div>
                 ) : (
                     <table className="w-full text-sm text-left">
