@@ -78,6 +78,27 @@ describe('getAccessLogsByMonth', () => {
         expect(r.logs).toHaveLength(3);
     });
 
+    /**
+     * 2026-10-05 Sentry 13(`1543+11703≠13243`): 진행 중인 달은 건수를 센 뒤 읽기 전에 새 기록이
+     * 들어와 읽은 쪽이 많아진다. 다시 세면 정확히 맞았다 — 누락이 아니므로 전부 다시 읽지 않는다.
+     */
+    it('읽은 쪽이 조금 많은 것은 집계 뒤 새로 쓰인 기록이다 — 걸러 읽은 결과를 쓰고 숫자를 맞춘다', async () => {
+        setup({ total: 1002, theme: 1000, notTheme: ['t1', 'new1'], client: ['c1', 'new2'], all: ['x1'] });
+        const r = await getAccessLogsByMonth('org', '2026-10');
+        expect(r.excludedThemeCount).toBe(1000);
+        expect(r.logs.map(l => l.id).sort()).toEqual(['c1', 'new1', 'new2', 't1']);
+        expect(r.totalCount).toBe(1004);
+        expect(mockGetDocs).toHaveBeenCalledTimes(2);   // 전체 읽기로 떨어지지 않았다
+    });
+
+    it('읽은 쪽이 여유보다 훨씬 많으면 동시 쓰기로 설명되지 않는다 — 전부 읽는다', async () => {
+        const many = Array.from({ length: 150 }, (_, i) => `n${i}`);
+        setup({ total: 1002, theme: 1000, notTheme: many, client: [], all: ['x1', 'x2'] });
+        const r = await getAccessLogsByMonth('org', '2026-10');
+        expect(r.excludedThemeCount).toBe(0);
+        expect(r.logs.map(l => l.id)).toEqual(['x1', 'x2']);
+    });
+
     it('걸러 읽기 쿼리가 실패하면(색인 생성 전 등) 전부 읽는다', async () => {
         setup({ total: 1002, theme: 1000, notTheme: [], client: [], all: ['x1'], failFiltered: true });
         const r = await getAccessLogsByMonth('org', '2026-09');
