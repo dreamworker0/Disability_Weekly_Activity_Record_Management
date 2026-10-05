@@ -50,6 +50,13 @@ describe("auditLog — 접속기록 공통 로직", () => {
         it("실제 필드가 하나라도 바뀌면 기록한다", () => {
             expect(isMeaningfulChange(["updatedAt", "supportContent"])).toBe(true);
         });
+
+        it("화면 설정(테마)·알림 토큰만 바뀐 건 기록하지 않는다 — 개인정보 처리가 아니다", () => {
+            expect(isMeaningfulChange(["theme"])).toBe(false);
+            expect(isMeaningfulChange(["lastSeenReleaseDate", "updatedAt"])).toBe(false);
+            expect(isMeaningfulChange(["fcmToken"])).toBe(false);
+            expect(isMeaningfulChange(["theme", "role"])).toBe(true);
+        });
     });
 
     describe("resolveLogOrgId", () => {

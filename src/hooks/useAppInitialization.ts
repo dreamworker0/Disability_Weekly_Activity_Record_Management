@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useThemeStore } from '../store/useThemeStore';
+import { useThemeStore, type Theme } from '../store/useThemeStore';
+import { decideThemeSync } from '../lib/themeSync';
 import { useFontSizeStore } from '../store/useFontSizeStore';
 import { useAuth } from './useAuth';
 import { useOrientationLock } from './useOrientationLock';
@@ -55,34 +56,26 @@ export function useAppInitialization() {
 
   // (오프라인 쓰기는 Firestore 네이티브 영속성으로 처리 — 명시적 큐 인프라는 제거됨)
 
-  // Firestore DB <-> 로컬 테마 상태 양방향 동기화
-  const isThemeFirstSynced = useRef(false);
+  // Firestore DB <-> 로컬 테마 상태 양방향 동기화.
+  // 어느 쪽이 바뀌었는지는 「마지막으로 맞춘 값」과 비교해 가린다 — 판단은 decideThemeSync 참고
+  // (기기 두 대가 서로 덮어쓰던 무한 핑퐁 사고의 재발 방지).
+  const lastSyncedTheme = useRef<Theme | null>(null);
 
   useEffect(() => {
     if (!user || !userData) {
-      isThemeFirstSynced.current = false;
+      lastSyncedTheme.current = null;
       return;
     }
 
-    // 1. 로그인 직후(초기 1회): DB 테마 정보가 있다면 로컬 스토어에 반영
-    if (!isThemeFirstSynced.current && userData.theme) {
-      if (userData.theme !== theme) {
-        setTheme(userData.theme as 'light' | 'dark');
-      }
-      isThemeFirstSynced.current = true;
-      return;
-    }
-
-    // 2. 초기 동기화 이후: 로컬 테마 변경 시 DB에 업데이트
-    if (isThemeFirstSynced.current || !userData.theme) {
-      if (userData.theme !== theme) {
-        updateUser(user.uid, { theme }).catch(err => {
-          logger.error('테마 설정 DB 동기화 실패:', err);
-          toast.error('테마 설정을 저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
-        });
-        // 테마가 없던 사용자가 처음 설정한 경우에도 이후엔 동기화된 것으로 간주
-        if (!isThemeFirstSynced.current) isThemeFirstSynced.current = true;
-      }
+    const decision = decideThemeSync(theme, userData.theme, lastSyncedTheme.current);
+    lastSyncedTheme.current = decision.nextLastSynced;
+    if (decision.action === 'adopt') {
+      setTheme(decision.theme);
+    } else if (decision.action === 'write') {
+      updateUser(user.uid, { theme: decision.theme }).catch(err => {
+        logger.error('테마 설정 DB 동기화 실패:', err);
+        toast.error('테마 설정을 저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
+      });
     }
   }, [user, userData, theme, setTheme]);
 
