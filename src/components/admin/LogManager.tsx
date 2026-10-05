@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useAuditView } from '../../hooks/useAuditView';
 import { fetchMonthlyOrgData } from '../../lib/firestore/monthlyOrgData';
-import { getProgramChangeLogsByMonth } from '../../lib/firestore/programChangeLogs';
+import { getProgramChangeLogsByMonth, hasAnyProgramChangeLog } from '../../lib/firestore/programChangeLogs';
 import { buildActivityLogRows, type ActivityLogRow } from '../../lib/activityLogRows';
 import type { ProgramChangeLog } from '../../schemas/programChangeLog';
 import { logger } from '../../lib/logger';
@@ -45,6 +45,18 @@ function LogManager() {
     // 접속기록은 기관 admin·superAdmin 만 읽을 수 있다(보안 규칙) — 로그도 개인정보다.
     // 권한 없는 사람에게 탭을 보여 주면 눌렀을 때 권한 오류만 만난다.
     const canReviewAccessLogs = userData?.role === 'admin' || userData?.role === 'superAdmin';
+    // '프로그램 변경 이력'은 「공통 프로그램 변경」을 쓴 기관에만 보인다. 2026-10 기준 승인 기관 모두 0건이라
+    // 빈 탭이 혼란만 줬다. 개별 프로그램 수정은 접속기록 점검(자료: 활동계획·활동기록 / 수행업무: 변경)에서 본다.
+    const [hasProgramLogs, setHasProgramLogs] = useState(false);
+    useEffect(() => {
+        const orgId = userData?.organizationId;
+        if (!orgId) return;
+        let cancelled = false;
+        hasAnyProgramChangeLog(orgId)
+            .then(has => { if (!cancelled) setHasProgramLogs(has); })
+            .catch(err => logger.warn('[LogManager] 프로그램 변경 이력 존재 확인 실패 — 탭을 숨긴다', err));
+        return () => { cancelled = true; };
+    }, [userData?.organizationId]);
     const [yearMonth, setYearMonth] = useState(() => {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -134,12 +146,14 @@ function LogManager() {
                         활동기록 조회
                     </button>
 
-                    <button
-                        onClick={() => setActiveTab('program')}
-                        className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'program' ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-primary-400 shadow' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
-                    >
-                        프로그램 변경 이력
-                    </button>
+                    {hasProgramLogs && (
+                        <button
+                            onClick={() => setActiveTab('program')}
+                            className={`flex-1 sm:flex-none px-6 py-2 rounded-md text-sm font-medium transition-colors ${activeTab === 'program' ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-primary-400 shadow' : 'text-surface-500 hover:text-surface-700 dark:text-surface-400 dark:hover:text-surface-200'}`}
+                        >
+                            프로그램 변경 이력
+                        </button>
+                    )}
 
                     {canReviewAccessLogs && (
                         <button
