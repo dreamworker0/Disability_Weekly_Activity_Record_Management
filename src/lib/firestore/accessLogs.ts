@@ -28,6 +28,12 @@ export interface MonthlyAccessLogs {
 const THEME_ONLY_FIELDS = ['theme'];
 /** 테마 기록이 이보다 적으면 거르지 않고 전부 읽는다 (쿼리 3번보다 그냥 읽는 게 낫다) */
 const THEME_EXCLUDE_MIN = 1000;
+/**
+ * 건수를 센 **뒤** 읽기까지의 사이에 새로 쓰인 것으로 볼 수 있는 초과분의 상한.
+ * 진행 중인 달은 이 화면을 여는 동안에도 기록이 쌓인다(세션·열람 기록) — 2026-10-05 실측 +3.
+ * 넉넉히 잡되, 누락을 가릴 수 있는 창이므로 크게 잡지 않는다(아래 판정 주석 참고).
+ */
+const CONCURRENT_WRITE_SLACK = 100;
 
 const byNewest = (a: AccessLog, b: AccessLog) => (b.at || '').localeCompare(a.at || '');
 
@@ -53,6 +59,13 @@ async function readAll(orgId: string, yearMonth: string): Promise<AccessLog[]> {
  *  - B: source == 'client'          — 클라이언트 계측 기록 (changedFields 를 쓰지 않아 A 에서 빠진다)
  * 그리고 **A∪B + 제외 건수 == 총 건수** 일 때만 이 결과를 믿는다. 어떤 기록이 두 쿼리 모두에서
  * 빠지는 모양으로 새로 생기면 숫자가 어긋나고, 그때는 조용히 누락하지 않고 전부 읽는다.
+ *
+ * 단 **읽은 쪽이 더 많은 것은 누락이 아니다.** 건수 집계와 읽기는 원자적이지 않아, 진행 중인 달은
+ * 그 사이 새 기록이 A·B 에 섞여 들어온다(2026-10-05 Sentry 13: `1543+11703≠13243`, 다시 세면
+ * 정확히 일치). 이걸 불일치로 보면 매번 그 달 전체(1만 건 이상)를 다시 읽는다. 그래서
+ * 「총 건수 ≤ A∪B + 제외 ≤ 총 건수 + 여유」면 믿는다. 누락은 언제나 **모자라는** 쪽으로 나타나고,
+ * 동시 쓰기가 그 부족분을 우연히 메워 가릴 수 있는 폭은 여유(CONCURRENT_WRITE_SLACK)로 묶인다 —
+ * 새 모양의 기록은 계속 쌓이므로 곧 그 폭을 넘어 드러난다. 끝난 달은 숫자가 움직이지 않는다.
  */
 export async function getAccessLogsByMonth(orgId: string, yearMonth: string): Promise<MonthlyAccessLogs> {
     const col = collection(db, 'organizations', orgId, 'accessLogs');
@@ -79,10 +92,12 @@ export async function getAccessLogsByMonth(orgId: string, yearMonth: string): Pr
             ]);
             const merged = new Map<string, AccessLog>();
             for (const d of [...a.docs, ...b.docs]) merged.set(d.id, fromFirestore(d, AccessLogSchema));
-            if (merged.size + themeCount === totalCount) {
+            const readCount = merged.size + themeCount;
+            if (readCount >= totalCount && readCount - totalCount <= CONCURRENT_WRITE_SLACK) {
                 return {
                     logs: [...merged.values()].sort(byNewest),
-                    totalCount,
+                    // 집계 뒤에 들어온 기록까지 목록에 있으므로 화면 숫자도 읽은 쪽에 맞춘다.
+                    totalCount: readCount,
                     excludedThemeCount: themeCount,
                 };
             }
