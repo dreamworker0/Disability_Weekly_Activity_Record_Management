@@ -12,6 +12,8 @@ export default defineConfig([globalIgnores([
   // 2026-09 이전에는 'functions' 전체가 무시 대상이라 CLAUDE.md 의 "enforces no-explicit-any"
   // 와 agents.md §1.1 의 "D4~D6 자동 검출" 이 Cloud Functions 에는 거짓이었다.
   'functions/lib', 'functions/node_modules',
+  // Claude Code 작업 사본(.claude/worktrees)은 저장소 전체 복제본이다 — 검사 대상이 아니다.
+  '.claude',
 ]), {
   files: ['**/*.{js,jsx}'],
   extends: [
@@ -62,6 +64,9 @@ export default defineConfig([globalIgnores([
       ecmaVersion: 'latest',
       ecmaFeatures: { jsx: true },
       sourceType: 'module',
+      // typescript-eslint 8.71+ 는 tsconfig 가 여러 곳에 보이면(작업 사본·functions 등) 기준 폴더를
+      // 추측하지 않고 파싱을 거부한다. 저장소 루트로 못 박는다.
+      tsconfigRootDir: import.meta.dirname,
     },
   },
   rules: {
