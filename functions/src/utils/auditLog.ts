@@ -161,7 +161,12 @@ export function diffChangedFields(before: DocData, after: DocData): string[] {
  * 이 변경이 '기록할 가치가 있는가'.
  * updatedAt 같은 메타 필드만 바뀐 재저장은 로그를 부풀리기만 한다.
  */
-const META_ONLY_FIELDS = new Set(["updatedAt", "syncSource", "lastSyncedAt"]);
+const META_ONLY_FIELDS = new Set([
+    "updatedAt", "syncSource", "lastSyncedAt",
+    // 화면 설정·알림 토큰 — 개인정보 처리가 아니다. 테마 동기화 버그 한 번에 계정 하나가
+    // 한 달 8만 건의 '직원 계정 변경' 로그를 만들어 점검 화면을 마비시켰다(2026-09).
+    "theme", "lastSeenReleaseDate", "fcmToken",
+]);
 
 export function isMeaningfulChange(changedFields: string[]): boolean {
     return changedFields.some(field => !META_ONLY_FIELDS.has(field));
