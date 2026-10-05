@@ -3,12 +3,13 @@ import { getAuth, GoogleAuthProvider, browserLocalPersistence, setPersistence, c
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, getFirestore, clearIndexedDbPersistence, terminate, connectFirestoreEmulator, doc as fsDoc, getDoc as fsGetDoc } from 'firebase/firestore';
 import { getStorage, connectStorageEmulator } from 'firebase/storage';
 import { connectFunctionsEmulator } from 'firebase/functions';
-import { initializeAppCheck, ReCaptchaV3Provider, CustomProvider } from 'firebase/app-check';
+import { initializeAppCheck, onTokenChanged, ReCaptchaV3Provider, CustomProvider, type AppCheck } from 'firebase/app-check';
 // firebase/analytics, firebase/messaging은 동적 import (번들 최적화)
 import { logger } from './logger';
 import { firebaseConfig } from './firebaseConfig';
 import { setAnalyticsInstance } from './firebaseAnalytics';
 import { firebaseFunctions } from './firebaseAuth';
+import { reportAppCheckFailure, reportAppCheckSuccess } from './appCheckStatus';
 
 // === E2E 에뮬레이터 모드 ===
 // playwright.emulator.config.ts 의 dev 서버에서만 'true' — 프로덕션 빌드에서는
@@ -56,6 +57,28 @@ function initAnalyticsLazy() {
 // 조용한 실패로 두지 않고 아래 유휴 콜백에서 Sentry 로 올린다.
 let appCheckDisabledReason: string | null = null;
 
+/**
+ * 토큰 발급 결과를 `appCheckStatus` 에 반영한다(배경·판정: appCheckStatus.ts 도입부).
+ *
+ * `onTokenChanged` 의 오류 콜백은 **실제 교환 요청이 실패했을 때** 불린다 — Firestore·callable 이
+ * 토큰을 요청하다 실패해도 같은 경로로 온다. 이후 SDK 자동 갱신이 성공하면 next 가 와서 풀린다.
+ *
+ * Sentry 에는 차단 상태로 **처음 바뀔 때만** 올린다(throttle 로 실패가 반복돼도 한 번).
+ * 메시지 접두사 `[AppCheck] ` 는 sentry.ts 노이즈 필터(`AppCheck: ` 콜론 형태만 거른다)를 통과한다.
+ */
+function watchAppCheckToken(appCheck: AppCheck) {
+    onTokenChanged(
+        appCheck,
+        () => reportAppCheckSuccess(),
+        (err: unknown) => {
+            const code = String((err as { code?: unknown } | null)?.code ?? 'unknown');
+            if (reportAppCheckFailure(code)) {
+                logger.warn(`[AppCheck] 토큰 발급 실패 — 이 브라우저의 Firestore·callable 요청이 거부됩니다 (${code})`);
+            }
+        },
+    );
+}
+
 // === App Check 동기 초기화 (Firestore 무한 로딩 방지) ===
 // App Check를 지연 로딩할 경우 Firestore WebChannel이 프로바이더를 영원히 기다리는 현상이 발생하므로 즉시 초기화
 // 에뮬레이터 모드에서는 App Check 자체를 건너뛴다 (에뮬레이터는 App Check를 검증하지 않음)
@@ -66,12 +89,12 @@ if (typeof window !== 'undefined' && !USE_EMULATORS) {
         // 실행되지 않은 위젯은 'reCAPTCHA Timeout' 콘솔 에러를 계속 뱉고(구글 iframe 내부라
         // unhandledrejection으로 억제 불가), 따라서 DEV는 아무것도 로드하지 않는 CustomProvider를 쓴다.
         try {
-            initializeAppCheck(app, {
+            watchAppCheckToken(initializeAppCheck(app, {
                 provider: new CustomProvider({
                     getToken: () => Promise.reject(new Error('AppCheck 디버그 토큰 모드 전용 — provider 미사용')),
                 }),
                 isTokenAutoRefreshEnabled: true,
-            });
+            }));
         } catch (err) {
             console.warn('[AppCheck] 초기화 실패:', err);
         }
@@ -79,10 +102,10 @@ if (typeof window !== 'undefined' && !USE_EMULATORS) {
         const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_V3_SITE_KEY;
         if (recaptchaSiteKey) {
             try {
-                initializeAppCheck(app, {
+                watchAppCheckToken(initializeAppCheck(app, {
                     provider: new ReCaptchaV3Provider(recaptchaSiteKey),
                     isTokenAutoRefreshEnabled: true,
-                });
+                }));
             } catch (err) {
                 appCheckDisabledReason = `초기화 예외 — ${err instanceof Error ? err.message : String(err)}`;
                 console.warn('[AppCheck] 초기화 실패:', err);

@@ -12,6 +12,7 @@ import { AuthProvider } from './hooks/useAuth';
 import { ToastProviderWrapper } from './hooks/ToastProvider';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import OfflineBanner from './components/common/OfflineBanner';
+import AppCheckBlockedBanner from './components/common/AppCheckBlockedBanner';
 import App from './App';
 import UpdatePrompt from './components/common/UpdatePrompt';
 import InstallPrompt from './components/common/InstallPrompt';
@@ -29,6 +30,7 @@ export function renderFullApp() {
                         <ToastProviderWrapper>
                             <AuthProvider>
                                 <OfflineBanner />
+                                <AppCheckBlockedBanner />
                                 <App />
                                 <UpdatePrompt />
                                 <InstallPrompt />

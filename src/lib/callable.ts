@@ -19,7 +19,9 @@
  *
  * ⚠️ `getIdToken(true)` 를 여기서 직접 부르지 않는다 — 네트워크 재시도·중복 갱신 방지가 든
  *    `tokenRefresh.ts` 가 유일한 공식 경로다(`handle-firebase-auth-stability` 스킬).
- * ⚠️ App Check 토큰 불량도 같은 "Unauthenticated" 문구로 거부되는데, 그 경우 재시도 한 번이
+ * ⚠️ App Check 토큰 불량·누락도 같은 "Unauthenticated" 문구로 거부된다(함수 로그 `app: MISSING`,
+ *    2026-10-05 실사례). 이건 ID 토큰을 갱신해도 풀리지 않으므로, `appCheckStatus` 가 차단 상태를
+ *    알고 있으면 재시도 없이 원래 오류를 던진다. 차단을 아직 모르는 찰나라면 재시도 한 번이
  *    헛돌 뿐 해를 끼치지는 않는다.
  */
 import type { Functions, HttpsCallableOptions, HttpsCallableResult } from 'firebase/functions';
@@ -28,6 +30,7 @@ import type { Functions, HttpsCallableOptions, HttpsCallableResult } from 'fireb
 import { auth, firebaseFunctions } from './firebaseAuth';
 import { refreshToken } from './tokenRefresh';
 import { logger } from './logger';
+import { isAppCheckBlocked } from './appCheckStatus';
 
 /** callable SDK 는 코드를 `functions/unauthenticated` 로 붙인다 — 접미사로 판정한다. */
 export function isUnauthenticatedError(err: unknown): boolean {
@@ -55,7 +58,7 @@ export async function callWithTokenRefresh<Req, Res>(
         return await call(data);
     } catch (err) {
         const user = auth.currentUser;
-        if (!isUnauthenticatedError(err) || !user) throw err;
+        if (!isUnauthenticatedError(err) || !user || isAppCheckBlocked()) throw err;
 
         // 콘솔에만 남긴다(logger.info) — 복구가 되면 사건이 아니고, 안 되면 호출부가 보고한다.
         logger.info(`[callable] ${name} 이 만료 토큰으로 거부되어 갱신 후 다시 시도합니다.`);
