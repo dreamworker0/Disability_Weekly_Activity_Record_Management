@@ -8,6 +8,7 @@ import { userSchema } from '../../schemas/user';
 import type { User as UserDoc } from '../../types/user';
 import { User as FirebaseUser } from 'firebase/auth';
 import { logger } from '../../lib/logger';
+import { isAppCheckBlocked } from '../../lib/appCheckStatus';
 
 export function useUserSync(firebaseUser: FirebaseUser | null) {
     const [userData, setUserData] = useState<UserDoc | null>(null);
@@ -134,6 +135,11 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                                         },
                                         (err) => {
                                             const errCode = (err as { code?: string })?.code;
+                                            // App Check 차단이면 재시도·자동 복구가 무의미하다(위 사용자 감시와 같은 이유).
+                                            if (isAppCheckBlocked()) {
+                                                console.warn('[Auth] 기관 상태 감시 거부 — App Check 차단 상태라 복구를 시도하지 않습니다.', errCode);
+                                                return;
+                                            }
                                             if (errCode === 'permission-denied' && orgRetryCount < 2) {
                                                 // 낡은 토큰일 수 있음 → 조용히 토큰 갱신 후 재시도
                                                 if (unsubscribeOrg) { unsubscribeOrg(); unsubscribeOrg = null; }
@@ -189,6 +195,17 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                     }
                 },
                 (err: { code?: string }) => {
+                    if (isAppCheckBlocked()) {
+                        // App Check 차단으로 거부된 것이다 — 토큰 갱신·재시도로는 풀리지 않고, 아래의
+                        // 자동 복구(로그아웃 + 오프라인 캐시 삭제)는 계정에 문제가 없는 사용자를 내쫓기만
+                        // 한다. 멈추고 안내 UI 에 맡긴다(lib/appCheckStatus.ts).
+                        // 캐시로 이미 받은 userData 는 **지우지 않는다** — 캐시 화면은 계속 보이고
+                        // AppCheckBlockedBanner 가 원인을 알린다. 받은 적이 없으면 null 그대로라
+                        // AuthGuard 가 AppCheckBlockedScreen 을 띄운다.
+                        console.warn('[Auth] 사용자 데이터 접근 거부 — App Check 차단 상태라 복구를 시도하지 않습니다.', err?.code);
+                        setLoading(false);
+                        return;
+                    }
                     if (err?.code === 'permission-denied' && retryCount < 2) {
                         // 캐시된 세션의 낡은 토큰일 수 있음 → 토큰 갱신 후 재시도
                         console.debug(`[Auth] 사용자 데이터 접근 권한 없음 — 토큰 갱신 후 재시도 (${retryCount + 1}/2)`);

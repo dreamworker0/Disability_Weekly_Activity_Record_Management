@@ -60,6 +60,7 @@ import { getOrgMemberDirectory } from '@/lib/firestore/users';
 import { localCache } from '@/lib/localCache';
 import { captureError } from '@/lib/sentry';
 import { logger } from '@/lib/logger';
+import { reportAppCheckFailure, __resetAppCheckStatusForTest } from '@/lib/appCheckStatus';
 
 const ORG = 'org-1';
 
@@ -73,6 +74,7 @@ beforeEach(() => {
   currentUser = { getIdTokenResult };
   // 모듈 캐시가 케이스 간에 새지 않게 한다 (두 경로가 같은 접두사를 공유한다).
   localCache.invalidatePrefix('organizationMembers_');
+  __resetAppCheckStatusForTest();
 });
 
 /** 화면을 보다가 로그아웃한 상태 — 이미 날아간 요청이 뒤늦게 거절된다 */
@@ -220,6 +222,28 @@ describe('getOrgMemberDirectory', () => {
 
       expect(callable).toHaveBeenCalledTimes(1);
       expect(vi.mocked(logger.error)).toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * 2026-10-05 실사례(Sentry 91de4c6a): 함수 로그가 `auth: VALID, app: MISSING` — ID 토큰은
+   * 멀쩡하고 이 브라우저가 App Check 토큰을 못 받았다. ID 토큰 갱신으로는 풀리지 않는다.
+   */
+  describe('App Check 차단 상태에서 거부된 조회', () => {
+    const rejected = () => Object.assign(new Error('Unauthenticated'), { code: 'functions/unauthenticated' });
+
+    it('ID 토큰을 갱신·재시도하지 않고, 같은 사건을 error 로 또 올리지 않는다', async () => {
+      signedInAs('employee');
+      reportAppCheckFailure('appCheck/fetch-status-error');
+      callable.mockRejectedValue(rejected());
+
+      await expect(getOrgMemberDirectory(ORG)).resolves.toEqual([]);
+
+      expect(callable).toHaveBeenCalledTimes(1);
+      expect(refreshToken).not.toHaveBeenCalled();
+      expect(vi.mocked(logger.error)).not.toHaveBeenCalled();
+      expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
+      expect(vi.mocked(logger.info)).toHaveBeenCalled();
     });
   });
 

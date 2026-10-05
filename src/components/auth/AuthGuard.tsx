@@ -6,6 +6,8 @@ import { updateUser } from '../../lib/firestore/users';
 import { logout } from '../../lib/auth';
 import { logger } from '../../lib/logger';
 import { recordAccessDenied, type AccessDenyReason } from '../../lib/auditSession';
+import { useAppCheckBlocked } from '../../hooks/useAppCheckBlocked';
+import AppCheckBlockedScreen from './AppCheckBlockedScreen';
 
 /** 비활성화/기관 삭제 등 차단 상태 공통 화면 */
 export function BlockedScreen({ emoji, title, description, uid, denyReason }: {
@@ -72,6 +74,7 @@ export function AuthGuard({
 }: AuthGuardProps) {
   const { user, userData, isSuperAdmin, orgDeleted } = useAuth();
   const saTestRole = useMemo(() => (isSuperAdmin ? localStorage.getItem(SA_TEST_ROLE_KEY) : null), [isSuperAdmin]);
+  const appCheckBlocked = useAppCheckBlocked();
 
   // 1. 비로그인 상태 가드 (Guest 전용 라우트 접근 시 대시보드로 이동)
   if (requireGuest && user) {
@@ -94,6 +97,13 @@ export function AuthGuard({
 
   if (!requireAuth && !user) {
     return <>{children}</>;
+  }
+
+  // App Check 가 막혀 사용자 문서를 못 읽은 것은 "신규가입(기관 미소속)"이 아니다.
+  // 아래 분기로 흘려보내면 이미 소속된 직원을 /invite 로 보내 초대코드 가입을 다시 시킨다
+  // (2026-10-05 실사례 — 배경: lib/appCheckStatus.ts). 원인 안내 화면을 대신 보여 준다.
+  if (requireAuth && user && !userData && appCheckBlocked) {
+    return <AppCheckBlockedScreen />;
   }
 
   if (requireAuth && user && !userData) {

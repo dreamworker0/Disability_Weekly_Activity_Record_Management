@@ -67,6 +67,7 @@ vi.mock('../../lib/sentry', () => ({
 // 테스트 대상 import (mock 선언 이후)
 // ─────────────────────────────────────────────
 import { useUserSync } from '../../hooks/auth/useUserSync';
+import { reportAppCheckFailure, __resetAppCheckStatusForTest } from '../../lib/appCheckStatus';
 
 // ─────────────────────────────────────────────
 // 헬퍼: 가짜 Firebase 유저 생성
@@ -100,6 +101,7 @@ describe('useUserSync', () => {
         captureUserCallback = () => {};
         captureUserErrCallback = () => {};
         captureOrgCallback = () => {};
+        __resetAppCheckStatusForTest();
     });
 
     // ─────────────────────────────────
@@ -438,6 +440,49 @@ describe('useUserSync', () => {
                 expect(mockLogout).toHaveBeenCalled();
                 expect(reload).toHaveBeenCalled();
             });
+        });
+    });
+
+    // ─────────────────────────────────
+    // 8) App Check 차단 (2026-10-05, Sentry 91de4c6a)
+    // ─────────────────────────────────
+    // 브라우저가 App Check 토큰을 못 받으면 모든 Firestore 요청이 거부된다. ID 토큰 갱신으로는
+    // 풀리지 않고, 자동 복구(로그아웃 + 캐시 삭제)는 계정에 문제없는 사용자를 내쫓기만 한다.
+    describe('App Check 차단 상태의 거부', () => {
+        it('토큰 갱신·재시도·자동 복구 없이 멈춘다', async () => {
+            reportAppCheckFailure('appCheck/fetch-status-error');
+            const user = makeFirebaseUser('uid-appcheck');
+            const { result } = renderHook(() => useUserSync(user as never));
+
+            await act(async () => {
+                captureUserErrCallback({ code: 'permission-denied' });
+            });
+
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            expect(result.current.userData).toBeNull();
+            expect(mockRefreshToken).not.toHaveBeenCalled();
+            expect(mockLogout).not.toHaveBeenCalled();
+            expect(mockResetFirestoreCache).not.toHaveBeenCalled();
+            expect(onSnapshotCallCount).toBe(1);   // 재구독하지 않는다
+        });
+
+        it('캐시로 이미 받은 사용자 정보는 지우지 않는다 — 화면은 배너와 함께 계속 보인다', async () => {
+            const user = makeFirebaseUser('uid-appcheck-cached');
+            const { result } = renderHook(() => useUserSync(user as never));
+
+            await act(async () => {
+                captureUserCallback(makeSnap(true, { name: '직원', role: 'employee' }, 'uid-appcheck-cached'));
+                await mockRefreshTokenSilently.mock.results[0]?.value;
+            });
+            await waitFor(() => expect(result.current.userData).not.toBeNull());
+
+            reportAppCheckFailure('appCheck/fetch-status-error');
+            await act(async () => {
+                captureUserErrCallback({ code: 'permission-denied' });
+            });
+
+            expect(result.current.userData?.name).toBe('직원');
+            expect(mockLogout).not.toHaveBeenCalled();
         });
     });
 });
