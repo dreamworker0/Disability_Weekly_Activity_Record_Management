@@ -6,10 +6,35 @@
  * 클라이언트 계측(`src/lib/auditLog.ts`)이 담당하고, 이 파일은 **점검(읽기)** 만 맡는다.
  * 보안 규칙상 기관 admin·superAdmin 만 읽을 수 있다 — 로그도 개인정보다.
  */
-import { addDoc, collection, getDocs, query, serverTimestamp, where } from 'firebase/firestore';
+import { addDoc, collection, getCountFromServer, getDocs, query, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../firebase';
+import { logger } from '../logger';
 import { AccessLogSchema, AuditReviewSchema, type AccessLog, type AuditReview } from '../../schemas/accessLog';
 import { fromFirestore } from '../../schemas/common';
+
+/** 월 접속기록 조회 결과 */
+export interface MonthlyAccessLogs {
+    logs: AccessLog[];
+    /** 그 달 접속기록 총 건수 (제외분 포함) */
+    totalCount: number;
+    /** 목록에서 뺀 「테마 설정 자동 저장」 기록 수 — 0 이면 제외 없이 전수 */
+    excludedThemeCount: number;
+}
+
+/** 테마만 바뀐 users 쓰기 로그의 changedFields — 배열 전체가 정확히 이 값이어야 한다 */
+const THEME_ONLY_FIELDS = ['theme'];
+/** 테마 기록이 이보다 적으면 거르지 않고 전부 읽는다 (쿼리 3번보다 그냥 읽는 게 낫다) */
+const THEME_EXCLUDE_MIN = 1000;
+
+const byNewest = (a: AccessLog, b: AccessLog) => (b.at || '').localeCompare(a.at || '');
+
+async function readAll(orgId: string, yearMonth: string): Promise<AccessLog[]> {
+    const snap = await getDocs(query(
+        collection(db, 'organizations', orgId, 'accessLogs'),
+        where('yearMonth', '==', yearMonth),
+    ));
+    return snap.docs.map(d => fromFirestore(d, AccessLogSchema));
+}
 
 /**
  * 한 달치 접속기록을 최신순으로 가져온다.
@@ -17,16 +42,56 @@ import { fromFirestore } from '../../schemas/common';
  * 월 단위로 통째로 읽는다 — 점검은 **전수 확인**이 목적이라 페이지네이션하면
  * 이상징후 집계가 표본 통계가 돼 버린다. 복합 색인을 피하려고 정렬은 클라이언트에서 한다
  * (programChangeLogs 와 같은 관례).
+ *
+ * **예외 하나 — 테마 설정 자동 저장.** 2026-09 테마 동기화 버그로 한 계정이 `users.theme` 만 바꾼
+ * 기록을 8만 건 넘게 남겼다(현재 트리거는 이 변경을 기록하지 않는다). 법정 보관 대상이라 지울 수 없고,
+ * 그대로 읽으면 그 달 화면이 열리지 않는다. 그래서 이런 기록이 많은 달만 서버에서 걸러 읽는다:
+ *  - A: changedFields != ['theme']  — 트리거·세션 기록 (항상 changedFields 를 쓴다)
+ *  - B: source == 'client'          — 클라이언트 계측 기록 (changedFields 를 쓰지 않아 A 에서 빠진다)
+ * 그리고 **A∪B + 제외 건수 == 총 건수** 일 때만 이 결과를 믿는다. 어떤 기록이 두 쿼리 모두에서
+ * 빠지는 모양으로 새로 생기면 숫자가 어긋나고, 그때는 조용히 누락하지 않고 전부 읽는다.
  */
-export async function getAccessLogsByMonth(orgId: string, yearMonth: string): Promise<AccessLog[]> {
-    const q = query(
-        collection(db, 'organizations', orgId, 'accessLogs'),
-        where('yearMonth', '==', yearMonth),
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-        .map(d => fromFirestore(d, AccessLogSchema))
-        .sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+export async function getAccessLogsByMonth(orgId: string, yearMonth: string): Promise<MonthlyAccessLogs> {
+    const col = collection(db, 'organizations', orgId, 'accessLogs');
+    const monthQ = where('yearMonth', '==', yearMonth);
+
+    let totalCount = 0;
+    let themeCount = 0;
+    try {
+        const [total, theme] = await Promise.all([
+            getCountFromServer(query(col, monthQ)),
+            getCountFromServer(query(col, monthQ, where('changedFields', '==', THEME_ONLY_FIELDS))),
+        ]);
+        totalCount = total.data().count;
+        themeCount = theme.data().count;
+    } catch (err) {
+        logger.warn('[accessLogs] 건수 집계 실패 — 전부 읽는다', err);
+    }
+
+    if (themeCount >= THEME_EXCLUDE_MIN) {
+        try {
+            const [a, b] = await Promise.all([
+                getDocs(query(col, monthQ, where('changedFields', '!=', THEME_ONLY_FIELDS))),
+                getDocs(query(col, monthQ, where('source', '==', 'client'))),
+            ]);
+            const merged = new Map<string, AccessLog>();
+            for (const d of [...a.docs, ...b.docs]) merged.set(d.id, fromFirestore(d, AccessLogSchema));
+            if (merged.size + themeCount === totalCount) {
+                return {
+                    logs: [...merged.values()].sort(byNewest),
+                    totalCount,
+                    excludedThemeCount: themeCount,
+                };
+            }
+            logger.warn(`[accessLogs] 건수 불일치(${merged.size}+${themeCount}≠${totalCount}) — 전부 읽는다`);
+        } catch (err) {
+            // 색인 생성 전 등 — 느려도 전부 읽는 쪽이 맞다
+            logger.warn('[accessLogs] 걸러 읽기 실패 — 전부 읽는다', err);
+        }
+    }
+
+    const logs = (await readAll(orgId, yearMonth)).sort(byNewest);
+    return { logs, totalCount: logs.length, excludedThemeCount: 0 };
 }
 
 export interface AuditReviewInput {
