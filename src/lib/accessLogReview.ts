@@ -217,6 +217,14 @@ const FIELD_LABEL: Record<string, string> = {
     disabilityType: '장애유형', disabilityGrade: '장애정도', allottedHours: '급여량', note: '특이사항',
     reducedHoursReason: '축소 사유', role: '역할(권한)', isActive: '계정 사용 여부',
     employeeMenuPermissions: '직원 메뉴 권한', group: '반', staffId: '담당자', staffIds: '담당자', staffNameOverride: '담당자',
+    // 2026-08~10 실제 수정 기록에 나온 필드 중 위에 없던 것 (운영 데이터에서 뽑았다)
+    program: '프로그램', programMainCategory: '프로그램 분류', programMidCategory: '프로그램 분류',
+    department: '부서', position: '직위', providerId: '제공인력번호', organizationStatus: '소속 상태',
+    theme: '화면 설정(다크 모드)', lastSeenReleaseDate: '새 소식 확인', fcmToken: '알림 설정',
+    history: '변경 이력', terminationDate: '종결일', registrationDate: '등록일', cityGroupType: '시비 그룹형태',
+    dailyPlanTemplateId: '하루 계획틀',
+    approvedAt: '기관 승인', inviteCode: '초대 코드', inviteCodeIssuedAt: '초대 코드',
+    aiVerified: '기관 인증', aiVerifyDetail: '기관 인증', uniqueNumber: '고유번호',
 };
 
 /** 사람에게 의미 없는 시스템 필드 — 변경 항목에서 뺀다 */
