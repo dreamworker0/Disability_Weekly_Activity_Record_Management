@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { stampAuditBulk } from '../auditBulk';
+import { addBulkDeleteIntent } from '../auditBulkDelete';
 import { ExpectedUserError } from '../expectedUserError';
 
 /**
@@ -43,6 +44,8 @@ export async function replaceByKeyPairsBatch<T>(
     buildDoc: (item: T) => DocumentData | null;
     /** 대량 생성 감사 요약용 배치 id — 주면 삽입 문서에 마커를 심어 트리거가 배치당 1건으로 접는다 */
     auditBulkId?: string;
+    /** 지금 로그인한 본인 uid — 주면 삭제분을 일괄 삭제 요약 신청으로 함께 남긴다 (auditBulkDelete.ts) */
+    actorUid?: string;
     /** 오류 문구에 쓸 단위 이름. 기본은 `키1 / 키2` — 이용자 id 대신 이름을 보여주고 싶을 때 쓴다 */
     describeKey?: (key: ReplaceKey) => string;
   },
@@ -133,6 +136,7 @@ export async function replaceByKeyPairsBatch<T>(
 
   // 5. 단위를 쪼개지 않고 커밋에 담는다. 키 없는 순수 추가는 1건씩이라 어디에 넣어도 된다.
   const commits = packCommits(replaceable, keylessInserts);
+  const totalDeletes = replaceable.reduce((sum, u) => sum + u.deletes.length, 0);
 
   const result: ReplaceByKeyPairsResult = {
     committed: [], failed: [], skipped, conflicted: [], insertedCount: 0, deletedCount: 0,
@@ -147,6 +151,10 @@ export async function replaceByKeyPairsBatch<T>(
         u.inserts.forEach((data) => batch.set(doc(collection(db, col)), data));
       });
       commit.keylessInserts.forEach((data) => batch.set(doc(collection(db, col)), data));
+      // 일괄 삭제 감사 요약 신청 — 이 커밋의 삭제분. 요약 건수는 작업 전체 삭제 수.
+      if (opts.auditBulkId) {
+        addBulkDeleteIntent(batch, orgId, opts.auditBulkId, opts.actorUid, col, commit.units.flatMap((u) => u.deletes), totalDeletes);
+      }
       await batch.commit();
 
       commit.units.forEach((u) => {

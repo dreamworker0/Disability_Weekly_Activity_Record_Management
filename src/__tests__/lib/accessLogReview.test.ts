@@ -36,6 +36,7 @@ const log = (over: Partial<AccessLog> = {}): AccessLog => ({
     userAgent: '',
     isPermissionChange: false,
     denyReason: '',
+    isBulk: false,
     ...over,
 });
 

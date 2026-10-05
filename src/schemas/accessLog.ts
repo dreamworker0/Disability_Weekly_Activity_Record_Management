@@ -32,6 +32,8 @@ export const AccessLogSchema = z.object({
     /** 접근권한 부여·변경·말소 기록 — 3년 보관 트랙(고시 제5조) */
     isPermissionChange: z.boolean().catch(false),
     denyReason: z.string().catch(''),
+    /** 일괄 생성·삭제 요약 기록 — subjectCount 가 '사람 수'가 아니라 '문서 건수'다 */
+    isBulk: z.boolean().catch(false),
 });
 
 export type AccessLog = z.infer<typeof AccessLogSchema>;

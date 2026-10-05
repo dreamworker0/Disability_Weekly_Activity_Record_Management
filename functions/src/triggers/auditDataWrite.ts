@@ -11,7 +11,11 @@
 import { onDocumentWrittenWithAuthContext } from "firebase-functions/v2/firestore";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import {
+    AUDIT_BULK_DELETES_SUB,
     AUDIT_RETENTION_DAYS,
+    PLATFORM_LOG_ORG,
+    pickBulkDeleteIntent,
+    type BulkDeleteIntent,
     diffChangedFields,
     expireAtFrom,
     isMeaningfulChange,
@@ -87,6 +91,16 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
         const bulk = readBulkMarker(after);
         if (bulk) {
             await writeBulkCreateSummary(resource, before, after, event, bulk);
+            return;
+        }
+    }
+
+    // 일괄 삭제 요약 — 삭제와 같은 배치로 남긴 신청(auditBulkDeletes)이 있고 신청자가 실제 삭제자면
+    // 작업당 1건으로 접는다. 권한 기록(users·organizations)은 3년 트랙이라 접지 않고 건별로 남긴다.
+    if (action === "delete" && event.authId && !PERMISSION_ONLY_COLLECTIONS.has(resource) && resource !== "users") {
+        const intent = await findBulkDeleteIntent(resource, before, event);
+        if (intent) {
+            await writeBulkDeleteSummary(resource, before, event, intent);
             return;
         }
     }
@@ -194,6 +208,69 @@ async function writeBulkCreateSummary(
         // code 6 = ALREADY_EXISTS: 같은 배치의 다른 트리거가 이미 요약을 남김(정상 no-op).
         if ((err as { code?: number }).code !== 6) {
             console.error(`[auditDataWrite] 대량 생성 요약 실패 (${resource} batch ${bulk.id}):`, err);
+        }
+    }
+}
+
+/**
+ * 이 삭제에 해당하는 일괄 삭제 요약 신청을 찾는다. 조회가 실패하면 null — 문서별 로그로 남긴다
+ * (요약 실패가 기록 누락이 되면 안 된다).
+ */
+async function findBulkDeleteIntent(
+    resource: AuditedCollection,
+    before: Record<string, unknown> | undefined,
+    event: WrittenEvent,
+): Promise<BulkDeleteIntent | null> {
+    const docId = event.params.docId ?? "";
+    const orgId = resolveLogOrgId(before, undefined);
+    if (!docId || !event.authId || orgId === PLATFORM_LOG_ORG) return null;
+    try {
+        const snap = await getFirestore()
+            .collection(`organizations/${orgId}/${AUDIT_BULK_DELETES_SUB}`)
+            .where("docIds", "array-contains", docId)
+            .limit(10)
+            .get();
+        return pickBulkDeleteIntent(snap.docs.map(d => d.data()), event.authId, resource);
+    } catch (err) {
+        console.error(`[auditDataWrite] 일괄 삭제 신청 조회 실패 (${resource}/${docId}) — 건별 기록:`, err);
+        return null;
+    }
+}
+
+/**
+ * 일괄 삭제를 작업당 1건으로 요약한다. 대량 생성 요약과 같은 create-first-wins 방식이다
+ * (`accessLogs/bulkdel_<bulkId>` — 같은 작업의 나머지 트리거는 ALREADY_EXISTS 로 no-op).
+ * 행위자·시각은 서버가 남기므로 위조 불가이고, 건수(n)만 클라이언트 신청 값을 따른다.
+ */
+async function writeBulkDeleteSummary(
+    resource: AuditedCollection,
+    before: Record<string, unknown> | undefined,
+    event: WrittenEvent,
+    intent: BulkDeleteIntent,
+): Promise<void> {
+    const orgId = resolveLogOrgId(before, undefined);
+    const now = new Date();
+    const entry: AuditLogEntry = {
+        actorUid: event.authId as string,
+        actorRole: "unknown",
+        sessionId: null,
+        at: Timestamp.fromDate(now),
+        yearMonth: toYearMonthKst(now),
+        action: "delete",
+        resource,
+        subjectIds: [],
+        subjectCount: intent.n,
+        queryCond: `일괄 삭제 ${intent.n}건`,
+        changedFields: [],
+        source: "trigger",
+        isBulk: true,
+        expireAt: expireAtFrom(now, AUDIT_RETENTION_DAYS),
+    };
+    try {
+        await getFirestore().doc(`organizations/${orgId}/accessLogs/bulkdel_${intent.bulkId}`).create(entry);
+    } catch (err) {
+        if ((err as { code?: number }).code !== 6) {
+            console.error(`[auditDataWrite] 일괄 삭제 요약 실패 (${resource} batch ${intent.bulkId}):`, err);
         }
     }
 }

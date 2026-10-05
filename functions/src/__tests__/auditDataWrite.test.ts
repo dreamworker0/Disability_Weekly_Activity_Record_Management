@@ -103,3 +103,74 @@ describe("auditDataWrite — 대량 생성 요약", () => {
         expect(entry.isBulk).toBeUndefined();
     });
 });
+
+describe("auditDataWrite — 일괄 삭제 요약", () => {
+    function deleteEvent(before: Record<string, unknown>, docId = "plan-1", authId: string | undefined = "emp-1"): FakeEvent {
+        return {
+            data: {
+                before: { exists: true, data: () => before },
+                after: { exists: false, data: () => undefined },
+            },
+            params: { docId },
+            authId,
+        };
+    }
+
+    function dbWithIntents(intents: Record<string, unknown>[] | Error) {
+        const addMock = jest.fn().mockResolvedValue({ id: "log-1" });
+        const createMock = jest.fn().mockResolvedValue(undefined);
+        const getMock = intents instanceof Error
+            ? jest.fn().mockRejectedValue(intents)
+            : jest.fn().mockResolvedValue({ docs: intents.map(d => ({ data: () => d })) });
+        const whereMock = jest.fn(() => ({ limit: () => ({ get: getMock }) }));
+        const db = {
+            collection: jest.fn(() => ({ add: addMock, where: whereMock })),
+            doc: jest.fn(() => ({ create: createMock })),
+        };
+        (getFirestore as jest.Mock).mockReturnValue(db);
+        return { db, addMock, createMock, whereMock };
+    }
+
+    const before = { orgId: "org-a", beneficiaryId: "ben-1", date: "2026-09-22", status: "completed" };
+    const intent = { bulkId: "op-7", actorUid: "emp-1", resource: "activityPlans", docIds: ["plan-1", "plan-2"], n: 300 };
+
+    afterEach(() => jest.clearAllMocks());
+
+    it("본인 신청이 있으면 문서별 로그 대신 작업당 1건으로 접는다", async () => {
+        const { db, addMock, createMock, whereMock } = dbWithIntents([intent]);
+        await handleAuditWrite("activityPlans" as any, deleteEvent(before) as any);
+
+        expect(db.collection).toHaveBeenCalledWith("organizations/org-a/auditBulkDeletes");
+        expect(whereMock).toHaveBeenCalledWith("docIds", "array-contains", "plan-1");
+        expect(addMock).not.toHaveBeenCalled();
+        expect(db.doc).toHaveBeenCalledWith("organizations/org-a/accessLogs/bulkdel_op-7");
+        const entry = createMock.mock.calls[0][0];
+        expect(entry).toMatchObject({ action: "delete", actorUid: "emp-1", subjectCount: 300, isBulk: true, queryCond: "일괄 삭제 300건" });
+    });
+
+    it("다른 사람 명의 신청으로는 접지 않는다 — 남의 삭제를 숨길 수 없다", async () => {
+        const { addMock, createMock } = dbWithIntents([{ ...intent, actorUid: "someone-else" }]);
+        await handleAuditWrite("activityPlans" as any, deleteEvent(before) as any);
+        expect(createMock).not.toHaveBeenCalled();
+        expect(addMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("신청이 없거나 조회가 실패하면 건별로 남긴다 (요약 실패가 누락이 되면 안 된다)", async () => {
+        const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+        const none = dbWithIntents([]);
+        await handleAuditWrite("activityPlans" as any, deleteEvent(before) as any);
+        expect(none.addMock).toHaveBeenCalledTimes(1);
+
+        const failing = dbWithIntents(new Error("unavailable"));
+        await handleAuditWrite("activityPlans" as any, deleteEvent(before) as any);
+        expect(failing.addMock).toHaveBeenCalledTimes(1);
+        errSpy.mockRestore();
+    });
+
+    it("직원 계정(users) 삭제는 권한 기록이라 신청이 있어도 접지 않는다", async () => {
+        const { addMock, whereMock } = dbWithIntents([{ ...intent, resource: "users" }]);
+        await handleAuditWrite("users" as any, deleteEvent({ organizationId: "org-a", role: "employee" }, "u-1") as any);
+        expect(whereMock).not.toHaveBeenCalled();
+        expect(addMock).toHaveBeenCalledTimes(1);
+    });
+});

@@ -282,6 +282,21 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // 일괄 삭제 **요약 신청** — 삭제 이벤트에는 배치 표시를 실을 수 없어, 삭제와 같은 배치로
+      // "이 문서들을 내가 한 작업으로 지운다"를 남긴다. 감사 트리거는 신청자 == 실제 삭제자(authId)일
+      // 때만 문서별 로그 대신 작업 1건으로 요약한다 — 그래서 남의 삭제를 숨기는 데 쓸 수 없다.
+      // 신청자를 토큰과 대조하고, 남긴 뒤에는 고칠 수 없다(요약의 근거 자료다).
+      match /auditBulkDeletes/{intentId} {
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
+        allow create: if isOrgMember(orgId)
+                      && request.resource.data.actorUid == request.auth.uid
+                      && request.resource.data.docIds is list
+                      && request.resource.data.docIds.size() <= 500
+                      && request.resource.data.resource is string
+                      && request.resource.data.bulkId is string;
+        allow update, delete: if false;
+      }
+
       // 접속기록 **점검 이력** — 감사에서 실제로 요구받는 것은 로그가 아니라 '점검했다는 기록'이다.
       // 점검 주체(기관 admin·superAdmin)만 남기고, 남긴 뒤에는 고칠 수 없다 —
       // 점검 기록을 나중에 손볼 수 있으면 점검 자체의 증거력이 사라진다.

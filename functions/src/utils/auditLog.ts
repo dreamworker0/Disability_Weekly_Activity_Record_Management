@@ -206,6 +206,37 @@ export interface AuditBulkMarker {
     n: number;
 }
 
+/**
+ * 일괄 삭제 요약 신청 서브컬렉션 — 클라이언트 `src/lib/auditBulkDelete.ts` 의 AUDIT_BULK_DELETES_SUB 와 반드시 일치.
+ * 삭제 이벤트에는 마커를 실을 수 없어, 클라이언트가 삭제와 같은 배치에
+ * `organizations/{orgId}/auditBulkDeletes/{id}` = { bulkId, actorUid, resource, docIds, n } 를 남긴다.
+ */
+export const AUDIT_BULK_DELETES_SUB = "auditBulkDeletes";
+
+export interface BulkDeleteIntent {
+    bulkId: string;
+    n: number;
+}
+
+/**
+ * 신청 문서들 중 이 삭제에 해당하는 것을 고른다 (순수 함수).
+ * **신청자 == 실제 삭제자(authId)** 이고 자료 종류가 같을 때만 인정한다 — 그래야 남의 삭제를
+ * 요약으로 숨길 수 없다. 형식이 틀린 신청은 무시한다(→ 문서별 로그로 남는다).
+ */
+export function pickBulkDeleteIntent(
+    candidates: Record<string, unknown>[],
+    actorUid: string,
+    resource: string,
+): BulkDeleteIntent | null {
+    for (const c of candidates) {
+        if (c.actorUid !== actorUid || c.resource !== resource) continue;
+        if (typeof c.bulkId !== "string" || !c.bulkId) continue;
+        const n = typeof c.n === "number" && c.n > 0 ? c.n : Array.isArray(c.docIds) ? c.docIds.length : 0;
+        return { bulkId: c.bulkId, n };
+    }
+    return null;
+}
+
 /** after-문서에서 배치 마커를 읽고 형태를 검증한다. 없거나 형식이 틀리면 null. */
 export function readBulkMarker(after: DocData): AuditBulkMarker | null {
     const raw = after?.[AUDIT_BULK_FIELD];
