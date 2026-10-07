@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeDiscrepancies, computeReportData, computeVoucherHours } from '../../hooks/monthlyActivityReport/monthlyReportCalculations';
 import { DEFAULT_TEMPLATE } from '../../hooks/monthlyActivityReport/utils';
+import { VoucherPaymentSchema } from '../../types/voucherPayment';
 
 const D1 = '2026-06-01'; // 월
 const D2 = '2026-06-02'; // 화
@@ -74,8 +75,10 @@ describe('computeVoucherHours (결제구분 부호)', () => {
     expect(computeVoucherHours(v({ paymentType: '', serviceType: '인정결제' }))).toBe(-6);
   });
 
-  it('totalMinutes 가 없으면 구버전 usedHours(시간 단위)로 폴백한다', () => {
-    expect(computeVoucherHours(v({ totalMinutes: 0, usedHours: 4.5 }))).toBe(4.5);
+  it('totalMinutes 가 없는 구버전 문서도 스키마가 usedHours(시간 단위)를 환산해 같은 시간이 된다', () => {
+    // 폴백은 계산 함수가 아니라 VoucherPaymentSchema 한 곳에서 일어난다 (ADR-0003)
+    const legacy = VoucherPaymentSchema.parse({ paymentType: '정상결제', serviceType: '주간활동', usedHours: 4.5 });
+    expect(computeVoucherHours(legacy)).toBe(4.5);
   });
 });
 
