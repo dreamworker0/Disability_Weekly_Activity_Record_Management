@@ -111,14 +111,14 @@ export default function VoucherListTable({
                                                     {v.beneficiaryName}
                                                 </p>
                                                 <span className="text-[10px] px-1.5 py-0.5 bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300 rounded">
-                                                    {v.providerName || '제공인력 없음'}
+                                                    {v.staffName || '제공인력 없음'}
                                                 </span>
                                             </div>
                                             <p className="text-xs text-surface-500">
                                                 <span className={v.paymentType === '승인취소' ? 'text-red-500 font-medium' : 'text-emerald-600 dark:text-emerald-400 font-medium'}>
                                                     {v.paymentType || '결제'}
                                                 </span>
-                                                <span className="mx-1.5">·</span>{v.serviceType}<span className="mx-1.5">·</span>{v.usedHours}시간
+                                                <span className="mx-1.5">·</span>{v.serviceType}<span className="mx-1.5">·</span>{Math.round(v.totalMinutes / 6) / 10}시간
                                             </p>
                                         </div>
                                     </div>

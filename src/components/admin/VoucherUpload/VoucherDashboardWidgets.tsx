@@ -26,7 +26,12 @@ export default function VoucherDashboardWidgets({ filteredList, totalBeneficiari
     const cancelledCount = filteredList.length - activeList.length;
 
     const totalAmount = useMemo(() => activeList.reduce((sum, item) => sum + (item.amount || 0), 0), [activeList]);
-    const totalUsedHours = useMemo(() => activeList.reduce((sum, item) => sum + (item.usedHours || 0), 0), [activeList]);
+    // 분 단위로 더한 뒤 한 번만 시간으로 바꾼다 — 행마다 시간 단위로 더하면 20분(0.333…h) 같은
+    // 값의 소수 오차가 누적돼 합계가 4.999… 처럼 표시된다.
+    const totalUsedHours = useMemo(() => {
+        const minutes = activeList.reduce((sum, item) => sum + (item.totalMinutes || 0), 0);
+        return Math.round(minutes / 6) / 10;
+    }, [activeList]);
 
     // 이용자 통계
     const activeBeneficiariesCount = useMemo(() => {

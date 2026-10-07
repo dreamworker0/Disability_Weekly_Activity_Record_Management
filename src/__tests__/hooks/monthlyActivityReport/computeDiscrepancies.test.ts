@@ -14,6 +14,7 @@
 import { describe, it, expect } from 'vitest';
 import { aggregateBeneficiarySettlement, computeDiscrepancies, computeVoucherHours, computeVoucherComparisonHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
 import { DEFAULT_TEMPLATE } from '../../../hooks/monthlyActivityReport/utils';
+import { VoucherPaymentSchema } from '../../../types/voucherPayment';
 
 const MON = '2026-06-08'; // 월요일
 const SAT = '2026-06-06'; // 토요일
@@ -416,8 +417,8 @@ describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', (
     expect(computeVoucherHours(v({ totalMinutes: -360 }))).toBe(6);
   });
 
-  it('totalMinutes·usedHours 둘 다 없으면 0', () => {
-    expect(computeVoucherHours(v({ totalMinutes: 0, usedHours: undefined }))).toBe(0);
+  it('totalMinutes 가 0 이면 0', () => {
+    expect(computeVoucherHours(v({ totalMinutes: 0 }))).toBe(0);
   });
 
   it('알 수 없는 결제구분은 가산도 차감도 하지 않는다', () => {
@@ -453,10 +454,11 @@ describe('computeVoucherComparisonHours — 취소 짝 상쇄(하루치 대조 �
     expect(computeVoucherComparisonHours([v('승인취소', 30)])).toBe(0);
   });
 
-  it('usedHours 부동소수점(10분=10/60h)도 정수 분 반올림으로 totalMinutes 와 짝 상쇄된다', () => {
+  it('구버전 usedHours 부동소수점(10분=10/60h)도 정수 분으로 읽혀 totalMinutes 와 짝 상쇄된다', () => {
     // 정상 totalMinutes:10 vs 취소 usedHours:10/60(→9.999…) — 반올림 없으면 짝이 어긋나 10/60h 잔류.
-    const positive = { paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 10 } as any;
-    const cancel = { paymentType: '승인취소', serviceType: '주간활동', totalMinutes: 0, usedHours: 10 / 60 } as any;
+    // 환산·반올림은 스키마가 한다 (ADR-0003) — 실제 조회 경로와 같게 스키마를 거친다.
+    const positive = VoucherPaymentSchema.parse({ paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 10 });
+    const cancel = VoucherPaymentSchema.parse({ paymentType: '승인취소', serviceType: '주간활동', usedHours: 10 / 60 });
     expect(computeVoucherComparisonHours([positive, cancel])).toBe(0);
   });
 });

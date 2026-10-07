@@ -27,7 +27,7 @@ import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
 describe('saveVoucherRows', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('각 행을 orgId·yearMonth·uploadedBy·createdAt 형상으로 저장한다', async () => {
+  it('각 행을 orgId·yearMonth·uploadedBy·createdAt·totalMinutes 형상으로 저장한다', async () => {
     const rows = [{ recipientName: '홍길동', usedHours: 10 } as never];
     const count = await saveVoucherRows('org-1', rows, { uploadedBy: '김관리', fallbackYearMonth: '2026-06' });
 
@@ -42,15 +42,25 @@ describe('saveVoucherRows', () => {
         yearMonth: '2026-06',
         recipientName: '홍길동',
         usedHours: 10,
+        totalMinutes: 600, // 정본 시간(분) — usedHours 는 롤백 안전용으로 병행 저장
         uploadedBy: '김관리',
         createdAt: 'ts',
       }),
     );
     // 형상에 예상 밖 필드가 새로 끼어드는 것은 계속 잡는다(마커 1개만 추가 허용).
     expect(Object.keys(mockSet.mock.calls[0][1]).sort()).toEqual([
-      '_auditBulk', 'createdAt', 'orgId', 'recipientName', 'uploadedBy', 'usedHours', 'yearMonth',
+      '_auditBulk', 'createdAt', 'orgId', 'recipientName', 'totalMinutes', 'uploadedBy', 'usedHours', 'yearMonth',
     ]);
     expect(mockCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('파서 행의 정본 필드명을 그대로 저장하고, 시간(분)은 정수로 반올림한다', async () => {
+    // usedHours 는 h+m/60 이라 10분이 9.999…분이 된다 — 반올림하지 않으면 분 비교가 어긋난다.
+    const rows = [{ beneficiaryName: '홍길동', staffName: '김지원', headcount: '1인', retroReason: '소급', usedHours: 10 / 60 } as never];
+    await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+    expect(mockSet.mock.calls[0][1]).toEqual(expect.objectContaining({
+      staffName: '김지원', headcount: '1인', retroReason: '소급', totalMinutes: 10,
+    }));
   });
 
   // 감사 트리거(functions/src/triggers/auditDataWrite.ts)가 문서마다 깨어나 accessLogs 를
