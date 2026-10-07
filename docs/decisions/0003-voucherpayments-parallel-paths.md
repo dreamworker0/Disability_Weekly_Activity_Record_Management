@@ -1,7 +1,7 @@
 # ADR-0003: voucherPayments 평행 조회 경로·타입 미통합
 
-- **상태**: 부채 (**조회 경로는 2026-09-05 일원화**, 타입·필드명 통합은 남음)
-- **날짜**: 기록 2026-06-18, 조회 경로 통합 2026-09-05
+- **상태**: Accepted (조회 경로 2026-09-05 일원화 · **필드명 통합 2026-10-07** — 레거시 문서는 읽기에서 흡수)
+- **날짜**: 기록 2026-06-18, 조회 경로 통합 2026-09-05, 필드명 통합 2026-10-07
 
 ## 맥락
 
@@ -21,9 +21,10 @@
 | `VoucherRow` | [src/utils/voucherParserUtils.ts](../../src/utils/voucherParserUtils.ts) | 없음 | 엑셀 파서 중간 구조 |
 | ~~`SavedVoucher`~~ | [src/hooks/useVoucherUpload.ts](../../src/hooks/useVoucherUpload.ts) | — | **2026-09-05 `VoucherPayment` 의 별칭으로 축소**(별도 형상 소멸) |
 
-필드명도 어긋난다(예: `serviceType` ↔ `businessType`, `retroReason` ↔ `retroactiveReason`).
+필드명도 어긋난다(예: `staffName` ↔ `providerName`, `retroReason` ↔ `retroactiveReason`).
+(`serviceType`(서비스유형)과 `businessType`(사업유형)은 이름이 어긋난 게 아니라 **다른 엑셀 열**이다 — 2026-10-07 정본에 둘 다 둔다.)
 
-## 결정 (방향 — 아직 미실행)
+## 결정
 
 정본은 `VoucherPayment`(Zod)로 두고, 조회는 공식 경로(`voucherPayments.ts`)로 일원화한다.
 `VoucherRow`는 파서→정본 변환의 중간 단계로만 두고 필드명을 정본에 맞춰 정규화한다.
@@ -61,11 +62,34 @@
 손실 없이 읽는다. [`src/__tests__/types/voucherPaymentSchema.test.ts`](../../src/__tests__/types/voucherPaymentSchema.test.ts)
 가 양쪽 형상을 모두 고정한다.
 
+## 갱신 (2026-10-07) — 필드명 통합 (마이그레이션 없이)
+
+2026-09-05 시점에는 "이름을 통일하려면 수년치 문서 마이그레이션이 선행돼야 한다" 고 봤다.
+실제로는 **쓰기와 읽기를 나눠** 마이그레이션 없이 통일했다.
+
+- **쓰기** — 파서 산출물(`VoucherRow`)의 필드명을 정본으로 바꿨다
+  (`providerName`→`staffName`, `targetPersonnel`→`headcount`, `retroactiveReason`→`retroReason`).
+  `saveVoucherRows` 는 여전히 행을 펼쳐 저장하므로 새 업로드는 정본 이름으로 남는다.
+  시간은 정본 `totalMinutes`(분, 정수 반올림)로 기록하고, `usedHours`(시간)도 **롤백 안전용으로 병행 저장**한다.
+- **읽기** — `VoucherPaymentSchema` 가 `z.preprocess` 로 레거시 이름을 정본 이름으로 옮기고,
+  `totalMinutes` 가 없는 문서는 `usedHours×60` 을 반올림해 채운다. 결과 객체에는 정본 이름만 남는다.
+  정본·레거시 이름이 함께 있으면 정본이 이긴다.
+- **소비처** — 시간 폴백(`totalMinutes || usedHours*60`)을 `ActivityRecordModal`·`voucherCalculations`
+  에서 지우고 `totalMinutes` 만 읽게 했다. 폴백은 스키마 한 곳에서만 일어난다.
+  업로드 화면도 `staffName`·`totalMinutes` 를 읽는다.
+- **정리** — 스키마의 "실제 저장 필드명" 이중 선언 블록, 쓰이지 않던 `VoucherPaymentRowSchema`,
+  늘 빈 값이던 `uploadedAt`(실제 저장 필드는 `createdAt`)을 걷어냈다.
+- [`voucherPaymentSchema.test.ts`](../../src/__tests__/types/voucherPaymentSchema.test.ts) 가 레거시·정본
+  두 형상의 읽기를 고정한다.
+
+### 롤백 시 알아둘 것
+
+이 변경 이후 업로드된 문서는 `providerName` 이 없다. 이전 버전으로 롤백하면 업로드 화면의
+제공인력 표시가 그 문서들에 대해 "제공인력 없음" 으로 나온다(이전 버전 `VoucherListTable` 이
+`providerName` 을 읽는다). 시간·금액 집계는 `usedHours`·`totalMinutes` 를 둘 다 저장하므로 영향 없다.
+
 ## 남은 작업
 
-- **필드명 통일** — 이게 남은 전부다. `VoucherRow` 를 정본 이름으로 정규화하려면
-  **이미 저장된 문서의 마이그레이션**이 필요하다(수년치). 데이터 마이그레이션 스크립트
-  ([data-migration-script](../../.agent/skills/data-migration-script/SKILL.md))로 별도 수행할 일이고,
-  그때까지는 스키마가 양쪽을 모두 읽는 현재 상태가 안전하다.
-- 통일 시 함께 지울 것: 스키마의 "엑셀 업로드가 실제로 저장하는 필드명" 블록,
-  `ActivityRecordModal` 의 `usedHours` 폴백, 위 테스트의 두 번째 케이스.
+- 없음. 레거시 별칭(`LEGACY_FIELD_ALIASES`)과 `usedHours` 환산은 **레거시 문서가 남아 있는 한** 지우지 않는다.
+  지우려면 그 전에 저장된 문서를 정본 이름으로 옮기는 마이그레이션
+  ([data-migration-script](../../.agent/skills/data-migration-script/SKILL.md))이 필요하다 — 급하지 않다.

@@ -1,3 +1,5 @@
+// 엑셀 파서의 중간 구조. 필드명은 정본(VoucherPayment)과 같게 유지한다 —
+// saveVoucherRows 가 그대로 펼쳐 저장하므로 여기서 이름이 어긋나면 사일런트 버그가 된다 (ADR-0003).
 export interface VoucherRow {
     seq: number;
     approvedAt: string;
@@ -5,14 +7,15 @@ export interface VoucherRow {
     businessType?: string;
     serviceType: string;
     beneficiaryName: string;
-    targetPersonnel?: string;
-    providerName?: string;
+    headcount?: string;
+    staffName?: string;
     amount: number;
+    /** 총시간 (시간 단위, HMM 환산·취소 행은 음수). 저장 시 totalMinutes(분)도 함께 기록된다. */
     usedHours: number;
     startTime?: string;
     endTime?: string;
     paymentMethod?: string;
-    retroactiveReason?: string;
+    retroReason?: string;
 }
 
 export function parseAmount(val: unknown): number {

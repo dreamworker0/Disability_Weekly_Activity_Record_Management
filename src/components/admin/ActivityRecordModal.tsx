@@ -267,7 +267,7 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
               </h4>
               <div className="space-y-2">
                 {dayVouchers.map((v, i) => {
-                  const mins = Math.abs(v.totalMinutes || (v.usedHours ?? 0) * 60);
+                  const mins = Math.abs(v.totalMinutes);
                   const h = Math.floor(mins / 60);
                   const rem = mins % 60;
                   const durationStr = `${h > 0 ? h + '시간 ' : ''}${rem > 0 ? rem + '분' : ''}`.trim() || '0분';
