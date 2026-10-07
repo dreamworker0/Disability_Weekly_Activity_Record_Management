@@ -2,25 +2,26 @@ import {
   collection, getDocs, doc, writeBatch, query, where, serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import type { VoucherPayment, VoucherPaymentRow } from '../../types/voucherPayment';
-import { VoucherPaymentSchema, VoucherPaymentRowSchema } from '../../types/voucherPayment';
+import type { VoucherPayment } from '../../types/voucherPayment';
+import { VoucherPaymentSchema } from '../../types/voucherPayment';
 import { type VoucherRow, getRowYearMonth } from '../../utils/voucherParserUtils';
 import { logger } from '../logger';
 import { createDocParser } from './parseDoc';
 import { AUDIT_BULK_FIELD, newAuditBulkId, type AuditBulkMarker } from '../auditBulk';
 
 const COL = 'voucherPayments';
-const BATCH_LIMIT = 450; // Firestore writeBatch 상한(500) 여유
-const UPLOAD_BATCH_SIZE = 250; // 미리보기 업로드 청크 크기(기존 모달 동작 유지)
+const UPLOAD_BATCH_SIZE = 250; // 미리보기 업로드 청크 크기 (Firestore writeBatch 상한 500 여유)
 
-// 모든 필드 변환·검증·폴백(Timestamp→ISO, 엑셀 시리얼 처리 등)은 VoucherPaymentSchema 가 담당한다.
+// 모든 필드 변환·검증·폴백(Timestamp→ISO, 레거시 필드명 흡수, 엑셀 시리얼 처리 등)은
+// VoucherPaymentSchema 가 담당한다.
 const fromDoc = createDocParser(VoucherPaymentSchema, 'VoucherPayment');
 
 /**
  * 엑셀 미리보기 행(VoucherRow)을 청크 배치로 저장한다.
- * VoucherUploadModal 의 직접 writeBatch 저장을 도메인 계층으로 옮긴 것으로,
- * 필드 형상(orgId·행별 yearMonth·row 스프레드)·uploadedBy(사용자 이름)·createdAt 을
- * 기존 동작 그대로 보존한다. (VoucherPaymentRow 로의 형상 통일은 ADR-0003 별도 과제.)
+ *
+ * 파서 산출물의 필드명이 정본(VoucherPayment)과 같으므로 행을 그대로 펼친다(ADR-0003).
+ * 시간은 정본 `totalMinutes`(분)로 기록하고, `usedHours`(시간)도 함께 남긴다 — 이 변경 이전
+ * 버전으로 롤백해도 그 버전이 읽는 필드가 비지 않게 하기 위해서다.
  */
 export async function saveVoucherRows(
   orgId: string,
@@ -40,6 +41,7 @@ export async function saveVoucherRows(
       // 섞여 들어와도 조직 격리 필드를 위조할 수 없게 한다(교차 조직 오염 방어).
       batch.set(doc(collection(db, COL)), {
         ...row,
+        totalMinutes: Math.round((row.usedHours ?? 0) * 60),
         orgId,
         yearMonth: getRowYearMonth(row, opts.fallbackYearMonth),
         uploadedBy: opts.uploadedBy,

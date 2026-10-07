@@ -18,7 +18,7 @@ export function isCancelledVoucher(v: { paymentType?: string | null }): boolean 
 /** 바우처 결제 1건의 시간(시간 단위)을 결제구분 부호와 함께 계산한다. (테스트를 위해 export) */
 export function computeVoucherHours(v: VoucherPayment): number {
   if (isCancelledVoucher(v)) return 0; // 취소건은 합계에서 제외 (차감 아님)
-  const baseMins = Math.abs(v.totalMinutes || ((v.usedHours ?? 0) * 60));
+  const baseMins = Math.abs(v.totalMinutes);
   const baseHours = baseMins / 60;
   let hours = 0;
   if (v.paymentType === '정상결제' || v.paymentType === '소급결제') hours += baseHours;
@@ -48,9 +48,9 @@ export function computeVoucherComparisonHours(dayVouchers: VoucherPayment[]): nu
   const cancelMins: number[] = [];   // 승인·매입취소 분
   let acknowledgedAdj = 0;           // 인정결제 차감(기존 computeVoucherHours 동작 보존)
   for (const v of dayVouchers) {
-    // 바우처 시간은 분 단위 정수 — usedHours*60 의 부동소수점 오차(예: 10분→9.999…)로
-    // 짝짓기(=== 비교)가 어긋나지 않도록 정수 분으로 반올림한다.
-    const mins = Math.round(Math.abs(v.totalMinutes || ((v.usedHours ?? 0) * 60)));
+    // 짝짓기는 === 비교라 정수 분이어야 한다. 레거시 usedHours 환산은 스키마가 이미 반올림하지만,
+    // 소수가 섞인 totalMinutes 가 들어와도 짝이 어긋나지 않게 한 번 더 반올림한다.
+    const mins = Math.round(Math.abs(v.totalMinutes));
     if (v.serviceType === '인정결제') { acknowledgedAdj += computeVoucherHours(v); continue; }
     if (v.paymentType === '정상결제' || v.paymentType === '소급결제') positiveMins.push(mins);
     else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') cancelMins.push(mins);
