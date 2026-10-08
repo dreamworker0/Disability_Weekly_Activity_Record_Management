@@ -1,13 +1,15 @@
 /**
  * 일회성 정리 스크립트: voucherPayments 의 완전 중복 문서 제거
  *
- * 업로드(`saveVoucherRows`)는 행마다 새 문서를 만들고 중복을 확인하지 않는다. 같은 엑셀(또는
- * 기간이 겹치는 엑셀)을 두 번 올리면 같은 결제가 두 벌 저장되고, 월 합계·대조에 두 번 잡힌다.
- * (2026-10-09 확인: 한 기관 2026-06-02 한 이용자의 정상결제·송영 승인취소 행이 순번까지 같은
- * 채로 두 벌씩 저장돼 있었다.)
+ * 2026-10 이전 업로드(`saveVoucherRows`)는 중복을 확인하지 않아, 같은 엑셀(또는 기간이 겹치는
+ * 엑셀)을 두 번 올리면 같은 결제가 두 벌 저장되고 월 합계·대조에 두 번 잡혔다. (2026-10-09
+ * 확인: 302건 — 한 기관 2026-07 전체 264건 × 2, 다른 기관 2026-06 38건.) 지금은 업로드가
+ * 이미 저장된 같은 결제를 건너뛴다. 이 스크립트는 그 전에 쌓인 중복을 걷어낸다.
  *
- * 중복 판정 — 결제 내용 필드가 **전부** 같을 때만(아래 FINGERPRINT_FIELDS). 업로드 메타
- * (`createdAt`·`uploadedBy`·감사 배치 마커)는 비교하지 않는다. 한 묶음에서 가장 먼저 저장된
+ * 중복 판정 — 업로드 중복 차단과 **같은 함수**(`src/utils/voucherFingerprint.ts`)를 쓴다.
+ * 결제 내용 필드가 전부 같을 때만이고, 업로드 메타(`createdAt`·`uploadedBy`·감사 배치 마커)는
+ * 비교하지 않는다. 문서는 `normalizeLegacyFields`(스키마와 같은 함수)로 레거시 이름을 정본으로
+ * 접은 뒤 비교한다. 한 묶음에서 가장 먼저 저장된
  * 문서(createdAt, 같으면 문서 id 순) 하나를 남기고 나머지를 지운다. 다시 돌려도 결과가 같다.
  *
  * 안전장치 (data-migration-script 스킬 3절 — 파괴적 작업):
@@ -26,9 +28,11 @@
  *     npx tsx scripts/dedupe-voucher-payments.ts --execute --org=<orgId> [--ym=YYYY-MM]
  */
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
-import { getFirestore, Timestamp, type DocumentData, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { normalizeLegacyFields } from '../src/types/voucherPaymentLegacy';
+import { voucherFingerprint } from '../src/utils/voucherFingerprint';
 
 const args = process.argv.slice(2);
 const arg = (name: string) => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -56,20 +60,10 @@ if (EXECUTE && !ORG) {
 }
 const db = getFirestore();
 
-/** 결제 내용 필드 — 이 값들이 전부 같으면 같은 결제다. 레거시 이름은 정본으로 접어 비교한다(ADR-0003). */
-const FINGERPRINT_FIELDS = [
-  'orgId', 'yearMonth', 'seq', 'approvedAt', 'paymentType', 'businessType', 'serviceType',
-  'beneficiaryName', 'headcount', 'staffName', 'amount', 'totalMinutes', 'startTime', 'endTime',
-  'paymentMethod', 'retroReason',
-] as const;
-const LEGACY: Record<string, string> = { staffName: 'providerName', headcount: 'targetPersonnel', retroReason: 'retroactiveReason' };
-
-function fingerprint(v: DocumentData): string {
-  return JSON.stringify(FINGERPRINT_FIELDS.map(f => {
-    if (f === 'totalMinutes') return Math.round(Number(v.totalMinutes) || Number(v.usedHours ?? 0) * 60);
-    const raw = v[f] ?? (LEGACY[f] ? v[LEGACY[f]] : undefined);
-    return raw === undefined || raw === null ? '' : String(raw);
-  }));
+/** 업로드 중복 차단과 같은 기준 — 레거시 이름을 정본으로 접은 뒤 내용 지문을 만든다. */
+function fingerprint(d: QueryDocumentSnapshot): string {
+  const normalized = normalizeLegacyFields(d.data());
+  return typeof normalized === 'object' && normalized ? voucherFingerprint(normalized) : `unparsed:${d.id}`;
 }
 
 const createdMillis = (d: QueryDocumentSnapshot) => {
@@ -89,7 +83,7 @@ async function main() {
 
   const groups = new Map<string, QueryDocumentSnapshot[]>();
   snap.docs.forEach(d => {
-    const key = fingerprint(d.data());
+    const key = fingerprint(d);
     const arr = groups.get(key);
     if (arr) arr.push(d); else groups.set(key, [d]);
   });
