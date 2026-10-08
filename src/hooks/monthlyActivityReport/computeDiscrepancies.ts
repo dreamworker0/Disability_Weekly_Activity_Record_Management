@@ -43,8 +43,8 @@ export function computeDiscrepancies(ctx: DiscrepancyContext): DiscrepanciesByCl
 
   // 바우처 결제 시간을 (서비스일자 P열 × 이용자)별로 합산한다.
   // 활동 기록지 대조 기준 날짜는 A열(승인일시)이 아니라 P열(시작시간)이다.
-  // 합산은 computeVoucherComparisonHours 로 — 취소를 같은 금액 정상결제와 짝지어 상쇄하고
-  // 짝 없는 취소(예: 송영 결제 취소)는 무관한 주간활동 시간을 깎지 않도록 무시한다.
+  // 합산은 computeVoucherComparisonHours 로 — 월 합계와 같은 규칙. 취소 행은 원결제 행 자체라
+  // 제외만 하고, 그 뒤의 재결제(정상/소급) 행은 그대로 센다 (ADR-0021).
   const vouchersByKey = new Map<string, VoucherPayment[]>();
   vouchers.forEach(v => {
     const serviceDate = resolveVoucherServiceDate(v.startTime, v.approvedAt);

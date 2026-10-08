@@ -14,7 +14,6 @@
 import { describe, it, expect } from 'vitest';
 import { aggregateBeneficiarySettlement, computeDiscrepancies, computeVoucherHours, computeVoucherComparisonHours } from '../../../hooks/monthlyActivityReport/monthlyReportCalculations';
 import { DEFAULT_TEMPLATE } from '../../../hooks/monthlyActivityReport/utils';
-import { VoucherPaymentSchema } from '../../../types/voucherPayment';
 
 const MON = '2026-06-08'; // 월요일
 const SAT = '2026-06-06'; // 토요일
@@ -290,13 +289,28 @@ describe('computeDiscrepancies — 결제누락(missingVoucher)', () => {
     expect(stats.b1.missingRecord).toBe(1); // 역대조: 6/5 결제만 있는 날
   });
 
-  it('활동일 결제가 취소로 상쇄되어 0 이하면 결제누락으로 잡는다 (시간다름 검사는 제외)', () => {
+  it('활동일 결제가 취소만 남아 0 이면 결제누락으로 잡는다 (시간다름 검사는 제외)', () => {
+    // 취소 행은 원결제 행 자체(결제구분만 바뀜)다 — 재결제가 없으면 그날 결제는 0.
     const stats = computeDiscrepancies(makeCtx({
       ...planAndRecord,
-      vouchers: [voucher(), voucher({ paymentType: '승인취소' })],
+      vouchers: [voucher({ paymentType: '승인취소' })],
     }));
     expect(stats.b1.missingVoucher).toBe(1);
     expect(stats.b1.mismatch).toBe(0);
+  });
+
+  it('취소 후 같은 분으로 재결제(소급)한 날은 일치 — 2026-07 실사례 (ADR-0021)', () => {
+    // 예전 짝짓기는 취소와 같은 분 재결제를 함께 지워 거짓 결제누락을 냈다.
+    const stats = computeDiscrepancies(makeCtx({
+      ...planAndRecord,
+      vouchers: [
+        voucher({ paymentType: '승인취소', approvedAt: `${MON} 12:01:00` }),
+        voucher({ paymentType: '소급결제', approvedAt: `${MON} 15:26:00` }),
+      ],
+    }));
+    expect(stats.b1.missingVoucher).toBe(0);
+    expect(stats.b1.mismatch).toBe(0);
+    expect(stats.b1.match).toBe(1);
   });
 
   it('바우처 이용자명의 공백은 무시하고 매칭한다', () => {
@@ -426,40 +440,33 @@ describe('computeVoucherHours — 결제구분/서비스구분 조합 경계', (
   });
 });
 
-describe('computeVoucherComparisonHours — 취소 짝 상쇄(하루치 대조 시간)', () => {
+describe('computeVoucherComparisonHours — 취소 행 제외(하루치 대조 시간, ADR-0021)', () => {
   const v = (paymentType: string, totalMinutes: number, serviceType = '주간활동') =>
     ({ paymentType, serviceType, totalMinutes }) as any;
 
-  it('금액 다른 취소(송영)는 무시 — 정상 390 + 취소 30 = 6.5h', () => {
+  it('송영 취소는 제외 — 정상 390 + 취소 30 = 6.5h', () => {
     expect(computeVoucherComparisonHours([v('정상결제', 390), v('승인취소', 30)])).toBeCloseTo(6.5, 5);
   });
 
-  it('같은 금액 전액취소는 짝 상쇄 — 정상 150 + 취소 150 = 0', () => {
-    expect(computeVoucherComparisonHours([v('정상결제', 150), v('승인취소', 150)])).toBe(0);
+  it('재결제 없는 취소만 있으면 0 (음수로 내려가지 않음)', () => {
+    expect(computeVoucherComparisonHours([v('승인취소', 150)])).toBe(0);
   });
 
-  it('취소 후 재결제(전액취소) — 정상 420 + 취소 420 + 정상 390 = 6.5h', () => {
-    expect(computeVoucherComparisonHours([v('정상결제', 420), v('승인취소', 420), v('정상결제', 390)])).toBeCloseTo(6.5, 5);
+  it('취소 후 같은 분 재결제 — 승인취소 330 + 소급 330 = 5.5h (2026-07 실사례)', () => {
+    expect(computeVoucherComparisonHours([v('승인취소', 330), v('소급결제', 330)])).toBeCloseTo(5.5, 5);
   });
 
-  it('정상 + 송영정상 + 송영취소(같은 금액 짝) = 6.5h (3행 케이스도 동일 결과)', () => {
-    expect(computeVoucherComparisonHours([v('정상결제', 390), v('정상결제', 30), v('승인취소', 30)])).toBeCloseTo(6.5, 5);
+  it('취소 후 나눠서 재결제 — 매입취소 360 + 소급 30 + 소급 270 = 5h (2026-08 실사례)', () => {
+    expect(computeVoucherComparisonHours([v('매입취소', 360), v('소급결제', 30), v('소급결제', 270)])).toBeCloseTo(5, 5);
   });
 
   it('인정결제 정상결제는 0 으로 상쇄(기존 부호 동작 보존)', () => {
     expect(computeVoucherComparisonHours([v('정상결제', 360, '인정결제')])).toBe(0);
   });
 
-  it('짝 없는 취소만 있으면 0 (음수로 내려가지 않음)', () => {
-    expect(computeVoucherComparisonHours([v('승인취소', 30)])).toBe(0);
-  });
-
-  it('구버전 usedHours 부동소수점(10분=10/60h)도 정수 분으로 읽혀 totalMinutes 와 짝 상쇄된다', () => {
-    // 정상 totalMinutes:10 vs 취소 usedHours:10/60(→9.999…) — 반올림 없으면 짝이 어긋나 10/60h 잔류.
-    // 환산·반올림은 스키마가 한다 (ADR-0003) — 실제 조회 경로와 같게 스키마를 거친다.
-    const positive = VoucherPaymentSchema.parse({ paymentType: '정상결제', serviceType: '주간활동', totalMinutes: 10 });
-    const cancel = VoucherPaymentSchema.parse({ paymentType: '승인취소', serviceType: '주간활동', usedHours: 10 / 60 });
-    expect(computeVoucherComparisonHours([positive, cancel])).toBe(0);
+  it('월 합계와 같은 규칙 — computeVoucherHours 의 합', () => {
+    const day = [v('승인취소', 240), v('정상결제', 30), v('소급결제', 270), v('정상결제', 60, '인정결제')];
+    expect(computeVoucherComparisonHours(day)).toBeCloseTo(day.reduce((s, x) => s + computeVoucherHours(x), 0), 10);
   });
 });
 
@@ -488,5 +495,30 @@ describe('aggregateBeneficiarySettlement — 승인취소 반영 (2026-06 김종
     const [settlement] = aggregateBeneficiarySettlement([vouchers[0]]);
     expect(settlement.convertedHours).toBe(176);
     expect(settlement.totalAmount).toBe(2_432_320);
+  });
+});
+
+describe('aggregateBeneficiarySettlement — 취소 후 같은 분 재결제 (2026-07 실사례, R19 · ADR-0021)', () => {
+  // 실데이터: 취소 행은 원결제 행 자체(승인일시·순번 그대로, 결제구분만 바뀜, 양수)이고
+  // 재결제는 이후 소급결제 행으로 온다. 같은 분이라고 짝지어 지우면 재결제가 사라진다.
+  const row = (paymentType: string, minutes: number, amount: number, startTime: string, approvedAt: string) => ({
+    beneficiaryName: '박이용', paymentType, serviceType: '주간활동서비스',
+    totalMinutes: minutes, amount, startTime, approvedAt,
+  }) as any;
+
+  it('승인취소 5.5h + 소급결제 5.5h 는 5.5h·76,010원 (0 이 아니다)', () => {
+    const [s] = aggregateBeneficiarySettlement([
+      row('승인취소', 330, 76_010, '07-21 09:50', '2026-07-21 15:21:20'),
+      row('소급결제', 330, 76_010, '07-21 09:50', '2026-07-21 15:26:50'),
+    ]);
+    expect(s.convertedHours).toBe(5.5);
+    expect(s.totalAmount).toBe(76_010);
+  });
+
+  it('월 합계는 하루치 대조 시간의 합과 같다', () => {
+    const day1 = [row('승인취소', 330, 76_010, '07-21 09:50', '2026-07-21 15:21:20'), row('소급결제', 330, 76_010, '07-21 09:50', '2026-07-21 15:26:50')];
+    const day2 = [row('정상결제', 360, 82_920, '07-22 09:00', '2026-07-22 15:00:00')];
+    const [s] = aggregateBeneficiarySettlement([...day1, ...day2]);
+    expect(s.convertedHours).toBeCloseTo(computeVoucherComparisonHours(day1) + computeVoucherComparisonHours(day2), 5);
   });
 });

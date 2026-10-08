@@ -5,10 +5,10 @@
  * 합계에서 제외하므로 아래 '−2× 조합'은 더 이상 발생하지 않는다. 1~4 는 취소·인정결제
  * 행의 분포를 확인하는 진단 용도로 남겨 둔다.
  *
- * 5) 취소 짝짓기 형태 (ADR-0021) — 대조·월 합계는 취소 1건을 같은 이용자·서비스일·분의
- *    정상/소급결제 1건과 짝지어 둘 다 뺀다. '원결제 자리에서 결제구분만 바뀐 취소 + 같은 분
- *    재결제' 가 실제로 있으면 이 규칙이 재결제까지 빼서 덜 센다. 취소 행을 부호별로 나눠
- *    짝 0건/1건/2건 이상을 센다 — **양수 취소에 짝이 있는 사례**가 그 의심 조합이다.
+ * 5) 취소 행 형태 (ADR-0021) — 대조·월 합계는 취소 행을 '원결제 행 자체(결제구분만 바뀜,
+ *    양수)'로 보고 제외만 한다. 원결제 정상 행이 남고 **음수 차감 행**이 따로 붙는 형태가
+ *    들어오면 이 규칙은 원결제를 계속 센다(과다 계상). 취소 행을 부호별로 나눠 같은 날 같은
+ *    분 정상/소급 짝 0건/1건/2건 이상을 세고, **음수 취소에 짝이 있는 사례**를 표시한다.
  *
  * 쓰기 없음.
  *
@@ -71,7 +71,7 @@ async function main() {
   const negSnap = await col.where('usedHours', '<', 0).count().get();
   console.log(`\nusedHours < 0 행: ${negSnap.data().count}건`);
 
-  // 5) 취소 짝짓기 형태 (ADR-0021) — 취소가 있는 (기관 × 월)만 읽는다
+  // 5) 취소 행 형태 (ADR-0021) — 취소가 있는 (기관 × 월)만 읽는다
   const minutesOf = (v: FirebaseFirestore.DocumentData) =>
     Math.round(Math.abs(Number(v.totalMinutes) || Number(v.usedHours ?? 0) * 60));
   const groupKey = (v: FirebaseFirestore.DocumentData) =>
@@ -99,7 +99,7 @@ async function main() {
       const cur = shape.get(sign) ?? { none: 0, one: 0, many: 0 };
       if (partners === 0) cur.none++; else if (partners === 1) cur.one++; else cur.many++;
       shape.set(sign, cur);
-      if (sign === '양수' && partners > 0) {
+      if (sign === '음수' && partners > 0) {
         suspectCount++;
         if (suspects.length < 10) {
           suspects.push(`  - org=${orgId} ym=${yearMonth} 이용자=${mask(c.beneficiaryName)} ` +
@@ -108,9 +108,10 @@ async function main() {
       }
     }));
   }
-  console.log('\n취소 짝짓기 형태 (부호별 · 같은 날 같은 분 정상/소급 짝 0건 / 1건 / 2건 이상):');
+  console.log('\n취소 행 형태 (부호별 · 같은 날 같은 분 정상/소급 짝 0건 / 1건 / 2건 이상):');
   shape.forEach((c, sign) => console.log(`  ${sign} 취소: 짝 없음 ${c.none} · 1건 ${c.one} · 2건 이상 ${c.many}`));
-  console.log(`>>> 양수 취소인데 짝이 있는 사례(ADR-0021 의심 조합): ${suspectCount}건`);
+  console.log('  (양수 취소의 짝은 원결제가 아니라 재결제다 — 제외 규칙이 맞다)');
+  console.log(`>>> 음수 취소인데 짝이 있는 사례(별도 차감 행 의심, ADR-0021): ${suspectCount}건`);
   suspects.forEach(line => console.log(line));
 
   console.log('\n완료 (읽기 전용 — 어떤 문서도 수정하지 않았습니다)');
