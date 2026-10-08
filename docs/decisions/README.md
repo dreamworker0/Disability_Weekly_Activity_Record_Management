@@ -35,4 +35,3 @@
 | [0018](0018-invite-code-server-only-lifecycle.md) | 초대코드는 서버만 발급하고, 가입이 권한을 주지 않는다 | Accepted |
 | [0019](0019-midnight-crossover-counts-as-zero.md) | 역순 시각(자정 넘김) 활동기록은 0시간 — 계산 정본 하나, 플래그 없음 | Accepted |
 | [0020](0020-backup-verified-before-purge.md) | 백업 성공이 확인된 주에만 영구 삭제 — 요청 접수는 성공이 아니다 | Accepted |
-| [0021](0021-voucher-cancel-pairing-single-rule.md) | 바우처 승인취소는 원결제와 짝지어 뺀다 — 대조와 월 합계가 같은 규칙 | Accepted |
