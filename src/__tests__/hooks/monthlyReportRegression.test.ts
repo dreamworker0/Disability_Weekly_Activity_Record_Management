@@ -106,12 +106,12 @@ describe('월별정산 회귀 스냅샷', () => {
     expect(stats.b1.missingVoucher).toBe(0);
   });
 
-  it('취소 결제로 상쇄된 날은 일지누락으로 잡히지 않는다', () => {
+  it('결제가 취소만 남은 날은 일지누락으로 잡히지 않는다', () => {
+    // 취소 행은 원결제 행 자체(결제구분만 바뀜)라 재결제가 없으면 그날 결제는 0 (ADR-0021)
     const ctx = {
       ...discrepancyCtx,
       vouchers: [
-        { beneficiaryName: '홍길동', paymentType: '정상결제', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
-        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-03 09:00:00', totalMinutes: 360 },
+        { beneficiaryName: '홍길동', paymentType: '승인취소', serviceType: '주간활동', startTime: '06-02 09:30', approvedAt: '2026-06-02 17:00:00', totalMinutes: 360 },
       ],
     };
     const stats = computeDiscrepancies(ctx);

@@ -98,8 +98,8 @@ export default function ActivityRecordModal(props: ActivityRecordModalProps) {
     clientGroup,
     getSlotDefaultTime: modalState.getSlotDefaultTime,
   });
-  // 활동기록 대조용 결제 시간 — 검수(computeDiscrepancies)와 동일하게 취소를 같은 금액
-  // 정상결제와 짝지어 상쇄하고, 짝 없는 취소(예: 송영 결제 취소)는 무시한다.
+  // 활동기록 대조용 결제 시간 — 검수(computeDiscrepancies)·월 합계와 같은 규칙.
+  // 취소 행은 제외하고 재결제 행은 그대로 센다 (ADR-0021).
   const voucherNetMins = Math.round(computeVoucherComparisonHours(dayVouchers) * 60);
   const diffMins = activityMins - voucherNetMins;
   // 검수의 30초(1/120시간 ≈ 0.5분) 허용오차와 동등 — 비십진 분수 누적 오차를 일치로 흡수.
