@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateStringOrTimestamp } from '../schemas/common';
+import { normalizeLegacyFields } from './voucherPaymentLegacy';
 
 // 정본 필드 정의 (ADR-0003: voucherPayments 의 단일 진실).
 // 모든 필드에 .catch 폴백 — createDocParser(safeParse) 전제 (AI_RULES.md Rule 1).
@@ -27,34 +28,7 @@ const VoucherPaymentFields = z.object({
   yearMonth: z.string().optional().catch(undefined), // 'YYYY-MM' (업로드 시 행별로 계산되어 저장됨)
 });
 
-/**
- * 레거시 문서 필드명 → 정본 필드명 (정본: 레거시).
- *
- * 2026-10 이전 업로드(`saveVoucherRows` 가 파서 산출물을 그대로 펼쳐 저장)는 아래 레거시
- * 이름으로 남아 있다. 수년치라 마이그레이션 대신 **읽기에서 흡수**한다 — 새 업로드는 정본
- * 이름으로 저장되므로, 이 표는 레거시 문서가 남아 있는 한 지우지 않는다 (ADR-0003).
- */
-const LEGACY_FIELD_ALIASES: Readonly<Record<string, string>> = {
-  staffName: 'providerName',
-  headcount: 'targetPersonnel',
-  retroReason: 'retroactiveReason',
-};
-
-function normalizeLegacyFields(raw: unknown): unknown {
-  if (raw === null || typeof raw !== 'object') return raw;
-  const doc: Record<string, unknown> = { ...raw };
-  for (const [canonical, legacy] of Object.entries(LEGACY_FIELD_ALIASES)) {
-    if (doc[canonical] === undefined && doc[legacy] !== undefined) doc[canonical] = doc[legacy];
-  }
-  // 레거시 문서에는 분 단위가 없고 시간 단위(usedHours)만 있다. 소비처가 totalMinutes 하나만
-  // 읽도록 여기서 환산한다. usedHours 는 h+m/60 계산값이라 ×60 에 부동소수점 오차
-  // (10분→9.999…)가 생기므로 정수 분으로 반올림한다.
-  if (!Number(doc.totalMinutes) && Number(doc.usedHours)) {
-    doc.totalMinutes = Math.round(Number(doc.usedHours) * 60);
-  }
-  return doc;
-}
-
+// 레거시 필드명·usedHours 흡수는 voucherPaymentLegacy.ts — 의존성 없는 모듈이라 Node 스크립트도 같이 쓴다.
 export const VoucherPaymentSchema = z.preprocess(normalizeLegacyFields, VoucherPaymentFields);
 
 /** 바우처 결제승인 타입 (엑셀 업로드 원본 컬럼과 동일) */
