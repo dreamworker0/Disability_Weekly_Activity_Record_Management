@@ -5,11 +5,14 @@ import type { VoucherPayment } from '../../types/voucherPayment';
  *
  * 전자바우처 결제(승인/취소) 내역은 취소된 결제를 **원결제 행과 별도의 차감 행으로 내려주지
  * 않는다.** 그 결제 항목 한 행의 결제구분이 '승인취소'로 바뀌어 (화면에서는 취소선으로)
- * 그대로 남는다. 사회보장정보원 화면 합계도 그래서 "합계에는 취소건이 포함되지 않습니다"라며
- * 그 행을 **제외**한다.
+ * 그대로 남는다 — 승인일시·순번·시간·금액(양수)이 원결제 그대로다. 재결제는 그 뒤에
+ * 별도의 정상/소급결제 행으로 온다. 사회보장정보원 화면 합계도 그래서 "합계에는 취소건이
+ * 포함되지 않습니다"라며 그 행을 **제외**한다. (2026-10 프로덕션 취소 행 8건 전수 확인 — ADR-0021)
  *
  * 따라서 취소 행은 **빼는 게 아니라 제외**해야 한다. 부호를 뒤집어 더하면(과거 동작)
  * 취소 금액·시간이 두 번 차감된다. (예: 4시간 승인취소 → 실제 176h 인데 172h 로 표시)
+ * 취소 행을 같은 분의 정상/소급결제와 짝지어 함께 지우면(2026-06~10 대조 동작) 같은 분으로
+ * 다시 결제한 재결제가 지워진다. (예: 승인취소 5.5h + 소급결제 5.5h → 실제 5.5h 인데 0h)
  */
 export function isCancelledVoucher(v: { paymentType?: string | null }): boolean {
   return v.paymentType === '승인취소' || v.paymentType === '매입취소';
@@ -29,38 +32,16 @@ export function computeVoucherHours(v: VoucherPayment): number {
 /**
  * 활동기록 대조용 '하루치 바우처 결제 시간(시간 단위)'을 계산한다. (테스트를 위해 export)
  *
- * computeVoucherHours 의 단순 부호 합산과 달리, 승인취소·매입취소를 **같은 금액(분)의
- * 정상/소급결제와 1:1로 짝지어 상쇄**한다. 짝이 없는 취소는 무시한다.
+ * 월 합계(aggregateBeneficiarySettlement)와 **같은 규칙** — computeVoucherHours 의 합이다.
+ * 취소 행은 원결제 행 자체이므로 제외만 하고, 다른 행은 건드리지 않는다(isCancelledVoucher 참고).
  *
- * 전자바우처는 한 결제의 '부분취소'가 아니라 항목 단위 '전액취소 후 재결제' 구조다. 따라서
- * 금액(분)이 다른 취소는 그 정상결제를 줄이는 게 아니라 **다른 라인아이템(예: 송영 결제)을
- * 취소**한 것이다. 그 라인아이템(송영 등)은 활동기록 시간에 포함되지 않으므로, 무관한
- * 주간활동 정상결제 시간에서 빼면 안 된다(단순 부호 합산의 거짓 '시간다름' 원인).
- *
- * 예) 6/2 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영) → 30분과 같은 정상결제가 없어
- *     취소를 무시 → 6.5h (활동기록 6.5h와 일치). 단순 합산이면 6.0h 가 되어 거짓 불일치.
- * 예) 정상결제 150분 + 승인취소 150분(전액취소) → 짝 성립으로 둘 다 제거 → 0h (결제누락).
+ * 예) 6/2 정상결제 6.5h + 승인취소 0.5h(송영) → 6.5h (취소 행 제외).
+ * 예) 7/21 승인취소 5.5h + 소급결제 5.5h(재결제) → 5.5h. 예전 짝짓기는 둘 다 지워 0h(거짓 결제누락).
  *
  * 인정결제(serviceType)는 기존 부호 규칙(차감)을 그대로 따른다.
  */
 export function computeVoucherComparisonHours(dayVouchers: VoucherPayment[]): number {
-  const positiveMins: number[] = []; // 정상·소급(인정결제 제외) 결제 분
-  const cancelMins: number[] = [];   // 승인·매입취소 분
-  let acknowledgedAdj = 0;           // 인정결제 차감(기존 computeVoucherHours 동작 보존)
-  for (const v of dayVouchers) {
-    // 짝짓기는 === 비교라 정수 분이어야 한다. 레거시 usedHours 환산은 스키마가 이미 반올림하지만,
-    // 소수가 섞인 totalMinutes 가 들어와도 짝이 어긋나지 않게 한 번 더 반올림한다.
-    const mins = Math.round(Math.abs(v.totalMinutes));
-    if (v.serviceType === '인정결제') { acknowledgedAdj += computeVoucherHours(v); continue; }
-    if (v.paymentType === '정상결제' || v.paymentType === '소급결제') positiveMins.push(mins);
-    else if (v.paymentType === '승인취소' || v.paymentType === '매입취소') cancelMins.push(mins);
-  }
-  // 취소를 같은 분(分)의 정상/소급결제와 1:1로 짝지어 제거(짝 없으면 무시 — 다른 항목의 취소)
-  for (const c of cancelMins) {
-    const idx = positiveMins.findIndex(m => m === c);
-    if (idx >= 0) positiveMins.splice(idx, 1);
-  }
-  return positiveMins.reduce((s, m) => s + m, 0) / 60 + acknowledgedAdj;
+  return dayVouchers.reduce((s, v) => s + computeVoucherHours(v), 0);
 }
 
 /**
