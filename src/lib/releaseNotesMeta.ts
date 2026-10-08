@@ -8,4 +8,4 @@
  * ⚠️ RELEASE_NOTES 맨 앞 항목을 추가/수정하면 이 값도 같이 고쳐야 한다.
  *    어긋나면 `src/__tests__/lib/releaseNotesMeta.test.ts` 가 CI 에서 잡는다.
  */
-export const LATEST_RELEASE_DATE = '2026-10-09';
+export const LATEST_RELEASE_DATE = '2026-10-04';
