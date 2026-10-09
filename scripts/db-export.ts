@@ -1,4 +1,5 @@
-import admin from 'firebase-admin';
+import { initializeApp, applicationDefault, getApps } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -12,10 +13,14 @@ const __dirname = path.dirname(__filename);
 // Firebase Admin 초기화
 // gcloud auth application-default login 이 되어 있거나
 // GOOGLE_APPLICATION_CREDENTIALS 환경 변수가 필요합니다.
-if (!admin.apps || admin.apps.length === 0) {
+// 사용자 ADC(gcloud)에는 프로젝트가 없을 수 있어 FIREBASE_PROJECT_ID 로 지정한다.
+// firebase-admin v14 기본 내보내기에는 credential·firestore 네임스페이스가 없다 —
+// 모듈 경로(firebase-admin/app, /firestore)로 가져온다.
+if (getApps().length === 0) {
   try {
-    admin.initializeApp({
-      credential: admin.credential.applicationDefault(),
+    initializeApp({
+      credential: applicationDefault(),
+      ...(process.env.FIREBASE_PROJECT_ID ? { projectId: process.env.FIREBASE_PROJECT_ID } : {}),
     });
   } catch (error) {
     console.error('❌ Firebase Admin 초기화 실패. GCP 인증(gcloud auth)을 확인하세요.', error);
@@ -23,7 +28,7 @@ if (!admin.apps || admin.apps.length === 0) {
   }
 }
 
-const db = admin.firestore();
+const db = getFirestore();
 
 // 백업할 대상 컬렉션 목록 (조직 핵심 데이터 — 컬렉션명은 .agent/rules/coding-conventions.md §3.3 대조표 기준)
 // 주의: 서브컬렉션(예: organizations/{id}/cityHoursSettings)은 이 스크립트가 내려받지 않는다.

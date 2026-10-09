@@ -3,11 +3,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // saveVoucherRows 가 기존 모달 저장 동작(필드 형상·행별 yearMonth·청크 배치)을 보존하는지 검증.
 const mockSet = vi.fn();
 const mockCommit = vi.fn().mockResolvedValue(undefined);
+// 중복 확인용 기존 문서 조회 — 기본은 빈 달
+const mockGetDocs = vi.fn();
 
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => 'col-ref'),
   doc: vi.fn(() => ({ id: 'doc-id' })),
-  getDocs: vi.fn(),
+  getDocs: (...args: unknown[]) => mockGetDocs(...args),
   writeBatch: vi.fn(() => ({ set: mockSet, commit: mockCommit })),
   query: vi.fn(),
   where: vi.fn(),
@@ -25,13 +27,17 @@ vi.mock('../../../lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), 
 import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
 
 describe('saveVoucherRows', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetDocs.mockResolvedValue({ docs: [] });
+  });
 
   it('각 행을 orgId·yearMonth·uploadedBy·createdAt·totalMinutes 형상으로 저장한다', async () => {
     const rows = [{ recipientName: '홍길동', usedHours: 10 } as never];
-    const count = await saveVoucherRows('org-1', rows, { uploadedBy: '김관리', fallbackYearMonth: '2026-06' });
+    const { saved, skipped } = await saveVoucherRows('org-1', rows, { uploadedBy: '김관리', fallbackYearMonth: '2026-06' });
 
-    expect(count).toBe(1);
+    expect(saved).toBe(1);
+    expect(skipped).toBe(0);
     expect(mockSet).toHaveBeenCalledTimes(1);
     // `_auditBulk` 는 감사 요약용 배치 마커라 값(uuid)이 매번 달라진다 — 형상 대조에서는
     // objectContaining 으로 빼고, 아래 별 테스트가 마커 자체를 검증한다.
@@ -78,17 +84,17 @@ describe('saveVoucherRows', () => {
 
   it('250건 초과 시 청크 배치로 나눠 커밋한다', async () => {
     const rows = Array.from({ length: 300 }, (_, i) => ({ recipientName: `u${i}` } as never));
-    const count = await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+    const { saved } = await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
 
-    expect(count).toBe(300);
+    expect(saved).toBe(300);
     expect(mockSet).toHaveBeenCalledTimes(300);
     // 250 + 50 → 2회 커밋
     expect(mockCommit).toHaveBeenCalledTimes(2);
   });
 
   it('빈 배열이면 아무것도 커밋하지 않는다', async () => {
-    const count = await saveVoucherRows('org-1', [], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
-    expect(count).toBe(0);
+    const { saved } = await saveVoucherRows('org-1', [], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+    expect(saved).toBe(0);
     expect(mockCommit).not.toHaveBeenCalled();
   });
 
@@ -97,5 +103,61 @@ describe('saveVoucherRows', () => {
     await saveVoucherRows('org-1', rows, { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
     const saved = mockSet.mock.calls[0][1];
     expect(saved.orgId).toBe('org-1');
+  });
+
+  describe('이미 저장된 같은 결제는 건너뛴다 (중복 업로드 방지)', () => {
+    const row = (over: Record<string, unknown> = {}) => ({
+      seq: 3, approvedAt: '2026-06-02 16:14:25', paymentType: '정상결제', businessType: '주간활동',
+      serviceType: '주간활동서비스', beneficiaryName: '홍길동', headcount: '1인', staffName: '김지원',
+      amount: 89_830, usedHours: 6.5, startTime: '06-02 09:54', endTime: '06-02 16:13',
+      paymentMethod: '전용단말기', ...over,
+    }) as never;
+    /** 저장돼 있는 문서 형상 — 정본 이름(2026-10 이후 업로드) */
+    const stored = (over: Record<string, unknown> = {}) => ({
+      ...(row() as object), totalMinutes: 390, orgId: 'org-1', yearMonth: '2026-06',
+      uploadedBy: '이전 업로더', createdAt: '2026-07-02T09:05:00.000Z', ...over,
+    });
+    const existing = (...docs: Record<string, unknown>[]) =>
+      mockGetDocs.mockResolvedValue({ docs: docs.map((d, i) => ({ id: `old-${i}`, data: () => d })) });
+
+    it('같은 행을 다시 올리면 저장하지 않는다', async () => {
+      existing(stored());
+      const result = await saveVoucherRows('org-1', [row()], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+      expect(result).toEqual({ saved: 0, skipped: 1 });
+      expect(mockSet).not.toHaveBeenCalled();
+      expect(mockCommit).not.toHaveBeenCalled();
+    });
+
+    it('레거시 이름으로 저장된 문서(providerName·usedHours)와도 같은 결제로 판정한다', async () => {
+      const { staffName: _s, headcount: _h, ...rest } = stored() as Record<string, unknown>;
+      existing({ ...rest, totalMinutes: undefined, providerName: '김지원', targetPersonnel: '1인' });
+      const result = await saveVoucherRows('org-1', [row()], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+      expect(result).toEqual({ saved: 0, skipped: 1 });
+    });
+
+    it('내용이 하나라도 다르면 새 결제로 저장한다 (순번·금액)', async () => {
+      existing(stored());
+      const result = await saveVoucherRows('org-1', [row({ seq: 4 }), row({ amount: 6_910 })], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+      expect(result).toEqual({ saved: 2, skipped: 0 });
+    });
+
+    it('개수 기준 — 파일에 같은 행이 둘이고 저장된 게 하나면 하나만 더 저장한다', async () => {
+      existing(stored());
+      const result = await saveVoucherRows('org-1', [row(), row()], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+      expect(result).toEqual({ saved: 1, skipped: 1 });
+    });
+
+    it('감사 배치 마커의 건수는 실제로 저장한 건수다', async () => {
+      existing(stored());
+      await saveVoucherRows('org-1', [row(), row({ seq: 4 })], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+      expect(mockSet).toHaveBeenCalledTimes(1);
+      expect(mockSet.mock.calls[0][1]._auditBulk.n).toBe(1);
+    });
+
+    it('기존 문서를 못 읽으면 저장하지 않고 실패한다', async () => {
+      mockGetDocs.mockRejectedValue(new Error('unavailable'));
+      await expect(saveVoucherRows('org-1', [row()], { uploadedBy: 'x', fallbackYearMonth: '2026-06' })).rejects.toThrow('unavailable');
+      expect(mockCommit).not.toHaveBeenCalled();
+    });
   });
 });

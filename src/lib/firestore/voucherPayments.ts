@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import type { VoucherPayment } from '../../types/voucherPayment';
 import { VoucherPaymentSchema } from '../../types/voucherPayment';
 import { type VoucherRow, getRowYearMonth } from '../../utils/voucherParserUtils';
+import { voucherFingerprint } from '../../utils/voucherFingerprint';
 import { logger } from '../logger';
 import { createDocParser } from './parseDoc';
 import { AUDIT_BULK_FIELD, newAuditBulkId, type AuditBulkMarker } from '../auditBulk';
@@ -22,38 +23,69 @@ const fromDoc = createDocParser(VoucherPaymentSchema, 'VoucherPayment');
  * 파서 산출물의 필드명이 정본(VoucherPayment)과 같으므로 행을 그대로 펼친다(ADR-0003).
  * 시간은 정본 `totalMinutes`(분)로 기록하고, `usedHours`(시간)도 함께 남긴다 — 이 변경 이전
  * 버전으로 롤백해도 그 버전이 읽는 필드가 비지 않게 하기 위해서다.
+ *
+ * **이미 저장된 같은 결제는 건너뛴다.** 같은 엑셀(또는 기간이 겹치는 엑셀)을 다시 올리면 결제가
+ * 두 벌 저장돼 월 합계·대조에 두 번 잡혔다(2026-10 확인: 302건). 행이 들어갈 달의 기존 문서를
+ * 먼저 읽어 내용 지문(voucherFingerprint)이 같은 행을 뺀다. 개수 기준이라, 파일 안에 같은 행이
+ * 둘이고 저장된 게 하나면 하나만 더 저장한다. 기존 문서를 못 읽으면 저장하지 않고 실패한다
+ * (중복 확인 없이 저장하는 것보다 다시 시도하는 편이 낫다).
  */
 export async function saveVoucherRows(
   orgId: string,
   rows: VoucherRow[],
   opts: { uploadedBy: string; fallbackYearMonth: string }
-): Promise<number> {
-  let count = 0;
+): Promise<{ saved: number; skipped: number }> {
+  // ...row 를 먼저 펼치고 서버 확정 필드로 덮어쓴다 — 행에 orgId/yearMonth 등이
+  // 섞여 들어와도 조직 격리 필드를 위조할 수 없게 한다(교차 조직 오염 방어).
+  const docs = rows.map(row => ({
+    ...row,
+    totalMinutes: Math.round((row.usedHours ?? 0) * 60),
+    orgId,
+    yearMonth: getRowYearMonth(row, opts.fallbackYearMonth),
+    uploadedBy: opts.uploadedBy,
+  }));
+
+  // 들어갈 달마다 이미 저장된 결제의 지문 개수를 센다.
+  const remaining = new Map<string, number>();
+  const months = [...new Set(docs.map(d => d.yearMonth))];
+  const existingByMonth = await Promise.all(months.map(ym => getVoucherPaymentsByYearMonth(orgId, ym)));
+  existingByMonth.flat().forEach(v => {
+    const fp = voucherFingerprint(v);
+    remaining.set(fp, (remaining.get(fp) ?? 0) + 1);
+  });
+
+  const toSave = docs.filter(d => {
+    // 저장될 모양 그대로 스키마를 거쳐야 기존 문서(스키마로 읽은 값)와 같은 기준으로 비교된다.
+    // 정규화에 실패한 행은 비교할 수 없으므로 중복이 아닌 것으로 보고 저장한다(누락보다 낫다).
+    const parsed = VoucherPaymentSchema.safeParse(d);
+    if (!parsed.success) return true;
+    const fp = voucherFingerprint(parsed.data);
+    const n = remaining.get(fp) ?? 0;
+    if (n === 0) return true;
+    remaining.set(fp, n - 1);
+    return false;
+  });
+  const skipped = docs.length - toSave.length;
+  if (skipped > 0) logger.info(`[voucherPayments] saveVoucherRows: 이미 저장된 ${skipped}건 건너뜀`);
+
   // 감사 트리거(functions/src/triggers/auditDataWrite.ts)가 문서마다 깨어나 accessLogs 를
   // 폭증시키지 않게 배치 마커를 심는다 — 업로드 한 번이 로그 1건으로 요약된다.
   // 청크가 나뉘어도 같은 마커를 공유하므로 배치 전체가 1건이다.
-  const auditBulk: AuditBulkMarker = { id: newAuditBulkId(), n: rows.length };
-  const totalChunks = Math.ceil(rows.length / UPLOAD_BATCH_SIZE);
-  for (let i = 0; i < rows.length; i += UPLOAD_BATCH_SIZE) {
+  const auditBulk: AuditBulkMarker = { id: newAuditBulkId(), n: toSave.length };
+  const totalChunks = Math.ceil(toSave.length / UPLOAD_BATCH_SIZE);
+  for (let i = 0; i < toSave.length; i += UPLOAD_BATCH_SIZE) {
     const batch = writeBatch(db);
-    for (const row of rows.slice(i, i + UPLOAD_BATCH_SIZE)) {
-      // ...row 를 먼저 펼치고 서버 확정 필드로 덮어쓴다 — 행에 orgId/yearMonth 등이
-      // 섞여 들어와도 조직 격리 필드를 위조할 수 없게 한다(교차 조직 오염 방어).
+    for (const d of toSave.slice(i, i + UPLOAD_BATCH_SIZE)) {
       batch.set(doc(collection(db, COL)), {
-        ...row,
-        totalMinutes: Math.round((row.usedHours ?? 0) * 60),
-        orgId,
-        yearMonth: getRowYearMonth(row, opts.fallbackYearMonth),
-        uploadedBy: opts.uploadedBy,
+        ...d,
         createdAt: serverTimestamp(),
         [AUDIT_BULK_FIELD]: auditBulk,
       });
-      count++;
     }
     logger.info(`[voucherPayments] saveVoucherRows: 청크 ${Math.floor(i / UPLOAD_BATCH_SIZE) + 1}/${totalChunks} 커밋`);
     await batch.commit();
   }
-  return count;
+  return { saved: toSave.length, skipped };
 }
 
 /**

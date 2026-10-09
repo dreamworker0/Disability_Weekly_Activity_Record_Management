@@ -59,4 +59,5 @@
 - **중복 업로드.** 업로드(`saveVoucherRows`)는 중복을 확인하지 않아, 같은 엑셀을 두 번 올리면 결제가
   두 벌 저장된다. 2026-10-09 기준 302건(한 기관 2026-07 전체 264건 × 2, 다른 기관 2026-06 38건)이었다.
   취소 규칙과는 별개 문제다. 정리는 [`scripts/dedupe-voucher-payments.ts`](../../scripts/dedupe-voucher-payments.ts)
-  (기본 드라이런 · 삭제 전 `backups/` 원본 저장)로 하고, 업로드 시점 중복 차단은 남은 작업이다.
+  (기본 드라이런 · 삭제 전 `backups/` 원본 저장)로 한다. 업로드는 2026-10-09 부터 이미 저장된 같은
+  결제를 건너뛴다(`saveVoucherRows`). 두 경로가 같은 판정 함수(`src/utils/voucherFingerprint.ts`)를 쓴다.
