@@ -17,24 +17,17 @@ const UPLOAD_BATCH_SIZE = 250; // 미리보기 업로드 청크 크기 (Firestor
 // VoucherPaymentSchema 가 담당한다.
 const fromDoc = createDocParser(VoucherPaymentSchema, 'VoucherPayment');
 
+type SaveOptions = { uploadedBy: string; fallbackYearMonth: string };
+
 /**
- * 엑셀 미리보기 행(VoucherRow)을 청크 배치로 저장한다.
+ * 업로드할 행을 저장될 문서 모양으로 바꾸고, 이미 저장된 같은 결제를 걸러 낸다.
+ * (saveVoucherRows 와 countVoucherRowDuplicates 가 같은 기준을 쓰도록 한 곳에 둔다.)
  *
- * 파서 산출물의 필드명이 정본(VoucherPayment)과 같으므로 행을 그대로 펼친다(ADR-0003).
- * 시간은 정본 `totalMinutes`(분)로 기록하고, `usedHours`(시간)도 함께 남긴다 — 이 변경 이전
- * 버전으로 롤백해도 그 버전이 읽는 필드가 비지 않게 하기 위해서다.
- *
- * **이미 저장된 같은 결제는 건너뛴다.** 같은 엑셀(또는 기간이 겹치는 엑셀)을 다시 올리면 결제가
- * 두 벌 저장돼 월 합계·대조에 두 번 잡혔다(2026-10 확인: 302건). 행이 들어갈 달의 기존 문서를
- * 먼저 읽어 내용 지문(voucherFingerprint)이 같은 행을 뺀다. 개수 기준이라, 파일 안에 같은 행이
- * 둘이고 저장된 게 하나면 하나만 더 저장한다. 기존 문서를 못 읽으면 저장하지 않고 실패한다
- * (중복 확인 없이 저장하는 것보다 다시 시도하는 편이 낫다).
+ * 행이 들어갈 달의 기존 문서를 먼저 읽어 내용 지문(voucherFingerprint)이 같은 행을 뺀다.
+ * 개수 기준이라, 파일 안에 같은 행이 둘이고 저장된 게 하나면 하나만 새 결제로 본다.
+ * 기존 문서를 못 읽으면 예외를 그대로 던진다 — 중복 확인 없이 저장하지 않는다.
  */
-export async function saveVoucherRows(
-  orgId: string,
-  rows: VoucherRow[],
-  opts: { uploadedBy: string; fallbackYearMonth: string }
-): Promise<{ saved: number; skipped: number }> {
+async function splitNewVoucherRows(orgId: string, rows: VoucherRow[], opts: SaveOptions) {
   // ...row 를 먼저 펼치고 서버 확정 필드로 덮어쓴다 — 행에 orgId/yearMonth 등이
   // 섞여 들어와도 조직 격리 필드를 위조할 수 없게 한다(교차 조직 오염 방어).
   const docs = rows.map(row => ({
@@ -54,7 +47,7 @@ export async function saveVoucherRows(
     remaining.set(fp, (remaining.get(fp) ?? 0) + 1);
   });
 
-  const toSave = docs.filter(d => {
+  const newDocs = docs.filter(d => {
     // 저장될 모양 그대로 스키마를 거쳐야 기존 문서(스키마로 읽은 값)와 같은 기준으로 비교된다.
     // 정규화에 실패한 행은 비교할 수 없으므로 중복이 아닌 것으로 보고 저장한다(누락보다 낫다).
     const parsed = VoucherPaymentSchema.safeParse(d);
@@ -65,7 +58,40 @@ export async function saveVoucherRows(
     remaining.set(fp, n - 1);
     return false;
   });
-  const skipped = docs.length - toSave.length;
+  return { newDocs, duplicateCount: docs.length - newDocs.length };
+}
+
+/**
+ * 저장하기 전에, 업로드할 행 중 이미 저장된 결제가 몇 건인지 센다(쓰기 없음).
+ * 업로드 창이 "이미 저장된 결제가 있습니다" 확인 창을 띄울지 정하는 데 쓴다.
+ */
+export async function countVoucherRowDuplicates(
+  orgId: string,
+  rows: VoucherRow[],
+  opts: SaveOptions
+): Promise<{ newCount: number; duplicateCount: number }> {
+  const { newDocs, duplicateCount } = await splitNewVoucherRows(orgId, rows, opts);
+  return { newCount: newDocs.length, duplicateCount };
+}
+
+/**
+ * 엑셀 미리보기 행(VoucherRow)을 청크 배치로 저장한다.
+ *
+ * 파서 산출물의 필드명이 정본(VoucherPayment)과 같으므로 행을 그대로 펼친다(ADR-0003).
+ * 시간은 정본 `totalMinutes`(분)로 기록하고, `usedHours`(시간)도 함께 남긴다 — 이 변경 이전
+ * 버전으로 롤백해도 그 버전이 읽는 필드가 비지 않게 하기 위해서다.
+ *
+ * **이미 저장된 같은 결제는 건너뛴다.** 같은 엑셀(또는 기간이 겹치는 엑셀)을 다시 올리면 결제가
+ * 두 벌 저장돼 월 합계·대조에 두 번 잡혔다(2026-10 확인: 302건). 업로드 창은 저장 전에
+ * countVoucherRowDuplicates 로 확인 창을 띄우지만, 그 사이 다른 업로드가 끼어들 수 있으므로
+ * 저장할 때 다시 확인한다. 기존 문서를 못 읽으면 저장하지 않고 실패한다.
+ */
+export async function saveVoucherRows(
+  orgId: string,
+  rows: VoucherRow[],
+  opts: SaveOptions
+): Promise<{ saved: number; skipped: number }> {
+  const { newDocs: toSave, duplicateCount: skipped } = await splitNewVoucherRows(orgId, rows, opts);
   if (skipped > 0) logger.info(`[voucherPayments] saveVoucherRows: 이미 저장된 ${skipped}건 건너뜀`);
 
   // 감사 트리거(functions/src/triggers/auditDataWrite.ts)가 문서마다 깨어나 accessLogs 를

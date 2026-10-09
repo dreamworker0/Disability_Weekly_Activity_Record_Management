@@ -1,6 +1,7 @@
 import { useState, useRef, useId } from 'react';
 import { VoucherRow } from '../../../utils/voucherParserUtils';
-import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
+import { countVoucherRowDuplicates, saveVoucherRows } from '../../../lib/firestore/voucherPayments';
+import { useConfirm } from '../../../hooks/useConfirm';
 import { formatYearMonth } from '../../../hooks/useVoucherUpload';
 
 import type { User } from '../../../types/user';
@@ -25,6 +26,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
     const titleId = useId();
+    const { confirm } = useConfirm();
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -77,10 +79,29 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
         try {
             const uploadedBy = userData?.name || '';
             const targetYearMonth = detectedYearMonth || monthOptions[0];
+            const saveOpts = { uploadedBy, fallbackYearMonth: targetYearMonth };
+
+            // 저장 전에 이미 저장된 결제가 있는지 먼저 확인한다(같은 엑셀·기간이 겹치는 엑셀 재업로드).
+            // 확인 창이 떠 있는 동안에도 uploading 상태라 ESC 로 업로드 창이 같이 닫히지 않는다.
+            const { newCount, duplicateCount } = await countVoucherRowDuplicates(orgId, preview, saveOpts);
+            if (duplicateCount > 0) {
+                if (newCount === 0) {
+                    setErrorMsg(`이 파일의 결제 ${duplicateCount}건은 모두 이미 저장되어 있습니다. 같은 파일을 다시 올리셨는지 확인해 주세요.`);
+                    return;
+                }
+                const ok = await confirm({
+                    title: '이미 저장된 결제가 있습니다',
+                    message: `이 파일의 결제 ${preview.length}건 중 ${duplicateCount}건은 이미 저장되어 있습니다.\n이미 저장된 결제는 다시 저장하지 않고, 새 결제 ${newCount}건만 저장할까요?`,
+                    confirmText: `새 결제 ${newCount}건 저장`,
+                    cancelText: '취소',
+                    confirmColor: 'warning',
+                });
+                if (ok !== true) return;
+            }
 
             // 저장 경로는 도메인 CRUD(saveVoucherRows)로 일원화 — 필드 형상·행별 yearMonth 동일.
-            // 이미 저장된 같은 결제는 건너뛴다(같은 엑셀 재업로드 시 두 벌 저장 방지).
-            const { saved, skipped } = await saveVoucherRows(orgId, preview, { uploadedBy, fallbackYearMonth: targetYearMonth });
+            // 저장할 때도 이미 저장된 같은 결제는 다시 건너뛴다(확인 창 사이에 끼어든 업로드 대비).
+            const { saved, skipped } = await saveVoucherRows(orgId, preview, saveOpts);
 
             setSuccessMsg(saved === 0
                 ? `${formatYearMonth(targetYearMonth)} 데이터 ${skipped}건이 모두 이미 저장되어 있어 새로 저장한 건이 없습니다.`
@@ -198,8 +219,8 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
 
                     {/* 상태 메시지 */}
                     {errorMsg && (
-                        <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg px-4 py-3 border border-red-100 dark:border-red-900/30">
-                            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                        <div role="alert" className="flex items-center gap-2 text-sm text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg px-4 py-3 border border-red-100 dark:border-red-900/30">
+                            <svg aria-hidden="true" className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
                             {errorMsg}
