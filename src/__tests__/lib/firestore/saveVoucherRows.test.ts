@@ -24,7 +24,7 @@ vi.mock('../../../utils/voucherParserUtils', () => ({
 }));
 vi.mock('../../../lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-import { saveVoucherRows } from '../../../lib/firestore/voucherPayments';
+import { countVoucherRowDuplicates, saveVoucherRows } from '../../../lib/firestore/voucherPayments';
 
 describe('saveVoucherRows', () => {
   beforeEach(() => {
@@ -152,6 +152,14 @@ describe('saveVoucherRows', () => {
       await saveVoucherRows('org-1', [row(), row({ seq: 4 })], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
       expect(mockSet).toHaveBeenCalledTimes(1);
       expect(mockSet.mock.calls[0][1]._auditBulk.n).toBe(1);
+    });
+
+    it('countVoucherRowDuplicates 는 저장과 같은 기준으로 건수만 세고 쓰지 않는다', async () => {
+      existing(stored());
+      const result = await countVoucherRowDuplicates('org-1', [row(), row(), row({ seq: 4 })], { uploadedBy: 'x', fallbackYearMonth: '2026-06' });
+      expect(result).toEqual({ newCount: 2, duplicateCount: 1 });
+      expect(mockSet).not.toHaveBeenCalled();
+      expect(mockCommit).not.toHaveBeenCalled();
     });
 
     it('기존 문서를 못 읽으면 저장하지 않고 실패한다', async () => {
