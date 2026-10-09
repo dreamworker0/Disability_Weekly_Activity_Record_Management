@@ -79,16 +79,21 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
             const targetYearMonth = detectedYearMonth || monthOptions[0];
 
             // 저장 경로는 도메인 CRUD(saveVoucherRows)로 일원화 — 필드 형상·행별 yearMonth 동일.
-            await saveVoucherRows(orgId, preview, { uploadedBy, fallbackYearMonth: targetYearMonth });
+            // 이미 저장된 같은 결제는 건너뛴다(같은 엑셀 재업로드 시 두 벌 저장 방지).
+            const { saved, skipped } = await saveVoucherRows(orgId, preview, { uploadedBy, fallbackYearMonth: targetYearMonth });
 
-            setSuccessMsg(`${formatYearMonth(targetYearMonth)} 데이터 ${preview.length}건이 저장되었습니다!`);
+            setSuccessMsg(saved === 0
+                ? `${formatYearMonth(targetYearMonth)} 데이터 ${skipped}건이 모두 이미 저장되어 있어 새로 저장한 건이 없습니다.`
+                : `${formatYearMonth(targetYearMonth)} 데이터 ${saved}건이 저장되었습니다!`
+                    + (skipped > 0 ? ` (이미 저장된 ${skipped}건은 건너뛰었습니다)` : ''));
             
             // 데이터 새로고침 및 성공 딜레이 후 모달 닫기
             onUploadSuccess(targetYearMonth);
             
+            // 건너뛴 행이 있으면 안내를 읽을 수 있게 조금 더 오래 보여 준다.
             setTimeout(() => {
                 onClose();
-            }, 1500);
+            }, skipped > 0 ? 3000 : 1500);
 
         } catch (err) {
             logger.error('[VoucherUpload] 저장 실패:', err);
@@ -201,8 +206,8 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                         </div>
                     )}
                     {successMsg && (
-                        <div className="flex items-center gap-2 text-sm text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg px-4 py-3 border border-emerald-100 dark:border-emerald-900/30">
-                            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                        <div role="status" className="flex items-center gap-2 text-sm text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg px-4 py-3 border border-emerald-100 dark:border-emerald-900/30">
+                            <svg aria-hidden="true" className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                             </svg>
                             {successMsg}
