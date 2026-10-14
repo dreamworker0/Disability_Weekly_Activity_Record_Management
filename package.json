@@ -31,6 +31,7 @@
     "db-seed": "tsx scripts/seed-db.ts",
     "test:e2e": "playwright test",
     "test:e2e:emulator": "firebase emulators:exec --only auth,firestore --project demo-e2e-disability \"npx playwright test --config playwright.emulator.config.ts\"",
+    "video:record": "firebase emulators:exec --only auth,firestore --project demo-intro-video \"npx playwright test --config playwright.video.config.ts\"",
     "prepare": "husky"
   },
   "dependencies": {
