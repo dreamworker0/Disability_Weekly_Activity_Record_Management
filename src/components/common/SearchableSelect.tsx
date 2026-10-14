@@ -78,10 +78,18 @@ export default function SearchableSelect({
     inputRef.current?.blur();
   };
 
-  const handleClear = (e: React.MouseEvent) => {
+  const handleClear = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     onChange('');
     close();
+  };
+
+  // 지우기 버튼은 마우스에선 mousedown 으로 지운다(입력 blur 보다 먼저). 키보드는 Enter/Space 를
+  // 직접 받는다 — 기본 동작(click)으로 넘기면 마우스 경로와 지우기가 두 번 겹친다.
+  const handleClearKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    handleClear(e);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -147,14 +155,16 @@ export default function SearchableSelect({
         />
         <span className="absolute right-1 flex items-center gap-0.5">
           {value && !isOpen && (
-            <span
-              role="button"
+            <button
+              type="button"
               onMouseDown={handleClear}
+              onKeyDown={handleClearKey}
               className="p-0.5 text-surface-500 dark:text-surface-400 hover:text-red-500 rounded transition-colors cursor-pointer"
               title="선택 해제"
+              aria-label="선택 해제"
             >
-              <X className="w-3.5 h-3.5" />
-            </span>
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           )}
           <ChevronDown
             className={`w-4 h-4 text-surface-500 dark:text-surface-400 transition-transform pointer-events-none ${isOpen ? 'rotate-180' : ''}`}

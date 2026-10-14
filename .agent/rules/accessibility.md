@@ -258,9 +258,16 @@ useEffect(() => {
 - `jsx-a11y/click-events-have-key-events` — 클릭 가능한 요소의 키보드 핸들러 누락
 - `jsx-a11y/no-static-element-interactions` — `<div onClick>` 같은 비시맨틱 인터랙션
 
+**2026-10 에 다시 켠 것(error)** — 꺼져 있던 동안 쌓인 위반을 모두 고친 뒤 복원했다:
+- `jsx-a11y/label-has-associated-control` — 당시 65건/24파일. 고친 방식이 곧 규칙이다:
+  label 옆에 컨트롤이 **하나**면 `htmlFor` + `id`(`useId()` 로 만든다 — 하드코딩 id 는 컴포넌트가 두 번 그려지면 겹친다),
+  label 이 버튼 묶음·체크박스 여러 개·읽기 전용 표시를 가리키면 **label 이 아니다** → `<span id>` + 기존 컨테이너에
+  `role="group" aria-labelledby`. label 로 감싼 체크박스에 글자가 없으면 체크박스에 `aria-label`.
+- `jsx-a11y/interactive-supports-focus` · `jsx-a11y/no-noninteractive-element-interactions`
+- `jsx-a11y/aria-role` — `ignoreNonDOM: true`. `<UserManual role="admin">` 처럼 **우리 컴포넌트의 `role` prop**(사용자 권한)은 ARIA role 이 아니다.
+
 **꺼져 있어(off) 반드시 직접 확인해야 하는 것**:
-- `jsx-a11y/label-has-associated-control` — **폼 요소와 label 연결은 수동 확인** (§1.3)
-- `jsx-a11y/interactive-supports-focus`, `jsx-a11y/aria-role`, `jsx-a11y/no-autofocus`, `jsx-a11y/no-noninteractive-element-interactions`
+- `jsx-a11y/no-autofocus` — 사용자가 **방금 연** 모달·드롭다운의 첫 입력에만 쓴다(근거는 `eslint.config.js` 주석). 페이지 로드 시 포커스를 빼앗는 용도로는 쓰지 않는다.
 
 **린트로는 아예 검출 불가 — 항상 수동 확인**:
 - 아이콘 전용 버튼의 `aria-label` (버튼에 자식이 있으면 린트는 통과함 — §1.1)

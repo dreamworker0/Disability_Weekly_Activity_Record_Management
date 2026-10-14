@@ -27,6 +27,7 @@ export default function ActivityPlanCommonInputModal({
   const [program, setProgram] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const titleId = useId();
+  const baseId = useId();
 
   const availableSlots = React.useMemo(() => {
     if (selectedTemplateId === '__fallback__') return fallbackSlots;
@@ -107,11 +108,12 @@ export default function ActivityPlanCommonInputModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div className="space-y-4">
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+              <label htmlFor={`${baseId}-date`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
                 <CalendarIcon className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 적용 날짜 <span className="text-red-500 ml-1">*</span>
               </label>
               <input
+                id={`${baseId}-date`}
                 type="date"
                 required
                 value={date}
@@ -121,11 +123,12 @@ export default function ActivityPlanCommonInputModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+              <label htmlFor={`${baseId}-template`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
                 <LayoutTemplate className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 하루 계획틀 <span className="text-red-500 ml-1">*</span>
               </label>
               <select
+                id={`${baseId}-template`}
                 required
                 value={selectedTemplateId}
                 onChange={e => setSelectedTemplateId(e.target.value)}
@@ -141,11 +144,11 @@ export default function ActivityPlanCommonInputModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+              <span id={`${baseId}-slots`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
                 <Clock className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 적용 시간대 (복수 선택) <span className="text-red-500 ml-1">*</span>
-              </label>
-              <div className="bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg p-3 max-h-40 overflow-y-auto space-y-2">
+              </span>
+              <div role="group" aria-labelledby={`${baseId}-slots`} className="bg-surface-50 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 rounded-lg p-3 max-h-40 overflow-y-auto space-y-2">
                 {availableSlots.length > 0 ? (
                   availableSlots.map(slot => (
                     <label key={slot} className="flex items-center gap-2 cursor-pointer p-1 hover:bg-surface-100 dark:hover:bg-surface-800 rounded">
@@ -165,11 +168,12 @@ export default function ActivityPlanCommonInputModal({
             </div>
 
             <div>
-              <label className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+              <label htmlFor={`${baseId}-program`} className="flex items-center text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
                 <BookOpen className="w-4 h-4 mr-2 text-surface-500 dark:text-surface-400" />
                 프로그램 내용 <span className="text-red-500 ml-1">*</span>
               </label>
               <input
+                id={`${baseId}-program`}
                 type="text"
                 required
                 value={program}

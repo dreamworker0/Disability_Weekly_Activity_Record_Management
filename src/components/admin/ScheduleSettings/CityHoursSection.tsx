@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { CityHoursSetting, CityHoursSettingFormData } from '../../../types/cityHoursSetting';
 import { formatYearMonth, getCurrentYearMonth, isCurrentlyActive } from './scheduleSettingsUtils';
 
@@ -22,6 +22,7 @@ function CityHoursForm({
     saving: boolean;
     submitLabel: string;
 }) {
+    const baseId = useId();
     const [form, setForm] = useState<CityHoursSettingFormData>(initial);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -34,8 +35,9 @@ function CityHoursForm({
     return (
         <form onSubmit={handleSubmit} className="space-y-4 p-4 bg-surface-50 dark:bg-surface-800/60 rounded-xl border border-surface-200 dark:border-surface-700">
             <div>
-                <label className="label">적용 시작 월</label>
+                <label htmlFor={`${baseId}-effective-from`} className="label">적용 시작 월</label>
                 <input
+                    id={`${baseId}-effective-from`}
                     type="month"
                     value={form.effectiveFrom}
                     onChange={e => setForm(prev => ({ ...prev, effectiveFrom: e.target.value }))}
@@ -45,9 +47,10 @@ function CityHoursForm({
                 <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">선택한 달부터 이 시비 시간이 적용됩니다.</p>
             </div>
             <div>
-                <label className="label">시비 기본 시간</label>
+                <label htmlFor={`${baseId}-city-hours`} className="label">시비 기본 시간</label>
                 <div className="flex items-center gap-2">
                     <input
+                        id={`${baseId}-city-hours`}
                         type="number"
                         min={1}
                         max={999}

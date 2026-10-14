@@ -78,7 +78,9 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
     // 기관 관리자 본인 권한인지 — 위임받아 대시보드만 보는 직원과 구분한다.
     const isPrivileged = userData?.role === 'admin' || userData?.role === 'superAdmin';
 
-    const loadData = useCallback(async (retryCount = 0) => {
+    // 재시도는 자기 자신을 다시 부른다. 바깥 변수 `loadData` 가 아니라 **함수 표현식 자신의 이름**
+    // 으로 부른다 — 초기화가 끝나기 전의 변수를 읽는 꼴이라 react-hooks/immutability 가 막는다.
+    const loadData = useCallback(async function load(retryCount = 0): Promise<void> {
         if (!userData?.organizationId) return;
         const orgId = userData.organizationId;
         try {
@@ -126,7 +128,7 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
                 console.debug(`대시보드 권한 오류 — 토큰 갱신 후 재시도 (${retryCount + 1}/2, ${delayMs}ms 대기)`);
                 try { if (auth.currentUser) await refreshTokenSilently(auth.currentUser); } catch { /* noop */ }
                 await new Promise(r => setTimeout(r, delayMs));
-                return loadData(retryCount + 1);
+                return load(retryCount + 1);
             }
             logger.error('대시보드 로드 실패:', err);
             

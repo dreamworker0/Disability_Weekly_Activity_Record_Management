@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useId } from 'react';
 import { formatYearMonth } from '../../../hooks/useVoucherUpload';
 import ConfirmModal from '../../common/ConfirmModal';
 
@@ -31,6 +31,7 @@ export default function VoucherSearchFilter({
     const [selectedIndex, setSelectedIndex] = useState(-1);
     const searchRef = useRef<HTMLDivElement>(null);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const baseId = useId();
 
     // 외부 클릭 시 자동완성 닫기
     useEffect(() => {
@@ -93,8 +94,9 @@ export default function VoucherSearchFilter({
             <div className="flex flex-col sm:flex-row gap-4 items-end">
                 {/* 월 선택 */}
                 <div className="flex-1 w-full">
-                    <label className="block text-xs font-semibold text-surface-500 mb-1.5">조회 월</label>
+                    <label htmlFor={`${baseId}-month`} className="block text-xs font-semibold text-surface-500 mb-1.5">조회 월</label>
                     <select
+                        id={`${baseId}-month`}
                         value={selectedMonth}
                         onChange={e => setSelectedMonth(e.target.value)}
                         className="input text-sm w-full font-medium"
@@ -106,12 +108,13 @@ export default function VoucherSearchFilter({
                 </div>
                 {/* 대상자명 검색 */}
                 <div className="flex-1 w-full relative" ref={searchRef}>
-                    <label className="block text-xs font-semibold text-surface-500 mb-1.5">대상자명 검색</label>
+                    <label htmlFor={`${baseId}-search`} className="block text-xs font-semibold text-surface-500 mb-1.5">대상자명 검색</label>
                     <div className="relative">
                         <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-surface-500 dark:text-surface-400" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                         </svg>
                         <input
+                            id={`${baseId}-search`}
                             type="text"
                             placeholder="이름 입력..."
                             value={searchName}
