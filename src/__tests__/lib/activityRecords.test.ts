@@ -13,11 +13,11 @@ const mockOrderBy = vi.fn();
 const mockLimit = vi.fn();
 const mockTxGet = vi.fn();
 const mockTxUpdate = vi.fn();
-const mockRunTransaction = vi.fn(async (_db: any, fn: any) => fn({ get: mockTxGet, update: mockTxUpdate }));
+const mockRunTransaction = vi.fn(async (...[, fn]: any[]) => fn({ get: mockTxGet, update: mockTxUpdate }));
 const mockBatchSet = vi.fn();
 const mockBatchDelete = vi.fn();
 const mockBatchCommit = vi.fn().mockResolvedValue(undefined);
-const mockWriteBatch = vi.fn(() => ({ set: mockBatchSet, delete: mockBatchDelete, commit: mockBatchCommit }));
+const mockWriteBatch = vi.fn((..._args: unknown[]) => ({ set: mockBatchSet, delete: mockBatchDelete, commit: mockBatchCommit }));
 
 vi.mock('firebase/firestore', () => ({
     collection: (...args: any[]) => mockCollection(...args),
@@ -83,7 +83,8 @@ describe('activityRecords lib', () => {
     describe('addActivityRecord', () => {
         it('Zod 검증을 통과하는 올바른 데이터면 addDoc을 호출한다', async () => {
             mockAddDoc.mockResolvedValue({ id: 'new-id' });
-            const validData: ActivityRecordFormData = {
+            // paymentApproved·paymentModified 는 스키마의 .catch(false) 가 채운다 — 입력에 없어도 통과한다
+            const validData = {
                 beneficiaryId: 'b1',
                 beneficiaryName: '홍길동',
                 date: '2023-05-01',
@@ -91,7 +92,7 @@ describe('activityRecords lib', () => {
                 supportContent: '지원내용',
             };
 
-            const result = await addActivityRecord('org1', 'user1', validData);
+            const result = await addActivityRecord('org1', 'user1', validData as ActivityRecordFormData);
             
             expect(result).toBe('new-id');
             expect(mockAddDoc).toHaveBeenCalledTimes(1);
