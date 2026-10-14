@@ -19,7 +19,7 @@ export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)
  * 않아 저장소 **안** 상대경로로 접어 버린다. 드라이브 문자 접두어는 플랫폼과 무관하게
  * 절대경로로 취급한다. (CI 가 리눅스라 이 차이를 잡아 줬다.)
  *
- * @param {string} filePath Claude Code 가 넘긴 편집 대상 경로(보통 절대경로)
+ * @param {string | null | undefined} filePath Claude Code 가 넘긴 편집 대상 경로(보통 절대경로). 비면 null
  * @param {string} root 비교 기준 루트 — 테스트에서 주입한다
  * @returns {string|null}
  */

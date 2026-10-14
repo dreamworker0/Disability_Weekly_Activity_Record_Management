@@ -12,6 +12,8 @@ description: 프론트엔드 단위 테스트(Vitest)·Cloud Functions 테스트
 ```
 src/__tests__/            ← 프론트엔드 단위 테스트 (Vitest + jsdom)
 ├── setup.ts              ← @testing-library/jest-dom import
+├── testing-env.d.ts      ← jest-dom·jest-axe 매처 타입 (런타임 영향 없음)
+├── jest-axe.d.ts         ← jest-axe `axe()` 선언 (패키지가 타입을 싣지 않는다)
 ├── hooks/                ← 커스텀 훅 테스트
 ├── lib/                  ← 유틸/라이브러리 테스트
 ├── schemas/              ← Zod 스키마/폴백 테스트
@@ -28,6 +30,11 @@ e2e/                      ← E2E 테스트 (Playwright)
 ```
 
 현재 파일 개수·목록은 문서를 믿지 말고 직접 조회한다: `ls src/__tests__/hooks src/__tests__/lib e2e e2e/emulator functions/src/__tests__`
+
+> **테스트도 `npm run type-check` 대상이다** (2026-10 편입 — 그 전엔 `tsconfig.json` 이 `src/__tests__` 를 빼고 있어
+> 184건의 타입 에러가 쌓여 있었다). 픽스처는 실제 타입(`ClassMatching`·`Beneficiary` 등)의 필수 필드를 채우고,
+> mock 은 호출 인자를 검사할 거면 `vi.fn((..._args: unknown[]) => …)` 처럼 인자를 받도록 선언한다
+> (`vi.fn(async () => …)` 는 `mock.calls[0][1]` 이 타입상 존재하지 않는다).
 
 ## 1. 단위 테스트 (Vitest)
 

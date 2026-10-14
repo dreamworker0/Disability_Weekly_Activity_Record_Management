@@ -96,7 +96,7 @@ describe('편집 폼에서 퇴사 처리 — 초대코드 재발급 안내', () 
         const { result } = await mountHook();
 
         act(() => result.current.handleEditEmployee({ ...EMP } as never));
-        act(() => result.current.setEditForm((f: Record<string, unknown>) => ({ ...f, status: 'resigned' })));
+        act(() => result.current.setEditForm((f) => ({ ...f, status: 'resigned' })));
         await act(async () => { await result.current.handleSaveEdit('emp-1'); });
 
         expect(mockConfirm).toHaveBeenCalledWith(
@@ -109,7 +109,7 @@ describe('편집 폼에서 퇴사 처리 — 초대코드 재발급 안내', () 
         const { result } = await mountHook();
 
         act(() => result.current.handleEditEmployee({ ...EMP } as never));
-        act(() => result.current.setEditForm((f: Record<string, unknown>) => ({ ...f, status: 'resigned' })));
+        act(() => result.current.setEditForm((f) => ({ ...f, status: 'resigned' })));
         await act(async () => { await result.current.handleSaveEdit('emp-1'); });
 
         const opts = mockConfirm.mock.calls.at(-1)?.[0] as { message: string };
@@ -125,7 +125,7 @@ describe('편집 폼에서 퇴사 처리 — 초대코드 재발급 안내', () 
         mockConfirm.mockResolvedValue(false);
 
         act(() => result.current.handleEditEmployee({ ...EMP } as never));
-        act(() => result.current.setEditForm((f: Record<string, unknown>) => ({ ...f, status: 'resigned' })));
+        act(() => result.current.setEditForm((f) => ({ ...f, status: 'resigned' })));
         await act(async () => { await result.current.handleSaveEdit('emp-1'); });
 
         expect(mockRegenerateInviteCode).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe('편집 폼에서 퇴사 처리 — 초대코드 재발급 안내', () 
         const { result } = await mountHook();
 
         act(() => result.current.handleEditEmployee({ ...EMP } as never));
-        act(() => result.current.setEditForm((f: Record<string, unknown>) => ({ ...f, status: 'disabled' })));
+        act(() => result.current.setEditForm((f) => ({ ...f, status: 'disabled' })));
         await act(async () => { await result.current.handleSaveEdit('emp-1'); });
 
         expect(mockRegenerateInviteCode).toHaveBeenCalledWith('org1');
@@ -145,7 +145,7 @@ describe('편집 폼에서 퇴사 처리 — 초대코드 재발급 안내', () 
         const { result } = await mountHook();
 
         act(() => result.current.handleEditEmployee({ ...EMP } as never));
-        act(() => result.current.setEditForm((f: Record<string, unknown>) => ({ ...f, name: '박지원2' })));
+        act(() => result.current.setEditForm((f) => ({ ...f, name: '박지원2' })));
         await act(async () => { await result.current.handleSaveEdit('emp-1'); });
 
         expect(mockRegenerateInviteCode).not.toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe('편집 폼에서 퇴사 처리 — 초대코드 재발급 안내', () 
         const { result } = await mountHook();
 
         act(() => result.current.handleEditEmployee({ ...EMP, status: 'resigned' } as never));
-        act(() => result.current.setEditForm((f: Record<string, unknown>) => ({ ...f, position: '팀장' })));
+        act(() => result.current.setEditForm((f) => ({ ...f, position: '팀장' })));
         await act(async () => { await result.current.handleSaveEdit('emp-1'); });
 
         expect(mockRegenerateInviteCode).not.toHaveBeenCalled();
@@ -174,7 +174,7 @@ describe('편집 폼에서 퇴사 처리 — 초대코드 재발급 안내', () 
         mockUpdateUser.mockRejectedValue(new Error('permission-denied'));
 
         act(() => result.current.handleEditEmployee({ ...EMP } as never));
-        act(() => result.current.setEditForm((f: Record<string, unknown>) => ({ ...f, status: 'resigned' })));
+        act(() => result.current.setEditForm((f) => ({ ...f, status: 'resigned' })));
         await act(async () => { await result.current.handleSaveEdit('emp-1'); });
 
         expect(mockRegenerateInviteCode).not.toHaveBeenCalled();

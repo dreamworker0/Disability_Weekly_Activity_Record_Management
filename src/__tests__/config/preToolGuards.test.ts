@@ -21,7 +21,7 @@ import { check as checkBash } from '../../../scripts/agent-hooks/pre-bash-guard.
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 
-const editVerdict = (rel: string) => checkEdit(rel) as { blocked: boolean; why?: string };
+const editVerdict = (rel: string) => checkEdit(rel) as { blocked: boolean; why?: string; instead?: string };
 
 describe('pre-edit-guard — 빌드가 덮어쓰는 사본', () => {
     it.each([
@@ -32,7 +32,7 @@ describe('pre-edit-guard — 빌드가 덮어쓰는 사본', () => {
         expect(v.blocked).toBe(true);
         // 안내가 정본을 실제로 가리켜야 한다 — 막기만 하고 어디를 고칠지 없으면 무용하다.
         expect(v.why ?? '').toBeTruthy();
-        expect(checkEdit(copy).instead).toContain(origin);
+        expect(editVerdict(copy).instead).toContain(origin);
     });
 
     it('정본은 자유롭게 편집할 수 있다', () => {
