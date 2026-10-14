@@ -28,6 +28,7 @@ const read = (rel: string) => readFileSync(resolve(root, rel), 'utf8');
 const readJson = (rel: string) => JSON.parse(read(rel)) as {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+  overrides?: Record<string, unknown>;
 };
 
 const rootPkg = readJson('package.json');
@@ -104,6 +105,17 @@ describe('죽은 코드가 되살아나지 않았다', () => {
     // 걸리지 않는다 — 여기서 막는 것은 **클라이언트가 값을 만드는** 정의뿐이다.
     const hits = grepSrc(/\b(?:function|const|let|var)\s+generateInviteCode\b/);
     expect(hits).toEqual([]);
+  });
+
+  it('자체 구현 오프라인 쓰기 큐가 없다 (R9 — 실사용 경로 없는 죽은 큐)', () => {
+    // 2026-06-06(efb0e26) 제거. 실제로 지운 파일은 src/lib 아래 두 개다. utils 경로는
+    // 존재한 적이 없지만 "위치만 옮겨 되살리는" 경우를 막으려고 함께 본다.
+    // 오프라인은 Firestore 네이티브 퍼시스턴스 + useRetry().runWithRetry + OfflineBanner 로 처리한다.
+    for (const rel of ['src/lib/offlineSync.ts', 'src/lib/offlineSyncProcessor.ts', 'src/utils/offlineSync.ts']) {
+      expect(existsSync(resolve(root, rel)), rel).toBe(false);
+    }
+    // 파일 이름을 바꿔 되살리는 경우까지 — 옛 모듈의 식별자가 어디에도 없어야 한다.
+    expect(grepSrc(/\bofflineSync(?:Processor)?\b/)).toEqual([]);
   });
 
   it('미활성 기관 리마인드 알림톡이 없다 (R16 — 발송량 0건, 기능 자체를 쓰지 않기로 함)', () => {
