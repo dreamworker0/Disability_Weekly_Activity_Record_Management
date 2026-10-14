@@ -47,10 +47,10 @@ describe('TodayDashboard Touch Target Accessibility (R3)', () => {
   describe('BeneficiaryList Component', () => {
     const defaultProps = {
       matchingsByGroup: {
-        'A': [{ id: 'm1', beneficiaryId: 'b1', orgId: 'org1', groupName: 'A', staffUids: ['user1'] }]
+        'A': [{ id: 'm1', beneficiaryId: 'b1', organizationId: 'org1', yearMonth: '2026-06', group: 'A', staffId: 'user1', staffIds: ['user1'] }]
       },
       beneficiaries: {
-        'b1': { id: 'b1', name: '홍길동', gender: 'M', disabilityType: '발달', orgId: 'org1', assignedStaffUids: ['user1'] }
+        'b1': { id: 'b1', name: '홍길동', gender: 'M', disabilityType: '발달', orgId: 'org1', birthDate: '1990-01-01', allottedHours: 0, isActive: true, createdAt: '2026-01-01', updatedAt: '2026-01-01' }
       },
       todayRecords: [],
       monthlyActivities: [],

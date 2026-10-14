@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useForceLightMode from '../../hooks/useForceLightMode';
 import useOrgApplication from '../../hooks/useOrgApplication';
@@ -6,6 +7,7 @@ import SEOHead from '../common/SEOHead';
 export default function OrgApplicationPage() {
     useForceLightMode();
     const navigate = useNavigate();
+    const baseId = useId();
 
     const {
         form, imageFile, imagePreview, loading, ocrStatus,
@@ -114,8 +116,8 @@ export default function OrgApplicationPage() {
                             />
                         </div>
 
-                        <div>
-                            <label className="label">비영리 증빙서류 (고유번호증 또는 사업자등록증) <span className="text-red-500">*</span></label>
+                        <div role="group" aria-labelledby={`${baseId}-proof`}>
+                            <span id={`${baseId}-proof`} className="label">비영리 증빙서류 (고유번호증 또는 사업자등록증) <span className="text-red-500">*</span></span>
                             <div
                                 role="button"
                                 tabIndex={0}

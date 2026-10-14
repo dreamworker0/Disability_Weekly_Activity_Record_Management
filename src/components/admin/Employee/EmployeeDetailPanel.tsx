@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { UnifiedMember } from '../../../hooks/useEmployeeManager';
 import type { Organization } from '../../../types/organization';
 import type { User, UserRole } from '../../../types/user';
@@ -40,6 +41,8 @@ export default function EmployeeDetailPanel({
     onOpenDeptModal,
     onEditClick,
 }: EmployeeDetailPanelProps) {
+    const baseId = useId();
+
     if (!selectedEmployee) {
         return (
             <div className="w-full lg:w-[440px] flex-shrink-0 sticky top-24">
@@ -88,21 +91,21 @@ export default function EmployeeDetailPanel({
                     {editingId === selectedEmployee.id ? (
                         <div className="w-full mt-2 space-y-3 text-left bg-surface-50 dark:bg-surface-800/50 p-4 rounded-xl border border-surface-200 dark:border-surface-700">
                             <div>
-                                <label className="label text-xs">이름</label>
-                                <input type="text" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="이름" />
+                                <label htmlFor={`${baseId}-name`} className="label text-xs">이름</label>
+                                <input id={`${baseId}-name`} type="text" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="이름" />
                             </div>
 
                             <div>
-                                <label className="label text-xs">직급</label>
-                                <input type="text" value={editForm.position} onChange={e => setEditForm({...editForm, position: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="직급 (예: 사원, 팀장)" />
+                                <label htmlFor={`${baseId}-position`} className="label text-xs">직급</label>
+                                <input id={`${baseId}-position`} type="text" value={editForm.position} onChange={e => setEditForm({...editForm, position: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="직급 (예: 사원, 팀장)" />
                             </div>
                             <div>
-                                <label className="label text-xs">제공인력번호</label>
-                                <input type="text" value={editForm.providerId} onChange={e => setEditForm({...editForm, providerId: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="제공인력번호" />
+                                <label htmlFor={`${baseId}-provider-id`} className="label text-xs">제공인력번호</label>
+                                <input id={`${baseId}-provider-id`} type="text" value={editForm.providerId} onChange={e => setEditForm({...editForm, providerId: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="제공인력번호" />
                             </div>
                             <div>
                                 <div className="flex items-center justify-between mb-1">
-                                    <label className="label text-xs !mb-0">부서명</label>
+                                    <label htmlFor={`${baseId}-department`} className="label text-xs !mb-0">부서명</label>
                                     <button
                                         type="button"
                                         onClick={onOpenDeptModal}
@@ -112,6 +115,7 @@ export default function EmployeeDetailPanel({
                                     </button>
                                 </div>
                                 <select
+                                    id={`${baseId}-department`}
                                     value={editForm.department || ''}
                                     onChange={e => setEditForm({ ...editForm, department: e.target.value })}
                                     className="input w-full py-1.5 text-sm"
@@ -126,8 +130,9 @@ export default function EmployeeDetailPanel({
                                 </select>
                             </div>
                             <div className="pt-2 border-t border-surface-200 dark:border-surface-700">
-                                <label className="label text-xs text-amber-600 dark:text-amber-400">재직 상태 관리</label>
+                                <label htmlFor={`${baseId}-status`} className="label text-xs text-amber-600 dark:text-amber-400">재직 상태 관리</label>
                                 <select
+                                    id={`${baseId}-status`}
                                     value={editForm.status || 'active'}
                                     onChange={e => setEditForm({ ...editForm, status: e.target.value as EditFormType['status'] })}
                                     className="input w-full py-1.5 text-sm"
@@ -144,8 +149,8 @@ export default function EmployeeDetailPanel({
                             </div>
                             {editForm.status === 'on_leave' && (
                                 <div>
-                                    <label className="label text-xs mt-2">휴직 사유</label>
-                                    <input type="text" value={editForm.leaveReason || ''} onChange={e => setEditForm({...editForm, leaveReason: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="예: 육아휴직, 병가 등" />
+                                    <label htmlFor={`${baseId}-leave-reason`} className="label text-xs mt-2">휴직 사유</label>
+                                    <input id={`${baseId}-leave-reason`} type="text" value={editForm.leaveReason || ''} onChange={e => setEditForm({...editForm, leaveReason: e.target.value})} className="input w-full py-1.5 text-sm" placeholder="예: 육아휴직, 병가 등" />
                                 </div>
                             )}
                             <div className="flex gap-2 pt-2">

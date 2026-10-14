@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type {
     PaymentThresholdSetting,
     PaymentThresholdSettingFormData,
@@ -27,6 +27,7 @@ function PaymentThresholdForm({
     saving: boolean;
     submitLabel: string;
 }) {
+    const baseId = useId();
     const [effectiveFrom, setEffectiveFrom] = useState(initial.effectiveFrom);
     const [tiers, setTiers] = useState<PaymentThresholdTier[]>(
         initial.tiers.length > 0 ? initial.tiers : [{ label: '', ratio: 0 }]
@@ -51,8 +52,9 @@ function PaymentThresholdForm({
     return (
         <form onSubmit={handleSubmit} className="space-y-4 p-4 bg-surface-50 dark:bg-surface-800/60 rounded-xl border border-surface-200 dark:border-surface-700">
             <div>
-                <label className="label">적용 시작 월</label>
+                <label htmlFor={`${baseId}-effective-from`} className="label">적용 시작 월</label>
                 <input
+                    id={`${baseId}-effective-from`}
                     type="month"
                     value={effectiveFrom}
                     onChange={e => setEffectiveFrom(e.target.value)}
@@ -63,11 +65,11 @@ function PaymentThresholdForm({
             </div>
 
             <div>
-                <label className="label">기준 단계</label>
+                <span id={`${baseId}-tiers`} className="label">기준 단계</span>
                 <p className="text-xs text-surface-500 dark:text-surface-400 mb-2">
                     총 수급시간(기준시간) 대비 결제 비율입니다. 단계가 여러 개면 모두 추가하세요. (예: 1차 80%, 2차 90%)
                 </p>
-                <div className="space-y-2">
+                <div className="space-y-2" role="group" aria-labelledby={`${baseId}-tiers`}>
                     {tiers.map((tier, idx) => (
                         <div key={idx} className="flex items-center gap-2">
                             <input

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId } from 'react';
 import { format, eachDayOfInterval, isWeekend, startOfMonth, endOfMonth } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { X, Edit2, Loader2, Save, Trash2 } from 'lucide-react';
@@ -50,6 +50,7 @@ interface ActivityPlanDirectInputModalProps {
 export default function ActivityPlanDirectInputModal({
   isOpen, onClose, allGroups, programs, holidays, organizationId, userId, onSuccess, existingPlans, currentMonth, defaultExcludeWeekends, defaultExcludeHolidays, allTemplates, classMatchings, beneficiaryActivities
 }: ActivityPlanDirectInputModalProps) {
+  const baseId = useId();
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [excludeWeekends, setExcludeWeekends] = useState(true);
@@ -320,13 +321,14 @@ export default function ActivityPlanDirectInputModal({
           <div className="bg-surface-50 dark:bg-surface-800 p-4 rounded-xl border border-surface-200 dark:border-surface-700 shrink-0 space-y-4">
             <div className="flex flex-wrap items-end gap-4">
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-surface-700 dark:text-surface-300">기간 설정</label>
-                <div className="flex items-center gap-2">
+                <span id={`${baseId}-period`} className="text-sm font-medium text-surface-700 dark:text-surface-300">기간 설정</span>
+                <div className="flex items-center gap-2" role="group" aria-labelledby={`${baseId}-period`}>
                   <input
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                     className="input text-sm py-1.5 px-3 bg-white dark:bg-surface-900"
+                    aria-label="기간 시작일"
                   />
                   <span className="text-surface-500 font-medium">~</span>
                   <input
@@ -334,6 +336,7 @@ export default function ActivityPlanDirectInputModal({
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     className="input text-sm py-1.5 px-3 bg-white dark:bg-surface-900"
+                    aria-label="기간 종료일"
                   />
                 </div>
               </div>
@@ -348,8 +351,8 @@ export default function ActivityPlanDirectInputModal({
             </div>
 
             <div className="space-y-1.5 pt-2 border-t border-surface-200 dark:border-surface-700">
-              <label className="text-sm font-medium text-surface-700 dark:text-surface-300">대상 반 선택</label>
-              <div className="flex flex-wrap gap-2">
+              <span id={`${baseId}-groups`} className="text-sm font-medium text-surface-700 dark:text-surface-300">대상 반 선택</span>
+              <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${baseId}-groups`}>
                 {allGroups.map(grp => (
                   <button
                     key={grp}

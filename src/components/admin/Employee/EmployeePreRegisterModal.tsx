@@ -47,12 +47,12 @@ export default function EmployeePreRegisterModal({
                 </p>
                 <form onSubmit={onSubmit} className="space-y-4">
                     <div>
-                        <label className="label">이름 <span className="text-red-500">*</span></label>
-                        <input type="text" value={newEmployee.name} onChange={e => setNewEmployee({ ...newEmployee, name: e.target.value })} className="input" placeholder="홍길동" required />
+                        <label htmlFor={`${titleId}-name`} className="label">이름 <span className="text-red-500">*</span></label>
+                        <input id={`${titleId}-name`} type="text" value={newEmployee.name} onChange={e => setNewEmployee({ ...newEmployee, name: e.target.value })} className="input" placeholder="홍길동" required />
                     </div>
                     <div>
-                        <label className="label">이메일 <span className="text-red-500">*</span></label>
-                        <input type="email" value={newEmployee.email} onChange={e => setNewEmployee({ ...newEmployee, email: e.target.value })} className="input" placeholder="example@gmail.com" required />
+                        <label htmlFor={`${titleId}-email`} className="label">이메일 <span className="text-red-500">*</span></label>
+                        <input id={`${titleId}-email`} type="email" value={newEmployee.email} onChange={e => setNewEmployee({ ...newEmployee, email: e.target.value })} className="input" placeholder="example@gmail.com" required />
                     </div>
                     <div className="flex gap-3 pt-2">
                         <button type="button" onClick={onClose} className="btn-secondary flex-1">취소</button>
