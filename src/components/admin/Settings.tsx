@@ -2,7 +2,7 @@
  * Settings — 기관 설정 페이지
  * 로직은 useSettings 훅, 공휴일 관리는 HolidayManager 사용
  */
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import useSettings from '../../hooks/useSettings';
 import { useAuth } from '../../hooks/useAuth';
 import useNotification from '../../hooks/useNotification';
@@ -43,6 +43,7 @@ function Settings() {
     const [showInstallGuide, setShowInstallGuide] = useState(false);
     const { permission, requestPermission } = useNotification();
     const { showToast } = useToast();
+    const baseId = useId();
 
 
 
@@ -78,15 +79,16 @@ function Settings() {
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100 mb-4">기관 정보</h2>
                 <form onSubmit={handleSave} className="space-y-4">
                     <div>
-                        <label className="label">기관명</label>
-                        <input type="text" value={form.name} className="input opacity-60 cursor-not-allowed" disabled />
+                        <label htmlFor={`${baseId}-name`} className="label">기관명</label>
+                        <input id={`${baseId}-name`} type="text" value={form.name} className="input opacity-60 cursor-not-allowed" disabled />
                     </div>
                     <div>
-                        <label className="label">주소</label>
+                        <label htmlFor={`${baseId}-address`} className="label">주소</label>
                         {form.address ? (
-                            <input type="text" value={form.address} className="input opacity-60 cursor-not-allowed" disabled />
+                            <input id={`${baseId}-address`} type="text" value={form.address} className="input opacity-60 cursor-not-allowed" disabled />
                         ) : (
                             <input
+                                id={`${baseId}-address`}
                                 type="text"
                                 value={form.address}
                                 onChange={e => setForm({ ...form, address: e.target.value })}
@@ -96,22 +98,22 @@ function Settings() {
                         )}
                     </div>
                     <div>
-                        <label className="label">관리자 이메일</label>
-                        <input type="email" value={form.adminEmail} onChange={e => setForm({ ...form, adminEmail: e.target.value })} className="input" />
+                        <label htmlFor={`${baseId}-admin-email`} className="label">관리자 이메일</label>
+                        <input id={`${baseId}-admin-email`} type="email" value={form.adminEmail} onChange={e => setForm({ ...form, adminEmail: e.target.value })} className="input" />
                     </div>
                     <div>
-                        <label className="label">전화번호</label>
-                        <input type="tel" value={form.phone} onChange={handlePhoneChange} className="input" placeholder="010-0000-0000" />
+                        <label htmlFor={`${baseId}-phone`} className="label">전화번호</label>
+                        <input id={`${baseId}-phone`} type="tel" value={form.phone} onChange={handlePhoneChange} className="input" placeholder="010-0000-0000" />
                     </div>
 
                     {/* 기관 직인 — 활동계획·기록지 출력물의 기관명 (인) 자리에 찍힌다 */}
                     <div>
-                        <label className="label">기관 직인</label>
+                        <span id={`${baseId}-seal`} className="label">기관 직인</span>
                         <p className="text-xs text-surface-500 dark:text-surface-400 mb-2">
                             활동계획지·기록지 출력 시 기관명 옆 (인) 자리에 찍힙니다. 출력 화면에서 켜고 끌 수 있습니다.
                             배경이 투명한 PNG를 권장합니다.
                         </p>
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-4" role="group" aria-labelledby={`${baseId}-seal`}>
                             {org?.sealImageDataUrl ? (
                                 <img
                                     src={org.sealImageDataUrl}

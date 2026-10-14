@@ -116,13 +116,28 @@ export default defineConfig([globalIgnores([
     }],
     'jsx-a11y/click-events-have-key-events': 'warn',
     'jsx-a11y/no-static-element-interactions': 'warn',
-    'jsx-a11y/no-noninteractive-element-interactions': 'off',
-    'jsx-a11y/label-has-associated-control': 'off',
+    // ── 2026-10 복원 ─────────────────────────────────────────────────────────
+    // 아래 셋은 'off' 줄을 지워 recommended 기본값(error)으로 되돌렸다. 복원 시점 위반은
+    // no-noninteractive-element-interactions 0건 · interactive-supports-focus 1건 ·
+    // label-has-associated-control 65건(24파일)이었고 모두 고쳤다(htmlFor/id·fieldset 등).
+    // react-hooks/immutability 도 같다(2건 — 선언 전 접근을 선언 순서로 해소).
+    //
+    // aria-role 은 켜되 컴포넌트 prop 은 보지 않는다. 위반 2건이 모두 `<UserManual role="admin">`
+    // 처럼 **우리 컴포넌트의 role prop**(사용자 권한)이었다 — ARIA role 이 아니다.
+    'jsx-a11y/aria-role': ['error', { ignoreNonDOM: true }],
+    //
+    // ── 의도적으로 'off' 유지 ───────────────────────────────────────────────
+    // no-autofocus: 10곳 모두 **사용자가 방금 연** 모달·드롭다운·인라인 편집의 첫 입력이다.
+    //   페이지 로드 때 포커스를 빼앗는 것(규칙이 막으려는 것)과 달리, 열자마자 입력 칸에 포커스가
+    //   가야 키보드·스크린리더 사용자가 다음 동작을 찾는다. 켜면 접근성이 오히려 나빠진다.
     'jsx-a11y/no-autofocus': 'off',
-    'jsx-a11y/aria-role': 'off',
-    'jsx-a11y/interactive-supports-focus': 'off',
+    // refs: 렌더 중 ref.current 읽기/쓰기 50건 중 41건이 ActivityRecordManager.tsx 다(최신 값 보관용
+    //   ref 패턴). 고치려면 그 화면의 상태 흐름을 다시 짜야 하고, 활동기록 편집은 자동 저장·동시 편집이
+    //   얽혀 있어 회귀 위험이 크다. 화면을 재설계할 때 함께 켠다.
     'react-hooks/refs': 'off',
-    'react-hooks/immutability': 'off',
+    // set-state-in-effect: 50건/46파일 — 거의 전부 "orgId 가 바뀌면 effect 에서 조회해 setState" 하는
+    //   이 저장소의 표준 데이터 로딩 패턴이다. 규칙을 맞추려면 로딩 구조 전체(훅 46개)를 바꿔야 하고
+    //   렌더 타이밍이 달라져 깜빡임·중복 조회 같은 렌더 버그를 부른다. 일괄 수정 대상이 아니다.
     'react-hooks/set-state-in-effect': 'off',
   },
 }, {

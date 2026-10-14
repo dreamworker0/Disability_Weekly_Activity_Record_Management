@@ -97,10 +97,10 @@ export default function RecordModal({
 
             {/* 출결 상태 토글 (출석 / 결석) */}
             <div>
-              <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+              <span id={`${titleId}-attendance`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                 출결 상태
-              </label>
-              <div className="grid grid-cols-2 gap-2 p-1 bg-surface-100 dark:bg-surface-800 rounded-xl">
+              </span>
+              <div className="grid grid-cols-2 gap-2 p-1 bg-surface-100 dark:bg-surface-800 rounded-xl" role="group" aria-labelledby={`${titleId}-attendance`}>
                 {(['present', 'absent'] as const).map(opt => {
                   const active = recordData.attendance === opt;
                   const isAbsentOpt = opt === 'absent';
@@ -128,10 +128,11 @@ export default function RecordModal({
             {recordData.attendance === 'absent' ? (
               /* 결석 사유 (자유 서술) */
               <div className="flex flex-col flex-1 min-h-[200px]">
-                <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                <label htmlFor={`${titleId}-absence-reason`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                   결석 사유
                 </label>
                 <textarea
+                  id={`${titleId}-absence-reason`}
                   readOnly={isReadOnly}
                   className={`input w-full flex-1 min-h-[200px] resize-none leading-relaxed p-4 text-base ${
                     isReadOnly
@@ -148,11 +149,12 @@ export default function RecordModal({
                 {/* 등원 / 하원 시간 (모두 선택 — 필요한 것만 입력) */}
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="flex-1 min-w-0">
-                    <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                    <label htmlFor={`${titleId}-start-time`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                       🚌 등원 시간 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                     </label>
                     <div className="flex gap-1.5">
                       <input
+                        id={`${titleId}-start-time`}
                         type="time"
                         disabled={isReadOnly}
                         className={`input flex-1 min-w-0 ${
@@ -175,11 +177,12 @@ export default function RecordModal({
                     </div>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                    <label htmlFor={`${titleId}-end-time`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                       🏠 하원 시간 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                     </label>
                     <div className="flex gap-1.5">
                       <input
+                        id={`${titleId}-end-time`}
                         type="time"
                         disabled={isReadOnly}
                         className={`input flex-1 min-w-0 ${
@@ -205,10 +208,11 @@ export default function RecordModal({
 
                 {/* 활동 내용 및 관찰 기록 */}
                 <div className="flex flex-col flex-1 min-h-[200px]">
-                  <label className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
+                  <label htmlFor={`${titleId}-support-content`} className="block text-sm font-semibold text-surface-700 dark:text-surface-300 mb-1.5">
                     활동 내용 및 관찰 기록 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                   </label>
                   <textarea
+                    id={`${titleId}-support-content`}
                     readOnly={isReadOnly}
                     className={`input w-full flex-1 min-h-[200px] resize-none leading-relaxed p-4 text-base ${
                       isReadOnly

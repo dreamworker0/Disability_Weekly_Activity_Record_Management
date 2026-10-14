@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Clock, CheckCircle2, AlertCircle, Trash2, Edit3 } from 'lucide-react';
 import type { ActivityRecord } from '../../../../types/activityRecord';
 import type { Program } from '../../../../types/program';
@@ -24,6 +24,7 @@ export function ActivityExtraSlotCard({
   handleAddOrUpdate,
   handleSlotDelete
 }: Props) {
+  const baseId = useId();
   const editKey = `__extra__${record.id}`;
   const isCompleted = record.status === 'completed';
   const displayProgram = record.programCategory;
@@ -74,8 +75,8 @@ export function ActivityExtraSlotCard({
         </div>
       </div>
       <div className="p-3">
-        <div className="space-y-2">
-          <label className="text-xs font-bold text-surface-500 flex items-center gap-1">진행 프로그램</label>
+        <div className="space-y-2" role="group" aria-labelledby={`${baseId}-program`}>
+          <span id={`${baseId}-program`} className="text-xs font-bold text-surface-500 flex items-center gap-1">진행 프로그램</span>
           {editingSlot === editKey ? (
             <ProgramCombobox
               initialValue={displayProgram || ''}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import { useAuth } from '../../../hooks/useAuth';
 import { AlertCircle, X, Save, Loader2 } from 'lucide-react';
 import { addProgram } from '../../../lib/firestore/programs';
@@ -27,6 +27,7 @@ export default function ActivityPlanNewProgramModal({
   onSuccess,
 }: ActivityPlanNewProgramModalProps) {
   const { userData } = useAuth();
+  const baseId = useId();
   const [loading, setLoading] = useState(false);
 
   const handleSaveNewPrograms = async () => {
@@ -94,10 +95,11 @@ export default function ActivityPlanNewProgramModal({
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor={`${baseId}-main-${index}`} className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
                     대분류 *
                   </label>
                   <select
+                    id={`${baseId}-main-${index}`}
                     value={program.mainCategory || ''}
                     onChange={(e) => {
                       const newPrograms = [...pendingNewPrograms];
@@ -113,10 +115,11 @@ export default function ActivityPlanNewProgramModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
+                  <label htmlFor={`${baseId}-mid-${index}`} className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">
                     중분류
                   </label>
                   <input
+                    id={`${baseId}-mid-${index}`}
                     type="text"
                     value={program.midCategory || ''}
                     onChange={(e) => {

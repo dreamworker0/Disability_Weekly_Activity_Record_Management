@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type {
     CityGroupTypeSetting,
     CityGroupTypeSettingFormData,
@@ -26,6 +26,7 @@ function CityGroupTypeForm({
     saving: boolean;
     submitLabel: string;
 }) {
+    const baseId = useId();
     const [effectiveFrom, setEffectiveFrom] = useState(initial.effectiveFrom);
     const [groupTypes, setGroupTypes] = useState<CityGroupType[]>(
         initial.groupTypes.length > 0 ? initial.groupTypes : [{ label: '', unitPrice: 0 }]
@@ -52,8 +53,9 @@ function CityGroupTypeForm({
     return (
         <form onSubmit={handleSubmit} className="space-y-4 p-4 bg-surface-50 dark:bg-surface-800/60 rounded-xl border border-surface-200 dark:border-surface-700">
             <div>
-                <label className="label">적용 시작 월</label>
+                <label htmlFor={`${baseId}-effective-from`} className="label">적용 시작 월</label>
                 <input
+                    id={`${baseId}-effective-from`}
                     type="month"
                     value={effectiveFrom}
                     onChange={e => setEffectiveFrom(e.target.value)}
@@ -64,11 +66,11 @@ function CityGroupTypeForm({
             </div>
 
             <div>
-                <label className="label">그룹형태 · 시간당 단가</label>
+                <span id={`${baseId}-group-types`} className="label">그룹형태 · 시간당 단가</span>
                 <p className="text-xs text-surface-500 dark:text-surface-400 mb-2">
                     그룹형태별 시간당 단가(원/시간)입니다. (예: 2인 17,270 / 3인 13,820 / 집중서비스-1인 25,910)
                 </p>
-                <div className="space-y-2">
+                <div className="space-y-2" role="group" aria-labelledby={`${baseId}-group-types`}>
                     {groupTypes.map((gt, idx) => (
                         <div key={idx} className="flex items-center gap-2">
                             <input
