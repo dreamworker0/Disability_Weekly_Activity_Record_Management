@@ -277,6 +277,7 @@ function ProgramBulkInputModal({
                   checked={row.isActive}
                   onChange={e => changeRow(row.id, 'isActive', e.target.checked)}
                   onFocus={() => setActiveColIndex(3)}
+                  aria-label={`${index + 1}행 활성 여부`}
                   className="w-4 h-4 text-primary-600 rounded border-surface-300"
                 />
               </label>

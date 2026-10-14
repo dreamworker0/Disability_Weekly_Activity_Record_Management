@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { CalendarDays, X, Loader2, AlertCircle, Edit2 } from 'lucide-react';
 import { useToast } from '../../../hooks/useToast';
 import {
@@ -54,6 +54,7 @@ export default function BeneficiaryEditModal({
   onBeneficiaryUpdated?: (updated: Beneficiary) => void;
 }) {
   const { showToast } = useToast();
+  const baseId = useId();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -252,9 +253,9 @@ export default function BeneficiaryEditModal({
             <form id="beneficiary-activity-form" onSubmit={handleSave} className="space-y-4 bg-surface-50 dark:bg-surface-800/50 p-4 rounded-xl border border-surface-200 dark:border-surface-700">
               {/* 하루 계획틀 — 여기서는 확인만. 지정은 반 카드의 칩에서 한다 */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
+                <span className="text-xs font-medium text-surface-700 dark:text-surface-300">
                   하루 계획틀
-                </label>
+                </span>
                 <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700">
                   <span className={`text-sm font-medium ${templateUnset ? 'text-surface-500' : 'text-surface-800 dark:text-surface-100'}`}>
                     {templateLabel}
@@ -267,10 +268,11 @@ export default function BeneficiaryEditModal({
 
               {/* 특이사항 */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
+                <label htmlFor={`${baseId}-note`} className="text-xs font-medium text-surface-700 dark:text-surface-300">
                   특이사항 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                 </label>
                 <textarea
+                  id={`${baseId}-note`}
                   className="input w-full min-h-[80px] resize-none py-1.5 text-sm"
                   value={formData.note ?? ''}
                   onChange={e => setFormData({ ...formData, note: e.target.value })}
@@ -280,10 +282,10 @@ export default function BeneficiaryEditModal({
 
               {/* 시비 적용 — 해당 월 시비 시간 설정이 있을 때만 표시 */}
               {cityHoursForMonth !== null && (
-                <div className="space-y-2">
-                  <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
+                <div className="space-y-2" role="group" aria-labelledby={`${baseId}-city-hours`}>
+                  <span id={`${baseId}-city-hours`} className="text-xs font-medium text-surface-700 dark:text-surface-300">
                     시비(시 추가급여) 적용
-                  </label>
+                  </span>
                   <label className="flex items-center gap-3 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
                     <input
                       type="checkbox"
@@ -316,6 +318,7 @@ export default function BeneficiaryEditModal({
                         }}
                         className="input w-20 py-1 text-sm text-center"
                         placeholder={String(cityHoursForMonth)}
+                        aria-label="당사자 시비 시간 (개인, 시간/월)"
                       />
                       <span className="text-xs text-surface-500 shrink-0">시간 / 월</span>
                     </div>
@@ -325,10 +328,11 @@ export default function BeneficiaryEditModal({
 
               {/* 계획시간 축소 사유 */}
               <div className="space-y-1">
-                <label className="text-xs font-medium text-surface-700 dark:text-surface-300">
+                <label htmlFor={`${baseId}-reduced-reason`} className="text-xs font-medium text-surface-700 dark:text-surface-300">
                   계획시간 축소 사유 <span className="text-surface-500 dark:text-surface-400 font-normal">(선택)</span>
                 </label>
                 <textarea
+                  id={`${baseId}-reduced-reason`}
                   className="input w-full min-h-[80px] resize-none py-1.5 text-sm"
                   value={formData.reducedHoursReason ?? ''}
                   onChange={e => setFormData({ ...formData, reducedHoursReason: e.target.value })}

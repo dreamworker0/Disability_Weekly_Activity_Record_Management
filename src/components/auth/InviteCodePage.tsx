@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../lib/auth';
@@ -25,6 +25,7 @@ export default function InviteCodePage() {
     const [error, setError] = useState('');
     const [autoSubmitAttempted, setAutoSubmitAttempted] = useState(false);
     const navigate = useNavigate();
+    const baseId = useId();
 
     // pendingInviteCode는 가입 성공 후에 정리 (여기서 바로 삭제하면 재마운트 시 코드가 유실됨)
 
@@ -148,8 +149,9 @@ export default function InviteCodePage() {
                     ) : (
                         <form onSubmit={handleSubmit} className="space-y-4">
                             <div>
-                                <label className="label">초대 코드</label>
+                                <label htmlFor={`${baseId}-code`} className="label">초대 코드</label>
                                 <input
+                                    id={`${baseId}-code`}
                                     type="text"
                                     value={code}
                                     onChange={(e) => setCode(e.target.value.replace(/\s/g, '').toUpperCase().slice(0, 6))}

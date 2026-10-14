@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { X, Loader2, Save } from 'lucide-react';
 import { useToast } from '../../../hooks/useToast';
 import { getActivityPlansByDateAndGroup, replaceGroupActivityPlansBatch } from '../../../lib/firestore/activityPlans';
@@ -37,6 +37,7 @@ export default function GroupActivityPlanPanel({
   onClose: () => void;
 }) {
   const { showToast } = useToast();
+  const baseId = useId();
   const [programs, setPrograms] = useState<Record<string, Record<string, string>>>({});
   const [programObjects, setProgramObjects] = useState<Program[]>([]);
   const [loading, setLoading] = useState(false);
@@ -153,8 +154,9 @@ export default function GroupActivityPlanPanel({
 
       {/* 날짜 선택 */}
       <div className="px-4 py-3 border-b border-surface-100 dark:border-surface-700 shrink-0">
-        <label className="text-xs font-medium text-surface-600 dark:text-surface-400 mb-1 block">날짜 선택</label>
+        <label htmlFor={`${baseId}-date`} className="text-xs font-medium text-surface-600 dark:text-surface-400 mb-1 block">날짜 선택</label>
         <input
+          id={`${baseId}-date`}
           type="date"
           className="input w-full py-1.5 text-sm"
           value={date}

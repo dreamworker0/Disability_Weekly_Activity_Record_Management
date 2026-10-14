@@ -14,7 +14,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockDoc = vi.fn((_db: unknown, col: string, id: string) => ({ __doc: `${col}/${id}` }));
 const mockDeleteDoc = vi.fn(async () => undefined);
-const mockUpdateDoc = vi.fn(async () => undefined);
+const mockUpdateDoc = vi.fn(async (..._args: unknown[]) => undefined);
 const mockBatchUpdate = vi.fn();
 const mockBatchCommit = vi.fn(async () => undefined);
 const mockWriteBatch = vi.fn(() => ({ update: mockBatchUpdate, commit: mockBatchCommit, set: vi.fn(), delete: vi.fn() }));
@@ -41,7 +41,7 @@ vi.mock('../../../lib/firebase', () => ({ db: {} }));
 
 // removeIdEverywhere 는 monthlySync 가 아니라 monthCache 에 있다 — 엉뚱한 모듈을 모의하면
 // 진짜 구현(IndexedDB)이 그대로 돌아 테스트가 조용히 무의미해진다.
-const mockRemoveIdEverywhere = vi.fn(async () => undefined);
+const mockRemoveIdEverywhere = vi.fn(async (..._args: unknown[]) => undefined);
 const mockDropMonths = vi.fn(async () => undefined);
 vi.mock('../../../lib/monthCache', () => ({
     removeIdEverywhere: (...a: unknown[]) => mockRemoveIdEverywhere(...a),

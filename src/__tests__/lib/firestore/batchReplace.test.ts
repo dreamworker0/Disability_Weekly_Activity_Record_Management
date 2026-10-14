@@ -298,7 +298,7 @@ describe('replaceByKeyPairsBatch — 동시 수정 감지', () => {
   it('두 호출이 같은 단위를 겹쳐도 데이터가 사라지지 않는다', async () => {
     mockExisting({ 'D1_A': ['old-1'] });
 
-    let releaseFirst: (() => void) | null = null;
+    let releaseFirst: () => void = () => {};
     const firstReached = new Promise<void>((resolve) => { releaseFirst = resolve; });
     let firstCommitStarted: (() => void) | null = null;
     const firstStarted = new Promise<void>((resolve) => { firstCommitStarted = resolve; });
@@ -311,7 +311,7 @@ describe('replaceByKeyPairsBatch — 동시 수정 감지', () => {
     await firstStarted;
     // 첫 커밋이 아직 끝나기 전에 두 번째 업로드가 시작된다
     const b = replaceByKeyPairsBatch('c', 'org', [{ date: 'D1', who: 'A', note: 'B업로드' }], OPTS);
-    releaseFirst?.();
+    releaseFirst();
     await Promise.all([a, b]);
 
     // 두 커밋 모두 "삭제와 삽입을 함께" 담았다 — 삭제만 담긴 커밋은 없다

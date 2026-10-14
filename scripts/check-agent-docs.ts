@@ -503,6 +503,9 @@ function walkRuleIds(dir: string, pattern: RegExp): void {
     if (!fs.existsSync(dir)) return;
     for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
         if (d.name.startsWith('_')) continue;
+        // .claude/worktrees/* 는 저장소 통째 사본(node_modules 포함)이다. 로컬에 남은 사본의
+        // 서드파티 README 속 "D50"·"R0" 같은 문자열이 규칙 번호 오류로 잡혀 검사가 깨졌다.
+        if (d.isDirectory() && (d.name === 'worktrees' || d.name === 'node_modules')) continue;
         const p = path.join(dir, d.name);
         if (d.isDirectory()) walkRuleIds(p, pattern);
         else if (pattern.test(d.name)) scanRuleIds(p, path.relative(root, p));

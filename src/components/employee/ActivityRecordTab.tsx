@@ -1,7 +1,7 @@
 /**
  * ActivityRecordTab — 실제 활동기록 입력
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { getBeneficiaries, getPrograms, getTodayActivities, addActivityRecord } from '../../lib/firestore';
 import { terminationErrorMessage } from '../../lib/firestore/terminationGuard';
@@ -43,18 +43,7 @@ export default function ActivityRecordTab() {
     const [programs, setPrograms] = useState<Program[]>([]);
     const [recentRecords, setRecentRecords] = useState<LocalActivityRecord[]>([]);
     const [loadingRecords, setLoadingRecords] = useState(false);
-
-    useEffect(() => {
-        if (!orgId) return;
-        getBeneficiaries(orgId)
-            .then(res => setBeneficiaries(res.map(b => ({ id: b.id, name: b.name }))))
-            .catch(err => logger.error('[ActivityRecordTab] 이용자 목록 조회 실패', err));
-        getPrograms(orgId)
-            .then(res => setPrograms(res as Program[]))
-            .catch(err => logger.error('[ActivityRecordTab] 프로그램 목록 조회 실패', err));
-        fetchRecent();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [orgId]);
+    const baseId = useId();
 
     const fetchRecent = async () => {
         if (!orgId) return;
@@ -73,6 +62,18 @@ export default function ActivityRecordTab() {
             setRecentRecords(mapped);
         } catch { /* noop */ } finally { setLoadingRecords(false); }
     };
+
+    useEffect(() => {
+        if (!orgId) return;
+        getBeneficiaries(orgId)
+            .then(res => setBeneficiaries(res.map(b => ({ id: b.id, name: b.name }))))
+            .catch(err => logger.error('[ActivityRecordTab] 이용자 목록 조회 실패', err));
+        getPrograms(orgId)
+            .then(res => setPrograms(res as Program[]))
+            .catch(err => logger.error('[ActivityRecordTab] 프로그램 목록 조회 실패', err));
+        fetchRecent();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [orgId]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -110,19 +111,19 @@ export default function ActivityRecordTab() {
             <h1 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-5">활동기록 입력</h1>
             <form onSubmit={handleSubmit} className="glass-card p-5 space-y-4 mb-6">
                 <div>
-                    <label className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">이용자 *</label>
+                    <label htmlFor="record-beneficiary" className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">이용자 *</label>
                     <select id="record-beneficiary" value={beneficiaryId} onChange={e => { const sel = beneficiaries.find(b => b.id === e.target.value); setBeneficiaryId(e.target.value); setBeneficiaryName(sel?.name || ''); }} className="input w-full" required>
                         <option value="">이용자를 선택하세요</option>
                         {beneficiaries.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                     </select>
                 </div>
                 <div>
-                    <label className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">날짜 *</label>
+                    <label htmlFor="record-date" className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">날짜 *</label>
                     <input id="record-date" type="date" value={date} onChange={e => setDate(e.target.value)} className="input w-full" required />
                 </div>
                 <div>
-                    <label className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">시간대 *</label>
-                    <div className="flex flex-wrap gap-2">
+                    <span id={`${baseId}-time-slot`} className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">시간대 *</span>
+                    <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${baseId}-time-slot`}>
                         {TIME_SLOTS.map(slot => (
                             <button key={slot} type="button" onClick={() => setTimeSlot(slot)}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${timeSlot === slot ? `${slotColors[slot]} ring-2 ring-offset-1 ring-current` : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400'}`}>
@@ -132,7 +133,7 @@ export default function ActivityRecordTab() {
                     </div>
                 </div>
                 <div>
-                    <label className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">프로그램 *</label>
+                    <label htmlFor="record-program" className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">프로그램 *</label>
                     <select id="record-program" value={programName} onChange={e => setProgramName(e.target.value)} className="input w-full" required>
                         <option value="">프로그램을 선택하세요</option>
                         {programs.map(p => <option key={p.id} value={p.subCategory}>[{p.midCategory}] {p.subCategory}</option>)}
@@ -140,7 +141,7 @@ export default function ActivityRecordTab() {
                     </select>
                 </div>
                 <div>
-                    <label className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">특이사항</label>
+                    <label htmlFor="record-note" className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">특이사항</label>
                     <textarea id="record-note" value={note} onChange={e => setNote(e.target.value)} className="input w-full resize-none" rows={2} placeholder="특이사항 (선택)" />
                 </div>
                 {errorMsg && <p className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">{errorMsg}</p>}

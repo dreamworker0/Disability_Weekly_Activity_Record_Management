@@ -9,31 +9,26 @@ import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
 import useRetry from './useRetry';
 import {
-    getOrganizationMembers, getOrganization, regenerateInviteCode, updateUser,
+    getOrganizationMembers, getOrganization, updateUser,
     getPreRegistered, addPreRegistered, deletePreRegistered, addEmployeeStatusLog,
 } from '../lib/firestore';
 import type { PreRegistered } from '../lib/firestore/preRegistered';
-import { getClassMatchings, saveClassMatchings } from '../lib/firestore/classMatchings';
-import type { ClassMatching } from '../types/classMatching';
 import { serverTimestamp } from 'firebase/firestore';
 import type { User, UserRole } from '../types/user';
 import type { Organization } from '../types/organization';
 import { captureError } from '../lib/sentry';
 import { logger } from '../lib/logger';
 import { useDepartmentManager } from './employeeManager/useDepartmentManager';
+import { useInviteCodeActions } from './employeeManager/useInviteCodeActions';
+import { useEmployeeHandover } from './employeeManager/useEmployeeHandover';
 import { callWithTokenRefresh } from '../lib/callable';
-import { useSafeTimeout } from './useSafeTimeout';
-import { buildInviteCodeRotationPrompt } from '../lib/inviteCodeRotation';
+import {
+    buildUnifiedMembers, computeMemberStats, matchesMemberQuery,
+    type MemberStatus, type UnifiedMember,
+} from '../lib/employeeMembers';
 
-export type MemberStatus = 'active' | 'pending' | 'disabled' | 'on_leave' | 'resigned';
-export interface UnifiedMember {
-    id: string;
-    name: string;
-    email: string;
-    role?: string;
-    memberStatus: MemberStatus;
-    original: User;
-}
+// 통합 목록 타입은 lib/employeeMembers 로 옮겼다. 기존 import 경로(이 훅)를 그대로 쓰도록 다시 내보낸다.
+export type { MemberStatus, UnifiedMember };
 
 /**
  * 계정 차단/해제 콜러블 호출.
@@ -45,9 +40,6 @@ async function callAccountFn(name: 'disableUser' | 'reactivateUser', uid: string
 }
 
 export default function useEmployeeManager() {
-    // 언마운트 시 자동 취소되는 타이머 (useSafeTimeout 주석 참고)
-    const setSafeTimeout = useSafeTimeout();
-
     const { userData } = useAuth();
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -69,16 +61,9 @@ export default function useEmployeeManager() {
 
     const [showAddForm, setShowAddForm] = useState(false);
     const [newEmployee, setNewEmployee] = useState({ name: '', email: '' });
-    const [copiedType, setCopiedType] = useState<'none' | 'link' | 'code'>('none');
-    const [regenerating, setRegenerating] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editForm, setEditForm] = useState<{ name: string; email: string; position: string; department: string; providerId: string; role?: UserRole; status?: MemberStatus; leaveReason?: string }>({ name: '', email: '', position: '', department: '', providerId: '', status: 'active', leaveReason: '' });
     const [searchQuery, setSearchQuery] = useState('');
-
-    // 퇴사 처리 직후 담당 반 재배정(인수인계) 모달
-    const [handoverStaff, setHandoverStaff] = useState<{ id: string; name: string } | null>(null);
-    const [handoverMatchings, setHandoverMatchings] = useState<ClassMatching[]>([]);
-    const [handoverSaving, setHandoverSaving] = useState(false);
 
     const orgId = userData?.organizationId;
 
@@ -131,59 +116,17 @@ export default function useEmployeeManager() {
         }, { errorMessage: '직원 추가에 실패했습니다.' });
     }, [newEmployee, orgId, runWithRetry, fetchData]);
 
-    const handleCopyInviteCode = useCallback(async (type: 'link' | 'code' = 'link') => {
-        if (!organization?.inviteCode) return;
-        const textToCopy = type === 'link' 
-            ? `https://disability-record-app.web.app?code=${organization.inviteCode}`
-            : organization.inviteCode;
-            
-        try {
-            await navigator.clipboard.writeText(textToCopy);
-            setCopiedType(type);
-            setSafeTimeout(() => setCopiedType('none'), 2000);
-        } catch {
-            const textArea = document.createElement('textarea');
-            textArea.value = textToCopy;
-            document.body.appendChild(textArea);
-            textArea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textArea);
-            setCopiedType(type);
-            setSafeTimeout(() => setCopiedType('none'), 2000);
-        }
-    }, [organization, setSafeTimeout]);
+    // 초대코드 복사·재발급·차단 직후 재발급 권유 — 서브훅으로 분리.
+    const {
+        copiedType, regenerating, handleCopyInviteCode, handleRegenerateCode, promptInviteCodeRotation,
+    } = useInviteCodeActions({ orgId, organization, setOrganization, runWithRetry, showToast, confirm });
 
-    const handleRegenerateCode = useCallback(async () => {
-        if (!await confirm({ message: '초대 코드를 재발급하시겠습니까?\n기존 코드는 더 이상 사용할 수 없습니다.', confirmColor: 'warning' })) return;
-        setRegenerating(true);
-        await runWithRetry('regen-code', async () => {
-            const { inviteCode, issuedAt } = await regenerateInviteCode(orgId!);
-            setOrganization(prev => prev ? ({ ...prev, inviteCode, inviteCodeIssuedAt: issuedAt }) : null);
-        }, { errorMessage: '코드 재발급에 실패했습니다.' });
-        setRegenerating(false);
-    }, [confirm, runWithRetry, orgId]);
-
-    /**
-     * 직원 접근을 차단한 **직후** 초대코드 재발급을 권한다.
-     *
-     * 차단은 그 사람의 계정만 잠근다. 그가 아는 초대코드는 만료가 없어 그대로 유효하고,
-     * 새 계정으로 다시 가입하면 이용자 민감정보를 읽는다. 근거와 문구는
-     * `lib/inviteCodeRotation.ts`.
-     *
-     * **차단 경로가 두 곳(편집 폼·목록 버튼)이라 반드시 양쪽에서 부른다.** 한쪽만 걸면
-     * 다른 쪽으로 내보낸 직원에게는 아무 안내도 가지 않는다.
-     * 고정 테스트: `src/__tests__/hooks/useEmployeeManager.inviteCodeRotation.test.tsx`.
-     */
-    const promptInviteCodeRotation = useCallback(async (memberLabel: string) => {
-        if (!orgId) return;
-        if (!await confirm(buildInviteCodeRotationPrompt(memberLabel))) return;
-
-        await runWithRetry('regen-code-on-block', async () => {
-            const { inviteCode, issuedAt } = await regenerateInviteCode(orgId);
-            setOrganization(prev => prev ? ({ ...prev, inviteCode, inviteCodeIssuedAt: issuedAt }) : null);
-            showToast('초대 코드를 재발급했습니다. 남은 직원에게 새 코드를 알려 주세요.', 'success');
-        }, { errorMessage: '코드 재발급에 실패했습니다.' });
-    }, [confirm, runWithRetry, orgId, showToast]);
+    // 퇴사 시 담당 반 재배정(인수인계) 모달 — 서브훅으로 분리.
+    const {
+        handoverStaff, handoverMatchings, handoverSaving,
+        handoverCandidates, handoverAllStaffs,
+        openHandoverIfAssigned, closeHandover, handleHandoverSave,
+    } = useEmployeeHandover({ orgId, employees, disabledEmployees, runWithRetry, showToast });
 
     const handleEditEmployee = useCallback((emp: User) => {
         setEditingId(emp.id);
@@ -318,51 +261,9 @@ export default function useEmployeeManager() {
 
         // 퇴사로 전환된 직원이 담당하던 이번 달 반이 있으면 재배정 모달을 띄운다.
         if (isNewlyResigned && orgId) {
-            try {
-                const now = new Date();
-                const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-                const matchings = await getClassMatchings(orgId, yearMonth);
-                const mine = matchings.filter(m => !!m.group && ((m.staffIds?.includes(empId)) || m.staffId === empId));
-                if (mine.length > 0) {
-                    setHandoverStaff({ id: empId, name: emp.name || emp.email || '' });
-                    setHandoverMatchings(mine);
-                }
-            } catch (err) {
-                logger.error('퇴사자 담당 반 조회 실패:', err);
-            }
+            await openHandoverIfAssigned(empId, emp.name || emp.email || '');
         }
-    }, [employees, disabledEmployees, editForm, userData, showToast, runWithRetry, orgId, fetchData, promptInviteCodeRotation]);
-
-    // 재배정 모달 닫기
-    const closeHandover = useCallback(() => {
-        setHandoverStaff(null);
-        setHandoverMatchings([]);
-    }, []);
-
-    // 반별 후임 담당자 일괄 저장 (이번 달 매칭만)
-    const handleHandoverSave = useCallback(async (selectionByGroup: Record<string, string[]>) => {
-        if (!orgId || !handoverStaff) return;
-        setHandoverSaving(true);
-        try {
-            await runWithRetry('handover-reassign', async () => {
-                const updated = handoverMatchings
-                    .filter(m => m.group && selectionByGroup[m.group] !== undefined)
-                    .map(m => {
-                        const ids = selectionByGroup[m.group];
-                        return { ...m, staffIds: ids, staffId: ids[0] || '' };
-                    });
-                if (updated.length > 0) {
-                    await saveClassMatchings(orgId, updated);
-                }
-                showToast('담당 반이 재배정되었습니다.', 'success');
-                setHandoverStaff(null);
-                setHandoverMatchings([]);
-            }, { errorMessage: '재배정에 실패했습니다.' });
-        } finally {
-            // 예외(네트워크 등)가 나도 모달이 영구 '저장 중' 상태로 잠기지 않게 항상 해제
-            setHandoverSaving(false);
-        }
-    }, [orgId, handoverStaff, handoverMatchings, runWithRetry, showToast]);
+    }, [employees, disabledEmployees, editForm, userData, showToast, runWithRetry, orgId, fetchData, promptInviteCodeRotation, openHandoverIfAssigned]);
 
     const handleDeleteEmployee = useCallback(async (emp: User) => {
         // 자기 자신 삭제 금지
@@ -477,74 +378,25 @@ export default function useEmployeeManager() {
         }, { errorMessage: '삭제에 실패했습니다.' });
     }, [orgId, confirm, runWithRetry, showToast, fetchData]);
 
-    const filteredEmployees = employees.filter(emp => {
-        if (!searchQuery.trim()) return true;
-        const q = searchQuery.toLowerCase();
-        return emp.name?.toLowerCase().includes(q) || emp.email?.toLowerCase().includes(q);
-    });
+    const filteredEmployees = employees.filter(emp => matchesMemberQuery(emp.name, emp.email, searchQuery));
 
     const admins = employees.filter(e => e.role === 'admin');
     const regularEmployees = employees.filter(e => e.role === 'employee');
 
-    // ── 통합 목록: 활성 + 가입대기 + 비활성 ──
-    const unifiedList: UnifiedMember[] = [
-        // 1) 활성 및 휴직 직원
-        ...employees.map(emp => ({
-            id: emp.id,
-            name: emp.name || '',
-            email: emp.email || '',
-            role: emp.role,
-            memberStatus: (emp.status as MemberStatus) || 'active',
-            original: emp,
-        })),
-        // 2) 가입 대기
-        ...preRegisteredEmployees.map(pre => ({
-            id: pre.id,
-            name: pre.name || '',
-            email: pre.email || '',
-            role: undefined,
-            memberStatus: 'pending' as MemberStatus,
-            original: pre as User,
-        })),
-        // 3) 비활성/퇴사 직원
-        ...disabledEmployees.map(emp => ({
-            id: emp.id,
-            name: emp.name || '',
-            email: emp.email || '',
-            role: emp.role,
-            memberStatus: (emp.status as MemberStatus) || 'disabled',
-            original: emp,
-        })),
-    ];
+    // ── 통합 목록: 활성 + 가입대기 + 비활성 ── (lib/employeeMembers)
+    const unifiedList: UnifiedMember[] = buildUnifiedMembers(employees, preRegisteredEmployees, disabledEmployees);
 
     // 통합 검색
-    const filteredUnifiedList = unifiedList.filter(m => {
-        if (!searchQuery.trim()) return true;
-        const q = searchQuery.toLowerCase();
-        return m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q);
-    });
+    const filteredUnifiedList = unifiedList.filter(m => matchesMemberQuery(m.name, m.email, searchQuery));
 
     // 상태별 통계
-    const stats = {
-        total: employees.length + preRegisteredEmployees.length + disabledEmployees.length,
-        active: employees.length,
-        pending: preRegisteredEmployees.length,
-        disabled: disabledEmployees.length,
-        admins: admins.length,
-        regularEmployees: regularEmployees.length,
-    };
+    const stats = computeMemberStats(employees, preRegisteredEmployees, disabledEmployees);
 
     // 부서(organization.departments) CRUD 는 서브훅으로 분리 — 직원 생명주기와 무관한 관심사.
     const { handleAddDepartment, handleDeleteDepartment, handleEditDepartment } = useDepartmentManager({
         orgId, organization, setOrganization, employees, disabledEmployees,
         runWithRetry, showToast, confirm, fetchData,
     });
-
-    // 재배정 후보 = 재직 직원(퇴사자 본인 제외). 이름 해석용 전체 = 활성+비활성 멤버.
-    const handoverCandidates = employees.filter(
-        e => e.id !== handoverStaff?.id && (e.status ?? 'active') === 'active'
-    );
-    const handoverAllStaffs = [...employees, ...disabledEmployees];
 
     return {
         employees, disabledEmployees, preRegisteredEmployees, organization, loading,

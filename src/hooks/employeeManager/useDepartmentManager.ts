@@ -9,13 +9,7 @@ import { db } from '../../lib/firebase';
 import { updateOrganization } from '../../lib/firestore';
 import type { User } from '../../types/user';
 import type { Organization } from '../../types/organization';
-import type { useToast } from '../useToast';
-import type { useConfirm } from '../useConfirm';
-import type useRetry from '../useRetry';
-
-type ShowToast = ReturnType<typeof useToast>['showToast'];
-type Confirm = ReturnType<typeof useConfirm>['confirm'];
-type RunWithRetry = ReturnType<typeof useRetry>['runWithRetry'];
+import type { Confirm, RunWithRetry, ShowToast } from './types';
 
 interface DepartmentManagerDeps {
     orgId?: string | null;

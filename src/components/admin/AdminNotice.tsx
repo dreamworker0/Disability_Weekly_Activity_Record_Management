@@ -19,6 +19,7 @@ export default function AdminNotice() {
     const [sending, setSending] = useState(false);
     const titleRef = useRef<HTMLInputElement>(null);
     const dialogTitleId = useId();
+    const baseId = useId();
 
     // 전송 중에는 닫히지 않게 막는다(기존 가드 유지).
     const closeUnlessSending = () => {
@@ -100,8 +101,9 @@ export default function AdminNotice() {
 
                         <form onSubmit={handleSend} className="space-y-3">
                             <div>
-                                <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">제목</label>
+                                <label htmlFor={`${baseId}-title`} className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">제목</label>
                                 <input
+                                    id={`${baseId}-title`}
                                     ref={titleRef}
                                     type="text"
                                     value={title}
@@ -113,8 +115,9 @@ export default function AdminNotice() {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">내용</label>
+                                <label htmlFor={`${baseId}-message`} className="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-1">내용</label>
                                 <textarea
+                                    id={`${baseId}-message`}
                                     value={message}
                                     onChange={(e) => setMessage(e.target.value)}
                                     placeholder="공지 내용을 입력하세요"
