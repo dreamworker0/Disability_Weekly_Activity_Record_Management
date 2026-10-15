@@ -15,8 +15,8 @@ const launchOptions = existsSync(PREINSTALLED_CHROMIUM)
 
 export default defineConfig({
     testDir: './e2e',
-    // 에뮬레이터 기반 스위트는 별도 구성(playwright.emulator.config.ts)으로만 실행
-    testIgnore: '**/emulator/**',
+    // 에뮬레이터·영상 녹화 스위트는 각자 별도 구성(playwright.emulator.config.ts·playwright.video.config.ts)으로만 실행
+    testIgnore: ['**/emulator/**', '**/video/**'],
     timeout: 30000,
     retries: isCI ? 2 : 1,
     use: {
