@@ -46,6 +46,14 @@ const ignoredDirectoryNames = new Set([
   '.artifacts',
   'print-css-repro',
 ]);
+/**
+ * gitignore 된 생성물 폴더 — 저장소에 올라가지 않는 녹화 영상·스틸 이미지라 CI 에는 없다.
+ * 로컬에선 이미지 바이트를 텍스트로 읽다가 ' km' 같은 우연한 바이트열이 걸려 오탐이 난다.
+ * 이름이 흔한 'output' 이라 이름이 아니라 **경로**로 콕 집어 뺀다.
+ */
+const ignoredDirectoryPaths = new Set([
+  path.normalize('e2e/video/output'),
+]);
 const legacyScreenshotHashes = new Set([
   'ef200b7f91a280a84e2d228c17ade9ac1adae342dbb190719f7e1214d83bdcf6',
   'a5cacc084f8a2d439f44cbda84e0cc0eaf71bd2951e40ffd6eb0452f05b61ad9',
@@ -62,7 +70,7 @@ function findForbiddenMatches(directory: string): string[] {
     const stats = statSync(filePath);
 
     if (stats.isDirectory()) {
-      if (ignoredDirectoryNames.has(entry)) continue;
+      if (ignoredDirectoryNames.has(entry) || ignoredDirectoryPaths.has(relativePath)) continue;
       matches.push(...findForbiddenMatches(filePath));
       continue;
     }
