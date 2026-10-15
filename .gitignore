@@ -79,6 +79,8 @@ test-results/
 playwright-report/
 coverage/
 e2e/emulator/.artifacts/
+# 소개 영상 촬영 산출물 (녹화 영상·스틸·결제승인 엑셀)
+e2e/video/output/
 
 # OS
 Thumbs.db
