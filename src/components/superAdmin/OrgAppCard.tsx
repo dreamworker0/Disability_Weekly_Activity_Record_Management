@@ -6,6 +6,7 @@ import { memo } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import { getAutoApprovalBlockers } from '../../lib/orgApprovalBlockers';
 import DocumentViewer from '../common/DocumentViewer';
+import { useAuditView } from '../../hooks/useAuditView';
 import type { Organization } from '../../types';
 
 interface OrgAppCardProps {
@@ -34,6 +35,15 @@ export default memo(function OrgAppCard({
     onToggleImage,
 }: OrgAppCardProps) {
     const blockers = getAutoApprovalBlockers(app);
+
+    // 접속기록(ADR-0006 T2) — 증빙서류(고유번호증 사본)를 연 시점에 그 기관 접속기록에 남긴다.
+    useAuditView({
+        resource: 'orgCertificates',
+        screen: 'SuperAdminOrgApplications',
+        queryCond: '고유번호증 사본',
+        orgId: app.id,
+        enabled: selectedApp === app.id && !!app.uniqueNumberImageUrl,
+    });
 
     return (
         <div className="glass-card p-5 hover:shadow-glass-lg transition-shadow">

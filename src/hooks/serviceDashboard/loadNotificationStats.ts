@@ -2,6 +2,7 @@ import { collection, getDocs, query, where, getCountFromServer, Timestamp } from
 import { db } from '../../lib/firebase';
 import type { NotificationSetters } from './types';
 import { logger } from '../../lib/logger';
+import { logAuditViewByOrg } from '../../lib/auditLog';
 
 const NOTIF_TYPE_LABELS_LOCAL: Record<string, string> = {
     admin_notice: '관리자 공지', notice: '공지사항',
@@ -53,6 +54,20 @@ export async function loadNotificationStats(
             getCountFromServer(query(notifCol, where('read', '==', true))),
             getDocs(query(notifCol, where('createdAt', '>=', Timestamp.fromDate(thirtyDaysAgo)))),
         ]);
+
+        // 접속기록(ADR-0006 T2) — 화면에는 집계만 보이지만 최근 30일 알림 문서(수신자·제목·본문)를
+        // 통째로 내려받는다. 수신자 기관마다 1건씩 그 기관 접속기록에 남긴다.
+        logAuditViewByOrg(
+            notifRecentSnap.docs,
+            d => {
+                const data = d.data();
+                return {
+                    orgId: data.organizationId,
+                    subjectId: typeof data.targetUid === 'string' ? data.targetUid : null,
+                };
+            },
+            { resource: 'notifications', screen: 'SuperAdminDashboard', queryCond: '알림 통계(최근 30일)' },
+        );
 
         const total = totalCountResult.data().count;
         const readCount = readCountResult.data().count;
