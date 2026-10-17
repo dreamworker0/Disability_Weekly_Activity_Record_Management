@@ -86,10 +86,11 @@ describe('beneficiaryMonthlyActivities — 읽기', () => {
     await assertFails(getDoc(doc(ctx.firestore(), 'beneficiaryMonthlyActivities', DOC_ID)));
   });
 
-  it('superAdmin 은 읽을 수 있다', async () => {
+  // 29-C(2026-10-17): 예전에는 허용으로 고정돼 있었다. superAdmin 은 기관 업무 데이터를 읽지 않는다.
+  it('superAdmin 은 타 기관 문서를 읽을 수 없다 (29-C)', async () => {
     await seed({}, savedDoc);
     const ctx = authed(env, SUPER.uid, SUPER.claims);
-    await assertSucceeds(getDoc(doc(ctx.firestore(), 'beneficiaryMonthlyActivities', DOC_ID)));
+    await assertFails(getDoc(doc(ctx.firestore(), 'beneficiaryMonthlyActivities', DOC_ID)));
   });
 });
 

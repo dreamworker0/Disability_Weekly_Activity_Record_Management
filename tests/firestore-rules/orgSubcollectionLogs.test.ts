@@ -6,6 +6,7 @@
  *     함께 열려 있었다 — 상태를 바꾼 그 admin 이 자기 흔적을 고치거나 지울 수 있으면 로그가 아니다.
  *  2. 두 감사 로그 모두 **행위자(changedByUid)가 토큰과 일치**해야 한다. 위조 가능한 행위자는
  *     없는 것만 못하다.
+ *     읽기는 기관 admin·superAdmin 만이다 — 대상 직원·처리자 이메일과 퇴사·휴직 사유가 들어 있다.
  *  3. `customHolidays` read 에 `isSuperAdmin()` 이 빠져 있었다(형제 서브컬렉션은 모두 갖고 있고
  *     write 는 이미 허용해, "쓸 수는 있는데 읽을 수는 없는" 비대칭이었다).
  */
@@ -15,7 +16,7 @@ import {
   assertSucceeds,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { ADMIN_A, ADMIN_B, EMP_A, ORG_A, SUPER, authed, createTestEnv } from './setup';
 
 let env: RulesTestEnvironment;
@@ -98,9 +99,37 @@ describe('employeeStatusLogs — 쓰기 후 불변 + 행위자 고정', () => {
     await assertFails(setDoc(logRef(ctx, 'employeeStatusLogs', 'l7'), payload(ADMIN_B.uid)));
   });
 
-  it('기관 멤버는 읽을 수 있다', async () => {
+  // 예전에는 '기관 멤버는 읽을 수 있다'(employee 허용)로 고정돼 있었다. 로그에 동료 이메일과
+  // 퇴사·휴직 사유가 들어 있어 users 연락처 차단(role-based-access §1.2)의 우회 경로였다.
+  // 앱에는 이 로그를 읽는 코드가 없다.
+  it('employee 는 읽을 수 없다 — 동료 이메일·퇴사 사유 우회 경로 차단', async () => {
     await seedLog('employeeStatusLogs', 'l8', payload(ADMIN_A.uid));
     const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(getDoc(logRef(ctx, 'employeeStatusLogs', 'l8')));
+  });
+
+  it('employee 는 목록도 조회할 수 없다', async () => {
+    await seedLog('employeeStatusLogs', 'l8', payload(ADMIN_A.uid));
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(getDocs(collection(ctx.firestore(), 'organizations', ORG_A, 'employeeStatusLogs')));
+  });
+
+  it('같은 기관 admin 은 읽을 수 있다', async () => {
+    await seedLog('employeeStatusLogs', 'l8', payload(ADMIN_A.uid));
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertSucceeds(getDoc(logRef(ctx, 'employeeStatusLogs', 'l8')));
+    await assertSucceeds(getDocs(collection(ctx.firestore(), 'organizations', ORG_A, 'employeeStatusLogs')));
+  });
+
+  it('타 기관 admin 은 읽을 수 없다', async () => {
+    await seedLog('employeeStatusLogs', 'l8', payload(ADMIN_A.uid));
+    const ctx = authed(env, ADMIN_B.uid, ADMIN_B.claims);
+    await assertFails(getDoc(logRef(ctx, 'employeeStatusLogs', 'l8')));
+  });
+
+  it('superAdmin 은 읽을 수 있다', async () => {
+    await seedLog('employeeStatusLogs', 'l8', payload(ADMIN_A.uid));
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
     await assertSucceeds(getDoc(logRef(ctx, 'employeeStatusLogs', 'l8')));
   });
 });
