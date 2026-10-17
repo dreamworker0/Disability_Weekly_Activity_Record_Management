@@ -59,6 +59,8 @@ allow update: if (canWriteMenu(resource.data.orgId, 'beneficiaries')
 
 - superAdmin 접근이 필요한 규칙에는 **각 allow 절에 `|| isSuperAdmin()`을 직접 명시**해야 한다.
 - 이를 빠뜨리면 superAdmin이 실제로 차단된다 — "와일드카드가 어차피 열어준다"고 가정하지 말 것.
+- 단 **기관 업무 데이터(이용자·활동기록·계획 등)의 read 에는 의도적으로 넣지 않는다** — superAdmin 화면이
+  그 데이터를 쓰지 않는다(2026-10-17 결정, [role-based-access §1.4](role-based-access.md)). "빠진 것 같다"고 되살리지 말 것.
 
 ---
 
@@ -86,7 +88,8 @@ update 권한 검사는 **기존 문서의 orgId**(`resource.data`) 기준이므
 ```
 // === 컬렉션 이름 (한글) ===
 match /collectionName/{docId} {
-    allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+    // 기관 업무 데이터 read 에는 isSuperAdmin() 을 넣지 않는다 (role-based-access §1.4)
+    allow read: if isOrgMember(resource.data.orgId);
     allow create: if canWriteMenu(request.resource.data.orgId, 'menuKey');
     allow update: if canWriteMenu(resource.data.orgId, 'menuKey')
                   && orgFieldUnchanged('orgId');
@@ -184,7 +187,7 @@ firebase deploy --only firestore:rules,storage
 ### 5.4 테스트 권장 사항
 
 규칙 수정 후 다음 시나리오를 확인한다:
-- ✅ 해당 역할의 사용자가 정상 접근 가능한지 (superAdmin 포함 — `|| isSuperAdmin()` 누락 여부)
+- ✅ 해당 역할의 사용자가 정상 접근 가능한지 (superAdmin 포함 — `|| isSuperAdmin()` 누락 여부. 단 업무 데이터 read 는 superAdmin **거부**가 맞다 — role-based-access §1.4)
 - ✅ 다른 기관 사용자가 접근이 **차단**되는지
 - ✅ 비로그인 사용자가 접근이 **차단**되는지
 - ✅ update로 org 격리 필드를 바꾸는 시도가 **차단**되는지

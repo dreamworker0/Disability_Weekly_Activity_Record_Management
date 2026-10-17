@@ -61,10 +61,13 @@ describe('beneficiaries — cross-org isolation', () => {
     await assertFails(getDoc(doc(ctx.firestore(), 'beneficiaries', 'ben-1')));
   });
 
-  it('superAdmin can read any org beneficiary', async () => {
+  // 2026-10-17 결정(29-C): superAdmin 은 기관 업무 데이터를 읽지 않는다. 예전에는 이 테스트가
+  // 허용을 고정했다 — superAdmin 화면은 이 데이터를 조회하지 않아 기능 영향이 없다.
+  // 테스트 모드(자기 기관)는 superAdminBusinessRead.test.ts 가 따로 고정한다.
+  it('superAdmin CANNOT read another org beneficiary (29-C)', async () => {
     await seedBeneficiary(ORG_A, 'ben-1');
     const ctx = authed(env, SUPER.uid, SUPER.claims);
-    await assertSucceeds(getDoc(doc(ctx.firestore(), 'beneficiaries', 'ben-1')));
+    await assertFails(getDoc(doc(ctx.firestore(), 'beneficiaries', 'ben-1')));
   });
 
   it('anonymous user cannot read beneficiaries', async () => {
@@ -169,10 +172,12 @@ describe('beneficiaries — write authorization', () => {
       await assertFails(getDocs(hourHistoriesRef(ctx)));
     });
 
-    it('superAdmin 은 목록을 조회할 수 있다', async () => {
+    // 29-C(2026-10-17): 예전에는 허용으로 고정돼 있었다.
+    it('superAdmin 은 타 기관 이력 목록을 조회할 수 없다 (29-C)', async () => {
       await seedBeneficiary(ORG_A, 'ben-1');
+      await seedHistory();
       const ctx = authed(env, SUPER.uid, SUPER.claims);
-      await assertSucceeds(getDocs(hourHistoriesRef(ctx)));
+      await assertFails(getDocs(hourHistoriesRef(ctx)));
     });
 
     it('부모 이용자 문서가 없으면 목록 조회를 막는다 (판정 근거가 없다)', async () => {
