@@ -5,6 +5,7 @@ import { useToast } from './useToast';
 import { logger } from '../lib/logger';
 import { callWithTokenRefresh } from '../lib/callable';
 import { useSafeTimeout } from './useSafeTimeout';
+import { logAuditViewByOrg } from '../lib/auditLog';
 
 function getTime(fb: Feedback) {
     if (!fb.createdAt) return 0;
@@ -40,6 +41,14 @@ export default function useFeedbackManagement() {
             if (!isMounted) return;
             setFeedbacks(data);
             setLoading(false);
+
+            // 접속기록(ADR-0006 T2) — 피드백에는 작성자 이메일·이름과 본문이 있다.
+            // 작성자 기관마다 1건씩 그 기관 접속기록에 남겨 기관이 점검할 수 있게 한다.
+            logAuditViewByOrg(
+                data,
+                fb => ({ orgId: fb.organizationId, subjectId: fb.authorUid }),
+                { resource: 'feedbacks', screen: 'SuperAdminFeedbacks', queryCond: '피드백 목록(최근 300건)' },
+            );
 
             // 고유 organizationId 수집 → 기관명 조회
             const orgIds = [...new Set(data.map(fb => fb.organizationId).filter(Boolean))] as string[];

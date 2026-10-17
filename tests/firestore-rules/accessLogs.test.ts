@@ -183,6 +183,40 @@ describe('accessLogs 클라이언트 열람 기록 규칙', () => {
     await assertSucceeds(write(SUPER as Actor, {}, ORG_B));
   });
 
+  // superAdmin 운영 화면의 열람 기록(29-B, 2026-10) — src/lib/auditLog.ts 의 logAuditViewByOrg 와
+  // OrgCard·OrgAppCard·useFeedbackManagement·loadNotificationStats 가 실제로 만드는 모양이다.
+  describe('superAdmin 운영 화면 열람 (29-B)', () => {
+    const SUPER_IN_A: Actor = { uid: 'super-in-A', claims: { role: 'superAdmin', orgId: ORG_A } };
+    const shapes: Array<[string, Record<string, unknown>]> = [
+      ['기관 멤버·신청자 연락처', { resource: 'users', screen: 'SuperAdminOrgDetail', subjectIds: ['u-1', 'u-2'], subjectCount: 2, queryCond: '기관 멤버·신청자 연락처' }],
+      ['증빙서류(기관 관리)', { resource: 'orgCertificates', screen: 'SuperAdminOrgDetail', subjectIds: [], subjectCount: 0, queryCond: '고유번호증 사본' }],
+      ['증빙서류(신청 심사)', { resource: 'orgCertificates', screen: 'SuperAdminOrgApplications', subjectIds: [], subjectCount: 0, queryCond: '고유번호증 사본' }],
+      ['피드백 목록', { resource: 'feedbacks', screen: 'SuperAdminFeedbacks', subjectIds: ['u-1'], subjectCount: 1, queryCond: '피드백 목록(최근 300건)' }],
+      ['알림 통계', { resource: 'notifications', screen: 'SuperAdminDashboard', subjectIds: [], subjectCount: 25, queryCond: '알림 통계(최근 30일)' }],
+    ];
+
+    it.each(shapes)('기관이 없는 superAdmin 이 대상 기관에 남긴다 — %s', async (_label, shape) => {
+      await assertSucceeds(write(SUPER as Actor, shape, ORG_B));
+    });
+
+    it.each(shapes)('기관에 속한 superAdmin 이 다른 기관에 남긴다 — %s', async (_label, shape) => {
+      await assertSucceeds(write(SUPER_IN_A, shape, ORG_B));
+    });
+
+    it('기관을 알 수 없는 항목은 플랫폼 로그(_platform)에 남긴다', async () => {
+      await assertSucceeds(write(SUPER as Actor, shapes[3][1], '_platform'));
+    });
+
+    it('superAdmin 이라도 남의 이름·다른 역할로는 남길 수 없다', async () => {
+      await assertFails(write(SUPER as Actor, { ...shapes[0][1], actorUid: ADMIN_B.uid }, ORG_B));
+      await assertFails(write(SUPER as Actor, { ...shapes[0][1], actorRole: 'admin' }, ORG_B));
+    });
+
+    it('기관 admin 은 플랫폼 로그에 남길 수 없다', async () => {
+      await assertFails(write(ADMIN_A, shapes[3][1], '_platform'));
+    });
+  });
+
   it('한 번 쓴 열람 기록도 되돌려 지울 수 없다', async () => {
     await assertSucceeds(write(ADMIN_A, {}, ORG_A, 'to-delete'));
     await assertFails(deleteDoc(doc(db(ADMIN_A), `organizations/${ORG_A}/accessLogs/to-delete`)));

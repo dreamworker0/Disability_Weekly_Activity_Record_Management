@@ -80,7 +80,9 @@ export function toYearMonthKst(date: Date): string {
  */
 export function buildDedupeKey(event: QueuedEvent): string {
     const subjects = [...(event.subjectIds ?? [])].sort().join(',');
-    return [event.action, event.resource, event.screen, event.queryCond ?? '', subjects].join('|');
+    // 대상 기관도 키에 넣는다 — superAdmin 이 여러 기관을 차례로 열 때 대상 집합이 같아도
+    // (예: 정보주체 없이 조회 조건만 남기는 열람) 기관마다 따로 남아야 한다.
+    return [event.action, event.orgId ?? '', event.resource, event.screen, event.queryCond ?? '', subjects].join('|');
 }
 
 /**
@@ -235,6 +237,47 @@ export async function flushAuditLog(): Promise<void> {
 /** 민감 화면 **열람**. 화면 진입 시 1회 — onSnapshot 콜백마다 부르지 않는다. */
 export function logAuditView(input: AuditEventInput): void {
     enqueue({ ...input, action: 'read' });
+}
+
+/** Firestore 문서 ID 로 쓸 수 있는 기관 ID 인가 — 경로 구분자·예약 이름을 거른다 */
+const SAFE_ORG_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * 로그를 남길 기관 ID 로 정규화한다. 출처가 사용자 입력일 수 있는 값(예: `feedbacks.organizationId`
+ * — 규칙이 검증하지 않는다)을 그대로 경로에 넣으면, `/` 가 섞인 값 하나가 `collection()` 을 throw 시켜
+ * **같은 배치의 다른 기관 기록까지** 통째로 잃는다. 비었거나 문서 ID 로 못 쓰는 값은 플랫폼 로그로 보낸다.
+ */
+export function toAuditOrgId(raw: unknown): string {
+    return typeof raw === 'string' && SAFE_ORG_ID.test(raw) && raw !== '.' && raw !== '..' && !raw.startsWith('__')
+        ? raw
+        : PLATFORM_LOG_ORG;
+}
+
+/**
+ * 여러 기관의 데이터를 한 화면에서 여는 **superAdmin 열람**을 기관별로 나눠 남긴다 (ADR-0006 T2).
+ *
+ * 한 건으로 뭉쳐 플랫폼 로그에만 남기면 각 기관은 자기 데이터가 열렸다는 것을 점검 화면에서 볼 수
+ * 없다 — 기관이 점검 주체라는 설계(ADR-0006 미결정 1)와 어긋난다. 그래서 대상 기관마다 1건씩,
+ * 그 기관의 정보주체만 담아 남긴다. 기관을 알 수 없는 항목은 플랫폼 로그(`_platform`)로 모은다.
+ *
+ * 일반 사용자 세션에서 불려도 해가 없다 — `resolveOrgId` 가 토큰 기관으로 고정한다.
+ */
+export function logAuditViewByOrg<T>(
+    items: readonly T[],
+    pick: (item: T) => { orgId: unknown; subjectId?: string | null },
+    base: Omit<AuditEventInput, 'orgId' | 'subjectIds' | 'subjectCount'>,
+): void {
+    const byOrg = new Map<string, Set<string>>();
+    for (const item of items) {
+        const { orgId, subjectId } = pick(item);
+        const key = toAuditOrgId(orgId);
+        const subjects = byOrg.get(key) ?? new Set<string>();
+        if (subjectId) subjects.add(subjectId);
+        byOrg.set(key, subjects);
+    }
+    for (const [orgId, subjects] of byOrg) {
+        logAuditView({ ...base, orgId, subjectIds: [...subjects] });
+    }
 }
 
 /** 엑셀 등 **다운로드**. 파일이 실제로 만들어진 뒤에 부른다. */
