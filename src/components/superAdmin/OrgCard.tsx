@@ -5,6 +5,7 @@
  */
 import { memo, useState } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
+import { useAuditView } from '../../hooks/useAuditView';
 import DocumentViewer from '../common/DocumentViewer';
 import OrgCardHeader from './orgCard/OrgCardHeader';
 import OrgEditForm from './orgCard/OrgEditForm';
@@ -45,6 +46,26 @@ export default memo(function OrgCard({
 
     // 익명 계정 필터링 (이름이 없거나 '-'인 계정 제외)
     const visibleMembers = members.filter(m => m.name && m.name !== '-');
+
+    // 접속기록(ADR-0006 T2) — 펼친 카드는 멤버 이메일과 신청자 연락처를 보여 준다.
+    // superAdmin 의 타 기관 열람은 **그 기관** 접속기록에 남겨 기관이 점검할 수 있게 한다.
+    const contactSubjectIds = [...new Set([...visibleMembers.map(m => m.id), org.applicantUid].filter(Boolean))];
+    useAuditView({
+        resource: 'users',
+        screen: 'SuperAdminOrgDetail',
+        subjectIds: contactSubjectIds,
+        queryCond: '기관 멤버·신청자 연락처',
+        orgId: org.id,
+        enabled: isExpanded && !loadingMembers && contactSubjectIds.length > 0,
+    });
+    // 증빙서류(고유번호증 사본)에는 대표자 성명 등이 있다 — 사본을 연 시점에 남긴다.
+    useAuditView({
+        resource: 'orgCertificates',
+        screen: 'SuperAdminOrgDetail',
+        queryCond: '고유번호증 사본',
+        orgId: org.id,
+        enabled: isExpanded && showImage && !!org.uniqueNumberImageUrl,
+    });
 
     return (
         <div className="glass-card overflow-hidden transition-shadow hover:shadow-glass-lg">
