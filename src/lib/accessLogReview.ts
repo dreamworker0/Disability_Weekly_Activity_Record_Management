@@ -192,6 +192,10 @@ export const RESOURCE_LABEL: Record<string, string> = {
     organizations: '기관 권한 설정',
     accessLogs: '접속기록',
     programChangeLogs: '프로그램 변경 이력',
+    // superAdmin 운영 화면의 열람 (ADR-0006 T2)
+    feedbacks: '피드백',
+    notifications: '알림',
+    orgCertificates: '증빙서류',
 };
 
 export const ROLE_LABEL: Record<string, string> = {
@@ -299,6 +303,8 @@ export const SCREEN_LABEL: Record<string, string> = {
     MonthlyActivityReport: '활동 기록지',
     MyRecords: '내 기록',
     ProgramPerformanceTab: '통계',
-    SuperAdminDashboard: '플랫폼 관리',
-    SuperAdminOrgDetail: '플랫폼 관리',
+    SuperAdminDashboard: '플랫폼 관리 · 대시보드',
+    SuperAdminFeedbacks: '플랫폼 관리 · 피드백',
+    SuperAdminOrgApplications: '플랫폼 관리 · 기관 신청 심사',
+    SuperAdminOrgDetail: '플랫폼 관리 · 기관 관리',
 };

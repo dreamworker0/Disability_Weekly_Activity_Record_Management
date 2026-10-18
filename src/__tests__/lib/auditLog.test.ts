@@ -51,6 +51,8 @@ import {
     logAuditExport,
     logAuditPrint,
     logAuditView,
+    logAuditViewByOrg,
+    toAuditOrgId,
     toYearMonthKst,
 } from '../../lib/auditLog';
 
@@ -266,6 +268,93 @@ describe('auditLog — 열람·다운로드·인쇄 계측', () => {
     it('빈 큐를 내보내도 쓰기를 만들지 않는다', async () => {
         await flushAuditLog();
         expect(h.batchCommit).not.toHaveBeenCalled();
+    });
+});
+
+describe('auditLog — superAdmin 운영 화면 열람 (ADR-0006 T2, 29-B)', () => {
+    it('여러 기관의 데이터를 한 화면에서 열면 기관마다 1건씩, 그 기관의 정보주체만 담아 남긴다', async () => {
+        signIn('superAdmin', null);
+        const feedbacks = [
+            { organizationId: 'org-a', authorUid: 'u-1' },
+            { organizationId: 'org-b', authorUid: 'u-2' },
+            { organizationId: 'org-a', authorUid: 'u-3' },
+            { organizationId: 'org-a', authorUid: 'u-1' }, // 같은 작성자 중복은 한 번만
+        ];
+        logAuditViewByOrg(feedbacks, fb => ({ orgId: fb.organizationId, subjectId: fb.authorUid }), {
+            resource: 'feedbacks', screen: 'SuperAdminFeedbacks', queryCond: '피드백 목록(최근 300건)',
+        });
+        await flushAuditLog();
+
+        const byPath = Object.fromEntries(written().map(w => [w.path, w.data]));
+        expect(Object.keys(byPath).sort()).toEqual(['organizations/org-a/accessLogs', 'organizations/org-b/accessLogs']);
+        expect(byPath['organizations/org-a/accessLogs']).toMatchObject({
+            actorRole: 'superAdmin', action: 'read', resource: 'feedbacks', screen: 'SuperAdminFeedbacks',
+            subjectIds: ['u-1', 'u-3'], subjectCount: 2, source: 'client',
+        });
+        expect(byPath['organizations/org-b/accessLogs']).toMatchObject({ subjectIds: ['u-2'], subjectCount: 1 });
+    });
+
+    it('기관을 알 수 없는 항목은 superAdmin 자기 기관이 아니라 플랫폼 로그로 모은다', async () => {
+        // 자기 기관으로 보내면 남의 데이터 열람이 자기 기관 점검 화면에 잘못 잡힌다.
+        signIn('superAdmin', 'org-a');
+        logAuditViewByOrg([{ org: undefined, uid: 'u-9' }, { org: '', uid: 'u-8' }], x => ({ orgId: x.org, subjectId: x.uid }), {
+            resource: 'notifications', screen: 'SuperAdminDashboard',
+        });
+        await flushAuditLog();
+
+        expect(written().map(w => w.path)).toEqual(['organizations/_platform/accessLogs']);
+        expect(written()[0].data.subjectIds).toEqual(['u-9', 'u-8']);
+    });
+
+    it('문서 ID 로 못 쓰는 기관 값은 플랫폼 로그로 보낸다 — 같은 배치의 다른 기관 기록을 잃지 않는다', async () => {
+        signIn('superAdmin', null);
+        logAuditViewByOrg(
+            [{ org: 'org-a/accessLogs/x' }, { org: 'org-b' }],
+            x => ({ orgId: x.org }),
+            { resource: 'feedbacks', screen: 'SuperAdminFeedbacks' },
+        );
+        await flushAuditLog();
+
+        expect(written().map(w => w.path).sort()).toEqual([
+            'organizations/_platform/accessLogs',
+            'organizations/org-b/accessLogs',
+        ]);
+        expect(h.batchCommit).toHaveBeenCalledTimes(1);
+    });
+
+    it('정보주체가 상한을 넘는 기관은 ID 대신 개수로 남는다', async () => {
+        signIn('superAdmin', null);
+        const items = Array.from({ length: MAX_SUBJECT_IDS + 3 }, (_, i) => ({ org: 'org-a', uid: `u-${i}` }));
+        logAuditViewByOrg(items, x => ({ orgId: x.org, subjectId: x.uid }), { resource: 'notifications', screen: 'SuperAdminDashboard' });
+        await flushAuditLog();
+
+        expect(written()[0].data).toMatchObject({ subjectIds: [], subjectCount: MAX_SUBJECT_IDS + 3 });
+    });
+
+    it('대상 집합이 같아도 기관이 다르면 각각 남는다 (중복 억제 키에 기관 포함)', async () => {
+        signIn('superAdmin', null);
+        logAuditView({ orgId: 'org-a', resource: 'orgCertificates', screen: 'SuperAdminOrgDetail', queryCond: '고유번호증 사본' });
+        logAuditView({ orgId: 'org-b', resource: 'orgCertificates', screen: 'SuperAdminOrgDetail', queryCond: '고유번호증 사본' });
+        logAuditView({ orgId: 'org-a', resource: 'orgCertificates', screen: 'SuperAdminOrgDetail', queryCond: '고유번호증 사본' });
+        await flushAuditLog();
+
+        expect(written().map(w => w.path)).toEqual(['organizations/org-a/accessLogs', 'organizations/org-b/accessLogs']);
+    });
+
+    it('항목이 없으면 아무 것도 남기지 않는다', async () => {
+        signIn('superAdmin', null);
+        logAuditViewByOrg([] as Array<{ org: string }>, x => ({ orgId: x.org }), { resource: 'feedbacks', screen: 'SuperAdminFeedbacks' });
+        await flushAuditLog();
+
+        expect(h.batchCommit).not.toHaveBeenCalled();
+    });
+
+    it('toAuditOrgId — 정상 ID 는 그대로, 경로·예약 이름·빈 값은 플랫폼 로그', () => {
+        expect(toAuditOrgId('AbC123_-x')).toBe('AbC123_-x');
+        expect(toAuditOrgId('_platform')).toBe('_platform');
+        for (const bad of ['', 'a/b', '..', '.', '__reserved__', 'a b', null, undefined, 42]) {
+            expect(toAuditOrgId(bad)).toBe('_platform');
+        }
     });
 });
 
