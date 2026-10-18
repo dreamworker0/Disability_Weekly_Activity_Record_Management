@@ -305,8 +305,8 @@ jobs:
       && !github.event.pull_request.draft
       && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    # 호스티드 실측 2~5분. 로컬 러너는 잠금 대기·경합으로 더 걸릴 수 있어 여유를 둔다.
-    timeout-minutes: 30
+    # 호스티드 실측 2~5분. 로컬 러너는 잠금 대기·직렬 실행(아래 --workers=1)으로 더 걸려 여유를 둔다.
+    timeout-minutes: 45
     env:
       TZ: "Asia/Seoul"
 
@@ -375,8 +375,12 @@ jobs:
         run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
 
       # master push 의 "Authed E2E (emulator)" 스텝과 같은 명령이다(--project 이유는 그쪽 주석).
+      # 셀프호스티드에서는 --workers=1 로 직렬 실행한다. 2026-10-18 이 PC 에서 병렬로 돌렸더니 다른 리포
+      # CI 와 겹쳐 '화면 요소 15~20초 안에 안 보임' 시간 초과가 났다(주간활동 #389: 실패 1·불안정 2,
+      # 통합돌봄 #84: 불안정 4 — 같은 잡이 호스티드에서는 모두 깨끗했다). 테스트 안의 대기 시간은
+      # 코드에 박혀 있어 --timeout 으로 늘어나지 않으므로, 동시 실행 수를 줄여 부하를 낮춘다.
       - name: Authed E2E (emulator)
         if: steps.paths.outputs.run == 'true'
-        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
+        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts ${{ runner.environment == 'self-hosted' && '--workers=1' || '' }}"
         env:
           CI: true
