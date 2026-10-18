@@ -179,8 +179,11 @@ jobs:
       # 커버리지 게이트는 외부 SaaS 없이 로컬에서만 강제한다.
       # --coverage 가 vitest.config.js 의 임계치(래칫)를 실제 게이트로 강제하며, 커버리지
       # 리포트를 제3자로 전송하지 않는다(개인정보 서비스라 외부 전송을 배제하는 선택).
+      # 셀프호스티드에서만 워커를 4개로 묶는다(2026-10-18 부하 점검). 기본값은 코어 수에 맞춰 8~15개라,
+      # 이 PC 에서 잡 2~3개가 겹치면 16스레드에 30개 이상이 몰리고 WSL 메모리가 Windows 페이징으로 밀려
+      # 모든 스텝이 2~10배 느려졌다(단위 테스트 5초 제한 초과 실패까지). 호스티드는 기본값 그대로다.
       - name: Unit tests (+coverage gate)
-        run: npx vitest run --coverage
+        run: npx vitest run --coverage ${{ runner.environment == 'self-hosted' && '--maxWorkers=4' || '' }}
 
       - name: Functions unit tests
         run: cd functions && npm test -- --maxWorkers=2 --workerIdleMemoryLimit=512MB
