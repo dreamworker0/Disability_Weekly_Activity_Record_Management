@@ -283,25 +283,30 @@ jobs:
 
   # ── PR 단계 인증 E2E ──
   # 인증 E2E 가 master push 에서만 돌던 시절, PR CI 는 초록인데 머지 직후 master CI 가 깨져
-  # 배포가 건너뛰어진 일이 있었다(2026-10-18: 통합돌봄 #81 → #82). 방과후 #87 은 감사 로그
-  # 행위자가 늘 빈 값이던 실제 버그였다. 둘 다 이 스위트가 잡는 실패였다. 브랜치 보호가 없는
-  # 플랜이라 머지를 막을 수는 없으므로, 머지 전에 보이게만 한다. (통합돌봄 #83 과 같은 잡)
+  # 배포가 건너뛰어진 일이 있었다(2026-10-18: 통합돌봄 #81 → #82, 방과후 #87 → #91 — 후자는 감사
+  # 로그 행위자가 늘 빈 값이던 실제 버그). 둘 다 이 스위트가 잡는 실패였다. 브랜치 보호가 없는
+  # 플랜이라 머지를 막을 수는 없으므로, 머지 전에 보이게만 한다.
   #
-  # - 호스티드에서 돈다: 위 ci 잡 주석대로 이 PC 의 상주 러너에서는 경합으로 인증 E2E 가
-  #   타임아웃 났다(2026-09-15). PR 의 나머지 검사는 지금처럼 상주 러너에 둔다.
+  # - 러너: 리포 변수 CI_RUNNER(이 PC 의 WSL 러너), 없으면 ubuntu-latest. 비공개 리포라 호스티드
+  #   분은 과금 대상이어서 PR 검사는 로컬에서 돌린다(2026-10-18 결정 — 처음엔 호스티드로 넣었다).
+  #   이 PC 에서는 경합으로 인증 E2E 가 타임아웃 난 이력이 있다(2026-09-15). 그래서 시간 제한을
+  #   넉넉히 두고 playwright.emulator.config.ts 의 CI 재시도에 기댄다. 불안정이 반복되면 이 잡의
+  #   runs-on 만 ubuntu-latest 로 되돌린다(master push 의 E2E 는 지금도 호스티드다).
+  # - 에뮬레이터·dev 서버(5180) 포트는 이 PC 의 리포들이 같은 번호를 쓰므로 ci 잡의 Rules 스텝과
+  #   같은 /tmp/firebase-emulators.lock 으로 줄을 세운다. 호스티드에서는 즉시 잡힌다.
   # - 위험 경로가 바뀐 PR 에서만 본 스텝을 돈다(아래 Detect 스텝). 아니면 체크아웃 후 바로 끝난다.
-  # - 초안 PR 과 Dependabot PR 은 잡 자체를 건너뛴다. Dependabot 은 외부 패키지 새 버전이라
-  #   master push 의 E2E 로 충분하고, 분을 쓰지 않는다.
+  # - 초안 PR 과 Dependabot PR 은 잡 자체를 건너뛴다. Dependabot 은 외부 패키지 새 버전이라 상주
+  #   러너에 올리지 않고, master push 의 E2E 로 충분하다.
   # - 비밀값이 필요 없다: playwright.emulator.config.ts 가 demo 프로젝트·가짜 키를 직접 넣는다.
   #   그래서 .env(secrets.ENV_FILE)를 만들지 않는다.
-  # - 비용: 통합돌봄 #83 실측 3분 1초(호스티드, 인증 E2E 19건).
   authed-e2e-pr:
     if: >-
       github.event_name == 'pull_request'
       && !github.event.pull_request.draft
       && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    # 호스티드 실측 2~5분. 로컬 러너는 잠금 대기·경합으로 더 걸릴 수 있어 여유를 둔다.
+    timeout-minutes: 30
     env:
       TZ: "Asia/Seoul"
 
@@ -330,7 +335,8 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
         with:
           node-version: 22
-          cache: npm
+          # 셀프호스티드에서는 GitHub 캐시를 쓰지 않는다(ci 잡의 같은 자리 주석 참고).
+          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
 
       - name: Install dependencies
         if: steps.paths.outputs.run == 'true'
@@ -344,7 +350,7 @@ jobs:
           java-version: 21
 
       - name: Cache Firebase emulators
-        if: steps.paths.outputs.run == 'true'
+        if: steps.paths.outputs.run == 'true' && runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/firebase/emulators
@@ -356,20 +362,21 @@ jobs:
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright browsers
-        if: steps.paths.outputs.run == 'true'
+        if: steps.paths.outputs.run == 'true' && runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
 
+      # --with-deps 는 내부에서 sudo apt-get 을 부른다. 셀프호스티드 러너 계정에는 무암호 sudo 가
+      # 없어 그 플래그를 빼고 브라우저만 받는다(시스템 의존성은 러너를 만들 때 미리 깔아 뒀다).
       - name: Install Playwright browsers
         if: steps.paths.outputs.run == 'true'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
 
       # master push 의 "Authed E2E (emulator)" 스텝과 같은 명령이다(--project 이유는 그쪽 주석).
-      # 호스티드는 매번 새 VM 이라 에뮬레이터 포트를 다른 리포와 공유하지 않으므로 flock 이 필요 없다.
       - name: Authed E2E (emulator)
         if: steps.paths.outputs.run == 'true'
-        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
+        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
         env:
           CI: true
