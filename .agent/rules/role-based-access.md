@@ -49,6 +49,9 @@
 - `listOrgMembers` 응답에 **email·phone·fcmToken 을 추가하지 않는다** — 그 필드를 빼는 것이
   이 함수의 존재 이유다. 회귀 방지 테스트: `functions/src/__tests__/listOrgMembers.test.ts`.
 - 규칙을 넓히는 방향(직원에게 users read 허용)은 위 보안 조치를 되돌리는 것이므로 택하지 않는다.
+- **같은 정보가 다른 컬렉션에 복사돼 있으면 거기도 같이 막는다.** `organizations/{orgId}/employeeStatusLogs`
+  에 대상 직원·처리자 이메일과 퇴사·휴직 사유가 들어 있는데 read 가 `isOrgMember` 라 위 조치의
+  우회 경로였다(2026-10-17 감사) → `isOrgAdmin || isSuperAdmin` 으로 좁혔다. `preRegistered` 도 같은 이유로 admin 전용이다.
 
 #### 1.3 이용자 데이터의 격리 단위는 **기관**이다 — 직원별 배정이 아니다 (결정, 2026-08-14)
 
@@ -78,6 +81,25 @@
 동기화하는 트리거와 기존 데이터 백필 마이그레이션이 함께 있어야 하며, 위 employee 화면 2곳도
 고쳐야 한다. 월 중 담당 변경·대체근무에서 화면이 비는 회귀가 쉽게 난다.
 **그래서 지금 좁히지 않는다.** 좁히자는 요구가 생기면 이 문단이 착수 범위다.
+
+#### 1.4 superAdmin 은 기관 업무 데이터를 **읽지 않는다** (결정, 2026-10-17)
+
+`beneficiaries`(+`hourHistories`)·`beneficiaryMonthlyActivities`·`groups`·`classMatchings`·`programs`·
+`activityPlans`·`activityRecords`·`voucherPayments`·`substituteStaff` 의 read 에는 `isSuperAdmin()` 이 없다.
+
+- **왜** — superAdmin 화면(기관 관리·대시보드·피드백·운영자 관리)은 이 데이터를 조회하지 않는다.
+  읽기를 열어 두면 플랫폼 운영자 토큰 하나로 전 기관 이용자의 장애유형·특이사항·활동 서술을 SDK 로
+  읽을 수 있고, 그 조회는 어느 기관의 접속기록에도 남지 않는다. 기능이 쓰지 않는 권한은 닫는다.
+- **테스트 모드는 그대로다** — `addSuperAdmin` 이 기관 멤버를 제자리 승격하므로 superAdmin claims 에
+  자기 `orgId` 가 있고, `isOrgMember` 로 **자기 기관** 데이터는 계속 읽힌다. 다른 기관은 안 된다.
+- **서버·백업·스크립트는 무관하다** — Admin SDK 는 규칙을 우회한다. 장애 대응으로 기관 데이터를 봐야
+  하면 `scripts/` 의 Admin SDK 경로를 쓴다(앱 화면으로는 볼 수 없다).
+- **쓰기의 `isSuperAdmin()`(`canWriteMenu` 포함)은 이번 결정 범위가 아니다** — 그대로 남아 있다.
+- 기관 설정 서브컬렉션(`scheduleSettings`·`customHolidays` 등)·`billingSnapshots`·`users`·`notifications`·
+  `feedbacks` 는 운영 화면이 쓰므로 superAdmin read 를 유지한다. 그 화면의 열람은 접속기록에 남긴다
+  (ADR-0006 T2).
+- 고정: `tests/firestore-rules/superAdminBusinessRead.test.ts`. 새 업무 컬렉션을 추가할 때도
+  read 에 `isSuperAdmin()` 을 넣지 않는다([firestore-rules §3](firestore-rules.md)).
 
 ### 2. 백엔드(Firestore / Functions) 상 권한 검증 필수
 - **프론트에서 버튼을 가렸다고 안전한 것이 아닙니다.** 누군가 API나 브라우저 콘솔에서 우회 요청할 수 있으므로, **Firebase Security Rules**와 **Cloud Functions** 내부 로직에서는 요청자의 Role과 `organizationId`를 반드시 재확인해야 합니다.

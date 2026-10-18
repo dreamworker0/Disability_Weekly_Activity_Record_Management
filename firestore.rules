@@ -260,8 +260,13 @@ service cloud.firestore {
       // 고치거나 지울 수 있으면 로그가 아니다. create 만 허용하고, 행위자(changedByUid)를
       // 토큰과 대조해 남의 이름으로 남기는 것도 막는다(형제 programChangeLogs 와 같은 모양).
       // superAdmin 은 Admin SDK 경로를 쓰므로 여기서 예외를 둘 필요가 없다.
+      //
+      // 읽기는 admin 만 — 로그에 대상 직원·처리자의 이메일(employeeEmail·changedByEmail)과
+      // 퇴사·휴직 사유(reason)가 들어 있다. users 문서의 연락처를 employee 에게 막은 것
+      // (role-based-access §1.2)과 같은 정보라, 여기가 열려 있으면 그 조치의 우회 경로가 된다.
+      // 앱에는 이 로그를 읽는 코드가 없다(클라이언트는 addEmployeeStatusLog 쓰기뿐, 서버는 미사용).
       match /employeeStatusLogs/{logId} {
-        allow read: if isOrgMember(orgId) || isSuperAdmin();
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
         allow create: if (isOrgAdmin(orgId) || isSuperAdmin())
                       && request.resource.data.changedByUid == request.auth.uid;
         allow update, delete: if false;
@@ -335,9 +340,22 @@ service cloud.firestore {
       }
     }
 
+    // === 기관 업무 데이터의 superAdmin 읽기 (결정 2026-10-17, role-based-access §1.4) ===
+    // 아래 업무 컬렉션(beneficiaries·hourHistories·beneficiaryMonthlyActivities·groups·
+    // classMatchings·programs·activityPlans·activityRecords·voucherPayments·substituteStaff)의
+    // read 에는 isSuperAdmin() 을 **두지 않는다.** superAdmin 화면(기관 관리·대시보드·피드백)은
+    // 이 데이터를 조회하지 않고, 서버·백업은 Admin SDK 라 규칙과 무관하다. 그런데 read 를 열어
+    // 두면 플랫폼 운영자 토큰 하나로 전 기관 이용자의 장애유형·특이사항·활동 서술을 SDK 로
+    // 읽을 수 있고, 그 조회는 어느 기관의 접속기록에도 남지 않는다.
+    //  - 슈퍼관리자 **테스트 모드**는 영향이 없다 — superAdmin claims 의 orgId 가 자기 기관이라
+    //    isOrgMember 로 그 기관 데이터는 계속 읽힌다.
+    //  - 쓰기의 isSuperAdmin()(canWriteMenu 포함)은 이번 결정 범위가 아니라 그대로 둔다.
+    //  - 장애 대응으로 기관 데이터를 봐야 하면 Admin SDK 스크립트 경로(scripts/)를 쓴다.
+    // 다시 열지 말 것: tests/firestore-rules/superAdminBusinessRead.test.ts 가 거부를 고정한다.
+
     // === 이용자 ===
     match /beneficiaries/{docId} {
-      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.orgId);
       allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
                     && request.resource.data.name is string
                     && request.resource.data.orgId is string;
@@ -353,10 +371,9 @@ service cloud.firestore {
         // 조회가 통째로 거부된다. 실제로 이 때문에 이용자 하드 삭제(deleteBeneficiary 가
         // 이 서브컬렉션을 훑어 지운다)가 **항상** permission-denied 로 실패했다.
         // 목록 권한은 부모 이용자 문서의 orgId 로 판정한다(문서 1건 추가 읽기).
-        allow get: if isOrgMember(resource.data.orgId) || isSuperAdmin();
-        allow list: if isSuperAdmin()
-                    || (exists(/databases/$(database)/documents/beneficiaries/$(docId))
-                        && isOrgMember(get(/databases/$(database)/documents/beneficiaries/$(docId)).data.orgId));
+        allow get: if isOrgMember(resource.data.orgId);
+        allow list: if exists(/databases/$(database)/documents/beneficiaries/$(docId))
+                    && isOrgMember(get(/databases/$(database)/documents/beneficiaries/$(docId)).data.orgId);
         // 쓰기는 문서의 orgId 가 **부모 이용자 문서의 orgId 와 같을 때만** 허용한다.
         // 예전에는 새 문서의 orgId 만 봤다 — A기관 admin 이 B기관 이용자 경로 아래에
         // orgId:'A' 로 이력을 만들 수 있었고, 위 list 는 부모(B) 기준이라 그 위조 이력이
@@ -407,7 +424,7 @@ service cloud.firestore {
                && d.get('cityHoursEnabled', false) == false;
       }
 
-      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.orgId);
       allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
                     || (canWriteMenu(request.resource.data.orgId, 'classMatching')
                         && templateOnlyCreate());
@@ -428,7 +445,7 @@ service cloud.firestore {
     //    규칙을 남겨 두는 이유는 **과거 데이터가 남아 있을 수 있어서**다 — 규칙을 지우면 남은
     //    문서가 백업·감사 경로에서도 접근 불가가 된다. 컬렉션이 비었음을 확인한 뒤에 함께 지운다.
     match /groups/{docId} {
-      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.orgId);
       allow create: if canWriteMenu(request.resource.data.orgId, 'beneficiaries')
                     || canWriteMenu(request.resource.data.orgId, 'classMatching');
       allow update: if (canWriteMenu(resource.data.orgId, 'beneficiaries')
@@ -440,7 +457,7 @@ service cloud.firestore {
 
     // === 반별 매칭 ===
     match /classMatchings/{docId} {
-      allow read: if isOrgMember(resource.data.organizationId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.organizationId);
       allow create: if canWriteMenu(request.resource.data.organizationId, 'classMatching');
       allow update: if canWriteMenu(resource.data.organizationId, 'classMatching')
                     && orgFieldUnchanged('organizationId');
@@ -449,7 +466,7 @@ service cloud.firestore {
 
     // === 프로그램 분류표 ===
     match /programs/{docId} {
-      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.orgId);
       allow create: if canWriteMenu(request.resource.data.orgId, 'programs');
       allow update: if canWriteMenu(resource.data.orgId, 'programs')
                     && orgFieldUnchanged('orgId');
@@ -458,7 +475,7 @@ service cloud.firestore {
 
     // === 월간 활동계획 ===
     match /activityPlans/{docId} {
-      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.orgId);
       allow create: if canWriteMenu(request.resource.data.orgId, 'activityPlans');
       allow update: if canWriteMenu(resource.data.orgId, 'activityPlans')
                     && orgFieldUnchanged('orgId');
@@ -467,7 +484,7 @@ service cloud.firestore {
 
     // === 실제 활동기록 — 직원 작성 가능, 관리자도 수정 가능 ===
     match /activityRecords/{docId} {
-      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.orgId);
       // 작성자(createdBy)를 본인 uid로 고정 — 작성 권한·14일 자가수정 창의 위변조 방지
       //
       // 메뉴 쓰기 권한이 없는 직원(작성자 경로)은 두 가지를 더 지킨다:
@@ -514,7 +531,7 @@ service cloud.firestore {
 
     // === 바우처 결제 ===
     match /voucherPayments/{docId} {
-      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.orgId);
       allow create: if canWriteMenu(request.resource.data.orgId, 'vouchers');
       allow update: if canWriteMenu(resource.data.orgId, 'vouchers')
                     && orgFieldUnchanged('orgId');
@@ -523,7 +540,7 @@ service cloud.firestore {
 
     // === 대체인력 관리 ===
     match /substituteStaff/{docId} {
-      allow read: if isOrgMember(resource.data.orgId) || isSuperAdmin();
+      allow read: if isOrgMember(resource.data.orgId);
       allow create: if isOrgAdmin(request.resource.data.orgId) || isSuperAdmin();
       allow update: if (isOrgAdmin(resource.data.orgId) || isSuperAdmin())
                     && orgFieldUnchanged('orgId');
