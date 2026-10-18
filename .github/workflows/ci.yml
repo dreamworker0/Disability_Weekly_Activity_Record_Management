@@ -9,6 +9,8 @@ on:
       - 'docs/**'
   pull_request:
     branches: [master]
+    # ready_for_review: 초안 PR 은 아래 authed-e2e-pr 을 건너뛰므로, 초안을 해제하는 순간 한 번 돌게 한다.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -278,3 +280,96 @@ jobs:
       # 번들 크기 검사 스텝은 2026-08 제거했다 — package.json 의 `postbuild` 가 위 Build 에서
       # 이미 같은 스크립트를 돌린다(그래서 PR 에서도 이미 강제된다). 스텝으로 한 번 더 두면
       # master 에서만 두 번 도는 중복이고, "PR 에서는 검사되지 않는다"는 오해까지 남긴다.
+
+  # ── PR 단계 인증 E2E ──
+  # 인증 E2E 가 master push 에서만 돌던 시절, PR CI 는 초록인데 머지 직후 master CI 가 깨져
+  # 배포가 건너뛰어진 일이 있었다(2026-10-18: 통합돌봄 #81 → #82). 방과후 #87 은 감사 로그
+  # 행위자가 늘 빈 값이던 실제 버그였다. 둘 다 이 스위트가 잡는 실패였다. 브랜치 보호가 없는
+  # 플랜이라 머지를 막을 수는 없으므로, 머지 전에 보이게만 한다. (통합돌봄 #83 과 같은 잡)
+  #
+  # - 호스티드에서 돈다: 위 ci 잡 주석대로 이 PC 의 상주 러너에서는 경합으로 인증 E2E 가
+  #   타임아웃 났다(2026-09-15). PR 의 나머지 검사는 지금처럼 상주 러너에 둔다.
+  # - 위험 경로가 바뀐 PR 에서만 본 스텝을 돈다(아래 Detect 스텝). 아니면 체크아웃 후 바로 끝난다.
+  # - 초안 PR 과 Dependabot PR 은 잡 자체를 건너뛴다. Dependabot 은 외부 패키지 새 버전이라
+  #   master push 의 E2E 로 충분하고, 분을 쓰지 않는다.
+  # - 비밀값이 필요 없다: playwright.emulator.config.ts 가 demo 프로젝트·가짜 키를 직접 넣는다.
+  #   그래서 .env(secrets.ENV_FILE)를 만들지 않는다.
+  # - 비용: 통합돌봄 #83 실측 3분 1초(호스티드, 인증 E2E 19건).
+  authed-e2e-pr:
+    if: >-
+      github.event_name == 'pull_request'
+      && !github.event.pull_request.draft
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: "Asia/Seoul"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # 화면·규칙·서버 함수·E2E·의존성·이 워크플로가 바뀐 PR 만 실제로 돌린다.
+      - name: Detect risky paths
+        id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
+          printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -qE '^(src/|e2e/|functions/src/|firestore\.rules$|storage\.rules$|firestore\.indexes\.json$|package(-lock)?\.json$|playwright\.emulator\.config\.ts$|vite\.config\.|index\.html$|\.github/workflows/ci\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::위험 경로 변경이 없어 PR 인증 E2E 를 건너뜁니다."
+          fi
+
+      - name: Setup Node 22
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.paths.outputs.run == 'true'
+        run: npm ci
+
+      - name: Setup Java (Firebase emulator)
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Cache Firebase emulators
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}
+
+      - name: Get Playwright version
+        if: steps.paths.outputs.run == 'true'
+        id: pw-version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        if: steps.paths.outputs.run == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
+
+      - name: Install Playwright browsers
+        if: steps.paths.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+
+      # master push 의 "Authed E2E (emulator)" 스텝과 같은 명령이다(--project 이유는 그쪽 주석).
+      # 호스티드는 매번 새 VM 이라 에뮬레이터 포트를 다른 리포와 공유하지 않으므로 flock 이 필요 없다.
+      - name: Authed E2E (emulator)
+        if: steps.paths.outputs.run == 'true'
+        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
+        env:
+          CI: true
