@@ -117,7 +117,7 @@
     "tar": ">=7.5.20",
     "websocket-driver": ">=0.7.5",
     "browserslist": "^4.28.8",
-    "fast-uri": "^4.2.1",
+    "fast-uri": "^4.2.3",
     "@humanfs/node": "^0.16.8",
     "@xmldom/xmldom": "^0.9.12",
     "@firebase/firestore": {
