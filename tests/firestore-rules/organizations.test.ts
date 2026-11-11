@@ -4,7 +4,7 @@ import {
   assertSucceeds,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
 import {
   ADMIN_A,
   ADMIN_B,
@@ -340,5 +340,21 @@ describe('organizations — 클라이언트 create 전면 차단', () => {
         status: 'pending',
       }),
     );
+  });
+});
+
+// 기관 문서를 클라이언트가 지우면 업무 데이터(이용자·활동기록 …)가 고아로 영구히 남는다 —
+// 실제로 superAdmin 의 [영구 삭제]가 그렇게 했다. 영구 삭제는 서버(purgeOrganizationNow)만 한다.
+describe('organizations — 문서 삭제는 서버 전용', () => {
+  it('superAdmin 도 기관 문서를 직접 지울 수 없다', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
+    await assertFails(deleteDoc(doc(ctx.firestore(), 'organizations', ORG_A)));
+  });
+
+  it('기관 admin 도 자기 기관 문서를 지울 수 없다', async () => {
+    await seedOrg(ORG_A, 'applicant-A');
+    const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
+    await assertFails(deleteDoc(doc(ctx.firestore(), 'organizations', ORG_A)));
   });
 });

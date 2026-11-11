@@ -119,20 +119,17 @@ export const deleteOrganization = async (orgId: string) => {
     }
 };
 
-// 영구 삭제 (소속 사용자 + 기관 문서 완전 제거)
+// 영구 삭제 — 삭제·탈퇴 상태 기관의 업무 데이터·Storage·소속 계정·기관 문서를 서버가 파기한다.
+// 예전에는 여기서 기관 문서와 users 만 지워, 이용자·활동기록 등이 고아로 영구히 남았다
+// (superAdmin 은 업무 데이터를 읽을 수 없어 클라이언트로는 지울 수도 없다). 범위는 주간 자동 파기와 같다.
+// 큰 기관은 수천 건을 지우므로 기본 70초보다 길게 기다린다(서버 제한 540초).
 export const permanentDeleteOrganization = async (orgId: string) => {
     try {
-        const usersQuery = query(
-            collection(db, 'users'),
-            where('organizationId', '==', orgId)
-        );
-        const usersSnap = await getDocs(usersQuery);
-        const batch = writeBatch(db);
-        usersSnap.docs.forEach(userDoc => {
-            batch.delete(userDoc.ref);
-        });
-        batch.delete(doc(db, 'organizations', orgId));
-        await batch.commit();
+        const result = await callWithTokenRefresh<
+            { orgId: string },
+            { success: boolean; purgedCount: number; revokedUsers: number }
+        >('purgeOrganizationNow', { orgId }, { timeout: 540_000 });
+        return result.data;
     } catch (error) {
         captureError(error, { context: 'permanentDeleteOrganization', orgId });
         throw error;
