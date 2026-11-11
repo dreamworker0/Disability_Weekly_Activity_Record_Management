@@ -5,6 +5,7 @@
  * PENDING 주문이 둘 생기고, 승인 트랜잭션이 자기 주문만 잠그면 둘 다 승인돼 같은 달이 두 번
  * 청구된다. 승인 트랜잭션 안에서 형제 주문을 다시 확인해야 닫힌다.
  */
+import type { TestCallable } from "./callableTestTypes";
 import { HttpsError } from "firebase-functions/v2/https";
 
 jest.mock("../utils/rateLimit", () => ({
@@ -48,7 +49,7 @@ import fft from "firebase-functions-test";
 import { confirmPayment } from "../api/confirmPayment";
 
 const testEnv = fft({ projectId: "demo-confirm-double" });
-const wrapped = testEnv.wrap(confirmPayment);
+const wrapped = testEnv.wrap(confirmPayment) as unknown as TestCallable;
 const auth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } } as never;
 const CALL = { data: { paymentKey: "pk_1", orderId: "order_1", amount: 5000 }, auth };
 

@@ -57,14 +57,15 @@ jest.mock("firebase-admin/firestore", () => ({
 // wrapHandler 는 핸들러를 그대로 돌려준다 — 래퍼 동작은 wrapHandlerReporting.test 가 본다.
 jest.mock("../utils/helpers", () => ({ log: jest.fn(), wrapHandler: (_name: string, h: unknown) => h, ALREADY_REPORTED: { reported: true } }));
 
+import type { TestCallable } from "./callableTestTypes";
 import fft from "firebase-functions-test";
 import { createOrder } from "../api/createOrder";
 import { UNIT_PRICE_PER_BENEFICIARY, BILLING_START_EPOCH_MS } from "../utils/payment";
 
 const testEnv = fft({ projectId: "demo-vehicle-log" });
-const wrappedCreateOrder = testEnv.wrap(createOrder);
+const wrappedCreateOrder = testEnv.wrap(createOrder) as unknown as TestCallable;
 
-const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } as any };
+const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } as any, rawToken: "test-token" };
 
 /** KST(UTC+9) 기준 시각을 epoch ms 로. 실행 환경 타임존에 영향받지 않는다. */
 const kst = (year: number, month: number, day: number, hour = 0, minute = 0): number =>
@@ -141,7 +142,7 @@ describe("createOrder", () => {
             await expect(
                 wrappedCreateOrder({
                     data: {},
-                    auth: { uid: "emp-1", token: { role: "employee", orgId: "org-1" } as any },
+                    auth: { uid: "emp-1", token: { role: "employee", orgId: "org-1" } as any, rawToken: "test-token" },
                 })
             ).rejects.toThrow("결제는 기관 관리자만 진행할 수 있습니다.");
         });
@@ -243,7 +244,7 @@ describe("createOrder", () => {
 
             await expect(wrappedCreateOrder({
                 data: {},
-                auth: { uid: "no-org", token: { role: "admin" } as any },
+                auth: { uid: "no-org", token: { role: "admin" } as any, rawToken: "test-token" },
             })).rejects.toThrow("소속 기관 정보가 없습니다.");
             expect(mockOrderSet).not.toHaveBeenCalled();
         });
@@ -253,7 +254,7 @@ describe("createOrder", () => {
 
             await expect(wrappedCreateOrder({
                 data: {},
-                auth: { uid: "emp-1", token: { role: "employee", orgId: "org-1" } as any },
+                auth: { uid: "emp-1", token: { role: "employee", orgId: "org-1" } as any, rawToken: "test-token" },
             })).rejects.toThrow("결제는 기관 관리자만 진행할 수 있습니다.");
             expect(mockOrderSet).not.toHaveBeenCalled();
         });
@@ -263,7 +264,7 @@ describe("createOrder", () => {
 
             await expect(wrappedCreateOrder({
                 data: {},
-                auth: { uid: "sa-1", token: { role: "superAdmin", orgId: "org-1" } as any },
+                auth: { uid: "sa-1", token: { role: "superAdmin", orgId: "org-1" } as any, rawToken: "test-token" },
             })).resolves.toMatchObject({ orderId: expect.stringMatching(/^order_/) });
         });
 

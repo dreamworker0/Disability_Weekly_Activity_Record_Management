@@ -197,7 +197,20 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
     "withdrawnOrgs": 0,
   },
   "dashboardTimeSeries": {
-    "billingTrend": [],
+    "billingTrend": [
+      {
+        "amount": 20000,
+        "beneficiaries": 2,
+        "month": "2026-06",
+        "orgs": 1,
+      },
+      {
+        "amount": 30000,
+        "beneficiaries": 3,
+        "month": "2026-07",
+        "orgs": 1,
+      },
+    ],
     "cohortRetention": {
       "cohorts": [
         {
@@ -2360,7 +2373,20 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
     "withdrawnOrgs": 1,
   },
   "dashboardTimeSeries": {
-    "billingTrend": [],
+    "billingTrend": [
+      {
+        "amount": 20000,
+        "beneficiaries": 2,
+        "month": "2026-06",
+        "orgs": 1,
+      },
+      {
+        "amount": 30000,
+        "beneficiaries": 3,
+        "month": "2026-07",
+        "orgs": 1,
+      },
+    ],
     "cohortRetention": {
       "cohorts": [
         {
@@ -3571,7 +3597,20 @@ exports[`buildDashboardStats — 출력 전체 스냅샷 (리팩터 안전망) �
     "withdrawnOrgs": 1,
   },
   "dashboardTimeSeries": {
-    "billingTrend": [],
+    "billingTrend": [
+      {
+        "amount": 20000,
+        "beneficiaries": 2,
+        "month": "2026-06",
+        "orgs": 1,
+      },
+      {
+        "amount": 30000,
+        "beneficiaries": 3,
+        "month": "2026-07",
+        "orgs": 1,
+      },
+    ],
     "cohortRetention": {
       "cohorts": [
         {

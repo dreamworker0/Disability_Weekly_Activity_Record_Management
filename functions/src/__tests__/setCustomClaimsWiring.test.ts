@@ -50,7 +50,8 @@ function writeEvent(after: Record<string, unknown> | null) {
     const path = `users/${UID}`;
     return {
         params: { uid: UID },
-        data: { after: testEnv.firestore.makeDocumentSnapshot(after, path) },
+        // null 은 삭제 — 런타임은 비존재 스냅샷을 만들지만 타입 정의가 null 을 받지 않는다(위 주석).
+        data: { after: testEnv.firestore.makeDocumentSnapshot(after as unknown as Record<string, unknown>, path) },
     } as unknown as Parameters<typeof wrapped>[0];
 }
 

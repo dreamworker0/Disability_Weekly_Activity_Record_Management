@@ -91,8 +91,11 @@ jobs:
         run: npm run check:shared-drift
 
       # prebuild가 공유 파일을 functions/src로 복사한다(임포트 해소에 필요).
-      - name: Type check (functions)
-        run: cd functions && npm run prebuild && npx tsc --noEmit
+      # typecheck = tsconfig.typecheck.json — 소스 + __tests__ 까지. 빌드용 tsconfig 는 __tests__ 를
+      # 빼고 jest 는 diagnostics:false 라, 2026-11 전까지 테스트 72개 파일은 어디서도 타입 검사를
+      # 받지 않았다(그 사이 픽스처 필드명이 실제와 달라져 청구 추세 스냅샷이 빈 배열을 정답으로 고정했다).
+      - name: Type check (functions, incl. tests)
+        run: cd functions && npm run prebuild && npm run typecheck
 
       - name: Check agent docs sync
         run: npm run check:agent-docs
