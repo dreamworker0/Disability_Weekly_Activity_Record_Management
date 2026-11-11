@@ -22,6 +22,7 @@ import './lib/zodConfig';
 // 동적으로 불러온다.
 import { getMissingFirebaseConfigKeys } from './lib/firebaseConfig';
 import { initInstallPromptCapture } from './lib/pwaInstall';
+import { forwardServiceWorkerControllerChange } from './lib/pwaUpdate';
 import './index.css';
 import { logger } from './lib/logger';
 
@@ -65,14 +66,9 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.ready.then((reg) => {
     reg.update().catch(() => { /* 네트워크 에러 무시 */ });
   });
-  // 새 SW가 활성화되면 자동 새로고침 (배포 후 즉시 반영)
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!refreshing) {
-      refreshing = true;
-      window.location.reload();
-    }
-  });
+  // 새 SW 로 바뀌어도 여기서 새로고침하지 않는다 — 다른 탭이 새 버전을 적용했을 때 이 탭에서
+  // 작성 중인 내용이 사라질 수 있다. 신호만 넘기고 UpdatePrompt 가 새로고침을 안내한다(lib/pwaUpdate.ts).
+  forwardServiceWorkerControllerChange();
 }
 
 /**
