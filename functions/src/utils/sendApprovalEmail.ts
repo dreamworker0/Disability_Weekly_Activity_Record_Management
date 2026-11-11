@@ -10,7 +10,7 @@ import { getRateLimits } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { maskEmail } from "./maskPii";
 import { z } from "zod";
-import { boundedString, parseInput, trimmed } from "./validateInput";
+import { boundedString, optionalInput, parseInput, trimmed } from "./validateInput";
 import { createMailTransporter } from "./lazyDeps";
 import { escapeHtml } from "./escapeHtml";
 
@@ -85,7 +85,8 @@ const inputSchema = z.object({
     recipientEmail: trimmed(REQUIRED, 320),
     orgName: trimmed(REQUIRED, 200),
     inviteCode: trimmed(REQUIRED, 32),
-    applicantName: boundedString("applicantName 이 올바르지 않습니다.", 100).optional(),
+    // null 도 "없음" 으로 받는다 — 다른 콜러블과 같은 관례(validateInput.optionalInput).
+    applicantName: optionalInput(boundedString("applicantName 이 올바르지 않습니다.", 100)),
 });
 
 export const sendApprovalEmail = onCall(
