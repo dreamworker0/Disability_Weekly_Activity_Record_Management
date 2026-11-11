@@ -219,12 +219,11 @@ Disability_Weekly_Activity_Record_Management/
 
 공통 설정: `region: asia-northeast3`, 스케줄은 `timeZone: Asia/Seoul`.
 
-### API — onCall / onRequest (18)
+### API — onCall (19)
 
 | 함수 | 용도 |
 |---|---|
 | `ocrDocument` | 증빙서류 OCR (Gemini). 512MiB/120s, 레이트리밋 fail-closed |
-| `holidayProxy` | 공공데이터 공휴일 API 프록시 (onRequest, IP 레이트리밋) |
 | `disableUser` `restoreUser` `reactivateUser` | 접근 회수·복구. rules 는 `status` 를 보지 않으므로 claims 삭제 + refresh token 폐기 + Auth disable 이 함께 필요 ([ADR-0016](docs/decisions/0016-access-revocation-requires-claims-and-token.md)) |
 | `joinOrganization` | 초대코드로 기관 가입. 멤버 0명일 때만 admin |
 | `regenerateInviteCode` | 초대코드 재발급 — 값은 서버가 CSPRNG 로 생성 + 트랜잭션 중복 확인. 클라이언트가 값을 정하면 남의 기관 코드를 복제할 수 있어 서버 전용 ([ADR-0018](docs/decisions/0018-invite-code-server-only-lifecycle.md)) |

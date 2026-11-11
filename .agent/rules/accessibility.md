@@ -277,7 +277,7 @@ useEffect(() => {
 
 | 파일 | 대상 |
 |---|---|
-| `src/__tests__/components/a11y.smoke.test.tsx` | ModalShell·ConfirmModal(확인/입력)·SearchableSelect·SlotTimeInput·YouTubeEmbed·OfflineBanner·Skeleton·MyStatsSummary |
+| `src/__tests__/components/a11y.smoke.test.tsx` | ModalShell·ConfirmModal(확인/입력)·SlotTimeInput·YouTubeEmbed·OfflineBanner·Skeleton·MyStatsSummary |
 | `src/__tests__/components/ModalShell.a11y.test.tsx` | 다이얼로그 시맨틱 + **포커스 이동·복귀·트랩** (axe 로는 안 잡히는 항목) |
 | `src/__tests__/components/StaffMultiSelect.a11y.test.tsx` | 반편성 담당인력 선택 |
 | `src/__tests__/components/BulkAbsenceModal.a11y.test.tsx` | 결석 일괄 등록 — 다이얼로그 시맨틱·레이블 연결·탭 역할·**포커스 트랩/복귀** |
