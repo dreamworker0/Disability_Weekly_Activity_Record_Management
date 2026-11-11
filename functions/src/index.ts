@@ -35,6 +35,8 @@ export { listOrgMembers } from "./api/listOrgMembers";
 export { withdrawOrganization } from "./api/withdrawOrganization";
 // 슈퍼관리자 즉시 영구 삭제 — 자동 파기(autoPurgeOrgs)와 같은 범위. 클라이언트는 업무 데이터를 지울 수 없다
 export { purgeOrganizationNow } from "./api/purgeOrganizationNow";
+// 증빙서류 열람 — 다운로드 토큰 URL 대신 superAdmin 인가를 거쳐 파일을 내려준다
+export { getOrgDocument } from "./api/getOrgDocument";
 export { askAI } from "./api/askAI";
 export { submitOrgApplication } from "./api/submitOrgApplication";
 export { submitPublicFeedback } from "./api/submitPublicFeedback";
