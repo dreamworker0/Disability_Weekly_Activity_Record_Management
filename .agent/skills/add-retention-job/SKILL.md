@@ -19,7 +19,7 @@ description: 개인정보 보존기간이 지난 데이터를 파기하는 경�
 
 | 수단 | 언제 | 이 저장소의 예 |
 |---|---|---|
-| **Firestore TTL 정책** | 문서마다 파기 시각이 정해지고, 그 시각이 지나면 **무조건** 지워도 될 때 | `accessLogs.expireAt`(2년/3년), `_rateLimits.expireAt` |
+| **Firestore TTL 정책** | 문서마다 파기 시각이 정해지고, 그 시각이 지나면 **무조건** 지워도 될 때 | `accessLogs.expireAt`(2년/3년), `_rateLimits.expiresAt`(⚠️ 이것만 `s` 가 붙는다 — rateLimit.ts) |
 | **정리 스케줄러** | 지우기 **전에 판단·부수 작업**이 필요할 때 (관련 문서 정리, 알림, 조건부 제외) | `autoPurgeOrgs`(soft delete 30일), `cleanupCertificateImages`(승인 후 30일) |
 | **Storage 수명주기 규칙** | 파일이 대상이고 경로 단위로 일괄 적용할 때 | `storage-lifecycle.json` (OPERATIONS.md §5 참고) |
 
