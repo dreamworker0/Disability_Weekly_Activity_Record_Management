@@ -15,7 +15,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/__tests__/setup.ts'],
-    exclude: ['**/node_modules/**', '**/e2e/**', '**/functions/**', 'tests/firestore-rules/**'],
+    // .claude/worktrees/* 는 다른 세션의 작업 트리(다른 브랜치 사본)다 — 포함하면 `vitest related`(pre-commit)가
+    // 그 사본의 테스트까지 돌려 무관한 실패로 커밋이 막힌다(eslint 도 .claude 를 무시한다).
+    exclude: ['**/node_modules/**', '**/e2e/**', '**/functions/**', 'tests/firestore-rules/**', '**/.claude/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary', 'json', 'lcov'],

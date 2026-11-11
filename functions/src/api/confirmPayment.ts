@@ -101,12 +101,15 @@ export const confirmPayment = onCall(
         // 3. 주문 대조 + 상태 선점 (트랜잭션)
         //    - 주문이 본인 것인지, 만료되지 않았는지, 금액이 확정 금액과 일치하는지 검증
         //    - 이미 PAID 면 멱등 성공으로 응답, PROCESSING 이면 동시 승인 차단
+        // 결제 내역(payments)에 기관을 남기기 위해 주문의 orgId 를 꺼내 둔다(트랜잭션 재시도에도 같은 값).
+        let orderOrgId = "";
         const alreadyPaid = await db.runTransaction(async (tx) => {
             const snap = await tx.get(orderRef);
             if (!snap.exists) {
                 throw new HttpsError("not-found", "주문 정보를 찾을 수 없습니다. 다시 시도해 주세요.");
             }
             const order = snap.data() as OrderDoc;
+            orderOrgId = typeof order.orgId === "string" ? order.orgId : "";
 
             if (order.uid !== uid) {
                 throw new HttpsError("permission-denied", "본인의 주문이 아닙니다.");
@@ -269,6 +272,9 @@ export const confirmPayment = onCall(
                 requestedAt: responseData.requestedAt,
                 approvedAt: responseData.approvedAt,
                 uid,
+                // 결제 내역의 주인은 결제한 사람이 아니라 **기관**이다. 예전에는 uid 만 남겨, 결제한 관리자가
+                // 퇴사·이직한 뒤에도 옛 기관 결제 내역을 보고, 정작 후임 관리자는 볼 수 없었다.
+                orgId: orderOrgId,
                 createdAt: FieldValue.serverTimestamp(),
             });
             batch.update(orderRef, { status: "PAID", paidAt: FieldValue.serverTimestamp() });

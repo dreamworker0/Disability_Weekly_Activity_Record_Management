@@ -849,7 +849,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "uid",
+          "fieldPath": "orgId",
           "order": "ASCENDING"
         },
         {
