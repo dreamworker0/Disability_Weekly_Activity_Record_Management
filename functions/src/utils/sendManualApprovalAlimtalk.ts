@@ -63,6 +63,13 @@ export const sendManualApprovalAlimtalk = onCall(
             return { success: false, message: "초대코드가 없습니다." };
         }
 
+        // 승인된 기관에만 보낸다 — 반려 알림톡(sendManualRejectionAlimtalk)과 같은 가드. 승인 이력이 있어
+        // 초대코드가 남은 탈퇴·삭제·반려 기관에 "승인됐습니다 + 초대코드" 를 보내는 사고를 막는다.
+        if (org.status !== "approved") {
+            console.warn(`[ManualApproval] 승인 상태가 아님(${org.status}) → 발송 중단: ${centerName} (${orgId})`);
+            return { success: false, message: "승인된 기관만 승인 안내를 보낼 수 있습니다." };
+        }
+
         console.log(`[ManualApproval] 알림톡 발송 시작: ${centerName} (${orgId})`);
         const result = await sendApprovalAlimtalk(phone, name, centerName, inviteCode);
 
