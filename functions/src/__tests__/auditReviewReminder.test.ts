@@ -105,6 +105,11 @@ describe("보조 함수", () => {
         expect(isActiveAdmin({ role: "employee" })).toBe(false);
         expect(isActiveAdmin({ role: "admin", isActive: false })).toBe(false);
         expect(isActiveAdmin({ role: "admin", status: "inactive" })).toBe(false);
+        // 실제로 접근을 회수하는 상태값 — 예전에는 이 둘을 거르지 않아 비활성·퇴사 관리자에게도 알림이 갔다
+        expect(isActiveAdmin({ role: "admin", status: "disabled" })).toBe(false);
+        expect(isActiveAdmin({ role: "admin", status: "resigned" })).toBe(false);
+        expect(isActiveAdmin({ role: "admin", status: "pending" })).toBe(false);
+        expect(isActiveAdmin({ role: "admin", status: "active" })).toBe(true);
     });
     it("월 표기·KST 일자", () => {
         expect(formatYearMonthKo("2026-09")).toBe("2026년 9월");
