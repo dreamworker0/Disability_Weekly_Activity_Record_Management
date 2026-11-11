@@ -24,6 +24,7 @@ import { getBytes, ref, uploadBytes } from 'firebase/storage';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { ADMIN_A, EMP_A, EMP_B, ORG_A, SUPER } from './setup';
+import { firestoreEmulator, storageEmulator } from './emulatorHosts';
 
 let env: RulesTestEnvironment;
 
@@ -38,15 +39,13 @@ beforeAll(async () => {
     projectId: 'storage-rules-test-' + Math.random().toString(36).slice(2, 8),
     storage: {
       rules: readFileSync(resolve(__dirname, '../../storage.rules'), 'utf8'),
-      host: '127.0.0.1',
-      port: 9199,
+      ...storageEmulator(),
     },
     // read 규칙이 firestore.get(organizations/{orgId}) 로 applicantUid 를 본다 —
     // 그 fallback 경로를 실제로 타려면 Firestore 도 함께 있어야 한다.
     firestore: {
       rules: readFileSync(resolve(__dirname, '../../firestore.rules'), 'utf8'),
-      host: '127.0.0.1',
-      port: 8080,
+      ...firestoreEmulator(),
     },
   });
 });

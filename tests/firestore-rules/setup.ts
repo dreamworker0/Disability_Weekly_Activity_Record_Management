@@ -5,6 +5,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { firestoreEmulator } from './emulatorHosts';
 
 export const PROJECT_ID = 'rules-test-' + Math.random().toString(36).slice(2, 8);
 
@@ -13,8 +14,8 @@ export async function createTestEnv(): Promise<RulesTestEnvironment> {
     projectId: PROJECT_ID,
     firestore: {
       rules: readFileSync(resolve(__dirname, '../../firestore.rules'), 'utf8'),
-      host: '127.0.0.1',
-      port: 8080,
+      // emulators:exec 가 넘긴 실제 주소(CI 는 전용 포트 대역) — 없으면 8080
+      ...firestoreEmulator(),
     },
   });
 }
