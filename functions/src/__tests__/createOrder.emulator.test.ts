@@ -1,11 +1,11 @@
 import type { TestCallable } from "./callableTestTypes";
-import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData } from "./emulator.setup";
+import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, EMULATOR_PROJECT_ID } from "./emulator.setup";
 import fft from "firebase-functions-test";
 import { createOrder } from "../api/createOrder";
 import { UNIT_PRICE_PER_BENEFICIARY } from "../utils/payment";
 
 // Firebase Functions Test SDK 초기화
-const testEnv = fft({ projectId: "demo-vehicle-log" });
+const testEnv = fft({ projectId: EMULATOR_PROJECT_ID });
 const wrappedCreateOrder = testEnv.wrap(createOrder) as unknown as TestCallable;
 
 const ORG = "org-pay-1";
