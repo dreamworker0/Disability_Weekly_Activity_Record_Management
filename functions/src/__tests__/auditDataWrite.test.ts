@@ -17,6 +17,10 @@ jest.mock("firebase-admin/firestore", () => ({
 import { getFirestore } from "firebase-admin/firestore";
 import { handleAuditWrite } from "../triggers/auditDataWrite";
 
+/** 실제 클라이언트처럼 crypto.randomUUID() 형식 — 형식이 틀린 id 는 요약하지 않는다 */
+const BATCH_ID = "9b2d4c1e-0a6f-4e8b-9c3d-5f7a1b2c3d4e";
+const OP_ID = "7e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b";
+
 function fakeDb() {
     const addMock = jest.fn().mockResolvedValue({ id: "log-1" });
     const createMock = jest.fn().mockResolvedValue(undefined);
@@ -61,13 +65,13 @@ describe("auditDataWrite — 대량 생성 요약", () => {
     afterEach(() => jest.clearAllMocks());
 
     it("배치 마커가 있는 create 는 문서마다 남기지 않고 결정적 문서 1건으로 접는다", async () => {
-        const after = { orgId: "org-a", beneficiaryId: "ben-1", _auditBulk: { id: "batch-9", n: 50 } };
+        const after = { orgId: "org-a", beneficiaryId: "ben-1", _auditBulk: { id: BATCH_ID, n: 50 } };
         await handleAuditWrite("activityRecords" as any, createEvent(after) as any);
 
         // 개별 per-doc 로그(collection.add)는 호출되지 않는다
         expect(addMock).not.toHaveBeenCalled();
         // 결정적 요약 문서에 create 로 1건만
-        expect(db.doc).toHaveBeenCalledWith("organizations/org-a/accessLogs/bulk_batch-9");
+        expect(db.doc).toHaveBeenCalledWith(`organizations/org-a/accessLogs/bulk_${BATCH_ID}`);
         expect(createMock).toHaveBeenCalledTimes(1);
 
         const entry = createMock.mock.calls[0][0];
@@ -81,13 +85,19 @@ describe("auditDataWrite — 대량 생성 요약", () => {
 
     it("같은 배치의 두 번째 트리거는 ALREADY_EXISTS 로 조용히 no-op 한다(create-first-wins)", async () => {
         createMock.mockRejectedValueOnce({ code: 6 }); // ALREADY_EXISTS
+        // 기존 요약 = 같은 행위자가 방금 남긴 것 → 같은 작업
+        db.doc.mockReturnValue({
+            create: createMock,
+            get: jest.fn().mockResolvedValue({ data: () => ({ actorUid: "admin-1", at: { toMillis: () => Date.now() } }) }),
+        });
         const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
 
-        const after = { orgId: "org-a", beneficiaryId: "ben-1", _auditBulk: { id: "batch-9", n: 50 } };
+        const after = { orgId: "org-a", beneficiaryId: "ben-1", _auditBulk: { id: "5a5a5a5a-0000-4000-8000-000000000001", n: 50 } };
         await expect(handleAuditWrite("activityRecords" as any, createEvent(after) as any)).resolves.toBeUndefined();
 
-        // 정상 경합이므로 에러 로그를 남기지 않는다
+        // 정상 경합이므로 에러 로그도, 건별 로그도 남기지 않는다
         expect(errSpy).not.toHaveBeenCalled();
+        expect(addMock).not.toHaveBeenCalled();
         errSpy.mockRestore();
     });
 
@@ -132,7 +142,7 @@ describe("auditDataWrite — 일괄 삭제 요약", () => {
     }
 
     const before = { orgId: "org-a", beneficiaryId: "ben-1", date: "2026-09-22", status: "completed" };
-    const intent = { bulkId: "op-7", actorUid: "emp-1", resource: "activityPlans", docIds: ["plan-1", "plan-2"], n: 300 };
+    const intent = { bulkId: OP_ID, actorUid: "emp-1", resource: "activityPlans", docIds: ["plan-1", "plan-2"], n: 300 };
 
     afterEach(() => jest.clearAllMocks());
 
@@ -143,7 +153,7 @@ describe("auditDataWrite — 일괄 삭제 요약", () => {
         expect(db.collection).toHaveBeenCalledWith("organizations/org-a/auditBulkDeletes");
         expect(whereMock).toHaveBeenCalledWith("docIds", "array-contains", "plan-1");
         expect(addMock).not.toHaveBeenCalled();
-        expect(db.doc).toHaveBeenCalledWith("organizations/org-a/accessLogs/bulkdel_op-7");
+        expect(db.doc).toHaveBeenCalledWith(`organizations/org-a/accessLogs/bulkdel_${OP_ID}`);
         const entry = createMock.mock.calls[0][0];
         expect(entry).toMatchObject({ action: "delete", actorUid: "emp-1", subjectCount: 300, isBulk: true, queryCond: "일괄 삭제 300건" });
     });
@@ -247,6 +257,117 @@ describe("auditDataWrite — 기관 영구 파기 중 서버 삭제", () => {
     it("직원 계정(users) 서버 삭제는 권한 기록이라 파기 중이어도 남긴다", async () => {
         const { addMock } = dbWithOrg({ purgeStartedAt: { seconds: 1 } });
         await handleAuditWrite("users" as any, systemDelete({ organizationId: "org-purge-4", role: "employee" }) as any);
+        expect(addMock).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("auditDataWrite — 배치 마커 우회 방어", () => {
+    // 배치 id 는 요약 로그의 문서 경로가 된다. 예전에는 형식을 보지 않아 ① "a/b" 로 doc() 예외를
+    // 일으켜 기록 0건 ② 이미 있는 요약 id 를 재사용해 ALREADY_EXISTS no-op 로 기록 0건이 가능했다.
+    function db(existing?: Record<string, unknown> | Error, createErr?: unknown) {
+        const addMock = jest.fn().mockResolvedValue({ id: "log-1" });
+        const createMock = createErr ? jest.fn().mockRejectedValue(createErr) : jest.fn().mockResolvedValue(undefined);
+        const getMock = existing instanceof Error
+            ? jest.fn().mockRejectedValue(existing)
+            : jest.fn().mockResolvedValue({ data: () => existing });
+        const whereMock = jest.fn(() => ({ limit: () => ({ get: jest.fn().mockResolvedValue({ docs: [] }) }) }));
+        const fake = {
+            collection: jest.fn(() => ({ add: addMock, where: whereMock })),
+            doc: jest.fn(() => ({ create: createMock, get: getMock })),
+        };
+        (getFirestore as jest.Mock).mockReturnValue(fake);
+        return { fake, addMock, createMock };
+    }
+    const ALREADY_EXISTS = { code: 6 };
+    let seq = 0;
+    /** 테스트마다 새 id — 같은 작업 확인 캐시가 인스턴스 수명 동안 남기 때문이다 */
+    const freshId = () => `c0ffee00-0000-4000-8000-${String((seq += 1)).padStart(12, "0")}`;
+    const created = (id: unknown, authId = "admin-1") =>
+        createEvent({ orgId: "org-a", beneficiaryId: "ben-1", _auditBulk: { id, n: 99 } }, "rec-1", authId);
+
+    let errSpy: jest.SpyInstance;
+    let warnSpy: jest.SpyInstance;
+    beforeEach(() => {
+        errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+        warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterEach(() => {
+        errSpy.mockRestore();
+        warnSpy.mockRestore();
+        jest.clearAllMocks();
+    });
+
+    it.each([["a/b"], ["../x"], ["short"], [""], ["x".repeat(65)], [123]])(
+        "형식이 틀린 id(%p)는 요약하지 않고 건별로 남긴다 — 예외로 기록이 사라지지 않는다",
+        async (badId) => {
+            const { fake, addMock, createMock } = db();
+            await expect(handleAuditWrite("activityRecords" as any, created(badId) as any)).resolves.toBeUndefined();
+            expect(createMock).not.toHaveBeenCalled();
+            expect(fake.doc).not.toHaveBeenCalled();
+            expect(addMock).toHaveBeenCalledTimes(1);
+            expect(addMock.mock.calls[0][0].subjectIds).toEqual(["ben-1"]);
+        },
+    );
+
+    it("남이 남긴 요약의 id 를 재사용하면 건별로 남긴다", async () => {
+        const { addMock } = db({ actorUid: "someone-else", at: { toMillis: () => Date.now() } }, ALREADY_EXISTS);
+        await handleAuditWrite("activityRecords" as any, created(freshId()) as any);
+        expect(addMock).toHaveBeenCalledTimes(1);
+        expect(warnSpy).toHaveBeenCalled();
+    });
+
+    it("내가 예전에(30분 넘게 전) 남긴 요약의 id 를 재사용해도 건별로 남긴다", async () => {
+        const { addMock } = db({ actorUid: "admin-1", at: { toMillis: () => Date.now() - 2 * 3600_000 } }, ALREADY_EXISTS);
+        await handleAuditWrite("activityRecords" as any, created(freshId()) as any);
+        expect(addMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("요약 쓰기가 다른 이유로 실패하면 건별로 남긴다 (예전에는 삼켜서 0건)", async () => {
+        const { addMock } = db(undefined, { code: 14 }); // UNAVAILABLE
+        await handleAuditWrite("activityRecords" as any, created(freshId()) as any);
+        expect(addMock).toHaveBeenCalledTimes(1);
+        expect(errSpy).toHaveBeenCalled();
+    });
+
+    it("기존 요약 조회가 실패해도 건별로 남긴다", async () => {
+        const { addMock } = db(new Error("unavailable"), ALREADY_EXISTS);
+        await handleAuditWrite("activityRecords" as any, created(freshId()) as any);
+        expect(addMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("직원 계정(users) 생성은 권한 기록이라 마커가 있어도 접지 않는다", async () => {
+        const { addMock, createMock } = db();
+        const ev = createEvent({ organizationId: "org-a", role: "employee", _auditBulk: { id: freshId(), n: 5 } }, "u-1");
+        await handleAuditWrite("users" as any, ev as any);
+        expect(createMock).not.toHaveBeenCalled();
+        expect(addMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("일괄 삭제 신청의 bulkId 가 남의 요약과 겹치면 건별로 남긴다", async () => {
+        const id = freshId();
+        const addMock = jest.fn().mockResolvedValue({ id: "log-1" });
+        const intents = [{ bulkId: id, actorUid: "emp-1", resource: "activityPlans", docIds: ["plan-1"], n: 2 }];
+        const fake = {
+            collection: jest.fn(() => ({
+                add: addMock,
+                where: jest.fn(() => ({ limit: () => ({ get: jest.fn().mockResolvedValue({ docs: intents.map(d => ({ data: () => d })) }) }) })),
+            })),
+            doc: jest.fn(() => ({
+                create: jest.fn().mockRejectedValue(ALREADY_EXISTS),
+                get: jest.fn().mockResolvedValue({ data: () => ({ actorUid: "admin-9", at: { toMillis: () => Date.now() } }) }),
+            })),
+        };
+        (getFirestore as jest.Mock).mockReturnValue(fake);
+        const ev = {
+            data: {
+                before: { exists: true, data: () => ({ orgId: "org-a", beneficiaryId: "ben-1" }) },
+                after: { exists: false, data: () => undefined },
+            },
+            params: { docId: "plan-1" },
+            authId: "emp-1",
+        };
+        await handleAuditWrite("activityPlans" as any, ev as any);
+        expect(fake.doc).toHaveBeenCalledWith(`organizations/org-a/accessLogs/bulkdel_${id}`);
         expect(addMock).toHaveBeenCalledTimes(1);
     });
 });

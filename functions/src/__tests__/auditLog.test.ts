@@ -191,7 +191,7 @@ describe("auditLog — 접속기록 공통 로직", () => {
 
     describe("readBulkMarker — 대량 생성 배치 마커", () => {
         it("유효한 마커에서 id·n 을 읽는다", () => {
-            expect(readBulkMarker({ _auditBulk: { id: "b1", n: 120 } })).toEqual({ id: "b1", n: 120 });
+            expect(readBulkMarker({ _auditBulk: { id: "11111111-1111-4111-8111-111111111111", n: 120 } })).toEqual({ id: "11111111-1111-4111-8111-111111111111", n: 120 });
         });
 
         it("마커가 없으면 null (일반 단건 생성)", () => {
@@ -206,9 +206,9 @@ describe("auditLog — 접속기록 공통 로직", () => {
         });
 
         it("n 이 없거나 음수/비수치면 0 으로 방어한다", () => {
-            expect(readBulkMarker({ _auditBulk: { id: "b1" } })).toEqual({ id: "b1", n: 0 });
-            expect(readBulkMarker({ _auditBulk: { id: "b1", n: -3 } })).toEqual({ id: "b1", n: 0 });
-            expect(readBulkMarker({ _auditBulk: { id: "b1", n: "x" } })).toEqual({ id: "b1", n: 0 });
+            expect(readBulkMarker({ _auditBulk: { id: "11111111-1111-4111-8111-111111111111" } })).toEqual({ id: "11111111-1111-4111-8111-111111111111", n: 0 });
+            expect(readBulkMarker({ _auditBulk: { id: "11111111-1111-4111-8111-111111111111", n: -3 } })).toEqual({ id: "11111111-1111-4111-8111-111111111111", n: 0 });
+            expect(readBulkMarker({ _auditBulk: { id: "11111111-1111-4111-8111-111111111111", n: "x" } })).toEqual({ id: "11111111-1111-4111-8111-111111111111", n: 0 });
         });
     });
 
@@ -224,15 +224,15 @@ describe("auditLog — 접속기록 공통 로직", () => {
 describe("pickBulkDeleteIntent", () => {
     it("신청자·자료 종류가 맞는 신청만 고른다", () => {
         const c = [
-            { bulkId: "x", actorUid: "other", resource: "activityPlans", n: 5 },
-            { bulkId: "y", actorUid: "me", resource: "activityRecords", n: 5 },
-            { bulkId: "z", actorUid: "me", resource: "activityPlans", n: 7 },
+            { bulkId: "22222222-2222-4222-8222-222222222222", actorUid: "other", resource: "activityPlans", n: 5 },
+            { bulkId: "33333333-3333-4333-8333-333333333333", actorUid: "me", resource: "activityRecords", n: 5 },
+            { bulkId: "11111111-1111-4111-8111-111111111111", actorUid: "me", resource: "activityPlans", n: 7 },
         ];
-        expect(pickBulkDeleteIntent(c, "me", "activityPlans")).toEqual({ bulkId: "z", n: 7 });
+        expect(pickBulkDeleteIntent(c, "me", "activityPlans")).toEqual({ bulkId: "11111111-1111-4111-8111-111111111111", n: 7 });
         expect(pickBulkDeleteIntent(c, "nobody", "activityPlans")).toBeNull();
     });
     it("n 이 없으면 docIds 수를 쓰고, bulkId 가 없으면 무시한다", () => {
-        expect(pickBulkDeleteIntent([{ bulkId: "a", actorUid: "me", resource: "r", docIds: ["1", "2"] }], "me", "r")).toEqual({ bulkId: "a", n: 2 });
+        expect(pickBulkDeleteIntent([{ bulkId: "44444444-4444-4444-8444-444444444444", actorUid: "me", resource: "r", docIds: ["1", "2"] }], "me", "r")).toEqual({ bulkId: "44444444-4444-4444-8444-444444444444", n: 2 });
         expect(pickBulkDeleteIntent([{ actorUid: "me", resource: "r", n: 3 }], "me", "r")).toBeNull();
     });
 });
