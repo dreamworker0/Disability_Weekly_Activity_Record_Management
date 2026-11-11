@@ -135,6 +135,9 @@ export const ocrDocument = onCall(
 
             return { ...result, duplicateUniqueNumber };
         } catch (error: unknown) {
+            // 경로 인가 거부(permission-denied)·입력 오류는 그대로 전한다 — internal 로 바꾸면
+            // 권한 문제가 클라이언트에 일시 장애처럼 보인다.
+            if (error instanceof HttpsError) throw error;
             console.error("OCR 오류:", (error as Error).message);
             throw new HttpsError("internal", "서류 인식에 실패했습니다.");
         }

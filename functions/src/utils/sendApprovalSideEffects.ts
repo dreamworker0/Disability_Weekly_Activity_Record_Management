@@ -66,6 +66,9 @@ export async function sendApprovalSideEffects(
             }
         } catch (err) {
             console.error(`[${source}] 알림톡 발송 예외 (이메일 폴백 시도): ${(err as Error).message}`);
+            captureWarning("Auto-approval alimtalk threw - triggering email fallback", {
+                orgId, centerName: orgName, error: (err as Error).message,
+            });
         }
     }
 
@@ -80,8 +83,17 @@ export async function sendApprovalSideEffects(
             }
         } catch (err) {
             console.error(`[${source}] 승인 이메일 발송 실패: ${(err as Error).message}`);
+            captureError(new Error("Auto-approval: alimtalk failed and email threw"), {
+                orgId, centerName: orgName, emailErrorMessage: (err as Error).message,
+            });
         }
-    } else if (!alimtalkSucceeded && !applicantEmail) {
+    } else if (!alimtalkSucceeded && applicantPhone) {
+        // 알림톡을 시도했지만 실패했고 폴백할 이메일이 없다 — 신청자는 승인 사실을 모른다.
+        // 자동 승인에는 결과를 볼 운영자가 없으므로 반드시 오류로 올린다(예전에는 "모두 없음" 경고만).
+        captureError(new Error("Auto-approval: alimtalk failed and no email for fallback"), {
+            orgId, centerName: orgName,
+        });
+    } else if (!alimtalkSucceeded) {
         console.warn(`[${source}] 승인 안내 발송 불가 — 전화번호/이메일 모두 없음: ${orgName} (${orgId})`);
     }
 }
