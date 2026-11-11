@@ -36,6 +36,7 @@ const RATE_LIMIT_REQUIRED = [
     "api/regenerateInviteCode.ts",
     "api/approveOrganization.ts",
     "api/purgeOrganizationNow.ts",
+    "api/getOrgDocument.ts",             // superAdmin 전용이지만 전 기관 증빙서류를 내준다
     "api/submitOrgApplication.ts",
     "api/submitPublicFeedback.ts",
     "utils/sendAdminNotice.ts",

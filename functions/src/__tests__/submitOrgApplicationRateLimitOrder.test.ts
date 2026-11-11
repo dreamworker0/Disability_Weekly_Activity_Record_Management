@@ -45,8 +45,6 @@ jest.mock("firebase-admin/storage", () => ({
     getStorage: () => ({ bucket: () => ({ name: "test-bucket", file: () => ({ save: jest.fn() }) }) }),
 }));
 
-jest.mock("uuid", () => ({ v4: () => "test-token" }));
-
 jest.mock("../utils/rateLimit", () => ({
     checkRateLimitByUid: (name: string) => mockCheckByUid(name),
     checkGlobalRateLimit: (name: string) => mockCheckGlobal(name),
@@ -62,6 +60,7 @@ jest.mock("../utils/secretParams", () => ({ GEMINI_API_KEY: { value: () => "test
 jest.mock("../utils/orgDocumentOcr", () => ({
     analyzeOrgDocument: jest.fn().mockResolvedValue({ documentType: null }),
     isRegistrationDocument: jest.requireActual("../utils/orgDocumentOcr").isRegistrationDocument,
+    orgDocumentPath: jest.requireActual("../utils/orgDocumentOcr").orgDocumentPath,
 }));
 
 import { submitOrgApplication } from "../api/submitOrgApplication";

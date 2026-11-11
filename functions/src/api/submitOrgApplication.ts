@@ -1,11 +1,10 @@
 import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { v4 as uuidv4 } from "uuid";
 import { ALREADY_REPORTED, log, wrapHandler } from "../utils/helpers";
 import { checkGlobalRateLimit, checkRateLimitByUid, clientIpOf } from "../utils/rateLimit";
 import { getRateLimits, MAX_BASE64_SIZE } from "../utils/constants";
-import { analyzeOrgDocument, isRegistrationDocument } from "../utils/orgDocumentOcr";
+import { analyzeOrgDocument, isRegistrationDocument, orgDocumentPath } from "../utils/orgDocumentOcr";
 import { GEMINI_API_KEY } from "../utils/secretParams";
 import { maskEmail } from "../utils/maskPii";
 import { z } from "zod";
@@ -169,25 +168,21 @@ export const submitOrgApplication = onCall(
 
             const isPdf = payload.imageMimeType === "application/pdf";
             const ext = isPdf ? "pdf" : "jpg";
-            const filePath = `organizations/${orgId}/uniqueNumberImage.${ext}`;
+            const filePath = orgDocumentPath(orgId, ext);
             const file = bucket.file(filePath);
 
             log("INFO", "submitOrgApplication", "Uploading image", { email: maskEmail(email), orgId, size: fileBuffer.byteLength });
 
-            // Firebase Storage Read를 위한 임시 다운로드 토큰 생성 (Client SDK URL과 동일한 형식)
-            const token = uuidv4();
+            // 다운로드 토큰(firebaseStorageDownloadTokens)을 붙이지 않는다. 예전에는 토큰 URL 을
+            // 문서에 저장했는데, 토큰 URL 은 storage.rules 를 거치지 않아 링크가 한 번 새면
+            // (화면 공유·브라우저 기록·로그) 고유번호증을 아무나 열 수 있었다. 화면은
+            // superAdmin 전용 콜러블 getOrgDocument 로 내려받는다.
             await file.save(fileBuffer, {
-                metadata: {
-                    contentType: payload.imageMimeType,
-                    metadata: {
-                        firebaseStorageDownloadTokens: token,
-                    },
-                },
+                metadata: { contentType: payload.imageMimeType },
             });
 
-            // Firebase Storage Download URL 생성
-            const bucketName = bucket.name;
-            const uniqueNumberImageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
+            // 필드 이름은 호환을 위해 그대로 두고 **객체 경로**만 저장한다(utils/orgDocumentOcr toOrgStoragePath).
+            const uniqueNumberImageUrl = filePath;
 
             // 5. Firestore 문서 생성
             const now = FieldValue.serverTimestamp();
@@ -210,7 +205,6 @@ export const submitOrgApplication = onCall(
             return {
                 success: true,
                 orgId,
-                uniqueNumberImageUrl,
             };
         } catch (err: unknown) {
             // 우리가 의도적으로 던진 사용자 안내(파일 크기 초과·형식 오류·증빙서류 아님)는

@@ -33,8 +33,10 @@ service firebase.storage {
     // 이 경로에 쓰는 정상 경로는 **없다** — 닫아도 잃는 기능이 없고, 좁히는 것보다
     // 확실하다. 신청 화면이 다시 직접 업로드를 하게 된다면 그때 조건을 명시적으로 되살린다.
     match /organizations/{orgId}/{allPaths=**} {
-      // 읽기는 유지 — superAdmin 심사 화면(OrgAppCard/OrgCard 의 DocumentViewer)과
-      // 신청자 본인이 쓴다. 신청자는 아직 Custom Claims 가 없어 Firestore fallback 이 필요하다.
+      // 읽기는 유지 — superAdmin·기관 구성원·신청자 본인. 신청자는 아직 Custom Claims 가 없어
+      // Firestore fallback 이 필요하다. (심사 화면의 DocumentViewer 는 이 규칙이 아니라 superAdmin
+      // 전용 콜러블 getOrgDocument 로 받는다. 파일에 다운로드 토큰을 붙이면 이 규칙을 통째로
+      // 우회하는 공개 링크가 생기므로 붙이지 않는다 — do-not-reintroduce R20.)
       allow read: if isOrgMember(orgId)
                   || isSuperAdmin()
                   || (request.auth != null

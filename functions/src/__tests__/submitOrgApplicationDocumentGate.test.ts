@@ -44,9 +44,6 @@ jest.mock("firebase-admin/storage", () => ({
     }),
 }));
 
-// uuid 는 ESM 만 배포한다 — ts-jest 변환 대상이 아니라 그대로 두면 파싱에서 죽는다.
-jest.mock("uuid", () => ({ v4: () => "test-token" }));
-
 // 레이트리밋은 이 파일의 관심사가 아니다(경계는 rateLimitFailClosed.test.ts 가 고정한다).
 // 세 겹 키 전부 통과시켜 서류 게이트만 본다.
 jest.mock("../utils/rateLimit", () => ({
@@ -63,6 +60,7 @@ jest.mock("../utils/orgDocumentOcr", () => ({
     analyzeOrgDocument: (...args: unknown[]) => mockAnalyzeOrgDocument(...args),
     // 실제 판정 로직을 그대로 쓴다 — 게이트가 이 함수와 함께 옳게 동작하는지 봐야 한다.
     isRegistrationDocument: jest.requireActual("../utils/orgDocumentOcr").isRegistrationDocument,
+    orgDocumentPath: jest.requireActual("../utils/orgDocumentOcr").orgDocumentPath,
 }));
 
 import { submitOrgApplication } from "../api/submitOrgApplication";
@@ -161,6 +159,32 @@ describe("submitOrgApplication — 접수 전 서류 확인", () => {
 
             await expect(call()).resolves.toMatchObject({ success: true });
             expect(mockFileSave).toHaveBeenCalled();
+        });
+    });
+
+    // 다운로드 토큰 URL 은 storage.rules 를 거치지 않는다 — 링크가 새면 아무나 고유번호증을 연다.
+    // 그래서 토큰을 붙이지 않고, 문서에는 객체 경로만 남긴다(화면은 getOrgDocument 로 내려받는다).
+    describe("증빙서류를 공개 링크로 남기지 않는다", () => {
+        it("저장할 때 다운로드 토큰을 붙이지 않는다", async () => {
+            mockAnalyzeOrgDocument.mockResolvedValue(ocrResult("고유번호증"));
+
+            await call();
+
+            const [, options] = mockFileSave.mock.calls[0];
+            expect(options).toEqual({ metadata: { contentType: "application/pdf" } });
+            expect(JSON.stringify(options)).not.toContain("firebaseStorageDownloadTokens");
+        });
+
+        it("기관 문서에는 토큰 URL 이 아니라 객체 경로를 남긴다", async () => {
+            mockAnalyzeOrgDocument.mockResolvedValue(ocrResult("고유번호증"));
+
+            const result = await call();
+
+            const saved = mockOrgSet.mock.calls[0][0];
+            expect(saved.uniqueNumberImageUrl).toBe("organizations/org-1/uniqueNumberImage.pdf");
+            expect(saved.uniqueNumberImageUrl).not.toMatch(/token=|https?:/);
+            // 응답으로도 링크를 돌려주지 않는다
+            expect(result).not.toHaveProperty("uniqueNumberImageUrl");
         });
     });
 

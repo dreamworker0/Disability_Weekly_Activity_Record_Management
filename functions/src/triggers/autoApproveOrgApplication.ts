@@ -23,24 +23,11 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath } from "../utils/orgDocumentOcr";
+import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath, toOrgStoragePath } from "../utils/orgDocumentOcr";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
-
-/**
- * Storage 다운로드 URL → 객체 경로. 이미 경로 형태면 그대로 반환.
- * 예: https://firebasestorage.googleapis.com/v0/b/<bucket>/o/organizations%2F{id}%2Fx.jpg?alt=media&token=..
- *   → organizations/{id}/x.jpg
- */
-function extractStoragePath(urlOrPath: string): string {
-    const marker = "/o/";
-    const idx = urlOrPath.indexOf(marker);
-    if (idx < 0) return urlOrPath;
-    const encoded = urlOrPath.slice(idx + marker.length).split("?")[0];
-    return decodeURIComponent(encoded);
-}
 
 /**
  * 화면에 남길 실패 메시지 정리 — 길이 제한 + API 키 형태 마스킹.
@@ -99,7 +86,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
             // 검증 없이 받으면 타 기관 증빙서류를 지목해 OCR 결과(기관명·고유번호·주소)를
             // 자기 문서의 aiVerifyDetail 로 되돌려 받을 수 있다 — ocrDocument 의
             // assertStoragePathAuthorized 가 막는 것과 같은 IDOR 이다.
-            const storagePath = extractStoragePath(imageUrl);
+            const storagePath = toOrgStoragePath(imageUrl);
             if (parseOrgStoragePath(storagePath) !== orgId) {
                 console.warn(
                     `[AutoApprove] 기관 폴더 밖 증빙 경로 → OCR 중단, pending 유지: ${orgId}`,
