@@ -66,20 +66,16 @@ export default defineConfig(({ mode }) => ({
       },
     }),
   ],
-  // 워커를 ES 모듈로 빌드해 메인 번들과 청크를 **공유**하게 한다.
-  // 기본값(iife)은 워커가 쓰는 의존성을 워커 파일 안에 통째로 인라인한다 —
-  // `@e965/xlsx` 가 메인 `xlsx-*.js` 와 `voucherParser.worker-*.js` 안에 **두 번** 실려 있었다.
+  // 워커를 ES 모듈 워커로 빌드한다.
+  // ⚠️ 이것으로 메인 번들과 청크가 **공유되지는 않는다.** Vite 는 워커를 별도 rollup 빌드로 묶으므로
+  // `@e965/xlsx` 가 메인 `xlsx-*.js`(약 490KB)와 `voucherParser.worker-*.js`(약 360KB) 안에 **따로** 실린다
+  // (2026-11 빌드 산출물로 확인 — 예전 주석은 중복이 해소됐다고 적었지만 사실이 아니었다).
+  // 둘 다 지연 로드이고 워커는 프리캐시에서도 뺐으므로(위 globIgnores) 첫 로딩에는 영향이 없다.
+  // 중복을 없애려면 업로드 파서(useBulkUploadFile 등)를 전부 워커로 옮기거나 워커를 없애야 한다.
   worker: { format: 'es' },
   server: {
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
-    },
-    proxy: {
-      '/api/holiday': {
-        target: 'http://127.0.0.1:5001/disability-record-app/asia-northeast3/holidayProxy',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/holiday/, ''),
-      },
     },
   },
   build: {

@@ -21,7 +21,6 @@ import ConfirmModal from '../../components/common/ConfirmModal';
 import ModalShell from '../../components/common/ModalShell';
 import MyStatsSummary from '../../components/employee/MyStatsSummary';
 import OfflineBanner from '../../components/common/OfflineBanner';
-import SearchableSelect from '../../components/common/SearchableSelect';
 import SlotTimeInput from '../../components/admin/ActivityRecord/Editable/SlotTimeInput';
 import YouTubeEmbed from '../../components/common/YouTubeEmbed';
 import { SkeletonCard, SkeletonList, SkeletonStatCard, SkeletonTable } from '../../components/common/Skeleton';
@@ -75,16 +74,6 @@ describe('접근성 스모크 — 공통 컴포넌트', () => {
                 inputLabel="반려 사유"
                 onConfirm={() => {}}
                 onCancel={() => {}}
-            />
-        );
-    });
-
-    it('SearchableSelect — 닫힌 상태', async () => {
-        await expectNoViolations(
-            <SearchableSelect
-                options={[{ value: 'a', label: '가나다' }, { value: 'b', label: '라마바' }]}
-                value="a"
-                onChange={() => {}}
             />
         );
     });

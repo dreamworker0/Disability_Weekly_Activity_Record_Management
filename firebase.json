@@ -12,10 +12,6 @@
     ],
     "rewrites": [
       {
-        "source": "/api/holiday",
-        "function": "holidayProxy"
-      },
-      {
         "source": "**",
         "destination": "/index.html"
       }
