@@ -127,7 +127,7 @@ firebase functions:log --only ocrDocument
 | | 3 | `cleanupCertificateImages` | 보존기간 경과 증빙서류 사본 Storage 삭제 |
 | | 4 | `syncHolidays` | 공공데이터 공휴일 → `system/holidays` 캐싱 |
 | `weeklyMaintenance` | 1 | `backupFirestore` | Firestore **전체** 관리형 export (`collectionIds: []`) → `backups/firestore/YYYY-MM-DD/`. **완료(LRO)까지 확인**한다 |
-| | 2 | `autoPurgeOrgs` | soft delete/탈퇴 30일 경과 기관 + 소속 users 영구 삭제. **1번이 `succeeded` 로 확인된 경우에만 실행** |
+| | 2 | `autoPurgeOrgs` | soft delete/탈퇴 30일 경과 기관의 Storage·업무 데이터(이용자·활동기록·계획·바우처 등, `utils/orgDataPurge.ts`)·소속 users·기관 문서 영구 삭제. 접속기록·결제/청구 기록은 법정 보존이라 남긴다. **1번이 `succeeded` 로 확인된 경우에만 실행** |
 | | 3 | `auditOrphanReferences` | 고아 참조 점검 (읽기 전용 — 백업과 무관하게 항상 실행) |
 
 **순서는 의미가 있지만, 순서가 안전장치는 아니다.** 새벽 정비는 종결 반영이 먼저여야 하고
@@ -359,7 +359,7 @@ Nearline·Coldline 으로 전환해도 절감액이 월 ₩1 미만이다. 반�
 넣었던 전환 규칙을 걷어냈다. **용량을 근거로 이 경로를 다시 최적화하지 말 것.**
 
 **남아 있는 문제는 요금이 아니라 파기다.** 앱은 개인정보를 의도적으로 지운다 —
-`autoPurgeOrgs` 는 탈퇴·삭제 기관과 소속 users 를 30일 후 **영구 삭제**하고,
+`autoPurgeOrgs` 는 탈퇴·삭제 기관의 업무 데이터와 소속 users 를 30일 후 **영구 삭제**하고,
 `cleanupCertificateImages` 는 증빙서류 사본을 파기하며, `accessLogs` 는 TTL 로 2년에
 파기된다(ADR-0006, 법 제21조). 그런데 주간 전체 export 는 그 모든 것의 사본을
 **기간 제한 없이** 들고 있다. 즉 앱이 파기한 데이터가 백업에 계속 살아 있다.

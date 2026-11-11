@@ -33,7 +33,7 @@ Standard 클래스로 **월 $0.001 수준**이다. 전환해도 절감액은 월
 
 | 삭제 주체 | 대상 | 기한 |
 |---|---|---|
-| `autoPurgeOrgs` | 탈퇴·삭제 기관과 소속 `users` **영구 삭제** | `deletedAt` +30일 |
+| `autoPurgeOrgs` | 탈퇴·삭제 기관의 업무 데이터·소속 `users`·기관 문서 **영구 삭제** (접속기록·결제 기록 제외) | `deletedAt` +30일 |
 | `cleanupCertificateImages` | 기관 증빙서류 사본 Storage 파기 | 승인/거절 +30일 |
 | `accessLogs` TTL | 접속기록 파기 (ADR-0006, 법 제21조) | 2년 |
 | `feedbacks/` 수명주기 | 피드백 첨부 이미지 | 90일 |
