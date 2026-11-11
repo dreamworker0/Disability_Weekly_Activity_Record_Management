@@ -5,15 +5,25 @@
  * 대상: status === 'deleted'(슈퍼관리자 삭제) 또는 'withdrawn'(기관 자진 탈퇴).
  * 두 경우 모두 deletedAt 을 설정하므로 deletedAt <= 30일전 기준으로 함께 purge 한다.
  *
+ * 기관 하나를 지우는 순서 (앞 단계가 실패하면 기관 문서가 남아 다음 주에 처음부터 다시 돈다 —
+ * 모든 단계가 멱등이다. 기관 문서를 먼저 지우면 더는 purge 대상으로 잡히지 않아 나머지가 영영 남는다):
+ *  1. Storage `organizations/{orgId}/` 파일 (고유번호증 원본 등)
+ *  2. 기관 문서에 파기 시작 표시 — 감사 트리거가 건별 접속기록을 남기지 않게 한다
+ *  3. 업무 데이터 (이용자·활동기록·계획·바우처 … — utils/orgDataPurge.ts 의 목록, 법정 보존 대상 제외)
+ *  4. 파기 요약 접속기록 1건 (`organizations/{orgId}/accessLogs` — 접속기록은 남긴다)
+ *  5. 소속 users 정리 + 기관 문서 삭제 (한 배치), 그 뒤 세션 토큰 회수
+ *
  * ⚠️ 이 작업은 **백업 성공이 확인된 경우에만** 돈다. `weeklyMaintenance` 의 목록에서
  *    `requires: ["backupFirestore"]` 로 묶여 있고, 백업 쪽 `confirmSuccess` 가 LRO 완료를
  *    확인한 `succeeded` 만 통과시킨다 — 되돌릴 근거 없이 개인정보를 영구 삭제하지 않기
  *    위해서다(ADR-0020). 보류된 주에는 ERROR 알림이 사유와 함께 나간다.
  */
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { revokeManyUserAccess } from "../utils/authRevocation";
 import { detachOrgMembers } from "../utils/orgMembers";
+import { ORG_PURGE_STARTED_FIELD, purgeOrgData, summarizePurgeCounts } from "../utils/orgDataPurge";
+import { AUDIT_RETENTION_DAYS, expireAtFrom, toYearMonthKst, type AuditLogEntry } from "../utils/auditLog";
 import { log } from "../utils/helpers";
 
 export async function runAutoPurgeOrgs(): Promise<void> {
@@ -54,20 +64,28 @@ export async function runAutoPurgeOrgs(): Promise<void> {
                 const orgName = (orgDoc.data().name as string) || orgId;
 
                 try {
-                    // Storage 의 기관 파일(고유번호증 원본 등)부터 지운다. 예전에는 문서만 지워서
+                    // 1. Storage 의 기관 파일(고유번호증 원본 등). 예전에는 문서만 지워서
                     // 승인 후 30일 정리(cleanupCertificateImages, approved/rejected/pending 대상) 전에
                     // 탈퇴·삭제된 기관의 증빙서류가 영구히 남았다 — 대표자 성명·주소가 담긴 개인정보다.
-                    // 문서보다 **먼저** 지운다: 여기서 실패하면 기관 문서가 남아 다음 주에 다시 시도된다
-                    // (문서를 먼저 지우면 더는 purge 대상이 아니라 파일이 영영 남는다).
                     await getStorage().bucket().deleteFiles({ prefix: `organizations/${orgId}/` });
 
+                    // 2. 파기 시작 표시 — 이후 Admin SDK 삭제는 감사 트리거가 건별로 기록하지 않는다.
+                    await orgDoc.ref.update({ [ORG_PURGE_STARTED_FIELD]: FieldValue.serverTimestamp() });
+
+                    // 3. 업무 데이터. 예전에는 이 단계가 없어서 기관 문서만 사라지고 이용자·활동기록이
+                    // 고아로 영구히 남았다(개인정보보호법 제21조).
+                    const counts = await purgeOrgData(db, orgId);
+                    const summary = summarizePurgeCounts(counts);
+
+                    // 4. 파기 기록 — 접속기록은 법정 보존 대상이라 기관이 사라져도 TTL 까지 남는다.
+                    await writePurgeAuditLog(orgId, summary);
+
+                    // 5. superAdmin 은 지우지·회수하지 않고 소속만 끊는다(utils/orgMembers.ts) —
+                    // 기관 영구삭제가 플랫폼 운영자 계정까지 지우면 안 된다.
                     const usersSnap = await db
                         .collection("users")
                         .where("organizationId", "==", orgId)
                         .get();
-
-                    // superAdmin 은 지우지·회수하지 않고 소속만 끊는다(utils/orgMembers.ts) —
-                    // 기관 영구삭제가 플랫폼 운영자 계정까지 지우면 안 된다.
                     const batch = db.batch();
                     const { revokeUids } = detachOrgMembers(batch, usersSnap.docs);
                     batch.delete(orgDoc.ref);
@@ -77,7 +95,9 @@ export async function runAutoPurgeOrgs(): Promise<void> {
                     await revokeManyUserAccess(revokeUids);
 
                     totalPurged++;
-                    console.log(`Purged org "${orgName}" (${orgId}) with ${revokeUids.length} users`);
+                    console.log(
+                        `Purged org "${orgName}" (${orgId}) with ${revokeUids.length} users — ${summary.text}`,
+                    );
                 } catch (err: unknown) {
                     // 개별 기관 실패는 나머지 purge 를 계속하되, 방치되면 개인정보 파기 의무
                     // 위반으로 이어지므로 Sentry·Discord 로 반드시 드러낸다.
@@ -95,4 +115,29 @@ export async function runAutoPurgeOrgs(): Promise<void> {
             });
             throw err;
         }
+}
+
+/**
+ * 파기 요약 접속기록 1건. 건별 삭제 로그를 남기지 않는 대신(auditDataWrite 참고) 무엇을 몇 건
+ * 파기했는지를 남긴다 — 개인정보 값은 없이 컬렉션명·건수만.
+ */
+async function writePurgeAuditLog(orgId: string, summary: { total: number; text: string }): Promise<void> {
+    const now = new Date();
+    const entry: AuditLogEntry = {
+        actorUid: "system:autoPurgeOrgs",
+        actorRole: "system",
+        sessionId: null,
+        at: Timestamp.fromDate(now),
+        yearMonth: toYearMonthKst(now),
+        action: "delete",
+        resource: "organizations",
+        subjectIds: [],
+        subjectCount: summary.total,
+        queryCond: `기관 영구 파기 — ${summary.text}`,
+        changedFields: [],
+        source: "trigger",
+        isBulk: true,
+        expireAt: expireAtFrom(now, AUDIT_RETENTION_DAYS),
+    };
+    await getFirestore().collection(`organizations/${orgId}/accessLogs`).add(entry);
 }

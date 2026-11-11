@@ -174,3 +174,79 @@ describe("auditDataWrite — 일괄 삭제 요약", () => {
         expect(addMock).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("auditDataWrite — 기관 영구 파기 중 서버 삭제", () => {
+    // autoPurgeOrgs 는 기관 문서에 purgeStartedAt 을 남긴 뒤 Admin SDK(authId 없음)로 수천 건을 지우고
+    // 파기 요약 1건을 직접 남긴다. 트리거가 그 삭제마다 건별 로그를 쌓으면 안 된다.
+    function systemDelete(before: Record<string, unknown>, authId?: string): FakeEvent {
+        return {
+            data: {
+                before: { exists: true, data: () => before },
+                after: { exists: false, data: () => undefined },
+            },
+            params: { docId: "rec-9" },
+            authId,
+            authType: authId ? "user" : "service_account",
+        };
+    }
+
+    function dbWithOrg(org: Record<string, unknown> | null | Error) {
+        const addMock = jest.fn().mockResolvedValue({ id: "log-1" });
+        const getMock = org instanceof Error
+            ? jest.fn().mockRejectedValue(org)
+            : jest.fn().mockResolvedValue({
+                exists: org !== null,
+                get: (field: string) => (org ? org[field] : undefined),
+            });
+        const whereMock = jest.fn(() => ({ limit: () => ({ get: jest.fn().mockResolvedValue({ docs: [] }) }) }));
+        const db = {
+            collection: jest.fn(() => ({ add: addMock, where: whereMock })),
+            doc: jest.fn(() => ({ get: getMock, create: jest.fn() })),
+        };
+        (getFirestore as jest.Mock).mockReturnValue(db);
+        return { db, addMock, getMock };
+    }
+
+    afterEach(() => jest.clearAllMocks());
+
+    it("파기 시작 표시가 있는 기관의 서버 삭제는 건별로 남기지 않는다", async () => {
+        const { db, addMock } = dbWithOrg({ status: "withdrawn", purgeStartedAt: { seconds: 1 } });
+        await handleAuditWrite("activityRecords" as any, systemDelete({ orgId: "org-purge-1" }) as any);
+        expect(db.doc).toHaveBeenCalledWith("organizations/org-purge-1");
+        expect(addMock).not.toHaveBeenCalled();
+    });
+
+    it("기관 문서가 이미 없으면(파기 완료 후 늦게 도착한 트리거) 남기지 않는다", async () => {
+        const { addMock } = dbWithOrg(null);
+        await handleAuditWrite("beneficiaries" as any, systemDelete({ orgId: "org-purge-2" }) as any);
+        expect(addMock).not.toHaveBeenCalled();
+    });
+
+    it("파기 중이 아닌 기관의 서버 삭제는 그대로 남긴다", async () => {
+        const { addMock } = dbWithOrg({ status: "approved" });
+        await handleAuditWrite("activityRecords" as any, systemDelete({ orgId: "org-live-1" }) as any);
+        expect(addMock).toHaveBeenCalledTimes(1);
+        expect(addMock.mock.calls[0][0].actorUid).toBe("system:service_account");
+    });
+
+    it("기관 조회가 실패하면 건별로 남긴다 (확신이 없으면 기록 쪽으로)", async () => {
+        const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+        const { addMock } = dbWithOrg(new Error("unavailable"));
+        await handleAuditWrite("activityRecords" as any, systemDelete({ orgId: "org-live-2" }) as any);
+        expect(addMock).toHaveBeenCalledTimes(1);
+        errSpy.mockRestore();
+    });
+
+    it("사람(authId)의 삭제는 기관 상태를 보지 않고 남긴다 — 파기 표시로 사람의 흔적을 숨길 수 없다", async () => {
+        const { db, addMock } = dbWithOrg({ purgeStartedAt: { seconds: 1 } });
+        await handleAuditWrite("activityRecords" as any, systemDelete({ orgId: "org-purge-3" }, "admin-1") as any);
+        expect(db.doc).not.toHaveBeenCalledWith("organizations/org-purge-3");
+        expect(addMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("직원 계정(users) 서버 삭제는 권한 기록이라 파기 중이어도 남긴다", async () => {
+        const { addMock } = dbWithOrg({ purgeStartedAt: { seconds: 1 } });
+        await handleAuditWrite("users" as any, systemDelete({ organizationId: "org-purge-4", role: "employee" }) as any);
+        expect(addMock).toHaveBeenCalledTimes(1);
+    });
+});

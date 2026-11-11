@@ -29,6 +29,7 @@ import {
     type AuditBulkMarker,
     type AuditLogEntry,
 } from "../utils/auditLog";
+import { ORG_PURGE_STARTED_FIELD } from "../utils/orgDataPurge";
 
 /**
  * 감사 대상 — 개인정보(민감정보 포함)를 담는 컬렉션.
@@ -83,6 +84,12 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
 
     const action = resolveWriteAction(before, after);
     if (!action) return;
+
+    // 기관 영구 파기 — autoPurgeOrgs 가 Admin SDK 로 수천 건을 지우며 요약 1건을 직접 남긴다.
+    // 사람(authId)의 삭제와 권한 기록(users·organizations)은 이 분기를 타지 않는다.
+    if (action === "delete" && !event.authId && resource !== "users" && resource !== "organizations") {
+        if (await isOrgBeingPurged(resolveLogOrgId(before, undefined))) return;
+    }
 
     // 대량 생성 요약 — 배치 마커가 있는 create 는 문서마다 로그를 남기지 않고 배치당 1건으로 접는다.
     // 같은 배치의 N개 create 트리거가 결정적 문서 하나에 create-first-wins 로 수렴하므로 정확히 1건만 남는다.
@@ -159,6 +166,27 @@ function subjectIdsFor(
         return typeof parent === "string" && parent ? [parent] : [];
     }
     return resolveSubjectIds(resource, docId, before, after);
+}
+
+/** 파기가 확인된 기관 — 한번 시작된 파기는 되돌아가지 않으므로 인스턴스 수명 동안 캐시한다 */
+const purgingOrgs = new Set<string>();
+
+/**
+ * 이 기관이 영구 파기 중(또는 이미 파기됨)인가. 기관 문서에 파기 시작 표시가 있거나 문서가 없으면 참.
+ * 조회가 실패하면 거짓 — 확신이 없으면 건별 로그를 남기는 쪽으로 기운다(기록 누락보다 중복이 낫다).
+ */
+async function isOrgBeingPurged(orgId: string): Promise<boolean> {
+    if (orgId === PLATFORM_LOG_ORG) return false;
+    if (purgingOrgs.has(orgId)) return true;
+    try {
+        const snap = await getFirestore().doc(`organizations/${orgId}`).get();
+        const purging = !snap.exists || snap.get(ORG_PURGE_STARTED_FIELD) != null;
+        if (purging) purgingOrgs.add(orgId);
+        return purging;
+    } catch (err) {
+        console.error(`[auditDataWrite] 기관 파기 여부 조회 실패 (${orgId}) — 건별 기록:`, err);
+        return false;
+    }
 }
 
 /**
