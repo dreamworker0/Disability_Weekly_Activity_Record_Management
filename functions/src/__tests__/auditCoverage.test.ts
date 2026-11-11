@@ -119,7 +119,7 @@ describe("voucherPayments — 이용자 성명·결제 이력", () => {
 
     it("엑셀 업로드는 배치 마커로 1건으로 요약된다 (문서 수만큼 남기지 않는다)", async () => {
         // src/lib/firestore/voucherPayments.ts 가 업로드 시 이 마커를 심는다.
-        const bulk = { id: "batch-1", n: 1200 };
+        const bulk = { id: "5e1d2c3b-4a59-4687-9a0b-c1d2e3f4a5b6", n: 1200 };
         for (let i = 0; i < 3; i++) {
             await handleAuditWrite(
                 "voucherPayments",
@@ -128,7 +128,7 @@ describe("voucherPayments — 이용자 성명·결제 이력", () => {
         }
         // add(문서 단위 로그)는 한 번도 불리지 않고, 결정적 문서 create 로 요약된다.
         expect(addMock).not.toHaveBeenCalled();
-        expect(db.doc).toHaveBeenCalledWith("organizations/org-A/accessLogs/bulk_batch-1");
+        expect(db.doc).toHaveBeenCalledWith("organizations/org-A/accessLogs/bulk_5e1d2c3b-4a59-4687-9a0b-c1d2e3f4a5b6");
     });
 
     it("삭제가 기록된다 (검수 탭의 삭제 확정 경로)", async () => {

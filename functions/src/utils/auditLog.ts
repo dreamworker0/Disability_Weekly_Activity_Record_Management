@@ -219,6 +219,45 @@ export interface BulkDeleteIntent {
 }
 
 /**
+ * 배치 id 형식 — 클라이언트는 항상 `crypto.randomUUID()` 로 만든다(src/lib/auditBulk.ts).
+ *
+ * 예전에는 "비어 있지 않은 문자열"만 봤다. id 는 요약 로그의 **문서 경로**(`accessLogs/bulk_<id>`)에
+ * 그대로 들어가므로, `"a/b"` 를 심으면 `doc()` 이 잘못된 경로로 예외를 던져 감사 로그가 0건이
+ * 됐다(대량 생성을 기록 없이 하는 우회). 형식이 틀리면 마커가 없는 것으로 보고 건별로 남긴다.
+ * firestore.rules 의 auditBulkDeletes 규칙도 같은 정규식을 쓴다.
+ */
+export const AUDIT_BULK_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+export function isValidBulkId(id: unknown): id is string {
+    return typeof id === "string" && AUDIT_BULK_ID_PATTERN.test(id);
+}
+
+/**
+ * 요약 문서가 이미 있을 때(ALREADY_EXISTS) 같은 작업으로 인정하는 시간 폭.
+ *
+ * create-first-wins 라 같은 배치의 나머지 트리거는 ALREADY_EXISTS 를 받는 게 정상이다. 그런데
+ * 예전에는 그것을 **무조건** 정상으로 봤다 — 남이 남긴(또는 내가 예전에 남긴) 요약의 id 를 다시
+ * 쓰면, 새 작업은 요약도 건별 로그도 없이 사라졌다. 그래서 기존 요약이 **같은 행위자**가 **이 폭
+ * 안에** 남긴 것일 때만 같은 작업으로 본다. 대량 작업의 트리거는 수 분 안에 모두 도착한다.
+ */
+export const BULK_SUMMARY_REUSE_WINDOW_MS = 30 * 60 * 1000;
+
+/**
+ * 이미 있는 요약 문서가 지금 이 이벤트와 같은 작업의 것인가 (순수 함수).
+ * 아니면 호출자는 건별 로그로 폴백해야 한다 — 기록 누락보다 중복이 낫다.
+ */
+export function isSameBulkOperation(
+    existing: Record<string, unknown> | undefined,
+    actorUid: string,
+    nowMs: number,
+): boolean {
+    if (!existing || existing.actorUid !== actorUid) return false;
+    const at = existing.at as { toMillis?: () => number } | undefined;
+    const atMs = typeof at?.toMillis === "function" ? at.toMillis() : NaN;
+    return Number.isFinite(atMs) && Math.abs(nowMs - atMs) <= BULK_SUMMARY_REUSE_WINDOW_MS;
+}
+
+/**
  * 신청 문서들 중 이 삭제에 해당하는 것을 고른다 (순수 함수).
  * **신청자 == 실제 삭제자(authId)** 이고 자료 종류가 같을 때만 인정한다 — 그래야 남의 삭제를
  * 요약으로 숨길 수 없다. 형식이 틀린 신청은 무시한다(→ 문서별 로그로 남는다).
@@ -230,7 +269,7 @@ export function pickBulkDeleteIntent(
 ): BulkDeleteIntent | null {
     for (const c of candidates) {
         if (c.actorUid !== actorUid || c.resource !== resource) continue;
-        if (typeof c.bulkId !== "string" || !c.bulkId) continue;
+        if (!isValidBulkId(c.bulkId)) continue;
         const n = typeof c.n === "number" && c.n > 0 ? c.n : Array.isArray(c.docIds) ? c.docIds.length : 0;
         return { bulkId: c.bulkId, n };
     }
@@ -242,6 +281,6 @@ export function readBulkMarker(after: DocData): AuditBulkMarker | null {
     const raw = after?.[AUDIT_BULK_FIELD];
     if (!raw || typeof raw !== "object") return null;
     const rec = raw as Record<string, unknown>;
-    if (typeof rec.id !== "string" || !rec.id) return null;
+    if (!isValidBulkId(rec.id)) return null;
     return { id: rec.id, n: typeof rec.n === "number" && rec.n >= 0 ? rec.n : 0 };
 }

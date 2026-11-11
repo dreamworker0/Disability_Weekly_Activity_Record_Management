@@ -19,6 +19,7 @@ import {
     diffChangedFields,
     expireAtFrom,
     isMeaningfulChange,
+    isSameBulkOperation,
     isPermissionChange,
     readBulkMarker,
     resolveLogOrgId,
@@ -94,22 +95,18 @@ export async function handleAuditWrite(resource: AuditedCollection, event: Writt
     // 대량 생성 요약 — 배치 마커가 있는 create 는 문서마다 로그를 남기지 않고 배치당 1건으로 접는다.
     // 같은 배치의 N개 create 트리거가 결정적 문서 하나에 create-first-wins 로 수렴하므로 정확히 1건만 남는다.
     // (삭제는 이벤트에 배치 신호를 실을 수 없어 문서 단위로 남는다 — 최초 업로드는 삭제가 0건이라 완전 요약된다.)
-    if (action === "create") {
+    // 권한 기록(users·organizations)은 3년 트랙이라 생성도 접지 않고 건별로 남긴다(삭제와 같은 기준).
+    if (action === "create" && !PERMISSION_ONLY_COLLECTIONS.has(resource) && resource !== "users") {
         const bulk = readBulkMarker(after);
-        if (bulk) {
-            await writeBulkCreateSummary(resource, before, after, event, bulk);
-            return;
-        }
+        // 요약하지 못하면(재사용된 id 등) 아래 건별 로그로 내려간다 — 기록이 사라지면 안 된다.
+        if (bulk && await writeBulkCreateSummary(resource, before, after, event, bulk)) return;
     }
 
     // 일괄 삭제 요약 — 삭제와 같은 배치로 남긴 신청(auditBulkDeletes)이 있고 신청자가 실제 삭제자면
     // 작업당 1건으로 접는다. 권한 기록(users·organizations)은 3년 트랙이라 접지 않고 건별로 남긴다.
     if (action === "delete" && event.authId && !PERMISSION_ONLY_COLLECTIONS.has(resource) && resource !== "users") {
         const intent = await findBulkDeleteIntent(resource, before, event);
-        if (intent) {
-            await writeBulkDeleteSummary(resource, before, event, intent);
-            return;
-        }
+        if (intent && await writeBulkDeleteSummary(resource, before, event, intent)) return;
     }
 
     const changedFields = diffChangedFields(before, after);
@@ -199,6 +196,8 @@ async function isOrgBeingPurged(orgId: string): Promise<boolean> {
  * 행위자(actorUid)·시각은 서버가 authId·서버시간으로 남기므로 위조 불가다. 다만 총건수(n)는
  * 클라이언트가 마커에 심어 보낸 값이라, 개수 정밀도만 클라이언트 신뢰에 기댄다(읽기 감사의
  * subjectCount 와 같은 수준). 개별 subjectIds 는 나열하지 않는다(대량이라 무의미·비대).
+ *
+ * @returns 요약으로 처리했으면 true. false 면 호출자가 건별 로그를 남긴다.
  */
 async function writeBulkCreateSummary(
     resource: AuditedCollection,
@@ -206,7 +205,7 @@ async function writeBulkCreateSummary(
     after: Record<string, unknown> | undefined,
     event: WrittenEvent,
     bulk: AuditBulkMarker,
-): Promise<void> {
+): Promise<boolean> {
     const docId = event.params.docId ?? Object.values(event.params)[0] ?? "";
     const orgId = resource === "organizations" ? docId : resolveLogOrgId(before, after);
     const now = new Date();
@@ -228,15 +227,40 @@ async function writeBulkCreateSummary(
         expireAt: expireAtFrom(now, AUDIT_RETENTION_DAYS),
     };
 
-    const ref = getFirestore().doc(`organizations/${orgId}/accessLogs/bulk_${bulk.id}`);
+    return createSummaryOnce(`organizations/${orgId}/accessLogs/bulk_${bulk.id}`, entry, `대량 생성 요약 (${resource})`);
+}
+
+/** 같은 작업으로 확인된 요약 문서 — 대량 작업의 나머지 트리거가 매번 다시 읽지 않게 한다 */
+const confirmedSummaries = new Set<string>();
+
+/**
+ * 요약 문서를 create-first-wins 로 남긴다. 배치의 첫 트리거만 create 에 성공하고, 나머지는
+ * ALREADY_EXISTS(code 6)를 받는다. 그때 기존 요약이 **같은 행위자·같은 시간대**의 것이면 같은
+ * 작업으로 보고 넘어가고, 아니면(남의·예전 배치 id 를 재사용) false — 호출자가 건별로 남긴다.
+ * 그 밖의 실패도 false 다. 예전에는 둘 다 조용히 삼켜 그 작업의 기록이 통째로 사라졌다.
+ */
+async function createSummaryOnce(path: string, entry: AuditLogEntry, label: string): Promise<boolean> {
+    const cacheKey = `${path}|${entry.actorUid}`;
+    if (confirmedSummaries.has(cacheKey)) return true;
     try {
-        // create 는 문서가 이미 있으면 실패 → 배치의 첫 트리거만 요약을 남긴다.
-        await ref.create(entry);
-    } catch (err) {
-        // code 6 = ALREADY_EXISTS: 같은 배치의 다른 트리거가 이미 요약을 남김(정상 no-op).
-        if ((err as { code?: number }).code !== 6) {
-            console.error(`[auditDataWrite] 대량 생성 요약 실패 (${resource} batch ${bulk.id}):`, err);
+        const ref = getFirestore().doc(path);
+        try {
+            await ref.create(entry);
+            confirmedSummaries.add(cacheKey);
+            return true;
+        } catch (err) {
+            if ((err as { code?: number }).code !== 6) throw err;
+            const existing = (await ref.get()).data();
+            if (isSameBulkOperation(existing, entry.actorUid, entry.at.toMillis())) {
+                confirmedSummaries.add(cacheKey);
+                return true;
+            }
+            console.warn(`[auditDataWrite] ${label}: 기존 요약(${path})과 행위자·시각이 달라 재사용된 배치 id 로 본다 — 건별 기록`);
+            return false;
         }
+    } catch (err) {
+        console.error(`[auditDataWrite] ${label} 실패 (${path}) — 건별 기록:`, err);
+        return false;
     }
 }
 
@@ -269,13 +293,15 @@ async function findBulkDeleteIntent(
  * 일괄 삭제를 작업당 1건으로 요약한다. 대량 생성 요약과 같은 create-first-wins 방식이다
  * (`accessLogs/bulkdel_<bulkId>` — 같은 작업의 나머지 트리거는 ALREADY_EXISTS 로 no-op).
  * 행위자·시각은 서버가 남기므로 위조 불가이고, 건수(n)만 클라이언트 신청 값을 따른다.
+ *
+ * @returns 요약으로 처리했으면 true. false 면 호출자가 건별 로그를 남긴다.
  */
 async function writeBulkDeleteSummary(
     resource: AuditedCollection,
     before: Record<string, unknown> | undefined,
     event: WrittenEvent,
     intent: BulkDeleteIntent,
-): Promise<void> {
+): Promise<boolean> {
     const orgId = resolveLogOrgId(before, undefined);
     const now = new Date();
     const entry: AuditLogEntry = {
@@ -294,13 +320,7 @@ async function writeBulkDeleteSummary(
         isBulk: true,
         expireAt: expireAtFrom(now, AUDIT_RETENTION_DAYS),
     };
-    try {
-        await getFirestore().doc(`organizations/${orgId}/accessLogs/bulkdel_${intent.bulkId}`).create(entry);
-    } catch (err) {
-        if ((err as { code?: number }).code !== 6) {
-            console.error(`[auditDataWrite] 일괄 삭제 요약 실패 (${resource} batch ${intent.bulkId}):`, err);
-        }
-    }
+    return createSummaryOnce(`organizations/${orgId}/accessLogs/bulkdel_${intent.bulkId}`, entry, `일괄 삭제 요약 (${resource})`);
 }
 
 /**
