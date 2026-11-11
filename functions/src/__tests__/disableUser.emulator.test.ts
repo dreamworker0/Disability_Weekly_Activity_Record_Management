@@ -1,11 +1,11 @@
 import type { TestCallable } from "./callableTestTypes";
-import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers } from "./emulator.setup";
+import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers, EMULATOR_PROJECT_ID, ensureAuthUser } from "./emulator.setup";
 import fft from "firebase-functions-test";
 import { getAuth } from "firebase-admin/auth";
 import { disableUser } from "../api/disableUser";
 
 // Firebase Functions Test SDK 초기화
-const testEnv = fft({ projectId: "demo-vehicle-log" });
+const testEnv = fft({ projectId: EMULATOR_PROJECT_ID });
 const wrappedDisableUser = testEnv.wrap(disableUser) as unknown as TestCallable;
 
 describe("Integration Test: disableUser API", () => {
@@ -37,6 +37,7 @@ describe("Integration Test: disableUser API", () => {
             organizationId: orgId,
             status: "active" 
         });
+        await ensureAuthUser(adminUid); // assertCallerActive 가 호출자 Auth 계정을 조회한다
         await db.collection("users").doc(targetUid).set({ 
             role: "employee", 
             organizationId: orgId, 
@@ -70,6 +71,8 @@ describe("Integration Test: disableUser API", () => {
         await auth.setCustomUserClaims(targetUid, { role: "employee", orgId });
 
         await db.collection("users").doc(adminUid).set({ role: "admin", organizationId: orgId, status: "active" });
+
+        await ensureAuthUser(adminUid); // assertCallerActive 가 호출자 Auth 계정을 조회한다
         await db.collection("users").doc(targetUid).set({ role: "employee", organizationId: orgId, status: "active" });
 
         await wrappedDisableUser({
@@ -116,6 +119,8 @@ describe("Integration Test: disableUser API", () => {
             role: "admin", 
             organizationId: "org-1" 
         });
+
+        await ensureAuthUser(adminUid); // assertCallerActive 가 호출자 Auth 계정을 조회한다
         await db.collection("users").doc(targetUid).set({ 
             role: "employee", 
             organizationId: "org-2", 

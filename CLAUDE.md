@@ -27,7 +27,7 @@ Run from repo root unless noted. Node 22 is required (`fnm use 22`).
 | `npm run check:agent-docs` | Agent docs/skills sync check (also runs in CI + pre-commit) — keeps `.agent/`·CLAUDE.md·skill tables aligned with disk |
 | `npm run check:dead-code` | knip — unused files & dependencies (CI + pre-push). Config `knip.json`; `exports` is excluded from the gate (named/default false positives) |
 | `npm run audit` / `health` / `db-export` / `db-seed` | Custom `tsx scripts/*.ts` utilities |
-| `cd functions && npm test` | Jest (ts-jest). Emulator tests are excluded by the **jest config** (`testPathIgnorePatterns: ["emulator"]`), so a bare `npx jest` works too; run them with `npm run test:emulator` (which overrides that ignore). ⚠️ CI does **not** run them — see `.agent/rules/` |
+| `cd functions && npm test` | Jest (ts-jest). Emulator tests are excluded by the **jest config** (`testPathIgnorePatterns: ["emulator"]`), so a bare `npx jest` works too; run them with `npm run test:emulator` (which overrides that ignore) under `firebase emulators:exec`. CI runs them in a separate step on a repo-private port range (`scripts/ci-emulator-config.mjs`) |
 | `cd functions && npm run build` | Compile Functions TS → `functions/lib/` (also copies `src/lib/faqData.ts` into functions tree) |
 | `firebase deploy` / `--only functions` / `--only firestore:rules,storage` | Deploy (긴급 수동 경로 — 정식 경로는 master 머지) |
 
