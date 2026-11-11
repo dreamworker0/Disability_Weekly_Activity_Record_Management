@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from '../../../hooks/useDialogFocus';
 import { UserCheck, X } from 'lucide-react';
 import type { User } from '../../../types/user';
 import type { ClassMatching } from '../../../types/classMatching';
@@ -53,6 +54,19 @@ export default function StaffHandoverModal({
         return init;
     });
 
+    // 포커스 이동·트랩·복귀(ModalShell 과 같은 동작). 훅이라 early return 보다 먼저 부른다.
+    const cardRef = useRef<HTMLDivElement>(null);
+    const isOpen = show && !!resignedStaff;
+    useDialogFocus(cardRef, isOpen);
+
+    // ESC 로 닫기 — 저장 중에는 닫지 않는다(버튼과 같은 조건)
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !saving) onClose(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [isOpen, saving, onClose]);
+
     if (!show || !resignedStaff) return null;
 
     const handleChange = (group: string, ids: string[]) => {
@@ -60,8 +74,13 @@ export default function StaffHandoverModal({
     };
 
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in" role="dialog" aria-modal="true" aria-label="담당 반 재배정">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-slide-up flex flex-col max-h-[85vh]">
+        <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in"
+            role="dialog"
+            aria-modal="true"
+            aria-label="담당 반 재배정"
+        >
+            <div ref={cardRef} tabIndex={-1} className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-slide-up flex flex-col max-h-[85vh] focus:outline-none">
                 <div className="p-6 pb-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
                     <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                         <UserCheck className="w-5 h-5 text-primary-500" aria-hidden="true" />

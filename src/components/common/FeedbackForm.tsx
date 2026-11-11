@@ -240,14 +240,20 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                             {images.map((img, idx) => (
                                 <div key={idx} className="relative w-20 h-20 rounded-xl overflow-hidden border border-surface-200 dark:border-surface-600 group">
                                     <img src={img.preview} alt={`첨부 ${idx + 1}`} className="w-full h-full object-cover" />
+                                    {/* 호버 전용(opacity-0 group-hover)이면 터치 화면·키보드에서는 보이지 않는다.
+                                        기본은 보이고, 마우스가 있는 기기(hover 지원)에서만 호버로 드러낸다.
+                                        터치 영역은 48px 로 두고 표시용 원만 작게 그린다. */}
                                     <button
                                         type="button"
                                         onClick={() => removeImage(idx)}
-                                        className="absolute top-0.5 right-0.5 w-5 h-5 bg-red-500 dark:bg-red-600 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                                        aria-label={`첨부 ${idx + 1} 삭제`}
+                                        className="absolute -top-2 -right-2 w-12 h-12 flex items-start justify-end p-2.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity focus:outline-none"
                                     >
-                                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                                        <span className="w-5 h-5 bg-red-500 dark:bg-red-600 text-white rounded-full flex items-center justify-center shadow ring-2 ring-white dark:ring-surface-800 group-focus-visible:ring-primary-500">
+                                        <svg className="w-3 h-3" aria-hidden="true" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                                         </svg>
+                                        </span>
                                     </button>
                                 </div>
                             ))}
