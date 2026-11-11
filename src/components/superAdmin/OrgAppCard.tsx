@@ -159,7 +159,7 @@ export default memo(function OrgAppCard({
                                 {selectedApp === app.id ? '사본 닫기 ▲' : '증빙서류 사본 보기 ▼'}
                             </button>
                             {selectedApp === app.id && (
-                                <DocumentViewer url={app.uniqueNumberImageUrl || ''} />
+                                <DocumentViewer orgId={app.id} />
                             )}
                         </div>
                     )}

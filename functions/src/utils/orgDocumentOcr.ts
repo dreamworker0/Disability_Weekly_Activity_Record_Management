@@ -142,6 +142,27 @@ export function parseOrgStoragePath(storagePath: string): string | null {
 }
 
 /**
+ * 기관 문서 `uniqueNumberImageUrl` 값 → Storage 객체 경로.
+ *
+ * 2026-11 까지는 이 필드에 **다운로드 토큰 URL**
+ * (`https://firebasestorage.googleapis.com/v0/b/<bucket>/o/organizations%2F{id}%2Fx.jpg?alt=media&token=…`)
+ * 을 저장했다. 토큰 URL 은 storage.rules 를 거치지 않아 링크만 알면 누구나 열 수 있으므로,
+ * 지금은 객체 경로(`organizations/{id}/uniqueNumberImage.jpg`)만 저장한다. 두 형태를 모두 받는다.
+ */
+export function toOrgStoragePath(urlOrPath: string): string {
+    const marker = "/o/";
+    const idx = urlOrPath.indexOf(marker);
+    if (idx < 0) return urlOrPath;
+    const encoded = urlOrPath.slice(idx + marker.length).split("?")[0];
+    return decodeURIComponent(encoded);
+}
+
+/** submitOrgApplication 이 증빙서류를 저장하는 경로 — 이 두 파일 말고는 증빙서류로 내려주지 않는다 */
+export function orgDocumentPath(orgId: string, ext: "jpg" | "pdf"): string {
+    return `organizations/${orgId}/uniqueNumberImage.${ext}`;
+}
+
+/**
  * Storage 파일을 base64로 다운로드 (확장자 → MIME 추론)
  */
 export async function downloadFileAsBase64(filePath: string): Promise<{ base64: string; mimeType: string }> {

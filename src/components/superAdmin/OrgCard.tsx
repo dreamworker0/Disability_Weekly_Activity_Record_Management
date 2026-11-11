@@ -170,7 +170,7 @@ export default memo(function OrgCard({
                                             {showImage ? '증빙서류 닫기 ▲' : '📋 증빙서류 보기 ▼'}
                                         </button>
                                         {showImage && (
-                                            <DocumentViewer url={org.uniqueNumberImageUrl || ''} stopPropagation />
+                                            <DocumentViewer orgId={org.id} stopPropagation />
                                         )}
                                     </div>
                                 )}
