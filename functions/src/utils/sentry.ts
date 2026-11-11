@@ -72,7 +72,11 @@ function scrubError(error: Error): Error {
  * context 는 호출부가 자유롭게 담는 객체이고 Sentry(미국)·Discord(미국)로 나가므로,
  * 전송 직전에 개인정보를 걸러낸다([[scrubPii]]).
  */
-export function captureError(error: unknown, context: Record<string, unknown> = {}): void {
+export function captureError(
+    error: unknown,
+    context: Record<string, unknown> = {},
+    options: { discord?: boolean } = {},
+): void {
     const sentry = getSentry();
     if (!sentry) return;
 
@@ -90,7 +94,10 @@ export function captureError(error: unknown, context: Record<string, unknown> = 
         });
     }
 
-    // 디스코드 웹훅 알림 병행 발송 (Fire-and-forget)
+    // 디스코드 웹훅 알림 병행 발송 (Fire-and-forget).
+    // helpers.log("ERROR") 는 Sentry 설정 여부와 무관하게 자기가 Discord 를 보내므로 discord:false 로
+    // 부른다 — 예전에는 여기서 한 번, log 에서 한 번 같은 오류가 두 번 나갔다.
+    if (options.discord === false) return;
     sendDiscordAlert({
         title: "🚨 Cloud Functions Exception",
         description: `**Error:** ${errorMessage}\n\n**Context:**\n\`\`\`json\n${JSON.stringify(safeContext, null, 2)}\n\`\`\``.substring(0, 3999),
