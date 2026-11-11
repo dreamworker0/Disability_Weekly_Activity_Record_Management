@@ -70,7 +70,7 @@ export default function useOrgManagement() {
 
             // 각 기관의 카운트를 병렬로 조회
             const countsList = await Promise.all(
-                (orgs as Organization[]).map(o =>
+                orgs.map(o =>
                     getOrgMemberCounts(o.id).catch((err: unknown) => {
                         console.warn(`[${o.name}] 멤버 수 조회 실패:`, err);
                         return { [o.id]: 0 };
@@ -79,9 +79,9 @@ export default function useOrgManagement() {
             );
             const counts = countsList.reduce((acc, cur) => ({ ...acc, ...cur }), {} as Record<string, number>);
 
-            setOrganizations(orgs as Organization[]);
-            setDeletedOrgs(deleted as Organization[]);
-            setWithdrawnOrgs(withdrawn as Organization[]);
+            setOrganizations(orgs);
+            setDeletedOrgs(deleted);
+            setWithdrawnOrgs(withdrawn);
             setMemberCountMap(counts);
         } catch (err) {
             logger.error('기관 목록 로드 실패:', err);

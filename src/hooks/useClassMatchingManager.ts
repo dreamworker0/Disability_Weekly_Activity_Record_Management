@@ -131,7 +131,8 @@ export function useClassMatchingManager() {
     try {
       const prevYearMonth = getPrevYearMonth(yearMonth);
 
-      const [benData, staffData, orgData, matchingData, prevMatchingData, monthlyActs] = await Promise.all([
+      // 일일 계획 템플릿도 같은 Promise.all 에 넣는다 — 예전에는 아래에서 따로 await 해 왕복이 한 번 더 들었다.
+      const [benData, staffData, orgData, matchingData, prevMatchingData, monthlyActs, tmplData] = await Promise.all([
         getBeneficiaries(userData.organizationId),
         // '반별 매칭'은 직원에게 위임 가능한 메뉴다 — users 직접 조회는 규칙상 거부되므로
         // 권한에 맞는 경로를 고르는 디렉터리를 쓴다.
@@ -140,6 +141,7 @@ export function useClassMatchingManager() {
         getClassMatchings(userData.organizationId, yearMonth),
         getClassMatchings(userData.organizationId, prevYearMonth),
         getBeneficiaryMonthlyActivitiesByMonth(userData.organizationId, yearMonth),
+        getDailyPlanTemplates(userData.organizationId),
       ]);
 
       setBeneficiaries(benData);
@@ -148,12 +150,11 @@ export function useClassMatchingManager() {
       setStaffs(staffData.filter(s => s.role !== 'superAdmin') as User[]);
       let monthGroups: string[] = [];
       if (orgData) {
-        monthGroups = getGroupsForYearMonth(orgData as Organization, yearMonth);
-        setOrganization(orgData as Organization);
+        monthGroups = getGroupsForYearMonth(orgData, yearMonth);
+        setOrganization(orgData);
         setGroups(monthGroups);
-        setGroupHistory((orgData as Organization).groupHistory || []);
+        setGroupHistory(orgData.groupHistory || []);
       }
-      const tmplData = await getDailyPlanTemplates(userData.organizationId);
       setTemplates(tmplData);
       setMonthlyActivities(monthlyActs);
 
