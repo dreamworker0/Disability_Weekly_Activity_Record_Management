@@ -92,7 +92,7 @@ firebase functions:log --only ocrDocument
 
 | API | 영향 | 대응 |
 |-----|------|------|
-| 공휴일 API (공공데이터 포털) | 신규/임시 공휴일 미반영 — 클라이언트는 Firestore 캐시(`system/holidays`)만 읽으므로 기존 데이터는 유지 | **대응 불필요** — `syncHolidaysScheduled`(매일 06:00 KST)가 다음 날 자동 재시도한다. WARNING 알림은 "오늘 못 받았다"는 기록일 뿐이다. ERROR로 올라오면(올해 캐시가 비었거나 7일 이상 갱신 실패) 포털 장애 공지를 확인하고 `system/holidays` 문서에 수동 입력 |
+| 공휴일 API (공공데이터 포털) | 신규/임시 공휴일 미반영 — 클라이언트는 Firestore 캐시(`system/holidays`)만 읽으므로 기존 데이터는 유지 | **대응 불필요** — `nightlyMaintenance` 의 4번 작업 `syncHolidays`(매일 00:05 KST, §3 표)가 다음 날 자동 재시도한다. WARNING 알림은 "오늘 못 받았다"는 기록일 뿐이다. ERROR로 올라오면(올해 캐시가 비었거나 7일 이상 갱신 실패) 포털 장애 공지를 확인하고 `system/holidays` 문서에 수동 입력 |
 
 ### 3.3 서비스 전체 장애 시
 

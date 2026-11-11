@@ -65,9 +65,8 @@ lint-staged         ← 프리커밋 훅
 - **exports 는 게이트에서 제외했다** — 같은 심볼을 named/default 양쪽으로 내보내는 파일이
   많아 오탐이 잦다. 필요하면 `npx knip --include exports` 로 참고용으로만 본다.
 - **오탐을 만나면 `knip.json` 의 `ignore` 에 넣되 이유를 PR 본문에 남긴다.** 지금 들어 있는
-  것: 빌드 생성 사본(`faqData`·`beneficiaryReferences`), 그리고
-  `src/hooks/useAdminBadges.ts`(참조가 없지만 개선 프롬프트 §6 이 "의도적으로 최적화된 것"
-  으로 지목해 판단을 보류했다 — 되살릴 계획이 없으면 지울 것).
+  것: 빌드 생성 사본(`faqData`·`beneficiaryReferences`). (`useAdminBadges.ts` 는 판단 보류로
+  여기 있다가 2026-11 에 지웠다 — 되살릴 계획이 없었다.)
 
 ## 검증
 

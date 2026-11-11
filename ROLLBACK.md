@@ -10,9 +10,9 @@
 | # | 사실 | 결과 |
 |---|---|---|
 | 0-1 | **master 푸시 = 프로덕션 배포**, 그런데 `CI` → `Deploy` **2단 체인**이다 (`deploy.yml` 은 CI *run 완료*에 걸려 있다) | revert 를 밀어도 **배포까지 10분 이상** 걸린다. 급하면 **Console 롤백이 훨씬 빠르다**(§1 방법 A) |
-| 0-2 | 배포가 `--only functions,firestore:rules,firestore:indexes --force` 다 | 파일에서 사라진 **함수·인덱스가 확인 없이 삭제**된다. 되돌리려면 revert + 재배포뿐 (§2-3, §4) |
+| 0-2 | 배포가 `--only functions,firestore:rules,firestore:indexes,storage --force` 다 | 파일에서 사라진 **함수·인덱스가 확인 없이 삭제**된다. 되돌리려면 revert + 재배포뿐 (§2-3, §4) |
 | 0-3 | **Cloud Firestore App Check enforce 가 켜져 있다** (2026-08-19, [ADR-0008](docs/decisions/0008-appcheck-auth-unknown-origin.md)) | App Check 가 죽으면 **앱 전체가 즉시 장애**다. 이건 코드 롤백으로 안 낫는다 → §5 |
-| 0-4 | `storage.rules` 는 **자동 배포 대상이 아니다** (`deploy.yml` 의 `--only` 목록에 없다) | Storage 규칙은 손으로 배포한 것이므로, 코드 롤백만으로 되돌아가지 않는다 → §3 |
+| 0-4 | `storage.rules` 도 **자동 배포된다** (`deploy.yml` 의 `--only` 에 `storage` 포함) | 코드 롤백(revert + 재배포)으로 Storage 규칙도 함께 되돌아간다. 급하면 §3 의 수동 배포 |
 
 > Firebase 프로젝트 ID: `disability-record-app` (`.firebaserc`)
 
@@ -141,8 +141,8 @@ git checkout <commit-hash> -- storage.rules
 firebase deploy --only storage --project disability-record-app
 ```
 
-> ⚠️ `deploy.yml` 은 `--only functions,firestore:rules,firestore:indexes` 만 배포한다.
-> `storage.rules` 는 **손으로 배포한 것**이므로 코드를 되돌려도 프로덕션 규칙은 그대로다 — 위 명령을 직접 실행해야 한다.
+> `deploy.yml` 은 `--only functions,firestore:rules,firestore:indexes,storage` 를 배포한다 — revert 커밋이
+> master 에 들어가면 Storage 규칙도 함께 되돌아간다. 위 명령은 CI 를 기다릴 수 없을 때의 수동 경로다.
 > 또한 **GCS 수명주기 규칙 적용이 Storage 규칙을 "교체"하는 사고**가 있었다(낡은 체크아웃에서 적용) —
 > 수명주기를 건드린 뒤에는 `storage.rules` 가 의도한 내용인지 반드시 다시 확인한다.
 
