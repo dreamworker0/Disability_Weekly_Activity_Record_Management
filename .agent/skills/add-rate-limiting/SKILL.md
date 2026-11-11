@@ -154,14 +154,14 @@ Remote Config 조정 경로 밖이다. alias 는 2026-08 에 제거됐고 컴파
 > 비인증이지만 이메일 등 식별자가 있으면 uid 자리에 그 값을 넣어 재사용한다. 단 **그 값만으로는
 > 부족하다** — 위 § "키 선택" 의 3겹 패턴을 쓴다.
 
-**IP 기반 (onRequest, boolean 반환)** — 반환값을 반드시 분기 (예: `functions/src/utils/createAuthenticatedProxy.ts`):
+**IP 기반 (onRequest, boolean 반환)** — 반환값을 반드시 분기. 현재 onRequest 함수는 없다(유일했던 `holidayProxy` 는 2026-11 삭제) — 새로 만들 때의 형태:
 
 ```ts
 import { checkRateLimitByIp } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 
-const rateLimit = await getRateLimits("holidayProxy");   // Remote Config → 폴백 DEFAULT
-const exceeded = await checkRateLimitByIp("holidayProxy", ip, rateLimit.max, rateLimit.windowSec);
+const rateLimit = await getRateLimits("myHttpFn");   // DEFAULT_RATE_LIMITS 에 키 추가 → Remote Config 로 조정
+const exceeded = await checkRateLimitByIp("myHttpFn", ip, rateLimit.max, rateLimit.windowSec);
 if (exceeded) {
     res.status(429).json({ error: "요청이 너무 많습니다." });
     return;
@@ -205,7 +205,7 @@ grep -rn "checkRateLimit" functions/src/
 모든 호출부가 `getRateLimits()`를 쓰므로 한도는 **재배포 없이** 조정할 수 있다:
 
 1. Firebase Console → Remote Config
-2. 파라미터 키 **`rate_limits`**에 JSON 설정: `{"holidayProxy": {"max": 10, "windowSec": 3600}, ...}`
+2. 파라미터 키 **`rate_limits`**에 JSON 설정: `{"askAI": {"max": 5, "windowSec": 60}, ...}`
 3. `getRateLimits()`(functions/src/utils/constants.ts)가 서버 템플릿을 5분 인메모리 캐시로 조회
 4. 조회 실패·미설정 시 `DEFAULT_RATE_LIMITS` 폴백
 

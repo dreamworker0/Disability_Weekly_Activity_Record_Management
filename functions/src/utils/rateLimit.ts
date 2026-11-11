@@ -173,7 +173,10 @@ function handleStoreFailure(
 /**
  * Rate Limit 검사 (onRequest 함수용 — IP 기반)
  *
- * @param functionName 함수 이름 (예: "holidayProxy")
+ * 현재 onRequest 함수가 없어 호출부는 없다 — 새 HTTP 함수를 만들 때 쓰는 기본 도구로 둔다
+ * (.agent/skills/add-rate-limiting). 2026-11 유일한 호출부였던 holidayProxy 를 지웠다.
+ *
+ * @param functionName 함수 이름
  * @param ip 클라이언트 IP
  * @param maxRequests 윈도우 내 최대 요청 수
  * @param windowSeconds 시간 윈도우 (초)

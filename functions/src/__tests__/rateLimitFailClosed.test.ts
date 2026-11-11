@@ -142,23 +142,23 @@ describe("checkGlobalRateLimit", () => {
 describe("checkRateLimitByIp — 기존 동작 유지", () => {
     it("한도 이내면 false", async () => {
         seedCount(1);
-        expect(await checkRateLimitByIp("holidayProxy", "1.2.3.4", 10, 3600)).toBe(false);
+        expect(await checkRateLimitByIp("someHttpFn", "1.2.3.4", 10, 3600)).toBe(false);
     });
 
     it("한도 초과면 true", async () => {
         seedCount(10);
-        expect(await checkRateLimitByIp("holidayProxy", "1.2.3.4", 10, 3600)).toBe(true);
+        expect(await checkRateLimitByIp("someHttpFn", "1.2.3.4", 10, 3600)).toBe(true);
     });
 
     it("Firestore 장애 시 false (fail-open)", async () => {
         seedStoreFailure();
-        expect(await checkRateLimitByIp("holidayProxy", "1.2.3.4", 10, 3600)).toBe(false);
+        expect(await checkRateLimitByIp("someHttpFn", "1.2.3.4", 10, 3600)).toBe(false);
     });
 
     it("IP 의 점·콜론을 문서 ID 안전 문자로 치환한다", async () => {
         seedCount(0);
-        await checkRateLimitByIp("holidayProxy", "2001:db8::1", 10, 3600);
-        expect(mockDoc).toHaveBeenCalledWith(expect.stringMatching(/^holidayProxy:2001_db8__1:\d+$/));
+        await checkRateLimitByIp("someHttpFn", "2001:db8::1", 10, 3600);
+        expect(mockDoc).toHaveBeenCalledWith(expect.stringMatching(/^someHttpFn:2001_db8__1:\d+$/));
     });
 });
 

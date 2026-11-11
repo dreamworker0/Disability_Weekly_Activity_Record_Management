@@ -27,7 +27,7 @@ description: Cloud Functions 코딩 컨벤션. functions/ 디렉터리의 코드
 
 ### 2.1 모듈 분리 원칙
 
-- **1개 파일 = 1개 기능 영역**: 파일 이름이 기능을 대표 (예: `ocrDocument.ts`, `holidayProxy.ts`)
+- **1개 파일 = 1개 기능 영역**: 파일 이름이 기능을 대표 (예: `ocrDocument.ts`, `getOrgDocument.ts`)
 - **index.ts는 등록만**: 비즈니스 로직 없이 `import` + `export` 만 작성
 - **헬퍼 모듈**: 여러 함수에서 공유하는 로직은 별도 파일로 분리 (예: `calendarSync.ts`, `helpers.ts`)
 

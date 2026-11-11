@@ -34,16 +34,9 @@
 
 ---
 
-### 1.2 `holidayProxy`
+### 1.2 ~~`holidayProxy`~~ (2026-11 삭제)
 
-| 항목 | 내용 |
-|------|------|
-| **타입** | `onRequest` (HTTP, `createAuthenticatedProxy` 사용) |
-| **설명** | 공공데이터 포털 공휴일 API 프록시 |
-| **필수 파라미터** | Query: `solYear` (string, 필수), `numOfRows` (number, 선택, 기본값: 50) |
-| **응답 형식** | 공공데이터 포털 API 원본 JSON 응답 |
-| **권한 요구사항** | 인증된 사용자 (Firebase Auth 토큰 필수) |
-| **비고** | CORS 허용 도메인 제한. IP 기반 Rate Limit 적용 (Remote Config에서 실시간 조회). params: `HOLIDAY_API_KEY` |
+공휴일은 스케줄러(`nightlyMaintenance` 의 syncHolidays 작업)가 Firestore `system/holidays` 에 써 두고 클라이언트는 그 문서를 읽는다. 클라이언트가 프록시를 부르는 곳이 없어 엔드포인트를 지웠다.
 
 ---
 
@@ -481,14 +474,14 @@
 | `TOSS_SECRET_KEY` | `confirmPayment` |
 | `ALIMTALK_PROXY_TOKEN` | `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk` |
 | `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication` |
-| `HOLIDAY_API_KEY` (params) | `holidayProxy`, `nightlyMaintenance`(syncHolidays 작업) |
+| `HOLIDAY_API_KEY` (params) | `nightlyMaintenance`(syncHolidays 작업) |
 
 ## 부록: 권한 요구사항 요약
 
 | 권한 | 함수 |
 |------|------|
 | **인증 불요** (공개) | `submitOrgApplication`, `submitPublicFeedback` |
-| **인증 필수** (로그인만) | `ocrDocument`, `holidayProxy`, `joinOrganization`, `askAI`, `confirmPayment` |
+| **인증 필수** (로그인만) | `ocrDocument`, `joinOrganization`, `askAI`, `confirmPayment` |
 | **admin / superAdmin** | `disableUser`, `createOrder` |
 | **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
