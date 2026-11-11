@@ -29,7 +29,8 @@ function parseAiResponse(text: string): {
     const defaults = { faqId: null, confidence: 0, draft: "" };
 
     try {
-        const jsonMatch = text.match(/\{[\s\S]*?\}/);
+        // 첫 { 부터 마지막 } 까지 — 비탐욕(*?)이면 초안 본문 속 } 에서 끊겨 JSON 이 깨졌다.
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
         if (!jsonMatch) return defaults;
 
         const parsed = JSON.parse(jsonMatch[0]);

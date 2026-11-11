@@ -24,7 +24,8 @@ function parseAiResponse(text: string): {
     const defaults = { faqId: null, confidence: 0, draft: "" };
 
     try {
-        const jsonMatch = text.match(/\{[\s\S]*?\}/);
+        // 첫 { 부터 마지막 } 까지 — 비탐욕(*?)이면 초안 본문 속 } 에서 끊겨 JSON 이 깨졌다.
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
         if (!jsonMatch) return defaults;
 
         const parsed = JSON.parse(jsonMatch[0]);
@@ -118,6 +119,11 @@ export const regenerateFeedbackDraft = onCall(
 
             const text = response.text?.trim() || "";
             const result = parseAiResponse(text);
+            // 응답을 읽지 못하면(빈 초안) 기존 초안을 덮어쓰지 않는다 — 예전에는 빈 초안으로 덮어쓰고
+            // success 를 돌려줬다. 아래 catch 가 internal 로 바꾸고 wrapHandler 가 보고한다.
+            if (!result.draft) {
+                throw new Error("AI 응답에서 초안을 읽지 못했습니다");
+            }
 
             // 5. Firestore 업데이트
             await docRef.update({
