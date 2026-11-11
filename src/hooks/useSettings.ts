@@ -82,7 +82,7 @@ export default function useSettings() {
                     getCustomHolidays(orgId),
                 ]);
                 if (data) {
-                    const orgData = data as Organization;
+                    const orgData = data;
                     setOrg(orgData);
                     setForm({
                         name: orgData.name || '',

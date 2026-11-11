@@ -107,7 +107,7 @@ export function useBeneficiaryManager() {
         getCityGroupTypeSettings(userData.organizationId).catch(() => []),
       ]);
       setBeneficiaries(benData);
-      setOrganization(orgData as Organization | null);
+      setOrganization(orgData);
       // 현재 월 기준 적용 중인 시비 시간 계산
       const now = new Date();
       const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
