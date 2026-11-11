@@ -5,7 +5,7 @@ export default function TermsPage() {
     const navigate = useNavigate();
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 py-8 px-4">
+        <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 dark:from-surface-900 dark:to-surface-800 py-8 px-4">
             <SEOHead
                 title="이용약관"
                 description="장애인 주간활동지원앱 서비스 이용약관입니다."
