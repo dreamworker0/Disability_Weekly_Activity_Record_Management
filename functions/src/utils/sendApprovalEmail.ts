@@ -90,7 +90,7 @@ const inputSchema = z.object({
 });
 
 export const sendApprovalEmail = onCall(
-    { region: "asia-northeast3", secrets: [GMAIL_APP_PASSWORD] },
+    { region: "asia-northeast3", secrets: [GMAIL_APP_PASSWORD], enforceAppCheck: true },
     async (request) => {
         // 인증 확인
         if (!request.auth) {

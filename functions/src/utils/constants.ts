@@ -72,6 +72,17 @@ export const DEFAULT_RATE_LIMITS = {
     // 관리자 공지 발송 — 예전엔 호출부가 리터럴(20, 3600)을 넘겨 Remote Config 조정 경로
     // 밖에 있었다. 이 표를 거치게 해 스파이크를 재배포 없이 조일 수 있게 한다.
     sendAdminNotice: { max: 20, windowSec: 3600 },       // uid당 시간당 20회
+
+    // 세션 접속기록 — 로그인 사용자 누구나 부를 수 있고 호출마다 accessLogs(법정 보존 2년)에 1건이
+    // 남는다. 상한이 없으면 스크립트 하나로 접속기록을 무한정 쌓아 점검 화면을 마비시킬 수 있다.
+    // 정상 사용은 로그인·로그아웃·거부 몇 번 수준이다(클라이언트는 실패 시 1회만 재시도).
+    recordAuditSession: { max: 60, windowSec: 3600 },    // uid당 시간당 60회
+    // 대시보드 통계 즉시 갱신(superAdmin) — 전 기관·사용자·이용자·활동기록을 훑는 무거운 집계다
+    // (R8: computeDashboardStats 빈도 상향 금지). 수동 갱신은 배포 직후·대량 작업 후 몇 번이면 된다.
+    refreshDashboardStats: { max: 6, windowSec: 3600 },  // uid당 시간당 6회
+    // 수동 승인·반려 알림톡(superAdmin) — 유료 발송이고 비멱등이다(재호출 = 신청자에게 중복 발송).
+    // 신청 처리 속도는 승인 함수(approveOrganization)와 같은 수준으로 둔다. 승인·반려가 따로 센다.
+    manualAlimtalk: { max: 30, windowSec: 3600 },        // uid당 시간당 30회 (함수별)
 } as const;
 
 export type RateLimitKey = keyof typeof DEFAULT_RATE_LIMITS;

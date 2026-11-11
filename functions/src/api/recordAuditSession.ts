@@ -14,6 +14,8 @@
  *    점검에서 의미 있는 신호(반복 거부 = 계정 도용 시도 가능성)도 이쪽이다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { checkRateLimitByUid } from "../utils/rateLimit";
+import { getRateLimits } from "../utils/constants";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import {
     expireAtFrom,
@@ -56,6 +58,11 @@ export const recordAuditSession = onCall(
         }
 
         const { action, sessionId, denyReason } = parseInput(inputSchema, request.data);
+
+        // 누구나 부를 수 있고 호출마다 법정 보존 대상(accessLogs)이 쌓인다 — 상한을 둔다.
+        // 저장소 장애 때는 통과(기본) — 접속기록을 남기는 쪽이 막는 쪽보다 낫다.
+        const rl = await getRateLimits("recordAuditSession");
+        await checkRateLimitByUid("recordAuditSession", request.auth.uid, rl.max, rl.windowSec);
 
         // 거부 사유는 정해진 코드만 받는다 — 자유 문자열을 받으면 로그에 개인정보가 흘러들 수 있다.
         const DENY_REASONS = ["inactive", "pending", "orgDeleted", "noUserDoc"] as const;

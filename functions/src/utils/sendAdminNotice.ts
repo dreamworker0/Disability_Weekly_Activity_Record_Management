@@ -8,6 +8,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { sendPushToOrg, createInAppNotificationForOrg } from "./sendNotification";
 import { checkRateLimitByUid } from "./rateLimit";
 import { getRateLimits } from "./constants";
+import { assertCallerActive } from "./callerGuard";
 
 const db = getFirestore();
 
@@ -48,6 +49,9 @@ export const sendAdminNotice = onCall(
         if (userData.organizationId !== orgId) {
             throw new HttpsError("permission-denied", "자기 기관에만 공지를 보낼 수 있습니다.");
         }
+        // 직원도 부를 수 있는 기관 전체 발송이다 — 비활성·퇴사 직후 남은 토큰(최대 1시간)으로
+        // 기관 전원에게 공지를 보내지 못하게 한다(disableUser·withdrawOrganization 과 같은 가드).
+        await assertCallerActive(request.auth, userData);
 
         try {
             const senderName = (userData.name as string) || (userData.email as string) || "관리자";
