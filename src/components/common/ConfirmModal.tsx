@@ -44,6 +44,16 @@ export default function ConfirmModal({
 
     // 모달 열릴 때 기본값 초기화 + 포커스
      
+    // 닫힐 때 포커스를 연 요소로 되돌린다 — 안 하면 body 로 떨어져 키보드 사용자가
+    // 처음부터 Tab 을 다시 눌러야 한다(ModalShell·useDialogFocus 와 같은 동작).
+    useEffect(() => {
+        if (!open) return;
+        const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        return () => {
+            if (opener && document.contains(opener)) opener.focus();
+        };
+    }, [open]);
+
     useEffect(() => {
         if (open) {
             setInputValue(inputDefault);
