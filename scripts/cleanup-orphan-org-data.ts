@@ -72,7 +72,8 @@ const hasFlag = (name: string) => process.argv.includes(`--${name}`);
 const ORG_ID = getArg('org');
 const EXECUTE = hasFlag('execute');
 const IS_EMULATOR = !!process.env.FIRESTORE_EMULATOR_HOST;
-const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? (IS_EMULATOR ? 'demo-vehicle-log' : undefined);
+// 에뮬레이터 기본 프로젝트는 migrate-template.ts 와 같은 demo-project (다른 프로젝트면 FIREBASE_PROJECT_ID 로 지정)
+const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? (IS_EMULATOR ? 'demo-project' : undefined);
 const BUCKET = process.env.FIREBASE_STORAGE_BUCKET ?? `${PROJECT_ID}.firebasestorage.app`;
 const SCAN_PAGE = 1000;
 
