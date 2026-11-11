@@ -32,16 +32,25 @@ const db = getFirestore();
 
 // 백업할 대상 컬렉션 목록 (조직 핵심 데이터 — 컬렉션명은 .agent/rules/coding-conventions.md §3.3 대조표 기준)
 // 주의: 서브컬렉션(예: organizations/{id}/cityHoursSettings)은 이 스크립트가 내려받지 않는다.
+// 2026-11: 업무 컬렉션 beneficiaryMonthlyActivities·notifications, 결제 원장 orders·payments,
+// 문의 feedbacks 가 빠져 있었다. groups 는 클라이언트 모듈이 제거됐지만(R12) 옛 문서가 남아 있을 수
+// 있어 둔다. 접속기록(accessLogs)은 기관 하위 서브컬렉션이라 이 스크립트 대상이 아니다(위 주의).
 const TARGET_COLLECTIONS = [
   'organizations',
   'users',
   'beneficiaries',
+  'beneficiaryMonthlyActivities',
   'groups',
   'classMatchings',
   'programs',
   'activityPlans',
   'activityRecords',
-  'voucherPayments'
+  'voucherPayments',
+  'notifications',
+  'feedbacks',
+  'orders',
+  'payments',
+  'billingSnapshots',
 ];
 
 async function exportCollection(collectionName: string, outputDir: string) {

@@ -7,6 +7,10 @@ on:
     - cron: '0 18 * * 0'   # 매주 일요일 18:00 UTC = 월요일 03:00 KST (master 기준 측정)
   workflow_dispatch:
 
+# 빌드·측정·아티팩트 업로드뿐이라 저장소 쓰기 권한이 필요 없다(기본 토큰 권한을 최소로).
+permissions:
+  contents: read
+
 concurrency:
   group: lighthouse-${{ github.ref }}
   cancel-in-progress: true
