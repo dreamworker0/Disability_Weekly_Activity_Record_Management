@@ -1,0 +1,8 @@
+{
+  // 타입 검사 전용 — 소스와 __tests__ 를 함께 본다(npm run typecheck · CI · pre-commit).
+  // 빌드용 tsconfig.json 은 lib/ 산출물에 테스트가 섞이지 않도록 __tests__ 를 뺀다.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "types": ["jest", "node"] },
+  "include": ["src"],
+  "exclude": ["node_modules", "lib"]
+}

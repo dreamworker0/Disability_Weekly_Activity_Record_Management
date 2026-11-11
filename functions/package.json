@@ -6,6 +6,7 @@
     "build": "tsc",
     "build:watch": "tsc --watch",
     "test": "jest --verbose",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
     "test:emulator": "jest --verbose --runInBand --testPathIgnorePatterns=/node_modules/ --testPathPatterns=\"emulator\\.test\"",
     "serve": "npm run build && firebase emulators:start --only functions",
     "shell": "npm run build && firebase functions:shell",
@@ -41,6 +42,9 @@
     "testEnvironment": "node",
     "roots": [
       "<rootDir>/src"
+    ],
+    "testMatch": [
+      "**/__tests__/**/*.test.ts"
     ],
     "testPathIgnorePatterns": [
       "/node_modules/",

@@ -5,6 +5,7 @@
  * (createOrder.emulator.test.ts 는 실제 Firestore가 필요하고, 현재 로컬/CI 에서
  *  uuid ESM 트랜스폼 문제로 실행되지 않으므로 배선 검증은 여기서 담당한다.)
  */
+import type { TestCallable } from "./callableTestTypes";
 import { HttpsError } from "firebase-functions/v2/https";
 
 // ── 목킹: rateLimit 유틸 ───────────────────────────────────────────────
@@ -53,10 +54,10 @@ import { createOrder } from "../api/createOrder";
 import { confirmPayment } from "../api/confirmPayment";
 
 const testEnv = fft({ projectId: "demo-vehicle-log" });
-const wrappedCreateOrder = testEnv.wrap(createOrder);
-const wrappedConfirmPayment = testEnv.wrap(confirmPayment);
+const wrappedCreateOrder = testEnv.wrap(createOrder) as unknown as TestCallable;
+const wrappedConfirmPayment = testEnv.wrap(confirmPayment) as unknown as TestCallable;
 
-const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } as any };
+const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } as any, rawToken: "test-token" };
 
 /** 유료 전환(2027-01-01 KST) 이후 시각. 이 시각을 고정해야 createOrder 가 시행일 게이트를 통과한다. */
 const AFTER_BILLING_START = Date.UTC(2027, 1, 1);

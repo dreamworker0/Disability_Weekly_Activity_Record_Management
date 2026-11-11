@@ -101,8 +101,8 @@ function makeParsed(): ParsedData {
         pendingAppsCount: 2,
         totalRecordsCount: records.length,
         billingSnapshots: [
-            { id: "2026-06", orgId: "org-a", yearMonth: "2026-06", billableCount: 2, amount: 20000 },
-            { id: "2026-07", orgId: "org-a", yearMonth: "2026-07", billableCount: 3, amount: 30000 },
+            { id: "org-a_2026-06", orgId: "org-a", billingMonth: "2026-06", beneficiaryCount: 2, amount: 20000 },
+            { id: "org-a_2026-07", orgId: "org-a", billingMonth: "2026-07", beneficiaryCount: 3, amount: 30000 },
         ],
     } as ParsedData;
 }

@@ -13,7 +13,7 @@ type CallHandler = (request: unknown) => Promise<{ members: unknown[] }>;
 
 const mockGetDoc = jest.fn();
 const mockQueryGet = jest.fn();
-const mockWhere = jest.fn(() => ({ get: mockQueryGet }));
+const mockWhere = jest.fn((..._args: unknown[]) => ({ get: mockQueryGet }));
 
 jest.mock("firebase-functions/v2/https", () => {
     class HttpsError extends Error {
