@@ -17,8 +17,6 @@ export const PUBLIC_INQUIRY_AUTHOR_UID = "public-inquiry";
 // === Rate Limit 기본값 (Remote Config fallback) ===
 export const DEFAULT_RATE_LIMITS = {
 
-    holidayProxy: { max: 10, windowSec: 3600 },     // IP당 시간당 10회
-
     ocrDocument: { max: 3, windowSec: 60 },          // uid당 분당 3회
     joinOrganization: { max: 5, windowSec: 3600 },   // uid당 시간당 5회
     sendApprovalEmail: { max: 10, windowSec: 3600 },  // uid당 시간당 10회

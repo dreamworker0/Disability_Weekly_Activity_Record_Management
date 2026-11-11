@@ -21,7 +21,6 @@ import "./utils/sentry";
 // 1. API (Callable / HTTP)
 // =======================
 export { ocrDocument } from "./api/ocrDocument";
-export { holidayProxy } from "./api/holidayProxy";
 export { disableUser } from "./api/disableUser";
 export { restoreUser } from "./api/restoreUser";
 export { reactivateUser } from "./api/reactivateUser";

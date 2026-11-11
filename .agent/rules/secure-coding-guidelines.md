@@ -9,7 +9,7 @@ description: API 키 등 민감한 환경 변수 관리 및 외부 API 호출에
 클라이언트(React/Vite)에서 외부 API(예: Holiday API, 결제 API 등)를 직접 호출하는 것은 원칙적으로 금지됩니다. API 키가 클라이언트에 노출되는 보안 취약점을 방지하기 위해 다음 패턴을 준수해야 합니다.
 
 * **프론트엔드 `.env` 파일**: `VITE_` 접두사가 붙은 환경 변수에 **절대** 외부 API의 시크릿 키를 포함하지 않습니다. 오직 클라이언트 전용(Firebase 퍼블릭 키 등) 정보만 포함합니다.
-* **서버사이드 프록시 패턴**: 외부 API 호출이 필요할 경우, Cloud Functions(예: `holidayProxy`)를 만들어 프록시 역할을 하도록 합니다. 클라이언트는 Firebase Functions 엔드포인트만 호출합니다.
+* **서버사이드 프록시 패턴**: 외부 API 호출이 필요할 경우, Cloud Functions 를 만들어 프록시 역할을 하도록 합니다(예: `askAI`·`ocrDocument` 가 Gemini 키를 서버에만 둔다). 클라이언트는 Firebase Functions 엔드포인트만 호출합니다.
 
 ## 2. 서버 사이드 환경 변수 관리 (2단계 체계)
 Cloud Functions의 환경 변수는 **비밀 여부에 따라 두 경로로 나뉩니다.** 비밀 키를 `functions/.env`에 두면 안 됩니다.

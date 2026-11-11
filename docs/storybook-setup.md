@@ -34,22 +34,14 @@ src/components/common/Skeleton.stories.tsx
 - 카드 스켈레톤
 - 테이블 행 스켈레톤
 
-### 3. SearchableSelect
-```
-src/components/common/SearchableSelect.stories.tsx
-```
-- 기본 드롭다운
-- 검색 필터링
-- 다중 선택
-
-### 4. OfflineBanner
+### 3. OfflineBanner
 ```
 src/components/common/OfflineBanner.stories.tsx
 ```
 - 오프라인 상태
 - 온라인 복구 상태
 
-### 5. ErrorBoundary
+### 4. ErrorBoundary
 ```
 src/components/common/ErrorBoundary.stories.tsx
 ```
