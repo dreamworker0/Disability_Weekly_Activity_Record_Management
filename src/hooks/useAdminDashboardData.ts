@@ -164,7 +164,7 @@ export function useAdminDashboardData(userData: UserData | null): AdminDashboard
             if (AdminOnboardingWizard.shouldShow(beneficiaries.length, memberCount)) {
                 setShowOnboarding(true);
                 getOrganization(userData.organizationId).then(org => {
-                    setInviteCode((org as Organization)?.inviteCode || '');
+                    setInviteCode(org?.inviteCode || '');
                 }).catch(() => {});
             }
         }

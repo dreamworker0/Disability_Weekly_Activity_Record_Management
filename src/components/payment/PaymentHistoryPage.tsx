@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { logger } from '../../lib/logger';
-import { Timestamp } from 'firebase/firestore';
+import type { Timestamp } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import { getOrgPayments } from '../../lib/firestore';
 import { useAuth } from '../../hooks/useAuth';

@@ -59,6 +59,22 @@ export const dateStringOrTimestamp = z.union([
  * @param schema 변환에 사용할 Zod Object Schema
  * @returns FirestoreDataConverter
  */
+/**
+ * 검증에 실패한 문서의 대체값 — parseDoc.createDocParser 와 같은 정책.
+ *
+ * 1순위: 스키마의 안전한 기본값(`schema.parse({ id })`). 이 저장소 스키마는 필드마다 `.catch()` 를
+ *        두므로 대부분 여기서 끝난다 — 화면은 빈 값으로 그려지고 깨진 값(미변환 Timestamp 등)이
+ *        렌더까지 흘러가지 않는다.
+ * 2순위: 기본값을 만들 수 없는 스키마(필수 필드에 .catch 없음)면 원본에 id 를 덮어 돌려준다 —
+ *        렌더 크래시를 막는 최후 수단이다.
+ * 예전에는 항상 2순위였다(검증되지 않은 원본 반환).
+ */
+function fallbackFor<T extends z.ZodTypeAny>(schema: T, id: string, data: Record<string, unknown>): z.infer<T> {
+    const safe = schema.safeParse({ id });
+    if (safe.success) return safe.data;
+    return { ...data, id } as z.infer<T>;
+}
+
 export function createZodConverter<T extends z.ZodTypeAny>(schema: T): FirestoreDataConverter<z.infer<T> & { id: string }> {
     return {
         toFirestore(modelObject: WithFieldValue<z.infer<T> & { id: string }> | PartialWithFieldValue<z.infer<T> & { id: string }>): DocumentData {
@@ -80,7 +96,7 @@ export function createZodConverter<T extends z.ZodTypeAny>(schema: T): Firestore
                     errors: parsed.error.format(),
                     rawData: data,
                 });
-                return { ...data, id: snapshot.id } as z.infer<T> & { id: string };
+                return { ...(fallbackFor(schema, snapshot.id, data) as Record<string, unknown>), id: snapshot.id } as z.infer<T> & { id: string };
             }
             return { ...(parsed.data as Record<string, unknown>), id: snapshot.id } as z.infer<T> & { id: string };
         }
@@ -105,7 +121,8 @@ export function fromFirestore<T extends z.ZodTypeAny>(
         id = snapshot?.id || '';
     }
 
-    const parsed = schema.safeParse({ id, ...data });
+    // id 는 마지막에 — 문서 안에 id 필드가 있어도 스냅샷 id 가 이긴다(parseDoc 과 같다).
+    const parsed = schema.safeParse({ ...data, id });
     if (!parsed.success) {
         const firstError = parsed.error.issues[0];
         const errorDetail = firstError ? `${firstError.path.join('.')}: ${firstError.message}` : 'Unknown Zod Error';
@@ -117,8 +134,7 @@ export function fromFirestore<T extends z.ZodTypeAny>(
             rawData: data,
         });
         
-        // 크래시 방지를 위해 파싱되지 않은 원본에 id만 병합하여 반환
-        return { id, ...data } as z.infer<T>;
+        return fallbackFor(schema, id, (data ?? {}) as Record<string, unknown>);
     }
     
     return parsed.data;

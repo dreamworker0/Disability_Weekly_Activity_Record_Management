@@ -6,10 +6,22 @@ import {
     collection, query, where, getDocs, addDoc, getCountFromServer,
     orderBy, limit, serverTimestamp,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage } from '../firebase';
 import { captureError } from '../sentry';
 import { FeedbackSchema, type Feedback, type CreateFeedbackData } from '../../types/feedback';
 import { fromFirestore } from '../../schemas/common';
+
+/**
+ * 건의 첨부 이미지 1장을 Storage 에 올리고 다운로드 URL 을 돌려준다.
+ * 경로 `feedbacks/{uid}/…` 는 storage.rules 가 본인 폴더 쓰기만 허용하고, 90일 수명주기로 파기된다.
+ * (예전에는 FeedbackForm 컴포넌트가 Storage SDK 를 직접 불렀다 — D9 계층 규칙)
+ */
+export const uploadFeedbackImage = async (uid: string, image: Blob, index: number): Promise<string> => {
+    const storageRef = ref(storage, `feedbacks/${uid}/${Date.now()}_${index}.jpg`);
+    await uploadBytes(storageRef, image);
+    return getDownloadURL(storageRef);
+};
 
 // 피드백 생성
 // 보안 규칙(feedbacks create)이 authorUid==본인 + 허용 키만 통과시키므로,

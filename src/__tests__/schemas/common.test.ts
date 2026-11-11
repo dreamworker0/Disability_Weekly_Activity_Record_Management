@@ -79,9 +79,27 @@ describe('schemas/common', () => {
 
       const result = converter.fromFirestore(snapshot);
       
-      // Fallback: returns the raw data but merged with id
+      // 이 테스트 스키마는 필수 필드에 .catch 가 없어 안전한 기본값을 못 만든다 → 최후 수단으로 원본+id
       expect(result).toEqual({ id: 'doc-2', name: 'Bob', age: 'twenty' });
       expect(sentryLib.captureError).toHaveBeenCalled();
+    });
+
+    it('fromFirestore — 기본값을 만들 수 있는 스키마면 깨진 원본 대신 안전한 기본값을 돌려준다', () => {
+      const safeSchema = z.object({
+        id: z.string().catch(''),
+        name: z.string().catch(''),
+        age: z.number().catch(0),
+        tags: z.array(z.string()).catch([]),
+      }).refine((v) => v.age >= 0, 'age 음수');
+      const safeConverter = createZodConverter(safeSchema);
+      const snapshot = {
+        id: 'doc-3',
+        ref: { path: 'users/doc-3' },
+        data: () => ({ name: 'Carol', age: -5, tags: 'not-array' }),
+      } as unknown as import('firebase/firestore').QueryDocumentSnapshot;
+
+      const result = safeConverter.fromFirestore(snapshot);
+      expect(result).toEqual({ id: 'doc-3', name: '', age: 0, tags: [] });
     });
   });
 });
