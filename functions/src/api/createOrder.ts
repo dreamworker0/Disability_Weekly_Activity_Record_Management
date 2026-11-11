@@ -18,10 +18,10 @@
  *   여기서 막으면 confirmPayment 로 넘어갈 orderId 자체가 발급되지 않는다.
  * - 같은 청구월에 이미 결제(PAID)된 주문이 있으면 거부한다 — 이중 청구 방지.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
-import { log } from "../utils/helpers";
+import { log, wrapHandler } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 import { getOrCreateBillingSnapshot } from "../utils/billingSnapshot";
@@ -42,7 +42,7 @@ export const createOrder = onCall(
         enforceAppCheck: false,
         cors: true,
     },
-    async (request) => {
+    wrapHandler("createOrder", async (request: CallableRequest) => {
         // 1. 인증 검증
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
@@ -144,5 +144,5 @@ export const createOrder = onCall(
             billingMonth,
             basisDate,
         };
-    }
+    })
 );

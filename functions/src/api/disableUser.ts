@@ -6,7 +6,8 @@
  * firestore.rules 는 users.status 를 검사하지 않고 claims 만 신뢰하므로, status 만 바꾸면
  * 비활성화된 사용자가 기존 토큰으로 계속 접근할 수 있다(무기한). restoreUser 가 대칭 복구한다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { z } from "zod";
 import { parseInput, docId } from "../utils/validateInput";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -20,7 +21,7 @@ export const disableUser = onCall(
         region: "asia-northeast3",
         enforceAppCheck: true,
     },
-    async (request) => {
+    wrapHandler("disableUser", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -87,5 +88,5 @@ export const disableUser = onCall(
             // 내부 예외 문자열은 시스템 정보가 섞일 수 있어 클라이언트에 그대로 노출하지 않는다
             throw new HttpsError("internal", "직원 비활성화 처리 중 오류가 발생했습니다.");
         }
-    }
+    })
 );

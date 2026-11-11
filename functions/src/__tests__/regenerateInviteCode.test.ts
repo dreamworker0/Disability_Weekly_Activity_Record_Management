@@ -60,7 +60,8 @@ jest.mock("../utils/rateLimit", () => ({ checkRateLimitByUid: jest.fn() }));
 jest.mock("../utils/constants", () => ({
     getRateLimits: jest.fn().mockResolvedValue({ max: 5, windowSec: 3600 }),
 }));
-jest.mock("../utils/helpers", () => ({ log: jest.fn() }));
+// wrapHandler 는 핸들러를 그대로 돌려준다 — 래퍼 동작은 wrapHandlerReporting.test 가 본다.
+jest.mock("../utils/helpers", () => ({ log: jest.fn(), wrapHandler: (_name: string, h: unknown) => h, ALREADY_REPORTED: { reported: true } }));
 
 import { regenerateInviteCode } from "../api/regenerateInviteCode";
 import { HttpsError } from "firebase-functions/v2/https";

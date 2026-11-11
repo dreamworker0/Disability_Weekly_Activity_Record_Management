@@ -4,7 +4,8 @@
  * 프론트엔드 EmailJS 키 노출을 방지하기 위해 Cloud Function으로 이전.
  * notifyNewApplication.ts의 nodemailer/Gmail SMTP 패턴을 재활용한다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "./helpers";
 import { checkRateLimitByUid } from "./rateLimit";
 import { getRateLimits } from "./constants";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
@@ -91,7 +92,7 @@ const inputSchema = z.object({
 
 export const sendApprovalEmail = onCall(
     { region: "asia-northeast3", secrets: [GMAIL_APP_PASSWORD], enforceAppCheck: true },
-    async (request) => {
+    wrapHandler("sendApprovalEmail", async (request: CallableRequest) => {
         // 인증 확인
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
@@ -120,5 +121,5 @@ export const sendApprovalEmail = onCall(
         }
 
         return { success: true };
-    }
+    })
 );

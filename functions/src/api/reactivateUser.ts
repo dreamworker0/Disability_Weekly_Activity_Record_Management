@@ -10,7 +10,8 @@
  * ⚠️ 기존 restoreUser 는 superAdmin 전용 + email/organizationId 필수 + 문서 .set() 재생성이라
  *    (삭제된 문서 복원 전용) admin 의 직원 재활성화에는 쓸 수 없다 — 그래서 별도 함수로 분리.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { z } from "zod";
 import { parseInput, docId } from "../utils/validateInput";
 import { getAuth } from "firebase-admin/auth";
@@ -24,7 +25,7 @@ export const reactivateUser = onCall(
         region: "asia-northeast3",
         enforceAppCheck: true,
     },
-    async (request) => {
+    wrapHandler("reactivateUser", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -102,5 +103,5 @@ export const reactivateUser = onCall(
             if (err instanceof HttpsError) throw err;
             throw new HttpsError("internal", "직원 재활성화 처리 중 오류가 발생했습니다.");
         }
-    }
+    })
 );

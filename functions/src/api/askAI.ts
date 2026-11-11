@@ -4,7 +4,8 @@
  * FAQ 데이터 + 사용 설명서를 컨텍스트로 활용하여
  * Gemini flash-lite로 사용자 질문에 답변한다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { z } from "zod";
 import { parseInput } from "../utils/validateInput";
 import { defineSecret } from "firebase-functions/params";
@@ -57,7 +58,7 @@ export const askAI = onCall(
         cors: true,
         secrets: [geminiApiKey],
     },
-    async (request) => {
+    wrapHandler("askAI", async (request: CallableRequest) => {
         // 인증 확인
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
@@ -130,5 +131,5 @@ ${untrustedBlock(question)}
             console.error("[askAI] 오류:", error.message);
             throw new HttpsError("internal", "답변 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
         }
-    }
+    })
 );

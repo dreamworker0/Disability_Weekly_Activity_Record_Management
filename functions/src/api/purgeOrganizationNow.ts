@@ -22,7 +22,7 @@
  *   이 경로는 사람이 두 번 확인하고 누르는 명시적 요청이다(처리방침 제4조 "완전한 삭제 요청").
  *   주간 백업(90일 보존, ADR-0014)에는 직전 일요일 시점의 사본이 남는다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { z } from "zod";
 import { getFirestore } from "firebase-admin/firestore";
 import { parseInput, docId } from "../utils/validateInput";
@@ -30,7 +30,7 @@ import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 import { assertCallerActive } from "../utils/callerGuard";
 import { purgeOrganization } from "../utils/purgeOrganization";
-import { log } from "../utils/helpers";
+import { ALREADY_REPORTED, log, wrapHandler } from "../utils/helpers";
 
 const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
 
@@ -45,7 +45,7 @@ export const purgeOrganizationNow = onCall(
         memory: "1GiB",
         timeoutSeconds: 540,
     },
-    async (request) => {
+    wrapHandler("purgeOrganizationNow", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -96,7 +96,8 @@ export const purgeOrganizationNow = onCall(
             throw new HttpsError(
                 "internal",
                 "영구 삭제 중 일부를 지우지 못했습니다. 기관은 목록에 남아 있으니 다시 시도해 주세요.",
+                ALREADY_REPORTED, // 바로 위 log("ERROR") 로 보고했다
             );
         }
-    },
+    }),
 );

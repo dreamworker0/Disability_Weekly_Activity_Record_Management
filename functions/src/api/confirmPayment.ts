@@ -13,10 +13,10 @@
  *   승인 성공 시 PAID 로 확정한다. 이미 PAID 인 주문은 멱등 성공으로 응답한다.
  * - Firebase Auth 인증 필수
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { getFirestore, FieldValue, type DocumentReference } from "firebase-admin/firestore";
-import { log } from "../utils/helpers";
+import { log, wrapHandler } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 import { cleanSecret } from "../utils/cleanSecret";
@@ -81,7 +81,7 @@ export const confirmPayment = onCall(
         cors: true,
         secrets: [TOSS_SECRET_KEY],
     },
-    async (request) => {
+    wrapHandler("confirmPayment", async (request: CallableRequest) => {
         // 1. 인증 검증
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
@@ -323,5 +323,5 @@ export const confirmPayment = onCall(
                 status: responseData.status,
             },
         };
-    }
+    })
 );

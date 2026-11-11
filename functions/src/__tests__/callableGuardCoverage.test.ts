@@ -73,6 +73,12 @@ describe("콜러블 보안 통제 커버리지", () => {
         expect(readFileSync(join(SRC, file), "utf-8")).toMatch(/check(RateLimitByUid|RateLimitByIp|GlobalRateLimit)\s*\(/);
     });
 
+    // 예상치 못한 오류가 Sentry·Discord 에 닿으려면 wrapHandler 를 거쳐야 한다. 예전에는 23개 중 1개만
+    // 감싸져 있어 나머지는 console.error 로만 남았다(utils/helpers.ts wrapHandler 주석).
+    it.each(callableFiles)("%s 의 핸들러는 wrapHandler 로 감싸져 있다", (file) => {
+        expect(readFileSync(join(SRC, file), "utf-8")).toMatch(/onCall\s*\([\s\S]*?wrapHandler\s*\(/);
+    });
+
     it("예외 목록에 사라진 파일이 남지 않는다", () => {
         for (const file of Object.keys(APP_CHECK_EXEMPT)) expect(callableFiles).toContain(file);
     });

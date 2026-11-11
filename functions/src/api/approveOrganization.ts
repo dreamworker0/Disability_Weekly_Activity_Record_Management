@@ -23,13 +23,13 @@
  *   있어서, 여기서 또 하면 신청자에게 중복 발송된다. 자동 승인 경로의 부수효과는
  *   `utils/sendApprovalSideEffects.ts` 가 담당한다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { z } from "zod";
 import { parseInput, docId } from "../utils/validateInput";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
-import { log } from "../utils/helpers";
+import { log, wrapHandler } from "../utils/helpers";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
 
 const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
@@ -39,7 +39,7 @@ export const approveOrganization = onCall(
         region: "asia-northeast3",
         enforceAppCheck: true,
     },
-    async (request) => {
+    wrapHandler("approveOrganization", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -115,5 +115,5 @@ export const approveOrganization = onCall(
             console.error("기관 승인 실패:", (err as Error).message);
             throw new HttpsError("internal", "기관 승인 처리 중 오류가 발생했습니다.");
         }
-    },
+    }),
 );

@@ -24,11 +24,11 @@
  * - 발급 전 **중복 확인을 트랜잭션 안에서** 한다. 밖에서 확인하면 동시 재발급이 같은 코드를
  *   통과시킬 수 있고, 그건 위 스쿼팅과 같은 결과(오배정)를 공격자 없이 만든다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
-import { log } from "../utils/helpers";
+import { log, wrapHandler } from "../utils/helpers";
 import { assertCallerActive } from "../utils/callerGuard";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
 import { z } from "zod";
@@ -43,7 +43,7 @@ export const regenerateInviteCode = onCall(
         region: "asia-northeast3",
         enforceAppCheck: true,
     },
-    async (request) => {
+    wrapHandler("regenerateInviteCode", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -119,5 +119,5 @@ export const regenerateInviteCode = onCall(
             console.error("초대코드 재발급 실패:", (err as Error).message);
             throw new HttpsError("internal", "초대코드 재발급 처리 중 오류가 발생했습니다.");
         }
-    },
+    }),
 );

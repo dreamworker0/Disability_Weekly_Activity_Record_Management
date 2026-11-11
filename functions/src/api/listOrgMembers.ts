@@ -25,7 +25,8 @@
  *   화면 로딩 임계 경로라 호출마다 트랜잭션 1왕복을 더하는 비용이 크다.
  *   클라이언트는 localCache 로 60초 캐시한다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
 import { parseInput, docId, optionalInput } from "../utils/validateInput";
@@ -62,7 +63,7 @@ export const listOrgMembers = onCall(
         region: "asia-northeast3",
         enforceAppCheck: true,
     },
-    async (request) => {
+    wrapHandler("listOrgMembers", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -117,5 +118,5 @@ export const listOrgMembers = onCall(
             console.error("기관 멤버 목록 조회 실패:", (err as Error).message);
             throw new HttpsError("internal", "기관 멤버 목록을 불러오지 못했습니다.");
         }
-    }
+    })
 );

@@ -1,4 +1,5 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { buildFaqPromptText } from "../utils/faqData";
@@ -42,7 +43,7 @@ const inputSchema = z.object({ feedbackId: docId("피드백 ID가 필요합니�
 
 export const regenerateFeedbackDraft = onCall(
     { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true, secrets: [geminiApiKey] },
-    async (request) => {
+    wrapHandler("regenerateFeedbackDraft", async (request: CallableRequest) => {
         // 인증 확인
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
@@ -139,5 +140,5 @@ export const regenerateFeedbackDraft = onCall(
             // 내부 예외 문자열은 시스템 정보가 섞일 수 있어 details 로 클라이언트에 노출하지 않는다.
             throw new HttpsError("internal", "답변 초안을 재생성하는 데 실패했습니다.");
         }
-    }
+    })
 );
