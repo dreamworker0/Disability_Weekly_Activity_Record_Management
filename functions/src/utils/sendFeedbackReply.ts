@@ -1,14 +1,24 @@
 /**
  * sendFeedbackReply — 슈퍼관리자가 피드백에 답변을 발송
  *
- * onCall 함수 (슈퍼관리자 전용).
- * 답변을 Firestore에 저장하고, 질문자에게 FCM 푸시 + 앱 내 알림을 발송한다.
+ * onCall 함수 (슈퍼관리자 전용). 답변을 Firestore에 저장하고 질문자에게 전달한다.
+ *  - 로그인 사용자의 건의: FCM 푸시 + 앱 내 알림
+ *  - 비로그인 공개 문의(`submitPublicFeedback`, authorUid = "public-inquiry"): **이메일**
+ *
+ * 예전에는 공개 문의도 같은 경로를 타서 존재하지 않는 uid("public-inquiry")로 푸시·앱 내 알림을
+ * 보냈다 — 문의자는 계정이 없으니 답변을 영영 받지 못했고(문의 화면은 "이메일로 답변" 을 약속한다),
+ * notifications 에는 아무도 읽지 않는 문서가 쌓였다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { sendPushToUser, createInAppNotification } from "./sendNotification";
 import { z } from "zod";
 import { parseInput, docId, trimmed } from "./validateInput";
+import { PUBLIC_INQUIRY_AUTHOR_UID } from "./constants";
+import { GMAIL_APP_PASSWORD } from "./secretParams";
+import { createMailTransporter } from "./lazyDeps";
+import { escapeHtml } from "./escapeHtml";
+import { maskEmail } from "./maskPii";
 
 const db = getFirestore();
 
@@ -19,11 +29,68 @@ const inputSchema = z.object({
     replyText: trimmed(REQUIRED, 5000),
 });
 
+/** 메일 본문에 다시 보여 줄 원래 문의의 최대 길이 */
+const QUOTE_MAX = 1000;
+const SIMPLE_EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
+/** 사람이 적은 여러 줄 글을 메일 HTML 로 — 이스케이프한 뒤 줄바꿈만 살린다 */
+function toHtmlParagraph(text: string): string {
+    return escapeHtml(text).replace(/\r?\n/g, "<br>");
+}
+
+/**
+ * 공개 문의자에게 답변 메일을 보낸다. 실패하면 예외 — 호출자는 답변을 저장하지 않는다
+ * (저장하면 "이미 답변됨" 으로 막혀 다시 보낼 수 없다).
+ */
+export async function sendPublicInquiryReplyEmail(params: {
+    to: string;
+    userName: string;
+    question: string;
+    reply: string;
+}): Promise<void> {
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+        throw new Error("GMAIL_USER 또는 GMAIL_APP_PASSWORD 가 설정되지 않았습니다.");
+    }
+    // 이름·문의 내용은 문의자가 적은 값이다 — 공식 발신자 명의 메일에 그대로 넣으면 임의 HTML(링크)을
+    // 실어 보낼 수 있다(utils/escapeHtml.ts). 답변도 사람이 쓴 글이라 같이 이스케이프한다.
+    const question = params.question.length > QUOTE_MAX ? `${params.question.slice(0, QUOTE_MAX)}…` : params.question;
+    const greeting = params.userName ? `${escapeHtml(params.userName)}님, 안녕하세요.` : "안녕하세요.";
+
+    const transporter = await createMailTransporter();
+    await transporter.sendMail({
+        from: `"장애인 주간활동 기록 시스템" <${process.env.GMAIL_USER}>`,
+        to: params.to,
+        subject: "[주간활동기록] 문의하신 내용에 답변드립니다",
+        text: `${params.userName ? `${params.userName}님, ` : ""}안녕하세요.\n\n${params.reply}\n\n---\n보내 주신 문의:\n${question}\n`,
+        html: `
+            <div style="font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                <div style="background: linear-gradient(135deg, #3B82F6, #2563EB); color: white; padding: 24px; border-radius: 12px 12px 0 0;">
+                    <h2 style="margin: 0; font-size: 20px;">문의하신 내용에 답변드립니다</h2>
+                </div>
+                <div style="background: #F8FAFC; padding: 24px; border: 1px solid #E2E8F0; border-top: none; border-radius: 0 0 12px 12px;">
+                    <p style="color: #1E293B; font-size: 16px;">${greeting}</p>
+                    <div style="background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin: 16px 0; color: #1E293B; line-height: 1.7;">
+                        ${toHtmlParagraph(params.reply)}
+                    </div>
+                    <p style="color: #64748B; font-size: 13px; margin: 20px 0 6px;">보내 주신 문의</p>
+                    <div style="border-left: 3px solid #CBD5E1; padding: 4px 12px; color: #64748B; font-size: 13px; line-height: 1.6;">
+                        ${toHtmlParagraph(question)}
+                    </div>
+                </div>
+                <p style="text-align: center; color: #94A3B8; font-size: 12px; margin-top: 16px;">
+                    이 메일은 장애인 주간활동 기록 시스템에서 발송되었습니다.
+                </p>
+            </div>
+        `,
+    });
+}
+
 export const sendFeedbackReply = onCall(
     {
         region: "asia-northeast3",
         timeoutSeconds: 30,
         enforceAppCheck: true,
+        secrets: [GMAIL_APP_PASSWORD],
     },
     async (request) => {
         // 1. 인증 확인
@@ -38,6 +105,7 @@ export const sendFeedbackReply = onCall(
 
         // 3. 요청 데이터 검증
         const { feedbackId, replyText } = parseInput(inputSchema, request.data);
+        const reply = replyText.trim();
 
         // 4. 피드백 문서 조회
         const feedbackRef = db.collection("feedbacks").doc(feedbackId);
@@ -54,23 +122,50 @@ export const sendFeedbackReply = onCall(
             throw new HttpsError("already-exists", "이미 답변이 발송된 의견입니다.");
         }
 
-        // 5. 답변 저장
+        // 5-a. 비로그인 공개 문의 — 이메일로 답한다. 메일이 나간 뒤에만 답변을 저장한다.
+        if (feedbackData.authorUid === PUBLIC_INQUIRY_AUTHOR_UID) {
+            const email = typeof feedbackData.userEmail === "string" ? feedbackData.userEmail.trim() : "";
+            if (!SIMPLE_EMAIL.test(email)) {
+                throw new HttpsError("failed-precondition", "문의자 이메일 주소가 없거나 올바르지 않아 답변을 보낼 수 없습니다.");
+            }
+            try {
+                await sendPublicInquiryReplyEmail({
+                    to: email,
+                    userName: typeof feedbackData.userName === "string" ? feedbackData.userName : "",
+                    question: String(feedbackData.message ?? feedbackData.content ?? ""),
+                    reply,
+                });
+            } catch (err) {
+                console.error(`[sendFeedbackReply] 답변 메일 발송 실패: ${feedbackId} → ${maskEmail(email)}:`, (err as Error).message);
+                throw new HttpsError("unavailable", "답변 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
+            }
+
+            await feedbackRef.update({
+                reply,
+                repliedAt: FieldValue.serverTimestamp(),
+                repliedBy: "superAdmin",
+                replyChannel: "email",
+                status: "resolved",
+            });
+            console.log(`[sendFeedbackReply] 공개 문의 답변 메일 발송: ${feedbackId} → ${maskEmail(email)}`);
+            return { success: true, channel: "email" as const };
+        }
+
+        // 5-b. 로그인 사용자의 건의 — 답변 저장 후 푸시 + 앱 내 알림
         await feedbackRef.update({
-            reply: replyText.trim(),
+            reply,
             repliedAt: FieldValue.serverTimestamp(),
             repliedBy: "superAdmin",
+            replyChannel: "app",
             status: "resolved",
         });
 
-        // 6. 질문자에게 알림 발송
         const targetUid = feedbackData.authorUid || feedbackData.uid;
         const orgId = feedbackData.organizationId || "";
 
         if (targetUid) {
             // 답변 미리보기 (알림에 표시할 짧은 텍스트)
-            const previewText = replyText.trim().length > 80
-                ? replyText.trim().slice(0, 80) + "..."
-                : replyText.trim();
+            const previewText = reply.length > 80 ? reply.slice(0, 80) + "..." : reply;
 
             // FCM 푸시 알림
             await sendPushToUser(targetUid, {
@@ -83,7 +178,7 @@ export const sendFeedbackReply = onCall(
                 targetUid,
                 "feedback_reply",
                 "의견에 답변이 도착했습니다",
-                replyText.trim(),
+                reply,
                 orgId
             );
 
@@ -92,6 +187,6 @@ export const sendFeedbackReply = onCall(
             console.warn(`[sendFeedbackReply] 질문자 UID 없음: ${feedbackId}`);
         }
 
-        return { success: true };
+        return { success: true, channel: "app" as const };
     }
 );

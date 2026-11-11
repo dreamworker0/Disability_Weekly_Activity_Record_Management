@@ -211,7 +211,10 @@ export default function useFeedbackManagement() {
         setSendingReply(feedbackId);
         setReplyError(null);
         try {
-            await callWithTokenRefresh('sendFeedbackReply', { feedbackId, replyText });
+            const res = await callWithTokenRefresh<
+                { feedbackId: string; replyText: string },
+                { success: boolean; channel?: 'email' | 'app' }
+            >('sendFeedbackReply', { feedbackId, replyText });
             // 로컬 상태 즉시 업데이트
             setFeedbacks(prev =>
                 prev.map(f => f.id === feedbackId
@@ -219,10 +222,16 @@ export default function useFeedbackManagement() {
                     : f
                 )
             );
-            showToast('답변이 성공적으로 발송되었습니다.', 'success');
+            // 비로그인 공개 문의는 계정이 없어 앱 알림 대신 문의자 이메일로 나간다.
+            showToast(
+                res.data?.channel === 'email' ? '답변을 문의자 이메일로 보냈습니다.' : '답변이 성공적으로 발송되었습니다.',
+                'success',
+            );
         } catch (err) {
             logger.error('답변 발송 실패:', err);
-        setReplyError('답변 발송에 실패했습니다. 다시 시도해주세요.');
+            // 서버는 메일이 실패하면 답변을 저장하지 않는다 — 그대로 다시 보내면 된다.
+            const message = (err as { message?: string })?.message;
+            setReplyError(message && /메일|이메일/.test(message) ? message : '답변 발송에 실패했습니다. 다시 시도해주세요.');
         } finally {
             setSendingReply(null);
         }
