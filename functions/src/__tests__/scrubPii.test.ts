@@ -50,6 +50,13 @@ describe('scrubPiiString (값 패턴)', () => {
 });
 
 describe('scrubPiiObject (키 이름 기준)', () => {
+  // 프론트(src/lib/scrubPii.ts)에는 있었는데 백엔드에서 빠져 Sentry·Discord 로 그대로 나갔다
+  it('성별은 키 이름으로 가린다 (gender·성별)', () => {
+    const out = scrubPiiObject({ gender: '여', 성별: '남' });
+    expect(out.gender).toBe('[감춤]');
+    expect(out['성별']).toBe('[감춤]');
+  });
+
   it('이름은 값 패턴이 없으므로 키 이름으로 가린다', () => {
     const out = scrubPiiObject({ name: '홍길동', applicantName: '김철수' });
     expect(out.name).toBe('[감춤]');

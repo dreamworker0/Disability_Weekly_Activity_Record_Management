@@ -11,6 +11,8 @@
  *    자동 재시도를 붙이지 말 것 (cloud-functions 룰 §7 주의사항 5).
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { checkRateLimitByUid } from "./rateLimit";
+import { getRateLimits } from "./constants";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { sendRejectionAlimtalk } from "./sendAlimtalk";
 import { captureWarning } from "./sentry";
@@ -40,7 +42,7 @@ function formatAppliedDate(createdAt: unknown): string {
 const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
 
 export const sendManualRejectionAlimtalk = onCall(
-    { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN] },
+    { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN], enforceAppCheck: true },
     async (request) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
@@ -48,6 +50,10 @@ export const sendManualRejectionAlimtalk = onCall(
         if (request.auth.token.role !== "superAdmin") {
             throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
         }
+
+        // 유료·비멱등 발송 — 연타가 곧 신청자에게 중복 알림톡이다. 상한을 둔다.
+        const rl = await getRateLimits("manualAlimtalk");
+        await checkRateLimitByUid("sendManualRejectionAlimtalk", request.auth.uid, rl.max, rl.windowSec);
 
         const { orgId } = parseInput(inputSchema, request.data);
 

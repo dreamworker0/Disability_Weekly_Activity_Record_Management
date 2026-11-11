@@ -5,6 +5,8 @@
  * 서버 환경변수(ALIMTALK_PROXY_URL/TOKEN)를 사용하여 알림톡을 발송합니다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { checkRateLimitByUid } from "./rateLimit";
+import { getRateLimits } from "./constants";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendApprovalAlimtalk } from "./sendAlimtalk";
 import { sendApprovalEmailHelper } from "./sendApprovalEmail";
@@ -20,7 +22,7 @@ const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
 
 export const sendManualApprovalAlimtalk = onCall(
     // 알림톡 실패 시 이메일 폴백까지 가므로 두 시크릿 모두 필요
-    { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD] },
+    { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD], enforceAppCheck: true },
     async (request) => {
         // 인증 확인
         if (!request.auth) {
@@ -30,6 +32,10 @@ export const sendManualApprovalAlimtalk = onCall(
         if (request.auth.token.role !== "superAdmin") {
             throw new HttpsError("permission-denied", "시스템 관리자만 사용할 수 있습니다.");
         }
+
+        // 유료·비멱등 발송 — 연타가 곧 신청자에게 중복 알림톡이다. 상한을 둔다.
+        const rl = await getRateLimits("manualAlimtalk");
+        await checkRateLimitByUid("sendManualApprovalAlimtalk", request.auth.uid, rl.max, rl.windowSec);
 
         const { orgId } = parseInput(inputSchema, request.data);
 
