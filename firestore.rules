@@ -681,8 +681,12 @@ service cloud.firestore {
 
     // === 결제 주문 (서버 사전 생성) ===
     // 금액 위변조/중복 승인 방지를 위해 createOrder·confirmPayment(Admin SDK)에서만 쓴다.
+    //
+    // 결제 원장(orders·payments)의 주인은 결제한 **사람이 아니라 기관**이다. 예전에는 uid 로 열어 두어
+    // 결제한 관리자가 퇴사·이직한 뒤에도 옛 기관 결제 내역을 볼 수 있었고, 정작 후임 관리자는 볼 수
+    // 없었다. 이제 그 기관의 **현재** admin(claims)과 superAdmin 만 읽는다 — billingSnapshots 와 같은 기준.
     match /orders/{docId} {
-      allow read: if isSignedIn() && (request.auth.uid == resource.data.uid || isSuperAdmin());
+      allow read: if isOrgAdmin(resource.data.orgId) || isSuperAdmin();
       allow write: if false; // Cloud Functions에서만 쓰기
     }
 
@@ -695,9 +699,13 @@ service cloud.firestore {
     }
 
     // === 결제 내역 ===
+    // 주문과 같은 기준(기관 admin·superAdmin). orgId 는 confirmPayment 가 주문에서 옮겨 적는다
+    // (그 이전 문서는 scripts/backfill-payment-org-id.ts 로 채웠다).
+    // 쓰기는 confirmPayment(Admin SDK)뿐이다 — 예전에는 superAdmin 클라이언트 쓰기가 열려 있어
+    // 금액·상태 같은 결제 원장을 화면 밖에서 고칠 수 있었다.
     match /payments/{docId} {
-      allow read: if isSignedIn() && (request.auth.uid == resource.data.uid || isSuperAdmin());
-      allow write: if isSuperAdmin();
+      allow read: if isOrgAdmin(resource.data.orgId) || isSuperAdmin();
+      allow write: if false; // Cloud Functions에서만 쓰기
     }
   }
 }

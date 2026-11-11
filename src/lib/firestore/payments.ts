@@ -14,18 +14,20 @@ export type PaymentData = Payment;
 
 const fromDoc = createDocParser(paymentSchema, 'Payment');
 
-// 사용자의 결제 내역 조회
-export const getUserPayments = async (uid: string): Promise<PaymentData[]> => {
+// 기관의 결제 내역 조회 — 결제 원장의 주인은 결제한 사람이 아니라 기관이다.
+// 예전에는 uid 로 조회해 후임 관리자는 전임자가 결제한 내역을 볼 수 없었다.
+// firestore.rules 가 isOrgAdmin(resource.data.orgId) 로 판정하므로 쿼리도 orgId 로 걸러야 한다.
+export const getOrgPayments = async (orgId: string): Promise<PaymentData[]> => {
     try {
         const q = query(
             collection(db, 'payments'),
-            where('uid', '==', uid),
+            where('orgId', '==', orgId),
             orderBy('createdAt', 'desc')
         );
         const snap = await getDocs(q);
         return snap.docs.map(d => fromDoc(d.id, d.data()));
     } catch (error) {
-        captureError(error, { context: 'getUserPayments', uid });
+        captureError(error, { context: 'getOrgPayments', orgId });
         throw error;
     }
 };

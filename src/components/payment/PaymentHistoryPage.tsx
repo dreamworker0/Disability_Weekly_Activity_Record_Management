@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { logger } from '../../lib/logger';
 import { Timestamp } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
-import { getUserPayments } from '../../lib/firestore';
+import { getOrgPayments } from '../../lib/firestore';
 import { useAuth } from '../../hooks/useAuth';
 import { format } from 'date-fns';
 import { Receipt, CreditCard, AlertCircle, Loader2, Gift } from 'lucide-react';
@@ -28,7 +28,8 @@ interface PaymentData {
 
 export default function PaymentHistoryPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { userData } = useAuth();
+  const orgId = userData?.organizationId ?? '';
   const billingActive = isBillingActive();
 
   const [payments, setPayments] = useState<PaymentData[]>([]);
@@ -36,12 +37,12 @@ export default function PaymentHistoryPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user?.uid) return;
+    if (!orgId) return;
 
     const fetchPayments = async () => {
       try {
         setLoading(true);
-        const fetched = await getUserPayments(user.uid);
+        const fetched = await getOrgPayments(orgId);
         
         setPayments(fetched);
       } catch (err) {
@@ -54,7 +55,7 @@ export default function PaymentHistoryPage() {
     };
 
     fetchPayments();
-  }, [user]);
+  }, [orgId]);
 
   const getStatusBadge = (status: string) => {
     switch (status) {

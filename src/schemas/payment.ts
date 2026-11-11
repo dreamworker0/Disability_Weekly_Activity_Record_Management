@@ -16,6 +16,8 @@ export const paymentSchema = z.object({
     requestedAt: z.string().catch(''),
     approvedAt: z.string().catch(''),
     uid: z.string().catch(''),
+    /** 결제한 기관 — 원장의 주인. 2026-11 이전 문서는 백필 스크립트로 채웠다 */
+    orgId: z.string().catch(''),
     // Firestore Timestamp / ISO 문자열 모두 허용 → ISO 문자열로 정규화
     createdAt: dateStringOrTimestamp.catch(''),
 });
