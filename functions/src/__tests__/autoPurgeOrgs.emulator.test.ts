@@ -16,6 +16,9 @@ jest.mock("../utils/helpers", () => ({ log: jest.fn() }));
 import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData } from "./emulator.setup";
 import { runAutoPurgeOrgs } from "../scheduler/autoPurgeOrgs";
 
+// 갓 뜬 에뮬레이터의 첫 정리 요청·BulkWriter 왕복이 기본 5초를 넘길 수 있다.
+jest.setTimeout(30_000);
+
 const GONE = "org-gone";
 const LIVE = "org-live";
 

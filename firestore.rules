@@ -199,7 +199,10 @@ service cloud.firestore {
                         && resource.data.applicantUid == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt', 'description', 'tel', 'businessNumber', 'applicantEmail'])
                        );
-      allow delete: if isSuperAdmin();
+      // 기관 문서 삭제는 서버(purgeOrganizationNow·autoPurgeOrgs)만 한다. 예전에는 superAdmin 클라이언트가
+      // 기관 문서·users 만 지워, 이용자·활동기록 등 업무 데이터가 고아로 영구히 남았다(기관 문서가 없으니
+      // 자동 파기에도 다시 걸리지 않는다). superAdmin 은 업무 데이터를 읽지 못해 클라이언트로는 지울 수도 없다.
+      allow delete: if false;
 
       // 커스텀 휴일 (서브컬렉션)
       // read 에 isSuperAdmin() 이 빠져 있었다 — 형제 서브컬렉션은 모두 갖고 있고, write 는
