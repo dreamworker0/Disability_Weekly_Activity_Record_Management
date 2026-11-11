@@ -148,6 +148,17 @@ describe('rules — 닫아 둔 쓰기 경로', () => {
   });
 });
 
+describe('Storage 다운로드 토큰 — 규칙을 우회하는 공개 링크', () => {
+  it('functions 가 파일에 다운로드 토큰을 붙이지 않는다 (R20 — 증빙서류 유출)', () => {
+    expect(grepFunctions(/firebaseStorageDownloadTokens\s*:/)).toEqual([]);
+  });
+
+  it('getDownloadURL 은 의견 첨부(feedbacks) 한 곳에서만 쓴다 (R20 — 토큰을 새로 만든다)', () => {
+    // 증빙서류는 getOrgDocument 콜러블로만 받는다(src/lib/orgDocument.ts).
+    expect(grepSrc(/getDownloadURL\s*\(/)).toEqual(['src/lib/firestore/feedbacks.ts']);
+  });
+});
+
 // ── 헬퍼 ──────────────────────────────────────────────────────────────────
 
 /**

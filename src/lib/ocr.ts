@@ -1,7 +1,8 @@
 import { callWithTokenRefresh } from './callable';
 
 /**
- * Firebase Storage 다운로드 URL에서 객체 경로(storagePath)를 추출한다.
+ * 기관 문서 `uniqueNumberImageUrl` 값에서 객체 경로(storagePath)를 추출한다.
+ * 지금은 경로만 저장하지만(getOrgDocument 참고), 2026-11 이전 문서에는 다운로드 토큰 URL 이 있다.
  * 예: https://firebasestorage.googleapis.com/v0/b/<bucket>/o/organizations%2F{orgId}%2FuniqueNumberImage.jpg?alt=media&token=...
  *   → organizations/{orgId}/uniqueNumberImage.jpg
  * 이미 경로 형태면 그대로 반환한다.
