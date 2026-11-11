@@ -7,7 +7,10 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url))
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // vite-plugin-pwa 가 빌드 때 만드는 가상 모듈 — 테스트에는 그 플러그인이 없어 경로를 못 찾는다.
+      // 테스트는 vi.mock('virtual:pwa-register', …) 로 동작을 바꿔 끼운다(UpdatePrompt.test).
+      'virtual:pwa-register': fileURLToPath(new URL('./src/__tests__/stubs/pwaRegister.ts', import.meta.url)),
     }
   },
   test: {

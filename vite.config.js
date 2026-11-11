@@ -37,7 +37,10 @@ export default defineConfig(({ mode }) => ({
       template: 'treemap',
     }),
     VitePWA({
-      registerType: 'autoUpdate',
+      // prompt: 새 버전은 사용자가 [새로고침]을 눌러야 적용된다(UpdatePrompt). autoUpdate 는 injectManifest
+      // 커스텀 SW(src/sw.ts)가 스스로 skipWaiting 하지 않아 실제로는 아무것도 적용하지 못했고,
+      // 바로 활성화하게 바꾸면 작성 중에 새로고침된다 — 활동기록 입력 유실.
+      registerType: 'prompt',
       // includeAssets 금지: 아래 globPatterns(svg·png 포함)가 같은 파일을 이미 프리캐시한다.
       // 둘 다 쓰면 이미지 최적화 플러그인이 dist 파일을 재작성할 때 같은 URL이 서로 다른
       // 리비전으로 이중 등록되어 SW가 add-to-cache-list-conflicting-entries로 죽는다 (2026-06-12 장애).
