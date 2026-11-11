@@ -2,7 +2,8 @@
  * UserManual — 사용 설명서 모달
  * 콘텐츠 데이터는 manualSections.ts에서 관리
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { ADMIN_SECTIONS, EMPLOYEE_SECTIONS } from '../../lib/manualSections';
 
 /* 항목 타입별 스타일 */
@@ -114,6 +115,10 @@ export default function UserManual({ role = 'employee', onClose }: UserManualPro
     const sections = role === 'admin' ? ADMIN_SECTIONS : EMPLOYEE_SECTIONS;
     const [openIndex, setOpenIndex] = useState(0);
 
+    // 포커스 이동·트랩·복귀(ModalShell 과 같은 동작). 이 컴포넌트는 열려 있을 때만 마운트된다.
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useDialogFocus(dialogRef, true);
+
     // ESC 키로 닫기
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -125,9 +130,12 @@ export default function UserManual({ role = 'employee', onClose }: UserManualPro
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-            <button type="button" aria-label="닫기" className="absolute inset-0 cursor-default" onClick={onClose} />
+            {/* 화면 전체를 덮는 투명 닫기 버튼 — 탭 순서·스크린리더에서 뺀다(카드 안 닫기 버튼이 있다) */}
+            <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default" onClick={onClose} />
             <div
-                className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col animate-fade-in"
+                ref={dialogRef}
+                tabIndex={-1}
+                className="relative bg-white dark:bg-surface-800 rounded-2xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col animate-fade-in focus:outline-none"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="manual-title"
