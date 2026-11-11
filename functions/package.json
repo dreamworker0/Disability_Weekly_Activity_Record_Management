@@ -46,6 +46,9 @@
     "testMatch": [
       "**/__tests__/**/*.test.ts"
     ],
+    "moduleNameMapper": {
+      "^uuid$": "<rootDir>/src/__tests__/stubs/uuid.ts"
+    },
     "testPathIgnorePatterns": [
       "/node_modules/",
       "emulator"

@@ -242,13 +242,17 @@ describe('rateLimit', () => {
 
 실제 Emulator에 데이터를 넣고 검증 (`functions/src/__tests__/emulator.setup.ts` 사용). 일반 `npm test`에서는 제외되고 `npm run test:emulator`(--runInBand)로 따로 돈다.
 
-> 🚨 **에뮬레이터 테스트는 CI 에서 한 번도 실행되지 않는다.**
-> `functions/package.json` 의 `testPathIgnorePatterns: ["/node_modules/", "emulator"]` 가
-> 제외하고, `ci.yml` 이 돌리는 것이 바로 그 `npm test` 다.
+> 🚨 **에뮬레이터 테스트는 `npm test`·pre-commit 에서 돌지 않는다.**
+> `functions/package.json` 의 `testPathIgnorePatterns: ["/node_modules/", "emulator"]` 가 제외한다.
+> CI 는 2026-11 부터 별도 단계(`Functions emulator tests`)에서 돌린다 — 이 PC 셀프호스티드
+> 러너와 로컬 에뮬레이터의 포트 충돌을 피하려고 전용 포트 대역(`scripts/ci-emulator-config.mjs`)을
+> 쓴다. 로컬: `npx firebase-tools emulators:exec --only firestore,auth --project
+> demo-functions-emulator "npm --prefix functions run test:emulator"`.
 >
-> 이 고장은 조용하다 — 파일은 있고, 로컬 `npm run test:emulator` 는 초록이라 "테스트가
-> 있다" 고 믿게 되는데 관문은 없다. 실제로 `reactivateUser`(접근 권한을 **되살리는**
-> 함수)가 그 상태였다. `joinOrganization.emulator.test.ts` 는 한술 더 떠 실제 핸들러가
+> 그 전에는 CI 에서 **한 번도** 돌지 않았고, 그 고장은 조용했다 — 파일은 있고 이름은 그럴듯해
+> "테스트가 있다" 고 믿게 되는데 관문은 없었다. 실제로 `reactivateUser`(접근 권한을 **되살리는**
+> 함수)가 유일한 검증이 에뮬레이터 테스트인 상태였고, CI 에 연결하자 `assertCallerActive` 추가
+> 이후 깨져 있던 `disableUser`·`reactivateUser` 테스트가 드러났다. `joinOrganization.emulator.test.ts` 는 한술 더 떠 실제 핸들러가
 > 아니라 **로직을 복제한 미러**라, 통과해도 배포되는 코드가 맞다는 근거가 못 된다(R14).
 >
 > **그래서 경계 판정(권한·기관 격리·금액·파기)은 반드시 CI 에서 도는 테스트에 둔다.**

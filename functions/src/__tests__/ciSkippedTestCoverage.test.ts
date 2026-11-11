@@ -4,8 +4,11 @@
  * ## 왜 필요한가
  *
  * `functions/package.json` 의 jest 설정이 `testPathIgnorePatterns: ["/node_modules/", "emulator"]`
- * 이므로, 경로에 `emulator` 가 들어간 파일은 `npm test` 에서 **제외된다.** CI(`ci.yml`)가 돌리는
- * 것이 그 `npm test` 다. 즉 `*.emulator.test.ts` 는 **CI 에서 한 번도 실행되지 않는다.**
+ * 이므로, 경로에 `emulator` 가 들어간 파일은 `npm test`·pre-commit 에서 **제외된다.**
+ * 2026-11 전에는 CI 도 그 `npm test` 만 돌려 `*.emulator.test.ts` 가 **한 번도 실행되지 않았다.**
+ * 지금은 CI 의 별도 단계(`Functions emulator tests`)가 돌리지만, 이 표는 그대로 둔다 —
+ * 커밋 전 훅과 로컬 `npm test` 는 여전히 에뮬레이터 없이 돌고, 미러 테스트(R14)는 통과해도
+ * 배포 코드가 맞다는 근거가 못 되기 때문이다. 경계 판정은 에뮬레이터 없이도 지켜야 한다.
  *
  * 이 고장 방식은 조용하다. 파일은 존재하고, 이름은 그럴듯하고, 로컬에서
  * `npm run test:emulator` 로 돌리면 초록이다. 그래서 "이 함수는 테스트가 있다" 고 믿게 되는데

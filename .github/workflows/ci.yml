@@ -226,6 +226,15 @@ jobs:
           node scripts/ci-emulator-config.mjs
           flock /tmp/disability-weekly-emulators.lock npx firebase-tools emulators:exec --config firebase.ci.json --only firestore,storage "npm run test:rules"
 
+      # Cloud Functions 에뮬레이터 통합 테스트(*.emulator.test.ts) — 실제 Firestore·Auth 왕복으로 파기·결제·
+      # 권한 회수를 본다. 2026-11 전에는 jest 기본 설정이 제외하고 CI 도 따로 돌리지 않아 한 번도
+      # 실행되지 않았다 — 그 사이 assertCallerActive 가 추가돼 disableUser·reactivateUser 테스트가
+      # 조용히 깨져 있었다. 위 Rules 단계와 같은 전용 포트 대역·잠금을 쓴다.
+      - name: Functions emulator tests
+        run: |
+          node scripts/ci-emulator-config.mjs
+          flock /tmp/disability-weekly-emulators.lock npx firebase-tools emulators:exec --config firebase.ci.json --only firestore,auth --project demo-functions-emulator "npm --prefix functions run test:emulator"
+
       # ══════════════════════════════════════════════════════════════
       # 아래부터는 master push(=머지 완료 시점)에서만 실행.
       # PR 단계에서는 lint/typecheck/unit/rules까지만 검증하고,
