@@ -10,7 +10,8 @@
  * 슈퍼관리자가 자진 이탈을 통계적으로 구분/추적할 수 있게 한다.
  * deletedAt 을 함께 설정하므로 기존 autoPurgeOrgs(30일 후 영구삭제) 흐름을 그대로 재사용한다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { revokeManyUserAccess } from "../utils/authRevocation";
 import { detachOrgMembers } from "../utils/orgMembers";
@@ -28,7 +29,7 @@ export const withdrawOrganization = onCall(
         region: "asia-northeast3",
         enforceAppCheck: true,
     },
-    async (request) => {
+    wrapHandler("withdrawOrganization", async (request: CallableRequest) => {
         // 1. 인증 확인
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
@@ -108,5 +109,5 @@ export const withdrawOrganization = onCall(
                 "기관 탈퇴 처리 중 오류가 발생했습니다. 다시 시도해주세요."
             );
         }
-    }
+    })
 );

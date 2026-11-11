@@ -54,7 +54,8 @@ jest.mock("firebase-admin/firestore", () => ({
 }));
 
 // 로그 소음 억제
-jest.mock("../utils/helpers", () => ({ log: jest.fn() }));
+// wrapHandler 는 핸들러를 그대로 돌려준다 — 래퍼 동작은 wrapHandlerReporting.test 가 본다.
+jest.mock("../utils/helpers", () => ({ log: jest.fn(), wrapHandler: (_name: string, h: unknown) => h, ALREADY_REPORTED: { reported: true } }));
 
 import fft from "firebase-functions-test";
 import { createOrder } from "../api/createOrder";

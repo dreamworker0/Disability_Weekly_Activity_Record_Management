@@ -13,7 +13,8 @@
  *  - *접속 거부*(미승인·비활성 계정, 삭제된 기관)는 **우리 시스템이 내린 판단**이라 반드시 남긴다.
  *    점검에서 의미 있는 신호(반복 거부 = 계정 도용 시도 가능성)도 이쪽이다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -52,7 +53,7 @@ const inputSchema = z.object({
 
 export const recordAuditSession = onCall(
     { region: "asia-northeast3", enforceAppCheck: true },
-    async (request) => {
+    wrapHandler("recordAuditSession", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         }
@@ -98,5 +99,5 @@ export const recordAuditSession = onCall(
 
         // 로그인 로그의 문서 ID 가 곧 sessionId — 이후 로그가 이 키로 IP 를 조인한다.
         return { sessionId: action === "login" ? ref.id : (sessionId ?? null) };
-    },
+    }),
 );
