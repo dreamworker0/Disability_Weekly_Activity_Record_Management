@@ -228,7 +228,8 @@ export function clientIpOf(rawRequest: { headers?: Record<string, unknown>; ip?:
 /**
  * 만료된 Rate Limit 문서 정리
  * (주의: 현재 시스템 스케줄러에서 해제되었습니다. 비용 최적화를 위해
- * GCP Firestore 콘솔에서 `expiresAt` 필드에 TTL 정책을 설정하여 수명주기를 자동 관리해야 합니다.)
+ * `expiresAt` 필드 TTL 정책으로 수명주기를 관리한다 — firestore.indexes.json fieldOverrides 에 코드로 둔다.
+ * 2026-11 이전에는 "콘솔에서 설정해야 한다" 는 주석만 있고 실제로는 어디에도 걸려 있지 않았다.)
  */
 export async function cleanupExpiredRateLimits(): Promise<number> {
     const db = getFirestore();
