@@ -51,7 +51,9 @@ export function log(severity: Severity, functionName: string, message: string, e
         // 키 이름으로만 판별되므로, Discord 필드를 만들기 **전에** 걸러야 한다.
         const safeExtra = scrubPiiObject(extra);
 
-        captureError(new Error(message), { function: functionName, ...safeExtra });
+        // Discord 는 바로 아래에서 한 번만 보낸다 — captureError 의 병행 발송은 끈다(중복 알림 방지).
+        // (captureError 쪽 발송은 Sentry 가 없으면 아예 나가지 않으므로, 여기 발송을 남겨야 항상 알림이 간다.)
+        captureError(new Error(message), { function: functionName, ...safeExtra }, { discord: false });
 
         // Discord Webhook으로 심각한 에러 즉시 알림
         sendDiscordAlert({

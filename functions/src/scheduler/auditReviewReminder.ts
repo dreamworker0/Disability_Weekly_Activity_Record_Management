@@ -12,6 +12,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { createInAppNotification, sendPushToUser } from "../utils/sendNotification";
 import { log } from "../utils/helpers";
+import { isRevokedStatus } from "../utils/customClaims";
 import { previousYearMonthKst } from "./archiveAccessLogs";
 
 /** 알림을 보내는 날(KST 일자) */
@@ -29,10 +30,17 @@ export function formatYearMonthKo(yearMonth: string): string {
     return `${y}년 ${Number(m)}월`;
 }
 
-/** 알림을 받을 관리자인가 — 비활성·정지 계정은 뺀다 */
+/**
+ * 알림을 받을 관리자인가 — 비활성·퇴사·승인 대기 계정은 뺀다.
+ *
+ * 실제로 접근을 회수하는 상태값은 `disabled`(비활성)·`resigned`(퇴사)다(utils/customClaims.ts 의
+ * isRevokedStatus — 회수·claims 동기화와 같은 판정). 예전에는 쓰이지 않는 `"inactive"` 만 걸러,
+ * 비활성·퇴사한 관리자에게도 점검 알림 푸시가 갔다. `"inactive"` 는 옛 데이터를 위해 계속 거른다.
+ */
 export function isActiveAdmin(data: Record<string, unknown>): boolean {
     if (data.role !== "admin") return false;
     if (data.isActive === false) return false;
+    if (isRevokedStatus(data.status)) return false;
     return data.status !== "inactive" && data.status !== "pending";
 }
 

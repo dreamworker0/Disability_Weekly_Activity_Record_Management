@@ -10,6 +10,7 @@ import { useConfirm } from './useConfirm';
 import type { Organization } from '../types';
 import { logger } from '../lib/logger';
 import { callWithTokenRefresh } from '../lib/callable';
+import { toDateSafe } from '../lib/dateUtils';
 
 export interface OrgMember {
     id: string;
@@ -17,6 +18,23 @@ export interface OrgMember {
     email?: string;
     role?: string;
     [key: string]: unknown;
+}
+
+/**
+ * 활성 기관(직원 1명 이상)을 생성일 최신순으로 고른다.
+ *
+ * organizationSchema 를 거친 createdAt 은 이미 Date 다. 예전에는 Timestamp 로 단언해 .toDate() 를
+ * 불렀는데 Date 에는 그 메서드가 없어 항상 0 → 최신순 정렬이 조용히 작동하지 않았다.
+ * toDateSafe 는 Date·Timestamp·문자열을 모두 받는다. 날짜가 없는 기관은 맨 뒤로 간다.
+ */
+export function selectActiveOrgs<T extends { id: string; createdAt?: unknown }>(
+    organizations: T[],
+    memberCountMap: Record<string, number>,
+): T[] {
+    const toMs = (v: unknown) => toDateSafe(v)?.getTime() ?? 0;
+    return organizations
+        .filter(org => memberCountMap[org.id] > 0)
+        .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt)); // 최신순
 }
 
 export default function useOrgManagement() {
@@ -216,12 +234,10 @@ export default function useOrgManagement() {
     // 파생 목록은 organizations/memberCountMap/tab/검색어에 대해서만 재계산한다.
     // (매 렌더·검색 키 입력·역할변경 상태 변화마다 전체 filter+sort 를 반복하지 않도록 memo화)
     // 직원 1명 이상 = 활성 기관, 0명 = 미활성 기관. 활성 기관은 생성일(createdAt) 최신순 정렬.
-    const activeOrgs = useMemo(() => {
-        const toMs = (v: unknown) => (v as { toDate?: () => Date } | undefined)?.toDate?.()?.getTime?.() ?? 0;
-        return organizations
-            .filter(org => memberCountMap[org.id] > 0)
-            .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt)); // 최신순
-    }, [organizations, memberCountMap]);
+    const activeOrgs = useMemo(
+        () => selectActiveOrgs(organizations, memberCountMap),
+        [organizations, memberCountMap],
+    );
     const inactiveOrgs = useMemo(
         () => organizations.filter(org => !memberCountMap[org.id] || memberCountMap[org.id] === 0),
         [organizations, memberCountMap]
