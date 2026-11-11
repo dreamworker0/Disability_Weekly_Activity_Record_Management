@@ -1,3 +1,4 @@
+import type { TestCallable } from "./callableTestTypes";
 import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData } from "./emulator.setup";
 import fft from "firebase-functions-test";
 import { createOrder } from "../api/createOrder";
@@ -5,7 +6,7 @@ import { UNIT_PRICE_PER_BENEFICIARY } from "../utils/payment";
 
 // Firebase Functions Test SDK 초기화
 const testEnv = fft({ projectId: "demo-vehicle-log" });
-const wrappedCreateOrder = testEnv.wrap(createOrder);
+const wrappedCreateOrder = testEnv.wrap(createOrder) as unknown as TestCallable;
 
 const ORG = "org-pay-1";
 
@@ -60,7 +61,7 @@ describe("Integration Test: createOrder API", () => {
 
         const result = await wrappedCreateOrder({
             data: {},
-            auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
+            auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any, rawToken: "test-token" },
         });
 
         expect(result.beneficiaryCount).toBe(3);
@@ -80,7 +81,7 @@ describe("Integration Test: createOrder API", () => {
         await expect(
             wrappedCreateOrder({
                 data: {},
-                auth: { uid: "emp-1", token: { role: "employee", orgId: ORG } as any },
+                auth: { uid: "emp-1", token: { role: "employee", orgId: ORG } as any, rawToken: "test-token" },
             })
         ).rejects.toThrow("결제는 기관 관리자만 진행할 수 있습니다.");
     });
@@ -89,7 +90,7 @@ describe("Integration Test: createOrder API", () => {
         await expect(
             wrappedCreateOrder({
                 data: {},
-                auth: { uid: "no-org", token: { role: "admin" } as any },
+                auth: { uid: "no-org", token: { role: "admin" } as any, rawToken: "test-token" },
             })
         ).rejects.toThrow("소속 기관 정보가 없습니다.");
     });
@@ -98,7 +99,7 @@ describe("Integration Test: createOrder API", () => {
         await expect(
             wrappedCreateOrder({
                 data: {},
-                auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
+                auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any, rawToken: "test-token" },
             })
         ).rejects.toThrow(/재적 중인 이용자가 없어/);
     });
@@ -122,7 +123,7 @@ describe("Integration Test: createOrder API", () => {
         const createAsAdmin = () =>
             wrappedCreateOrder({
                 data: {},
-                auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
+                auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any, rawToken: "test-token" },
             });
 
         it("기준일 이후 등록자는 이번 달 청구에서 빠진다", async () => {
@@ -192,7 +193,7 @@ describe("Integration Test: createOrder API", () => {
             await expect(
                 wrappedCreateOrder({
                     data: {},
-                    auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
+                    auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any, rawToken: "test-token" },
                 })
             ).rejects.toThrow("2026년 12월 31일까지는 무료 이용 기간입니다.");
         });
@@ -203,7 +204,7 @@ describe("Integration Test: createOrder API", () => {
             await expect(
                 wrappedCreateOrder({
                     data: {},
-                    auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any },
+                    auth: { uid: "admin-1", token: { role: "admin", orgId: ORG } as any, rawToken: "test-token" },
                 })
             ).rejects.toThrow();
 

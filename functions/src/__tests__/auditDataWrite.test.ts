@@ -26,7 +26,8 @@ function fakeDb() {
     const createMock = jest.fn().mockResolvedValue(undefined);
     const db = {
         collection: jest.fn(() => ({ add: addMock })),
-        doc: jest.fn(() => ({ create: createMock })),
+        // get 은 요약 문서가 이미 있을 때(ALREADY_EXISTS) 같은 작업인지 확인하는 데 쓴다
+        doc: jest.fn(() => ({ create: createMock, get: jest.fn().mockResolvedValue({ data: () => undefined }) })),
     };
     return { db, addMock, createMock };
 }
