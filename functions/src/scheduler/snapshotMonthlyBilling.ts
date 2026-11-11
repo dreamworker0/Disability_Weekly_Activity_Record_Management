@@ -67,7 +67,7 @@ export const snapshotMonthlyBilling = onSchedule(
                         log("ERROR", "snapshotMonthlyBilling", "기관 스냅샷 실패", {
                             orgId: chunk[index],
                             billingMonth,
-                            error: (result.reason as Error)?.message,
+                            error: result.reason instanceof Error ? result.reason.message : String(result.reason), // Error 가 아닌 거부 사유도 남긴다
                         });
                     }
                 }
