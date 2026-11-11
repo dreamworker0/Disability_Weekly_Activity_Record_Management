@@ -299,14 +299,31 @@ service cloud.firestore {
       // "이 문서들을 내가 한 작업으로 지운다"를 남긴다. 감사 트리거는 신청자 == 실제 삭제자(authId)일
       // 때만 문서별 로그 대신 작업 1건으로 요약한다 — 그래서 남의 삭제를 숨기는 데 쓸 수 없다.
       // 신청자를 토큰과 대조하고, 남긴 뒤에는 고칠 수 없다(요약의 근거 자료다).
+      //
+      // 필드는 클라이언트(src/lib/auditBulkDelete.ts)가 쓰는 7개로 고정한다. bulkId 는 요약 로그의 문서
+      // 경로(accessLogs/bulkdel_<bulkId>)가 되므로 형식을 못 박는다 — 트리거의 AUDIT_BULK_ID_PATTERN 과
+      // 같은 정규식(클라이언트는 crypto.randomUUID()). 시각은 서버 시각으로 고정하고, 보관기한(TTL 대상,
+      // 클라이언트 730일)은 짧게 잡아 근거를 조기 파기하지 못하게 범위를 둔다. 범위가 접속기록(±7일)보다
+      // 넓은 이유: 이 문서는 **삭제와 같은 배치**라, 기기 시계가 틀린 사용자는 일괄 삭제 자체가 막힌다.
       match /auditBulkDeletes/{intentId} {
         allow read: if isOrgAdmin(orgId) || isSuperAdmin();
         allow create: if isOrgMember(orgId)
+                      && request.resource.data.keys().hasOnly(
+                           ['bulkId', 'actorUid', 'resource', 'docIds', 'n', 'createdAt', 'expireAt'])
                       && request.resource.data.actorUid == request.auth.uid
-                      && request.resource.data.docIds is list
-                      && request.resource.data.docIds.size() <= 500
+                      && request.resource.data.bulkId is string
+                      && request.resource.data.bulkId.matches('^[A-Za-z0-9_-]{16,64}$')
                       && request.resource.data.resource is string
-                      && request.resource.data.bulkId is string;
+                      && request.resource.data.resource.size() <= 64
+                      && request.resource.data.docIds is list
+                      && request.resource.data.docIds.size() >= 2
+                      && request.resource.data.docIds.size() <= 500
+                      && request.resource.data.n is int
+                      && request.resource.data.n >= request.resource.data.docIds.size()
+                      && request.resource.data.createdAt == request.time
+                      && request.resource.data.expireAt is timestamp
+                      && request.resource.data.expireAt > request.time + duration.value(700, 'd')
+                      && request.resource.data.expireAt < request.time + duration.value(760, 'd');
         allow update, delete: if false;
       }
 

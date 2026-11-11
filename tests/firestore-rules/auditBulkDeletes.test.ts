@@ -18,7 +18,7 @@ type Actor = { uid: string; claims: Record<string, unknown> };
 const db = (actor: Actor) => authed(env, actor.uid, actor.claims as never).firestore();
 
 const intent = (actor: Actor, override: Record<string, unknown> = {}) => ({
-  bulkId: 'bulk-1',
+  bulkId: '0f3c2b1a-9e8d-4c7b-a6f5-e4d3c2b1a090', // crypto.randomUUID() 형식
   actorUid: actor.uid,
   resource: 'activityPlans',
   docIds: ['p1', 'p2'],
@@ -61,6 +61,39 @@ describe('auditBulkDeletes 규칙', () => {
   it('docIds 가 목록이 아니거나 500건을 넘으면 거부한다', async () => {
     await assertFails(write(EMP_A, { docIds: 'p1' }));
     await assertFails(write(EMP_A, { docIds: Array.from({ length: 501 }, (_, i) => `p${i}`) }));
+  });
+
+  // bulkId 는 요약 로그의 문서 경로가 된다 — "a/b" 로 트리거 예외를 일으켜 기록을 0건으로 만들던 우회 차단
+  it('bulkId 형식이 틀리면 거부한다 (경로 구분자·너무 짧거나 김)', async () => {
+    await assertFails(write(EMP_A, { bulkId: 'a/b-0000000000000000' }));
+    await assertFails(write(EMP_A, { bulkId: 'bulk-1' }));
+    await assertFails(write(EMP_A, { bulkId: 'x'.repeat(65) }));
+    await assertFails(write(EMP_A, { bulkId: 123 }));
+  });
+
+  it('정해진 필드 외에는 쓸 수 없다', async () => {
+    await assertFails(write(EMP_A, { extra: true }));
+  });
+
+  it('시각은 서버 시각이어야 한다', async () => {
+    await assertFails(write(EMP_A, { createdAt: Timestamp.fromMillis(Date.now() - DAY_MS) }));
+  });
+
+  it('보관기한을 짧게(또는 길게) 잡을 수 없다 — 요약의 근거를 조기 파기하지 못하게', async () => {
+    await assertFails(write(EMP_A, { expireAt: Timestamp.fromMillis(Date.now() + DAY_MS) }));
+    await assertFails(write(EMP_A, { expireAt: Timestamp.fromMillis(Date.now() + 800 * DAY_MS) }));
+  });
+
+  it('기기 시계가 몇 주 틀려도 일괄 삭제가 막히지 않는다 (신청은 삭제와 같은 배치)', async () => {
+    await assertSucceeds(write(EMP_A, { expireAt: Timestamp.fromMillis(Date.now() + (730 - 20) * DAY_MS) }));
+    await assertSucceeds(write(EMP_A, { expireAt: Timestamp.fromMillis(Date.now() + (730 + 20) * DAY_MS) }));
+  });
+
+  it('건수는 정수이고 docIds 수 이상이며, 최소 2건이다', async () => {
+    await assertFails(write(EMP_A, { n: 1 }));
+    await assertFails(write(EMP_A, { n: 2.5 }));
+    await assertFails(write(EMP_A, { docIds: ['p1'], n: 1 }));
+    await assertSucceeds(write(EMP_A, { n: 300 })); // 여러 배치에 걸친 작업의 전체 건수
   });
 
   it('고치거나 지울 수 없다 (superAdmin 포함)', async () => {
