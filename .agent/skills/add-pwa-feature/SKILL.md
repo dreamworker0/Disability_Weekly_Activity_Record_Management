@@ -21,7 +21,7 @@ description: "서비스워커/프리캐시/오프라인 UX/설치·업데이트 
 | FCM SW (`public/firebase-messaging-sw.js`) | `public/firebase-messaging-sw.template.js` | `prebuild`(= `tsx scripts/generate-sw-config.ts`)가 `.env`의 `VITE_FIREBASE_*` 값을 템플릿에 치환해 생성 |
 
 - **FCM SW를 고칠 때는 템플릿을 수정한다.** `public/firebase-messaging-sw.js`는 빌드 산출물이라 직접 고쳐도 다음 빌드에서 덮어써진다.
-- 앱 SW 설정(`vite.config.js`의 `VitePWA` 블록): `registerType: 'autoUpdate'`, `manifest: false`(→ `public/manifest.json`을 직접 사용), `strategies: 'injectManifest'`.
+- 앱 SW 설정(`vite.config.js`의 `VitePWA` 블록): `registerType: 'prompt'`(2026-11 — 새 버전은 사용자가 눌러야 적용, 아래 §4), `manifest: false`(→ `public/manifest.json`을 직접 사용), `strategies: 'injectManifest'`.
 - 프리캐시 대상은 `injectManifest.globPatterns`(js/css/html/svg/png/woff2/webp). 특정 화면에서만 쓰는 무거운 청크(`excel-*`, `recharts-*`, `xlsx-*`, `image-*`)는 `globIgnores`로 프리캐시에서 빼고 `src/sw.ts`의 런타임 캐싱에 맡긴다 (초기 SW 설치 용량 최적화).
 - `src/sw.ts`가 담당하는 것: 프리캐시(`precacheAndRoute`) + SPA 네비게이션 폴백(`/__/auth/` denylist) + 런타임 캐싱(Google Fonts `CacheFirst`, Firebase Storage `StaleWhileRevalidate`) + navigation preload 비활성화.
 
@@ -53,7 +53,8 @@ grep -oE '"?url"?:"[^"]*"' dist/sw.js | sort | uniq -d
 - **설치**: 캡처는 **`src/lib/pwaInstall.ts` 한 곳**이 맡는다. `src/main.tsx`가 진입 즉시 `initInstallPromptCapture()`를 부르고, 화면(`InstallPrompt.tsx` 배너 / `InstallGuideModal.tsx` 설치 안내)은 `usePwaInstall()`로 **구독**한다. 매니페스트는 `public/manifest.json`을 직접 관리한다 (플러그인 생성 아님).
 
   ⚠️ **컴포넌트에서 `beforeinstallprompt`를 직접 듣지 말 것.** 이 이벤트는 페이지당 한 번뿐인데 `main.tsx`는 Auth 확인(동적 import + `authReady` + `onAuthStateChanged`)이 끝나야 React를 마운트한다. 그 사이에 이벤트가 지나가면 나중에 붙는 리스너는 영영 못 받아 **배너가 뜨다 말다 한다.** 저장소를 구독하면 늦게 마운트돼도 보관된 값을 그대로 받는다. `window.deferredPrompt` 전역도 같은 이유로 제거됐다 — 되살리지 말 것.
-- **업데이트**: `src/components/common/UpdatePrompt.tsx`가 `virtual:pwa-register`의 `registerSW`를 사용 — `onNeedRefresh`에서 `updateSW(true)`로 자동 적용(iOS Safari 실패 시 `location.reload()` 폴백), 10분 간격 + 탭 복귀 시 `registration.update()`로 새 버전 체크. 업데이트 UX를 바꿀 때 이 컴포넌트를 수정하면 되고, 등록 로직을 다른 곳에 중복 작성하지 않는다.
+- **업데이트**: `src/components/common/UpdatePrompt.tsx`가 `virtual:pwa-register`의 `registerSW`를 사용한다. `onNeedRefresh`에서 **새로고침 안내 배너**만 띄우고, 사용자가 [새로고침]을 누르면 `updateSW(true)`(→ `src/sw.ts` 의 SKIP_WAITING → 플러그인이 그 탭만 새로고침, iOS Safari 실패 시 `location.reload()` 폴백). 10분 간격 + 탭 복귀 시 `registration.update()`로 새 버전을 **확인만** 한다.
+  ⚠️ **자동 적용·`controllerchange` 즉시 새로고침으로 되돌리지 말 것.** 2026-11 까지는 `autoUpdate` 였는데 커스텀 SW 가 스스로 skipWaiting 하지 않아 설치형 PWA 에서 새 버전이 모든 창을 닫기 전까지 적용되지 않았고, 바로 활성화하게 바꾸면 활동기록을 **작성하던 중에 새로고침**된다. 다른 탭이 먼저 적용한 경우 `main.tsx` 는 `lib/pwaUpdate.ts` 로 신호만 넘기고 같은 배너가 새로고침을 안내한다. 등록 로직을 다른 곳에 중복 작성하지 않는다.
 
 ## 5. 체크리스트
 
