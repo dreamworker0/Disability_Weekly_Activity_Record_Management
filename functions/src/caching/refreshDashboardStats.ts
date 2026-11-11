@@ -1,4 +1,5 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { getFirestore } from "firebase-admin/firestore";
 import { computeAllDashboardStats } from "./computeDashboardStats";
 import { checkRateLimitByUid } from "../utils/rateLimit";
@@ -11,7 +12,7 @@ import { getRateLimits } from "../utils/constants";
 export const refreshDashboardStats = onCall(
     // 다른 콜러블과 같이 App Check 를 건다(createOrder·confirmPayment 만 SDK 제약으로 예외).
     { region: "asia-northeast3", timeoutSeconds: 300, memory: "512MiB", enforceAppCheck: true },
-    async (request) => {
+    wrapHandler("refreshDashboardStats", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         }
@@ -30,5 +31,5 @@ export const refreshDashboardStats = onCall(
         await computeAllDashboardStats();
 
         return { success: true };
-    }
+    })
 );

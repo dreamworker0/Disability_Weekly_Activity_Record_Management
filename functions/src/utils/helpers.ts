@@ -99,12 +99,24 @@ export function wrapHttps(functionName: string, handler: (req: Request, res: Res
 }
 
 /**
+ * 핸들러가 이미 `log("ERROR")` 로 보고한 뒤 던지는 internal 오류에 붙인다 — wrapHandler 가 다시
+ * 보고하지 않게 한다(같은 장애가 Sentry·Discord 에 두 번 가지 않도록).
+ *   `throw new HttpsError("internal", "…", ALREADY_REPORTED);`
+ */
+export const ALREADY_REPORTED = { reported: true } as const;
+
+/**
  * onCall / onDocumentCreated 등 비-HTTP 핸들러용 에러 래퍼
  *
- * - HttpsError (클라이언트 에러: invalid-argument, resource-exhausted 등):
+ * - HttpsError 중 `internal`: 핸들러가 예상치 못한 오류를 클라이언트용으로 감싼 것이다(이 저장소의
+ *   콜러블 대부분이 그렇게 한다). ERROR 로 보고 → Sentry·Discord. 이미 보고했으면(ALREADY_REPORTED)
+ *   다시 보고하지 않고, 서버리스 동결 전에 Sentry 전송만 마저 끝낸다.
+ * - 그 밖의 HttpsError (invalid-argument, resource-exhausted 등 클라이언트 원인):
  *   WARNING 레벨로만 로깅 → Discord 알림 없음
- * - 그 외 예상치 못한 시스템 오류:
- *   ERROR 레벨로 로깅 → Discord 알림 발송
+ * - HttpsError 가 아닌 예외: ERROR 레벨로 로깅 → Discord 알림 발송
+ *
+ * 예전에는 onCall 23개 중 submitOrgApplication 하나만 이 래퍼를 썼고, 나머지는 예상치 못한 오류를
+ * console.error 로만 남겨 Sentry·Discord 에 닿지 않았다(callableGuardCoverage.test 가 이제 고정한다).
  */
 export function wrapHandler<T extends unknown[], R>(functionName: string, handler: (...args: T) => Promise<R>): (...args: T) => Promise<R> {
     return async (...args: T) => {
@@ -112,7 +124,13 @@ export function wrapHandler<T extends unknown[], R>(functionName: string, handle
             return await handler(...args);
         } catch (err: unknown) {
             const error = err as Error;
-            if (err instanceof HttpsError) {
+            if (err instanceof HttpsError && err.code === "internal") {
+                const details = err.details as { reported?: boolean } | undefined;
+                if (!details?.reported) {
+                    log("ERROR", functionName, `[internal] ${error.message}`, { stack: error.stack });
+                }
+                await flushSentry();
+            } else if (err instanceof HttpsError) {
                 // 클라이언트 에러 — Discord 알림 없이 WARNING만 기록
                 log("WARNING", functionName, `[${err.code}] ${error.message}`);
             } else {

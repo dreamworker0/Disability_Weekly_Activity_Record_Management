@@ -7,7 +7,8 @@
  * 않으므로 **복원된 관리자가 직원으로 강등**됐으며 ③ 대상이 superAdmin 이어도 덮어썼다.
  * 이제 기존 문서가 있으면 병합해 상태만 되살리고(역할은 유지), superAdmin 대상은 거부한다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
@@ -30,7 +31,7 @@ export const restoreUser = onCall(
         region: "asia-northeast3",
         enforceAppCheck: true,
     },
-    async (request) => {
+    wrapHandler("restoreUser", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -139,5 +140,5 @@ export const restoreUser = onCall(
             // 내부 예외 문자열은 시스템 정보가 섞일 수 있어 클라이언트에 그대로 노출하지 않는다
             throw new HttpsError("internal", "계정 복원 처리 중 오류가 발생했습니다.");
         }
-    }
+    })
 );

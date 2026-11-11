@@ -1,7 +1,8 @@
 /**
  * ocrDocument — 비영리 증빙 서류 OCR (Gemini API)
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { checkRateLimitByUid } from "../utils/rateLimit";
@@ -83,7 +84,7 @@ export const ocrDocument = onCall(
         concurrency: 5,
         secrets: [geminiApiKey],
     },
-    async (request) => {
+    wrapHandler("ocrDocument", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -137,5 +138,5 @@ export const ocrDocument = onCall(
             console.error("OCR 오류:", (error as Error).message);
             throw new HttpsError("internal", "서류 인식에 실패했습니다.");
         }
-    }
+    })
 );

@@ -1,7 +1,8 @@
 /**
  * sendAdminNotice — 기관 소속 사용자가 전체에게 공지사항 전송
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "./helpers";
 import { z } from "zod";
 import { parseInput, docId, trimmed } from "./validateInput";
 import { getFirestore } from "firebase-admin/firestore";
@@ -23,7 +24,7 @@ const inputSchema = z.object({
 
 export const sendAdminNotice = onCall(
     { region: "asia-northeast3", enforceAppCheck: true },
-    async (request) => {
+    wrapHandler("sendAdminNotice", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
@@ -79,5 +80,5 @@ export const sendAdminNotice = onCall(
             console.error("Admin notice failed:", (err as Error).message);
             throw new HttpsError("internal", "공지 전송에 실패했습니다.");
         }
-    }
+    })
 );
