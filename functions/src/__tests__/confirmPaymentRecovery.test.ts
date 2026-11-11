@@ -278,3 +278,39 @@ describe("confirmPayment 사전 검증", () => {
         await expect(wrapped(CALL)).rejects.toThrow(/결제 금액이 올바르지 않습니다/);
     });
 });
+
+describe("confirmPayment 결제 원장의 기관 격리", () => {
+    // 결제 내역의 주인은 결제한 사람이 아니라 기관이다. rules 가 isOrgAdmin(resource.data.orgId) 로
+    // 판정하므로 orgId 가 빠지면 후임 관리자는 물론 결제한 본인도 내역을 볼 수 없게 된다.
+    let nowSpy: jest.SpyInstance<number, []>;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        // billingMonth 가 없으면 같은 달 중복 결제 조회를 건너뛴다 — 여기서는 저장 필드만 본다.
+        orderDoc = pendingOrder({ orgId: "org-1" });
+        mockBatchCommit.mockResolvedValue(undefined);
+        nowSpy = jest.spyOn(Date, "now").mockReturnValue(NOW);
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                paymentKey: "pk_1",
+                orderId: "order_1",
+                totalAmount: 5000,
+                method: "카드",
+                status: "DONE",
+                requestedAt: "2027-02-01T12:00:00+09:00",
+                approvedAt: "2027-02-01T12:00:05+09:00",
+            }),
+        }) as unknown as typeof fetch;
+    });
+
+    afterEach(() => nowSpy.mockRestore());
+
+    it("payments 문서에 주문의 orgId 를 함께 남긴다", async () => {
+        await wrapped(CALL);
+        expect(mockBatchSet).toHaveBeenCalledTimes(1);
+        const saved = mockBatchSet.mock.calls[0][1];
+        expect(saved).toMatchObject({ orderId: "order_1", uid: "admin-1", orgId: "org-1", totalAmount: 5000 });
+    });
+});
