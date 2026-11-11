@@ -213,7 +213,7 @@ grep -rn "checkRateLimit" functions/src/
 
 ## 주의사항
 
-1. **Firestore 비용**: 체크마다 트랜잭션 1회(read + write). 대량 트래픽 함수는 비용 고려. 만료 문서 정리는 스케줄러가 아니라 GCP 콘솔의 `_rateLimits` 컬렉션 `expiresAt` 필드 TTL 정책으로 처리한다 (정리 스케줄러는 비용 문제로 해제됨 — rateLimit.ts 주석 참고).
+1. **Firestore 비용**: 체크마다 트랜잭션 1회(read + write). 대량 트래픽 함수는 비용 고려. 만료 문서 정리는 스케줄러가 아니라 `_rateLimits` 컬렉션 `expiresAt` 필드 TTL 정책으로 처리한다 — 콘솔 수동 설정이 아니라 `firestore.indexes.json` `fieldOverrides` 에 코드로 둔다(배포가 적용, 2026-11 이전에는 어디에도 걸려 있지 않아 만료 문서가 쌓였다). 정리 스케줄러는 비용 문제로 해제됨 — rateLimit.ts 주석 참고.
 2. **fail-open**: Firestore 장애 시 Rate Limit은 기본적으로 무시되고 요청이 통과한다(기능 차단 방지). 비용이 드는 엔드포인트는 `{ failClosed: true }` 로 거부한다 — 위 § "fail-open vs fail-closed" 참고.
 3. **한도 설정 시**: 정상 사용 패턴을 분석한 뒤 여유를 두고 설정 (너무 낮으면 UX 저하).
 4. **에러 메시지**: `resource-exhausted` 코드가 반환되면 프론트엔드에서 "잠시 후 다시 시도해주세요" 안내.
