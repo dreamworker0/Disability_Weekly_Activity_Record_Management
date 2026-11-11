@@ -107,3 +107,6 @@ seeds/
 # 실무 기록지 원본(xlsx) — 이용자·직원 실명과 결석 사유가 들어 있다. 참고용 사본도 커밋 금지.
 # 예전에 docs/ 에 두 개가 올라가 있었다(2026-09 제거).
 docs/**/*.xlsx
+
+# CI 전용 에뮬레이터 설정 — scripts/ci-emulator-config.mjs 가 firebase.json 에서 매번 생성한다
+firebase.ci.json
