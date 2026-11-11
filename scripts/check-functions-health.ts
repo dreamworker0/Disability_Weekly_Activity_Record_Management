@@ -6,11 +6,15 @@
  */
 import { execSync } from 'child_process';
 
+// functions/src/index.ts 가 실제로 내보내는 이름이어야 로그가 잡힌다. 예전 목록의 5개
+// (autoVerifyDocument·syncHolidaysScheduled·backupFirestore·autoPurgeOrgs·cleanupRateLimits)는
+// 이미 없어졌거나 nightly/weeklyMaintenance 안의 단계가 되어 영영 0건으로 보였다.
 const FUNCTIONS = [
-    'ocrDocument', 'autoVerifyDocument',
-    'holidayProxy', 'syncHolidaysScheduled',
-    'backupFirestore', 'autoPurgeOrgs',
-    'sendAdminNotice', 'cleanupRateLimits',
+    // 운영 핵심 콜러블
+    'ocrDocument', 'submitOrgApplication', 'joinOrganization', 'askAI',
+    'createOrder', 'confirmPayment', 'sendAdminNotice', 'purgeOrganizationNow',
+    // 스케줄러 — 백업·자동 파기·공휴일 동기화·만료 정리는 이 둘 안의 단계다(OPERATIONS.md §3)
+    'nightlyMaintenance', 'weeklyMaintenance', 'archiveAccessLogs',
 ];
 
 console.log('📊 Cloud Functions 상태 리포트');
