@@ -25,6 +25,7 @@ jest.mock("firebase-admin/storage", () => ({
 const ORG_DOC = {
     id: "org-x",
     ref: {
+        id: "org-x",
         path: "organizations/org-x",
         update: async (data: Record<string, unknown>) => {
             calls.push(`org.update:${Object.keys(data).join(",")}`);

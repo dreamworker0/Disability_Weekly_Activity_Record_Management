@@ -126,7 +126,7 @@ export default function useOrgManagement() {
     };
 
     const handlePermanentDelete = async (org: Organization) => {
-        if (!await confirm({ title: '⚠️ 영구 삭제', message: `${org.name} 기관을 영구 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.\n소속된 모든 사용자 계정도 함께 삭제됩니다.`, confirmText: '영구 삭제', confirmColor: 'danger' })) return;
+        if (!await confirm({ title: '⚠️ 영구 삭제', message: `${org.name} 기관을 영구 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.\n이용자·활동기록 등 기관의 모든 데이터와 소속 사용자 계정이 함께 삭제됩니다.\n(접속기록·결제 기록은 법정 보존 기간 동안 남습니다)`, confirmText: '영구 삭제', confirmColor: 'danger' })) return;
         if (!await confirm({ message: '정말로 영구 삭제를 진행하시겠습니까? 마지막 확인입니다.', confirmText: '확인', confirmColor: 'danger' })) return;
         setDeletingOrgId(org.id);
         try {
@@ -135,7 +135,9 @@ export default function useOrgManagement() {
             await fetchOrganizations();
         } catch (err) {
             logger.error('영구 삭제 실패:', err);
-        showToast('영구 삭제에 실패했습니다.', 'error');
+            // 서버는 중간에 실패해도 기관 문서를 남긴다 — 다시 누르면 남은 것만 지운다.
+            showToast('영구 삭제를 마치지 못했습니다. 기관이 목록에 남아 있으면 다시 시도해 주세요.', 'error');
+            await fetchOrganizations().catch(() => undefined);
         } finally {
             setDeletingOrgId(null);
         }
