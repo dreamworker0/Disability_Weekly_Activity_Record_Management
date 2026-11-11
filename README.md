@@ -231,6 +231,7 @@ Disability_Weekly_Activity_Record_Management/
 | `approveOrganization` | 기관 신청 수동 승인 (superAdmin) — 승인 + 초대코드 발급을 한 트랜잭션으로 |
 | `listOrgMembers` | 기관 멤버 목록 (superAdmin 운영 조회) |
 | `withdrawOrganization` | 기관 자진 탈퇴 |
+| `purgeOrganizationNow` | 삭제·탈퇴 기관 즉시 영구 삭제 (superAdmin) — 주간 자동 파기(`autoPurgeOrgs`)와 같은 `utils/purgeOrganization.ts` 로 업무 데이터·Storage·소속 계정까지 파기. 접속기록·결제 기록은 법정 보존 |
 | `askAI` | 인앱 AI 문의 (Gemini). 레이트리밋 fail-closed |
 | `submitOrgApplication` | 기관 가입 신청 — **비인증** 공개 엔드포인트. 이메일·IP·전역 3겹 레이트리밋(좁은 것부터 소모) |
 | `submitPublicFeedback` | 비로그인 의견 접수 |

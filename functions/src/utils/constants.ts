@@ -28,6 +28,9 @@ export const DEFAULT_RATE_LIMITS = {
     regenerateInviteCode: { max: 5, windowSec: 3600 },  // uid당 시간당 5회
     // 기관 승인(superAdmin) — 신청이 몰리는 날을 감당할 여유는 두고, 자동화된 연타만 막는다.
     approveOrganization: { max: 30, windowSec: 3600 },  // uid당 시간당 30회
+    // 기관 즉시 영구 삭제(superAdmin) — 되돌릴 수 없고 호출 1건이 수천 건 삭제다. 정상 사용은
+    // 탈퇴 기관 정리 몇 건 수준이고, 실패 후 재시도 여유만 둔다.
+    purgeOrganizationNow: { max: 10, windowSec: 3600 },  // uid당 시간당 10회
 
     // 결제 — App Check를 끈 함수(SDK 제약)라 레이트리밋이 인증계정 남용·비용 증폭의 유일한 방어선.
     // 정상 결제는 버튼 클릭 단발성이라 분당 10회면 재시도 여유는 충분하고 무한 반복은 막는다.
