@@ -90,7 +90,7 @@ export default function useEmployeeManager() {
                 disabledMembers.sort((a, b) => (a.name || '').localeCompare(b.name || '')) as User[]
             );
             setPreRegisteredEmployees(preRegistered);
-            setOrganization(org as Organization | null);
+            setOrganization(org);
         } catch (err) {
             logger.error('데이터 로드 실패:', err);
             showToast('직원 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.', 'error');

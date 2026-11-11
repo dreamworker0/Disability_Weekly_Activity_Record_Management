@@ -3,9 +3,7 @@
  * 텍스트 + 이미지(최대 3장) 첨부 가능
  */
 import React, { useState, useRef, useEffect, useId } from 'react';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage } from '../../lib/firebase';
-import { createFeedback } from '../../lib/firestore/feedbacks';
+import { createFeedback, uploadFeedbackImage } from '../../lib/firestore/feedbacks';
 import { useAuth } from '../../hooks/useAuth';
 import type { CreateFeedbackData } from '../../types/feedback';
 import AskAIModal from './AskAIModal';
@@ -115,11 +113,7 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
             const imageUrls: string[] = [];
             for (let i = 0; i < images.length; i++) {
                 const compressed = await compressImage(images[i].file);
-                const timestamp = Date.now();
-                const storageRef = ref(storage, `feedbacks/${user.uid}/${timestamp}_${i}.jpg`);
-                await uploadBytes(storageRef, compressed);
-                const url = await getDownloadURL(storageRef);
-                imageUrls.push(url);
+                imageUrls.push(await uploadFeedbackImage(user.uid, compressed, i));
             }
 
             // Firestore에 피드백 저장

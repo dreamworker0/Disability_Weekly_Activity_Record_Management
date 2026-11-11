@@ -29,8 +29,8 @@ export default function useOrgApplications(onCountChange?: () => void) {
                 getPendingOrganizations(),
                 getRejectedOrganizations()
             ]);
-            setApplications(pending as Organization[]);
-            setRejectedApps(rejected as Organization[]);
+            setApplications(pending);
+            setRejectedApps(rejected);
             onCountChange?.();
         } catch (err) {
             logger.error('데이터 조회 실패:', err);
