@@ -53,7 +53,7 @@ import fft from "firebase-functions-test";
 import { createOrder } from "../api/createOrder";
 import { confirmPayment } from "../api/confirmPayment";
 
-const testEnv = fft({ projectId: "demo-vehicle-log" });
+const testEnv = fft({ projectId: "demo-functions-unit" });
 const wrappedCreateOrder = testEnv.wrap(createOrder) as unknown as TestCallable;
 const wrappedConfirmPayment = testEnv.wrap(confirmPayment) as unknown as TestCallable;
 

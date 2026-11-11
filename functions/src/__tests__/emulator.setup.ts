@@ -6,11 +6,22 @@
  */
 import { initializeApp, getApps, deleteApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { getAuth } from "firebase-admin/auth";
 
-// 에뮬레이터 호스트 설정
-process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
-process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
-process.env.GCLOUD_PROJECT = "demo-vehicle-log";
+/**
+ * 에뮬레이터 프로젝트 ID — `demo-` 접두사라 실제 프로젝트에 닿지 않는다.
+ * CI 는 `emulators:exec --project` 로 같은 값을 넘긴다(.github/workflows/ci.yml).
+ * (예전 이름 demo-vehicle-log 는 이 저장소가 차량 관제 앱에서 갈라져 나온 흔적이었다)
+ */
+export const EMULATOR_PROJECT_ID = "demo-functions-emulator";
+
+// 에뮬레이터 호스트 — `firebase emulators:exec` 가 실제로 띄운 주소를 넘겨준다(CI 는 전용 포트 대역,
+// scripts/ci-emulator-config.mjs). 직접 띄운 에뮬레이터에 붙을 때만 기본 포트로 채운다.
+process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8080";
+process.env.FIREBASE_AUTH_EMULATOR_HOST ||= "127.0.0.1:9099";
+process.env.GCLOUD_PROJECT = EMULATOR_PROJECT_ID;
+const FIRESTORE_HOST = process.env.FIRESTORE_EMULATOR_HOST;
+const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 
 let initialized = false;
 
@@ -21,7 +32,7 @@ let initialized = false;
 export function initializeTestApp() {
     if (initialized) return;
     if (getApps().length === 0) {
-        initializeApp({ projectId: "demo-vehicle-log" });
+        initializeApp({ projectId: EMULATOR_PROJECT_ID });
     }
     initialized = true;
 }
@@ -32,7 +43,7 @@ export function initializeTestApp() {
  */
 export async function clearFirestoreData() {
     const response = await fetch(
-        "http://127.0.0.1:8080/emulator/v1/projects/demo-vehicle-log/databases/(default)/documents",
+        `http://${FIRESTORE_HOST}/emulator/v1/projects/${EMULATOR_PROJECT_ID}/databases/(default)/documents`,
         { method: "DELETE" }
     );
     if (!response.ok) {
@@ -45,7 +56,7 @@ export async function clearFirestoreData() {
  */
 export async function clearAuthUsers() {
     const response = await fetch(
-        "http://127.0.0.1:9099/emulator/v1/projects/demo-vehicle-log/accounts",
+        `http://${AUTH_HOST}/emulator/v1/projects/${EMULATOR_PROJECT_ID}/accounts`,
         { method: "DELETE" }
     );
     if (!response.ok) {
@@ -70,4 +81,21 @@ export async function cleanupAll() {
     const apps = getApps();
     await Promise.all(apps.map((app) => deleteApp(app)));
     initialized = false;
+}
+
+/**
+ * Auth 에뮬레이터에 계정을 만든다(이미 있으면 그대로).
+ *
+ * 파괴적 콜러블(disableUser·reactivateUser 등)은 assertCallerActive 로 **호출자의 Auth 계정**을
+ * 조회한다 — 계정이 없으면 "계정 상태를 확인할 수 없습니다" 로 거부한다. 실제 운영의 호출자는
+ * 항상 Auth 계정이 있으므로 테스트도 users 문서와 함께 만들어야 한다. (이 가드가 추가된 뒤에도
+ * 에뮬레이터 테스트가 CI 에서 돌지 않아 그동안 아무도 몰랐다.)
+ */
+export async function ensureAuthUser(uid: string): Promise<void> {
+    initializeTestApp();
+    try {
+        await getAuth().createUser({ uid });
+    } catch (err) {
+        if ((err as { code?: string }).code !== "auth/uid-already-exists") throw err;
+    }
 }

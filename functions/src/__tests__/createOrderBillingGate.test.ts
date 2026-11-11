@@ -62,7 +62,7 @@ import fft from "firebase-functions-test";
 import { createOrder } from "../api/createOrder";
 import { UNIT_PRICE_PER_BENEFICIARY, BILLING_START_EPOCH_MS } from "../utils/payment";
 
-const testEnv = fft({ projectId: "demo-vehicle-log" });
+const testEnv = fft({ projectId: "demo-functions-unit" });
 const wrappedCreateOrder = testEnv.wrap(createOrder) as unknown as TestCallable;
 
 const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } as any, rawToken: "test-token" };

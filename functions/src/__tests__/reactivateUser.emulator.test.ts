@@ -1,11 +1,11 @@
 import type { TestCallable } from "./callableTestTypes";
-import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers } from "./emulator.setup";
+import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers, EMULATOR_PROJECT_ID, ensureAuthUser } from "./emulator.setup";
 import fft from "firebase-functions-test";
 import { getAuth } from "firebase-admin/auth";
 import { disableUser } from "../api/disableUser";
 import { reactivateUser } from "../api/reactivateUser";
 
-const testEnv = fft({ projectId: "demo-vehicle-log" });
+const testEnv = fft({ projectId: EMULATOR_PROJECT_ID });
 const wrappedDisableUser = testEnv.wrap(disableUser) as unknown as TestCallable;
 const wrappedReactivateUser = testEnv.wrap(reactivateUser) as unknown as TestCallable;
 
@@ -36,6 +36,7 @@ describe("Integration Test: disableUser → reactivateUser round-trip", () => {
         await auth.createUser({ uid: targetUid, email: "emp@example.com" });
         await auth.setCustomUserClaims(targetUid, { role: "employee", orgId });
         await db.collection("users").doc(adminUid).set({ role: "admin", organizationId: orgId, status: "active" });
+        await ensureAuthUser(adminUid); // assertCallerActive 가 호출자 Auth 계정을 조회한다
         await db.collection("users").doc(targetUid).set({ role: "employee", organizationId: orgId, status: "active" });
 
         // 1) 비활성화 → 접근 회수 + 문서 status:disabled
@@ -60,6 +61,7 @@ describe("Integration Test: disableUser → reactivateUser round-trip", () => {
 
         await auth.createUser({ uid: targetUid, email: "emp2@example.com" });
         await db.collection("users").doc(adminUid).set({ role: "admin", organizationId: "org-1", status: "active" });
+        await ensureAuthUser(adminUid); // assertCallerActive 가 호출자 Auth 계정을 조회한다
         await db.collection("users").doc(targetUid).set({ role: "employee", organizationId: "org-2", status: "disabled" });
 
         await expect(
