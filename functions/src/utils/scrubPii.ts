@@ -31,10 +31,11 @@ const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
  */
 const PII_KEYS = new Set([
     "name", "phone", "tel", "mobile", "hp", "email", "mail",
-    "address", "birth", "birthdate", "birthday",
+    "address", "birth", "birthdate", "birthday", "gender",
     "rrn", "ssn", "disabilitytype",
     "이름", "성명", "연락처", "전화", "전화번호", "휴대폰", "이메일",
-    "주소", "생년월일", "장애유형", "주민등록번호",
+    // 성별: 프론트(src/lib/scrubPii.ts)에는 있었는데 이쪽에서 빠져 Sentry·Discord 로 그대로 나갔다.
+    "주소", "생년월일", "성별", "장애유형", "주민등록번호",
 ]);
 
 /** 개인에 속한 값임이 키 이름에 드러나는 패턴 (applicantPhone, adminEmail, guardianName …) */
