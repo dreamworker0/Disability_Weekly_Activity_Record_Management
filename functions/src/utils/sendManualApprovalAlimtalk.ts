@@ -4,7 +4,8 @@
  * 프론트엔드에서 관리자가 수동 승인 버튼을 누를 때 호출됩니다.
  * 서버 환경변수(ALIMTALK_PROXY_URL/TOKEN)를 사용하여 알림톡을 발송합니다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "./helpers";
 import { checkRateLimitByUid } from "./rateLimit";
 import { getRateLimits } from "./constants";
 import { getFirestore } from "firebase-admin/firestore";
@@ -23,7 +24,7 @@ const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
 export const sendManualApprovalAlimtalk = onCall(
     // 알림톡 실패 시 이메일 폴백까지 가므로 두 시크릿 모두 필요
     { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN, GMAIL_APP_PASSWORD], enforceAppCheck: true },
-    async (request) => {
+    wrapHandler("sendManualApprovalAlimtalk", async (request: CallableRequest) => {
         // 인증 확인
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
@@ -116,5 +117,5 @@ export const sendManualApprovalAlimtalk = onCall(
             success: true,
             message: result.message || "알림톡이 성공적으로 발송되었습니다.",
         };
-    }
+    })
 );

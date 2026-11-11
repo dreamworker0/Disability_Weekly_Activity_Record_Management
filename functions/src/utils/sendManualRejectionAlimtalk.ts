@@ -10,7 +10,8 @@
  * ⚠️ 발송은 비멱등이다 — 이 함수를 재호출하면 신청자에게 반려 알림톡이 중복 발송된다.
  *    자동 재시도를 붙이지 말 것 (cloud-functions 룰 §7 주의사항 5).
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "./helpers";
 import { checkRateLimitByUid } from "./rateLimit";
 import { getRateLimits } from "./constants";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -43,7 +44,7 @@ const inputSchema = z.object({ orgId: docId("orgId가 필요합니다.") });
 
 export const sendManualRejectionAlimtalk = onCall(
     { region: "asia-northeast3", secrets: [ALIMTALK_PROXY_TOKEN], enforceAppCheck: true },
-    async (request) => {
+    wrapHandler("sendManualRejectionAlimtalk", async (request: CallableRequest) => {
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
         }
@@ -103,5 +104,5 @@ export const sendManualRejectionAlimtalk = onCall(
         }
 
         return { success: true, message: result.message || "반려 안내 알림톡을 발송했습니다." };
-    }
+    })
 );

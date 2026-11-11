@@ -49,7 +49,8 @@ jest.mock("../utils/rateLimit", () => ({ checkRateLimitByUid: jest.fn() }));
 jest.mock("../utils/constants", () => ({
     getRateLimits: jest.fn().mockResolvedValue({ max: 30, windowSec: 3600 }),
 }));
-jest.mock("../utils/helpers", () => ({ log: jest.fn() }));
+// wrapHandler 는 핸들러를 그대로 돌려준다 — 래퍼 동작은 wrapHandlerReporting.test 가 본다.
+jest.mock("../utils/helpers", () => ({ log: jest.fn(), wrapHandler: (_name: string, h: unknown) => h, ALREADY_REPORTED: { reported: true } }));
 jest.mock("../utils/inviteCode", () => ({
     allocateInviteCode: (...args: unknown[]) => mockAllocate(...args),
     // 실제 구현은 Timestamp.now() 를 찍는다 — 고정해 단정 가능하게 만든다.

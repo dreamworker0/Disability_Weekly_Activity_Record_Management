@@ -2,7 +2,7 @@ import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { v4 as uuidv4 } from "uuid";
-import { log, wrapHandler } from "../utils/helpers";
+import { ALREADY_REPORTED, log, wrapHandler } from "../utils/helpers";
 import { checkGlobalRateLimit, checkRateLimitByUid, clientIpOf } from "../utils/rateLimit";
 import { getRateLimits, MAX_BASE64_SIZE } from "../utils/constants";
 import { analyzeOrgDocument, isRegistrationDocument } from "../utils/orgDocumentOcr";
@@ -223,7 +223,8 @@ export const submitOrgApplication = onCall(
                 error: (err as Error).message,
                 stack: (err as Error).stack,
             });
-            throw new HttpsError("internal", "신청을 처리하는 중에 시스템 오류가 발생했습니다.");
+            // 바로 위 log("ERROR") 로 보고했다 — wrapHandler 가 다시 보고하지 않게 표시한다.
+            throw new HttpsError("internal", "신청을 처리하는 중에 시스템 오류가 발생했습니다.", ALREADY_REPORTED);
         }
     })
 );

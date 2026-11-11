@@ -1,4 +1,5 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "../utils/helpers";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { checkRateLimitByUid, checkGlobalRateLimit, clientIpOf } from "../utils/rateLimit";
 import { getRateLimits, PUBLIC_INQUIRY_AUTHOR_UID } from "../utils/constants";
@@ -21,7 +22,7 @@ export const submitPublicFeedback = onCall(
         timeoutSeconds: 30,
         enforceAppCheck: true,
     },
-    async (request) => {
+    wrapHandler("submitPublicFeedback", async (request: CallableRequest) => {
         // 1. 입력 정보 추출 + 유효성 검사
         const { userName, userEmail, message } = parseInput(inputSchema, request.data);
 
@@ -92,5 +93,5 @@ export const submitPublicFeedback = onCall(
             console.error("public feedback error:", error);
             throw new HttpsError("internal", "문의 등록 중 서버 오류가 발생했습니다.");
         }
-    }
+    })
 );

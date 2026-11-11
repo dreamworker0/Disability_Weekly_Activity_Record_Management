@@ -9,7 +9,8 @@
  * 보냈다 — 문의자는 계정이 없으니 답변을 영영 받지 못했고(문의 화면은 "이메일로 답변" 을 약속한다),
  * notifications 에는 아무도 읽지 않는 문서가 쌓였다.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
+import { wrapHandler } from "./helpers";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { sendPushToUser, createInAppNotification } from "./sendNotification";
 import { z } from "zod";
@@ -92,7 +93,7 @@ export const sendFeedbackReply = onCall(
         enforceAppCheck: true,
         secrets: [GMAIL_APP_PASSWORD],
     },
-    async (request) => {
+    wrapHandler("sendFeedbackReply", async (request: CallableRequest) => {
         // 1. 인증 확인
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "인증이 필요합니다.");
@@ -188,5 +189,5 @@ export const sendFeedbackReply = onCall(
         }
 
         return { success: true, channel: "app" as const };
-    }
+    })
 );
