@@ -8,6 +8,7 @@
  *
  * 에뮬레이터 없이 CI(`npm test`)에서 돌도록 Firestore·fetch 를 목킹한다.
  */
+import type { TestCallable } from "./callableTestTypes";
 import { HttpsError } from "firebase-functions/v2/https";
 
 // ── 목킹: 레이트리밋(항상 통과) ─────────────────────────────────────
@@ -62,7 +63,7 @@ import fft from "firebase-functions-test";
 import { confirmPayment } from "../api/confirmPayment";
 
 const testEnv = fft({ projectId: "demo-confirm-recovery" });
-const wrapped = testEnv.wrap(confirmPayment);
+const wrapped = testEnv.wrap(confirmPayment) as unknown as TestCallable;
 
 const auth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } } as never;
 const NOW = Date.UTC(2027, 1, 1, 12, 0, 0);

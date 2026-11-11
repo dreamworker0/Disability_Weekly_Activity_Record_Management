@@ -95,7 +95,7 @@ describe('helpers — 공통 유틸리티', () => {
 
     describe('wrapHandler()', () => {
         it('핸들러 반환값을 그대로 반환한다', async () => {
-            const handler = jest.fn(async () => ({ result: 'ok' }));
+            const handler = jest.fn(async (..._args: unknown[]) => ({ result: 'ok' }));
             const wrapped = wrapHandler('testFn', handler);
 
             const result = await wrapped('arg1', 'arg2');

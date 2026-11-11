@@ -25,7 +25,8 @@ export default {
         ];
     },
     'functions/src/**/*.ts': [
-        "bash -c 'cd functions && npx tsc --noEmit'",
+        // 테스트 파일까지 타입 검사한다(tsconfig.typecheck.json) — 빌드용 tsconfig 는 __tests__ 를 뺀다.
+        "bash -c 'cd functions && npm run typecheck'",
         "bash -c 'cd functions && npx jest --passWithNoTests --testPathIgnorePatterns=emulator --findRelatedTests \"$@\"' --",
     ],
 };

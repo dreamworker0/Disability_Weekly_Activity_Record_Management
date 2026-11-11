@@ -1,3 +1,4 @@
+import type { TestCallable } from "./callableTestTypes";
 import { initializeTestApp, getTestFirestore, cleanupAll, clearFirestoreData, clearAuthUsers } from "./emulator.setup";
 import fft from "firebase-functions-test";
 import { getAuth } from "firebase-admin/auth";
@@ -5,7 +6,7 @@ import { disableUser } from "../api/disableUser";
 
 // Firebase Functions Test SDK 초기화
 const testEnv = fft({ projectId: "demo-vehicle-log" });
-const wrappedDisableUser = testEnv.wrap(disableUser);
+const wrappedDisableUser = testEnv.wrap(disableUser) as unknown as TestCallable;
 
 describe("Integration Test: disableUser API", () => {
     let db: FirebaseFirestore.Firestore;
@@ -45,7 +46,7 @@ describe("Integration Test: disableUser API", () => {
         // 2. 래핑된 disableUser 호출 (v2 onCall: 단일 CallableRequest 객체로 data/auth 주입)
         const result = await wrappedDisableUser({
             data: { uid: targetUid },
-            auth: { uid: adminUid, token: {} as any },
+            auth: { uid: adminUid, token: {} as any, rawToken: "test-token" },
         });
 
         // 3. 실행 결과 검증
@@ -73,7 +74,7 @@ describe("Integration Test: disableUser API", () => {
 
         await wrappedDisableUser({
             data: { uid: targetUid },
-            auth: { uid: adminUid, token: {} as any },
+            auth: { uid: adminUid, token: {} as any, rawToken: "test-token" },
         });
 
         // 핵심 회귀 방지: status 플래그가 아니라 실제 접근 통제(claims/Auth)가 회수돼야 한다.
@@ -102,7 +103,7 @@ describe("Integration Test: disableUser API", () => {
         await expect(
             wrappedDisableUser({
                 data: { uid: targetUid },
-                auth: { uid: employeeUid, token: {} as any },
+                auth: { uid: employeeUid, token: {} as any, rawToken: "test-token" },
             })
         ).rejects.toThrow("관리자만 직원을 비활성화할 수 있습니다.");
     });
@@ -124,7 +125,7 @@ describe("Integration Test: disableUser API", () => {
         await expect(
             wrappedDisableUser({
                 data: { uid: targetUid },
-                auth: { uid: adminUid, token: {} as any },
+                auth: { uid: adminUid, token: {} as any, rawToken: "test-token" },
             })
         ).rejects.toThrow("다른 기관의 직원을 비활성화할 수 없습니다.");
     });
