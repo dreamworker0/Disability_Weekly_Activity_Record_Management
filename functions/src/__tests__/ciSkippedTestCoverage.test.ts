@@ -64,6 +64,13 @@ const CI_COUNTERPARTS: Record<string, Counterpart> = {
         note: "무료기간 게이트·청구 기준일·중복 결제·호출자 자격을 CI 에서 본다. "
             + "에뮬레이터 쪽이 더 보는 것은 billingSnapshots 문서가 실제로 남는지.",
     },
+    "autoPurgeOrgs.emulator.test.ts": {
+        ciTests: ["autoPurgeOrgs.test.ts", "orgDataPurgeCoverage.test.ts", "auditDataWrite.test.ts"],
+        note: "단계 순서·실패 시 기관 문서 보존(재시도)은 autoPurgeOrgs.test, 파기 목록이 rules 의 모든 "
+            + "컬렉션을 분류하는지는 orgDataPurgeCoverage, 파기 중 건별 감사로그 생략은 auditDataWrite 가 본다. "
+            + "⚠️ 남은 공백: BulkWriter·recursiveDelete 가 실제로 하위 컬렉션까지 지우는지와 다른 기관을 "
+            + "건드리지 않는지는 에뮬레이터에서만 확인된다.",
+    },
     "computeDashboardStats.emulator.test.ts": {
         ciTests: ["computeDashboardStats.test.ts", "dashboardBuilder.test.ts", "dashboardScanPath.test.ts"],
         note: "집계 산식·스캔 경로는 CI 에서 본다. ⚠️ 남은 공백: 실제 Firestore 에 캐시 문서가 "
