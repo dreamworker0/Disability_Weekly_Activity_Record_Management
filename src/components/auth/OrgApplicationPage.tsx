@@ -193,7 +193,7 @@ export default function OrgApplicationPage() {
                     </div>
 
                     {error && (
-                        <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-600 dark:bg-red-900/20 dark:border-red-700/40 dark:text-red-300 animate-slide-down">
+                        <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-700/40 dark:text-red-300 animate-slide-down">
                             {error}
                         </div>
                     )}

@@ -7,6 +7,8 @@ import { logout } from '../../lib/auth';
 import { logger } from '../../lib/logger';
 import { recordAccessDenied, type AccessDenyReason } from '../../lib/auditSession';
 import { useAppCheckBlocked } from '../../hooks/useAppCheckBlocked';
+import { useConfirm } from '../../hooks/useConfirm';
+import { useToast } from '../../hooks/useToast';
 import AppCheckBlockedScreen from './AppCheckBlockedScreen';
 
 /** 비활성화/기관 삭제 등 차단 상태 공통 화면 */
@@ -23,7 +25,19 @@ export function BlockedScreen({ emoji, title, description, uid, denyReason }: {
     recordAccessDenied(denyReason);
   }, [denyReason]);
 
+  const { confirm } = useConfirm();
+  const { showToast } = useToast();
+
+  // 소속을 끊는 되돌릴 수 없는 동작이다 — 비활성 계정은 관리자가 다시 켜 줄 수도 있으므로
+  // 누르자마자 실행하지 않고 결과를 먼저 보여 준다.
   const handleTransferOrg = async () => {
+    const ok = await confirm({
+      title: '현재 기관에서 나갈까요?',
+      message: '기관 소속이 해제되어 이전 기관의 정보에 다시 접근할 수 없습니다. 같은 기관으로 돌아가려면 새 초대 코드가 필요합니다.',
+      confirmText: '기관에서 나가기',
+      confirmColor: 'danger',
+    });
+    if (!ok) return;
     try {
       await updateUser(uid, {
         status: 'active',
@@ -33,7 +47,8 @@ export function BlockedScreen({ emoji, title, description, uid, denyReason }: {
       });
     } catch (err) {
       logger.error('기관 이동 실패:', err);
-        }
+      showToast('기관에서 나가지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.', 'error');
+    }
   };
   return (
     <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex items-center justify-center p-4">
