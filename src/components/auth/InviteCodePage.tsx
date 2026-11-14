@@ -154,7 +154,7 @@ export default function InviteCodePage() {
                             <button
                                 type="button"
                                 onClick={() => navigate('/')}
-                                className="btn-primary w-full py-3 text-base font-bold shadow-md hover:shadow-lg transform transition-all"
+                                className="btn-primary w-full py-3 text-base font-bold"
                             >
                                 대시보드로 이동
                             </button>
@@ -190,7 +190,7 @@ export default function InviteCodePage() {
                                 {loading ? (
                                     <>
                                         <div className="w-4 h-4 spinner" />
-                                        확인 중...
+                                        확인 중…
                                     </>
                                 ) : '기관 참여하기'}
                             </button>
