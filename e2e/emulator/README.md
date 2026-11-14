@@ -35,6 +35,7 @@ npm run test:e2e:emulator
 2. **`window.__E2E__`는 정적 import로 등록한다.** 동적 `import('firebase/auth')`는 Vite dev 서버가 신규 의존성 재최적화로 페이지를 강제 리로드시켜 테스트가 무더기로 깨진다.
 3. `signInAs`는 일시적 실패(컨텍스트 파괴, `auth/network-request-failed`)에 한해 재시도한다 — 콜드 스타트 직후 병렬 워커 때문.
 4. 시드의 `yearMonth`는 실행 시점 로컬 기준 — `classMatchings`가 당월이어야 지원사 화면에 이용자가 보인다.
+5. **로그인 직후 페이지가 통째로 다시 로드되면 먼저 `public/sw-purge.js`를 의심할 것.** 2026-11-14까지 이 스크립트는 `sw_purge_v`가 없는 브라우저, 즉 매 테스트의 빈 컨텍스트에서 **무조건** 1초 뒤 `location.reload()`를 불렀다. 로그인과 리다이렉트가 1초 안에 끝나면 리로드가 대시보드에서 터져, 직후의 `page.evaluate`(`readDoc`·`signOut`)가 `Execution context was destroyed`로 재시도 3회 모두 실패했다(실패 스냅샷은 main.tsx 부팅 화면 "로딩 중..."). 지금은 서비스워커가 제어하는 페이지일 때만 새로고침한다(`src/__tests__/swPurge.test.ts`). 원인을 찾을 때는 `page.addInitScript`로 `beforeunload`에서 `new Error().stack`을 찍으면 리로드를 부른 파일과 줄이 바로 나온다.
 
 ## 시드 계정
 
