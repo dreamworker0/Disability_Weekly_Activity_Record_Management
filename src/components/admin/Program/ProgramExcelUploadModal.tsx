@@ -156,7 +156,7 @@ function ProgramExcelUploadModal({
                   </p>
                   {uploadResult.errors.length > 0 && (
                     <div className="mt-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg max-h-40 overflow-y-auto">
-                      <ul className="text-sm text-red-600 dark:text-red-400 space-y-1 list-disc pl-4">
+                      <ul className="text-sm text-red-700 dark:text-red-400 space-y-1 list-disc pl-4">
                         {uploadResult.errors.map((err, i) => (
                           <li key={i}>
                             <strong>{err.row}행</strong>: {err.reason}
