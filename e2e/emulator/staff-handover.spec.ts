@@ -1,30 +1,44 @@
 import { test, expect } from '@playwright/test';
-import { signInAs } from './helpers';
-import { E2E_USERS, GROUP_NAME } from './constants';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { gotoWithRetry, signInAs } from './helpers';
+import { E2E_USERS } from './constants';
+import { HANDOVER_GROUP, handoverFixture } from './staff-handover.fixture';
 
 // 퇴사 처리 시 담당 반 재배정(인수인계) 모달 E2E.
-// 시드: employee(박지원)가 당월 A반 담당(classMatchings.staffId). admin(김관리)이 퇴사 처리하면
+// 전용 시드: 직원(정인수N)이 당월 인계반 담당(classMatchings.staffId). admin(김관리)이 퇴사 처리하면
 // 그 직원이 담당이던 반을 재배정하는 모달이 떠야 한다.
-test.describe('퇴사 처리 — 담당 반 재배정 모달', () => {
-    test('퇴사 저장 시 담당 반 재배정 모달이 뜨고, 후임을 지정해 저장한다', async ({ page }) => {
-        await signInAs(page, 'admin');
-        // 로그인 직후 인앱 리다이렉트와 겹치면 goto가 ERR_ABORTED 날 수 있어 일시적 실패만 재시도
-        for (let attempt = 1; ; attempt++) {
-            try {
-                await page.goto('/admin/employees');
-                break;
-            } catch (err) {
-                if (attempt < 3 && String(err).includes('ERR_ABORTED')) {
-                    await page.waitForTimeout(1000);
-                    continue;
-                }
-                throw err;
-            }
-        }
-        await expect(page.getByRole('heading', { name: '직원 관리' })).toBeVisible({ timeout: 15000 });
+// 공유 시드의 지원사(박지원)를 퇴사시키면 다른 스펙의 지원사 화면이 깨지므로 전용 직원을 쓴다
+// (staff-handover.fixture.ts 참고).
 
-        const empName = E2E_USERS.employee.name; // 박지원
-        const adminName = E2E_USERS.admin.name;   // 김관리
+// firebase-admin 을 playwright 로더에서 import 하면 gaxios→uuid(ESM override) 링킹이 깨지므로,
+// 시드/정리는 별도 tsx 프로세스로 실행한다.
+function runAdminScript(fileName: string, index: number) {
+    const script = fileURLToPath(new URL(`./${fileName}`, import.meta.url));
+    execFileSync('npx', ['tsx', script, String(index)], { stdio: 'inherit', shell: true });
+}
+
+// beforeAll 시드 → afterAll 정리를 한 워커에서 순서대로 돌린다 (README 확장 가이드).
+test.describe.configure({ mode: 'default' });
+
+test.beforeAll(() => {
+    runAdminScript('staff-handover.setup.ts', test.info().repeatEachIndex);
+});
+
+test.afterAll(() => {
+    runAdminScript('staff-handover.teardown.ts', test.info().repeatEachIndex);
+});
+
+test.describe('퇴사 처리 — 담당 반 재배정 모달', () => {
+    test('퇴사 저장 시 담당 반 재배정 모달이 뜨고, 후임을 지정해 저장한다', async ({ page }, testInfo) => {
+        const { staff } = handoverFixture(testInfo.repeatEachIndex);
+        const empName = staff.name;
+        const adminName = E2E_USERS.admin.name; // 김관리
+
+        await signInAs(page, 'admin');
+        // 로그인 직후 인앱 리다이렉트와 겹치면 goto 가 실패할 수 있어 일시적 실패만 재시도
+        await gotoWithRetry(page, '/admin/employees');
+        await expect(page.getByRole('heading', { name: '직원 관리' })).toBeVisible({ timeout: 15000 });
 
         // 1. 직원 선택 → 상세 패널
         await page.getByRole('button', { name: `${empName} 선택` }).click();
@@ -38,11 +52,11 @@ test.describe('퇴사 처리 — 담당 반 재배정 모달', () => {
         // 3. 저장
         await page.getByRole('button', { name: '저장', exact: true }).click();
 
-        // 4. 재배정 모달 등장 + 담당이던 A반과 퇴사자명 표시
+        // 4. 재배정 모달 등장 + 담당이던 인계반과 퇴사자명 표시
         const modal = page.getByRole('dialog', { name: '담당 반 재배정' });
         await expect(modal).toBeVisible({ timeout: 15000 });
         await expect(modal.getByText(empName)).toBeVisible();
-        await expect(modal.getByText(GROUP_NAME)).toBeVisible();
+        await expect(modal.getByText(HANDOVER_GROUP)).toBeVisible();
 
         // 5. 후임으로 admin(김관리) 지정
         await modal.getByRole('button', { name: '담당인력 추가' }).click();
