@@ -35,7 +35,10 @@ export async function signInWithCredentials(page: Page, email: string, password:
     await page.goto('/login');
 
     // 재시도하는 두 가지 일시적 실패:
-    //  - Vite dev 서버 의존성 재최적화로 페이지가 강제 리로드되어 evaluate 컨텍스트 파괴
+    //  - 로그인 도중 페이지가 리로드되어 evaluate 컨텍스트 파괴. 2026-11 까지의 실제 범인은 Vite 재최적화보다
+    //    public/sw-purge.js 였다 — 첫 방문 브라우저마다 1초 뒤 무조건 새로고침했다(지금은 SW 가 제어할 때만).
+    //    이 재시도는 리로드가 /login 에서 났을 때만 덮어 준다. 대시보드 도착 후의 리로드는 못 막으므로
+    //    로그인 직후 evaluate 가 깨지면 재시도를 늘리지 말고 리로드 원인을 찾을 것(README '주의' 5).
     //  - 막 기동된 Auth 에뮬레이터에 병렬 워커가 몰리며 발생하는 auth/network-request-failed
     for (let attempt = 1; ; attempt++) {
         try {
@@ -61,7 +64,7 @@ export async function signInWithCredentials(page: Page, email: string, password:
             const transient =
                 msg.includes('Execution context was destroyed') ||
                 msg.includes('auth/network-request-failed') ||
-                // Vite 의존성 재최적화로 페이지가 강제 리로드된 직후
+                // 페이지가 리로드된 직후(위 주석 참고)
                 msg.includes('E2E_BRIDGE_NOT_READY');
             if (attempt < 3 && transient) {
                 // 백오프는 페이지 상태와 무관하므로 page.waitForTimeout 대신 표준 지연을 쓴다
