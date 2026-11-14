@@ -70,8 +70,13 @@ test.describe('기관 사용 신청 플로우', () => {
         // 필수 필드 채우기
         await page.getByPlaceholder('홍길동').fill('테스트 사용자');
         await page.getByPlaceholder('○○복지관').fill('테스트 복지관');
-        // 약관 동의 미체크 상태에서 제출 버튼이 비활성화되어야 함
+        // 버튼은 눌리지만(비활성으로 막으면 이유를 알 수 없다) 필수 체크박스 검증이 제출을 막는다
         const submitBtn = page.getByRole('button', { name: '신청하기' });
-        await expect(submitBtn).toBeDisabled();
+        await expect(submitBtn).toBeEnabled();
+        await submitBtn.click();
+        const termsCheckbox = page.locator('input[type="checkbox"]').first();
+        expect(await termsCheckbox.evaluate((el) => (el as HTMLInputElement).validity.valueMissing)).toBe(true);
+        await expect(page).toHaveURL(/\/apply/);
+        await expect(page.getByText('신청이 접수되었습니다')).toHaveCount(0);
     });
 });

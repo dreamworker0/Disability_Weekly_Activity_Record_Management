@@ -6,12 +6,15 @@ import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
 import { logger } from '../../lib/logger';
 
+const COPY_FAILED_MESSAGE = '주소를 복사하지 못했습니다. 주소창의 주소를 길게 눌러 복사하세요.';
+
 export default function LoginPage() {
     useForceLightMode();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [copied, setCopied] = useState(false);
+    const [copyFailed, setCopyFailed] = useState(false);
 
     // 인앱 브라우저 여부는 마운트 시 한 번만 판별
     const inApp = useMemo(() => isInAppBrowser(), []);
@@ -53,6 +56,9 @@ export default function LoginPage() {
     /** URL 복사 */
     const handleCopyUrl = async () => {
         const ok = await copyUrlToClipboard(getShareUrl());
+        // 인앱 브라우저는 클립보드 접근을 막는 경우가 많다. 실패를 숨기면 사용자는
+        // 붙여넣을 주소가 없는 채로 다음 안내만 따르게 된다.
+        setCopyFailed(!ok);
         if (ok) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
@@ -77,7 +83,7 @@ export default function LoginPage() {
                 {/* 첫 페이지로 돌아가기 */}
                 <button
                     onClick={() => navigate('/')}
-                    className="flex items-center gap-1.5 text-primary-200/80 hover:text-white text-sm mb-4 transition-colors group"
+                    className="flex items-center gap-1.5 text-primary-50 hover:text-white text-sm mb-4 transition-colors group"
                 >
                     <svg className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
@@ -93,7 +99,7 @@ export default function LoginPage() {
                         </svg>
                     </div>
                     <h1 className="text-3xl font-bold text-white mb-2">장애인 주간활동 지원</h1>
-                    <p className="text-primary-200 text-sm">당사자 중심의 활동 지원 관리를 하나로 해결</p>
+                    <p className="text-primary-100 text-sm">당사자 중심의 활동 지원 관리를 하나로 해결</p>
                 </div>
 
                 {/* 로그인 카드 */}
@@ -108,7 +114,7 @@ export default function LoginPage() {
                                     </svg>
                                 </div>
                                 <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200 mb-1">외부 브라우저 필요</h2>
-                                <p className="text-sm text-surface-500 leading-relaxed">
+                                <p className="text-sm text-surface-600 leading-relaxed">
                                     현재 앱 내부 브라우저에서는<br />
                                     Google 로그인이 지원되지 않습니다.
                                 </p>
@@ -147,7 +153,16 @@ export default function LoginPage() {
                                 )}
                             </button>
 
-                            <p className="text-xs text-surface-500 dark:text-surface-400 text-center leading-relaxed">
+                            {/* 복사 결과 낭독 — 성공은 status, 실패는 alert. 미리 렌더링해 둔 sr-only 영역의 내용만 바꾼다. */}
+                            <span role="status" className="sr-only">{copied ? '주소를 복사했습니다.' : ''}</span>
+                            <span role="alert" className="sr-only">{copyFailed ? COPY_FAILED_MESSAGE : ''}</span>
+                            {copyFailed && (
+                                <p aria-hidden="true" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800/40 dark:text-red-300">
+                                    {COPY_FAILED_MESSAGE}
+                                </p>
+                            )}
+
+                            <p className="text-xs text-surface-600 dark:text-surface-400 text-center leading-relaxed">
                                 복사한 URL을 Chrome 또는 Safari에<br />붙여넣어 접속해주세요.
                             </p>
                         </>
@@ -156,11 +171,14 @@ export default function LoginPage() {
                         <>
                             <div className="text-center">
                                 <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200 mb-1">시작하기</h2>
-                                <p className="text-sm text-surface-500 dark:text-surface-400">Google 계정으로 로그인하세요</p>
+                                <p className="text-sm text-surface-600 dark:text-surface-400">Google 계정으로 로그인하세요</p>
                             </div>
 
+                            {/* 낭독용 영역은 항상 두고 내용만 바꾼다 — 에러와 함께 새로 끼워 넣은 alert 는
+                                스크린리더에 따라 읽히지 않는다. sr-only(absolute)라 space-y 간격을 먹지 않는다. */}
+                            <span role="alert" className="sr-only">{error}</span>
                             {error && (
-                                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-xl px-4 py-3 text-sm text-red-600 dark:text-red-400 animate-slide-down">
+                                <div aria-hidden="true" className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-xl px-4 py-3 text-sm text-red-700 dark:text-red-400 animate-slide-down">
                                     {error}
                                 </div>
                             )}
@@ -186,7 +204,7 @@ export default function LoginPage() {
                     )}
                 </div>
 
-                <p className="text-center text-primary-200/80 text-xs mt-6 space-x-2">
+                <p className="text-center text-primary-50 text-xs mt-6 space-x-2">
                     <a href="/terms" className="hover:text-white underline underline-offset-2 transition-colors">이용약관</a>
                     <span className="text-primary-300/40">|</span>
                     <a href="/privacy" className="hover:text-white underline underline-offset-2 transition-colors">개인정보 처리방침</a>
@@ -196,7 +214,7 @@ export default function LoginPage() {
                     <a href="/faq" className="hover:text-white underline underline-offset-2 transition-colors">자주 하는 질문</a>
                 </p>
 
-                <p className="text-center text-primary-300/60 text-xs mt-2">
+                <p className="text-center text-primary-100 text-xs mt-2">
                     © 2026 장애인 주간활동 지원 시스템. All rights reserved.
                 </p>
             </div>
