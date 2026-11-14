@@ -29,7 +29,7 @@ export default function OrgApplicationPage() {
                             <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                         </svg>
                     </div>
-                    <h2 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-2">신청이 접수되었습니다!</h2>
+                    <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-2">신청이 접수되었습니다!</h1>
                     <p className="text-surface-500 dark:text-surface-400 mb-6">
                         AI가 서류를 검증 중입니다.
                         <br />승인되면 <strong className="text-surface-700 dark:text-surface-300">{form.applicantEmail}</strong>와 카톡으로
@@ -73,7 +73,7 @@ export default function OrgApplicationPage() {
                 <form onSubmit={handleSubmit} className="glass-card p-6 space-y-5">
                     {/* 신청자 정보 */}
                     <div className="space-y-4">
-                        <h3 className="text-sm font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">신청자 정보</h3>
+                        <h2 className="text-sm font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">신청자 정보</h2>
                         <div>
                             <label className="label" htmlFor="apply-applicant-name">이름 <span className="text-red-500">*</span></label>
                             <input
@@ -106,7 +106,7 @@ export default function OrgApplicationPage() {
 
                     {/* 기관 정보 */}
                     <div className="space-y-4">
-                        <h3 className="text-sm font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">기관 정보</h3>
+                        <h2 className="text-sm font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-wider">기관 정보</h2>
                         <div>
                             <label className="label" htmlFor="apply-org-name">기관명 <span className="text-red-500">*</span></label>
                             <input
@@ -130,7 +130,7 @@ export default function OrgApplicationPage() {
                                 onDragOver={handleDragOver}
                                 onDragLeave={handleDragLeave}
                                 onDrop={handleDrop}
-                                className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all duration-200 ${isDragging
+                                className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition duration-200 ${isDragging
                                     ? 'border-primary-400 bg-primary-50/50 dark:bg-primary-900/20 scale-[1.02]'
                                     : imagePreview
                                         ? 'border-accent-300 bg-accent-50/50 dark:border-accent-700 dark:bg-accent-900/20'
@@ -248,10 +248,10 @@ export default function OrgApplicationPage() {
                             {loading ? (
                                 <div className="flex items-center justify-center gap-2">
                                     <div className="w-4 h-4 spinner" />
-                                    {ocrStatus === 'uploading' && '이미지 업로드 중...'}
-                                    {ocrStatus === 'analyzing' && 'AI가 문서를 분석 중...'}
-                                    {ocrStatus === 'done' && '등록 중...'}
-                                    {!ocrStatus && '신청 중...'}
+                                    {ocrStatus === 'uploading' && '이미지 업로드 중…'}
+                                    {ocrStatus === 'analyzing' && 'AI가 문서를 분석 중…'}
+                                    {ocrStatus === 'done' && '등록 중…'}
+                                    {!ocrStatus && '신청 중…'}
                                 </div>
                             ) : '신청하기'}
                         </button>
