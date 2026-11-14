@@ -336,7 +336,7 @@ jobs:
         run: |
           changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
           printf '%s\n' "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(src/|e2e/|functions/src/|firestore\.rules$|storage\.rules$|firestore\.indexes\.json$|package(-lock)?\.json$|playwright\.emulator\.config\.ts$|vite\.config\.|index\.html$|\.github/workflows/ci\.yml$)'; then
+          if printf '%s\n' "$changed" | grep -qE '^(src/|e2e/|functions/src/|firestore\.rules$|storage\.rules$|firestore\.indexes\.json$|package(-lock)?\.json$|playwright\.emulator\.config\.ts$|vite\.config\.|index\.html$|public/sw-purge\.js$|\.github/workflows/ci\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
