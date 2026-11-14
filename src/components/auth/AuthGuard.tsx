@@ -53,8 +53,8 @@ export function BlockedScreen({ emoji, title, description, uid, denyReason }: {
   return (
     <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex items-center justify-center p-4">
       <div className="glass-card max-w-md w-full p-8 text-center">
-        <div className="text-5xl mb-4">{emoji}</div>
-        <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2">{title}</h2>
+        <div className="text-5xl mb-4" aria-hidden="true">{emoji}</div>
+        <h1 className="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2">{title}</h1>
         <p className="text-surface-500 dark:text-surface-400 text-sm mb-6">{description}</p>
         <div className="space-y-3">
           <button onClick={handleTransferOrg} className="btn-primary w-full">
