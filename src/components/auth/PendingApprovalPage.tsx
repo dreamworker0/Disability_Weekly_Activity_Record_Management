@@ -19,7 +19,7 @@ export default function PendingApprovalPage() {
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
                     </svg>
                 </div>
-                <h2 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-2">승인 대기 중</h2>
+                <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-2">승인 대기 중</h1>
                 <p className="text-surface-500 dark:text-surface-400 mb-2">
                     기관 신청이 검토 중입니다.
                 </p>

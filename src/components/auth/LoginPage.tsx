@@ -123,7 +123,7 @@ export default function LoginPage() {
                             {/* 외부 브라우저로 열기 버튼 */}
                             <button
                                 onClick={handleOpenExternal}
-                                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-all duration-200 active:scale-[0.98]"
+                                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition duration-200 not-disabled:active:scale-[0.98]"
                             >
                                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
@@ -134,7 +134,7 @@ export default function LoginPage() {
                             {/* URL 복사 버튼 */}
                             <button
                                 onClick={handleCopyUrl}
-                                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white border border-surface-200 rounded-xl font-medium text-surface-700 hover:bg-surface-50 hover:shadow-md transition-all duration-200 active:scale-[0.98]"
+                                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white border border-surface-200 rounded-xl font-medium text-surface-700 hover:bg-surface-50 hover:shadow-md transition duration-200 not-disabled:active:scale-[0.98]"
                             >
                                 {copied ? (
                                     <>
@@ -186,7 +186,7 @@ export default function LoginPage() {
                             <button
                                 onClick={handleGoogleLogin}
                                 disabled={loading}
-                                className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-600 rounded-xl font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:bg-surface-800 hover:shadow-md transition-all duration-200 disabled:opacity-50 active:scale-[0.98]"
+                                className="w-full flex items-center justify-center gap-3 px-4 py-3 bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-600 rounded-xl font-medium text-surface-700 dark:text-surface-300 hover:bg-surface-50 dark:bg-surface-800 hover:shadow-md transition duration-200 disabled:opacity-50 not-disabled:active:scale-[0.98]"
                             >
                                 {loading ? (
                                     <div className="w-5 h-5 spinner" />
@@ -198,7 +198,7 @@ export default function LoginPage() {
                                         <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                                     </svg>
                                 )}
-                                {loading ? '로그인 중...' : 'Google로 로그인'}
+                                {loading ? '로그인 중…' : 'Google로 로그인'}
                             </button>
                         </>
                     )}
@@ -206,11 +206,11 @@ export default function LoginPage() {
 
                 <p className="text-center text-primary-50 text-xs mt-6 space-x-2">
                     <a href="/terms" className="hover:text-white underline underline-offset-2 transition-colors">이용약관</a>
-                    <span className="text-primary-300/40">|</span>
+                    <span className="text-primary-300/40" aria-hidden="true">|</span>
                     <a href="/privacy" className="hover:text-white underline underline-offset-2 transition-colors">개인정보 처리방침</a>
-                    <span className="text-primary-300/40">|</span>
+                    <span className="text-primary-300/40" aria-hidden="true">|</span>
                     <a href="/release-notes" className="hover:text-white underline underline-offset-2 transition-colors">업데이트 소식</a>
-                    <span className="text-primary-300/40">|</span>
+                    <span className="text-primary-300/40" aria-hidden="true">|</span>
                     <a href="/faq" className="hover:text-white underline underline-offset-2 transition-colors">자주 하는 질문</a>
                 </p>
 

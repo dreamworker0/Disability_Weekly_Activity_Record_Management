@@ -12,9 +12,9 @@ export default function AppCheckBlockedScreen() {
         <div className="min-h-screen bg-surface-50 dark:bg-surface-950 flex items-center justify-center p-4">
             <div role="alert" className="glass-card max-w-md w-full p-8 text-center">
                 <div className="text-5xl mb-4" aria-hidden="true">🛡️</div>
-                <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2">
+                <h1 className="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2">
                     보안 확인을 완료하지 못했습니다
-                </h2>
+                </h1>
                 <p className="text-surface-500 dark:text-surface-400 text-sm mb-4">
                     이 브라우저에서 Google 보안 확인(reCAPTCHA)이 차단되어 서버에 연결할 수 없습니다.
                     <br />계정이나 소속 기관에는 문제가 없습니다.
