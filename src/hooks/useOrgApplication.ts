@@ -149,6 +149,12 @@ export default function useOrgApplication() {
             return;
         }
 
+        // 체크박스의 required 가 먼저 막지만, 브라우저 검증을 건너뛴 제출에도 대비한다
+        if (!agreeTerms || !agreePrivacy) {
+            setError('이용약관과 개인정보 처리방침에 동의해 주세요.');
+            return;
+        }
+
         setLoading(true);
         setError('');
 
@@ -202,7 +208,7 @@ export default function useOrgApplication() {
             setLoading(false);
             setOcrStatus('');
         }
-    }, [form, imageFile]);
+    }, [form, imageFile, agreeTerms, agreePrivacy]);
 
     const handleGoBack = useCallback(async (navigate: (path: string) => void) => {
         navigate('/');
