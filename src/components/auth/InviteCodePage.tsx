@@ -73,7 +73,7 @@ export default function InviteCodePage() {
             const message = err instanceof Error ? err.message : '';
             // Cloud Function에서 반환한 에러 메시지 그대로 표시
             if (message.includes('유효하지 않은') || message.includes('초대 코드')) {
-                setError('유효하지 않은 초대 코드입니다.');
+                setError('초대 코드를 찾을 수 없습니다. 기관 관리자에게 받은 6자리 코드를 다시 확인하거나 새 코드를 요청하세요.');
             } else if (message.includes('이미 기관에')) {
                 setError('이미 기관에 소속되어 있습니다.');
             } else if (message.includes('Google 계정')) {
@@ -163,7 +163,7 @@ export default function InviteCodePage() {
                             </div>
 
                             {error && (
-                                <p className="text-sm text-red-500 animate-slide-down">{error}</p>
+                                <p className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800/40 dark:text-red-300 animate-slide-down">{error}</p>
                             )}
 
                             <button
