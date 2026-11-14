@@ -15,6 +15,12 @@ import { getAuth } from "firebase-admin/auth";
  */
 export const EMULATOR_PROJECT_ID = "demo-functions-emulator";
 
+// 에뮬레이터 왕복(특히 파일 첫 beforeEach 의 clearFirestoreData·clearAuthUsers)은 jest 기본
+// 5초를 넘길 수 있다 — 갓 뜬 에뮬레이터이거나, 같은 PC 의 셀프호스티드 러너들이 동시에 돌 때.
+// 2026-11-14 PR #429 CI 에서 joinOrganization 첫 테스트가 같은 이유로 연속 두 번 실패했다.
+// 모든 에뮬레이터 테스트가 이 파일을 import 하므로 여기서 한 번에 늘린다.
+jest.setTimeout(30_000);
+
 // 에뮬레이터 호스트 — `firebase emulators:exec` 가 실제로 띄운 주소를 넘겨준다(CI 는 전용 포트 대역,
 // scripts/ci-emulator-config.mjs). 직접 띄운 에뮬레이터에 붙을 때만 기본 포트로 채운다.
 process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8080";
