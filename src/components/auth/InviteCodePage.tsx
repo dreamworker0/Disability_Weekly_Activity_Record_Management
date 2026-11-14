@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useId } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../lib/auth';
@@ -26,6 +26,19 @@ export default function InviteCodePage() {
     const [autoSubmitAttempted, setAutoSubmitAttempted] = useState(false);
     const navigate = useNavigate();
     const baseId = useId();
+    const codeInputRef = useRef<HTMLInputElement>(null);
+    const [errorFocusTick, setErrorFocusTick] = useState(0);
+
+    // 에러를 띄울 때 입력란으로 포커스를 옮긴다 — aria-describedby 로 연결된 에러 문구가
+    // 레이블과 함께 낭독되고, 바로 고쳐 입력할 수 있다. 에러 문단이 렌더링된 뒤에 옮겨야
+    // 설명이 비어 있지 않으므로 effect 에서 포커스한다(같은 문구가 반복돼도 매번 옮기도록 tick).
+    const showError = (message: string) => {
+        setError(message);
+        setErrorFocusTick(t => t + 1);
+    };
+    useEffect(() => {
+        if (errorFocusTick > 0) codeInputRef.current?.focus();
+    }, [errorFocusTick]);
 
     // pendingInviteCode는 가입 성공 후에 정리 (여기서 바로 삭제하면 재마운트 시 코드가 유실됨)
 
@@ -44,13 +57,13 @@ export default function InviteCodePage() {
 
     const processJoinOrg = async (inviteCode: string) => {
         if (inviteCode.length !== 6) {
-            setError('6자리 초대 코드를 입력해주세요.');
+            showError('6자리 초대 코드를 입력해주세요.');
             return;
         }
 
         // 익명 사용자 가입 차단
         if (user?.isAnonymous) {
-            setError('Google 계정으로 로그인 후 다시 시도해주세요.');
+            showError('Google 계정으로 로그인 후 다시 시도해주세요.');
             return;
         }
 
@@ -73,13 +86,13 @@ export default function InviteCodePage() {
             const message = err instanceof Error ? err.message : '';
             // Cloud Function에서 반환한 에러 메시지 그대로 표시
             if (message.includes('유효하지 않은') || message.includes('초대 코드')) {
-                setError('유효하지 않은 초대 코드입니다.');
+                showError('초대 코드를 찾을 수 없습니다. 기관 관리자에게 받은 6자리 코드를 다시 확인하거나 새 코드를 요청하세요.');
             } else if (message.includes('이미 기관에')) {
-                setError('이미 기관에 소속되어 있습니다.');
+                showError('이미 기관에 소속되어 있습니다.');
             } else if (message.includes('Google 계정')) {
-                setError('Google 계정으로 로그인 후 다시 시도해주세요.');
+                showError('Google 계정으로 로그인 후 다시 시도해주세요.');
             } else {
-                setError('오류가 발생했습니다. 다시 시도해주세요.');
+                showError('오류가 발생했습니다. 다시 시도해주세요.');
             }
             console.debug('[InviteCode] 가입 실패:', message || err);
         } finally {
@@ -151,8 +164,11 @@ export default function InviteCodePage() {
                             <div>
                                 <label htmlFor={`${baseId}-code`} className="label">초대 코드</label>
                                 <input
+                                    ref={codeInputRef}
                                     id={`${baseId}-code`}
                                     type="text"
+                                    aria-invalid={error ? true : undefined}
+                                    aria-describedby={error ? `${baseId}-code-error` : undefined}
                                     value={code}
                                     onChange={(e) => setCode(e.target.value.replace(/\s/g, '').toUpperCase().slice(0, 6))}
                                     className="input text-center text-2xl tracking-[0.5em] font-mono uppercase"
@@ -163,12 +179,12 @@ export default function InviteCodePage() {
                             </div>
 
                             {error && (
-                                <p className="text-sm text-red-500 animate-slide-down">{error}</p>
+                                <p id={`${baseId}-code-error`} className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800/40 dark:text-red-300 animate-slide-down">{error}</p>
                             )}
 
                             <button
                                 type="submit"
-                                disabled={loading || code.length !== 6}
+                                disabled={loading}
                                 className="btn-primary w-full"
                             >
                                 {loading ? (
@@ -210,7 +226,7 @@ export default function InviteCodePage() {
                                     onClick={() => navigate('/apply')}
                                     className="btn-secondary w-full text-sm py-2.5 font-medium border-primary-200 text-primary-700 hover:bg-primary-50 dark:border-primary-800 dark:text-primary-300 dark:hover:bg-primary-900/30"
                                 >
-                                    초대 코드가 없나요? 새 기관 등록 신청하기
+                                    초대 코드가 없나요? 기관 사용 신청하기
                                 </button>
                                 <button
                                     type="button"

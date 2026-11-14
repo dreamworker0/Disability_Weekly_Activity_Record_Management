@@ -206,10 +206,11 @@ badge-neutral  — 중립 (회색)
 
 ### 에러 메시지
 ```jsx
-<div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-600 animate-slide-down">
+<div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800/40 dark:text-red-300 animate-slide-down">
   에러 메시지
 </div>
 ```
+- 글자는 `text-red-700`(red-50 위 5.87:1)이다. `text-red-600` 은 red-50 위 4.36:1 로 WCAG AA(4.5:1)에 못 미친다(2026-11 실측).
 
 ---
 

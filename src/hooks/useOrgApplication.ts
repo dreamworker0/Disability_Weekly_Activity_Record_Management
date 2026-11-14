@@ -149,6 +149,12 @@ export default function useOrgApplication() {
             return;
         }
 
+        // 체크박스의 required 가 먼저 막지만, 브라우저 검증을 건너뛴 제출에도 대비한다
+        if (!agreeTerms || !agreePrivacy) {
+            setError('이용약관과 개인정보 처리방침에 동의해 주세요.');
+            return;
+        }
+
         setLoading(true);
         setError('');
 
@@ -195,14 +201,14 @@ export default function useOrgApplication() {
                     setError('신청 중 오류가 발생했습니다. 다시 시도해주세요.');
                 }
             } else {
-                setError('원인을 알 수 없는 오류가 발생했습니다.');
+                setError('신청을 보내지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.');
             }
             logger.error('[useOrgApplication] 기관 신청 제출 실패', err);
         } finally {
             setLoading(false);
             setOcrStatus('');
         }
-    }, [form, imageFile]);
+    }, [form, imageFile, agreeTerms, agreePrivacy]);
 
     const handleGoBack = useCallback(async (navigate: (path: string) => void) => {
         navigate('/');

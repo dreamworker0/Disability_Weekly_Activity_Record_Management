@@ -78,7 +78,7 @@ export default function OrgApplicationPage() {
                             <label className="label" htmlFor="apply-applicant-name">이름 <span className="text-red-500">*</span></label>
                             <input
                                 id="apply-applicant-name"
-                                type="text" name="applicantName" value={form.applicantName}
+                                type="text" name="applicantName" autoComplete="name" value={form.applicantName}
                                 onChange={handleChange} className="input" placeholder="홍길동" required
                                 autoFocus
                             />
@@ -87,7 +87,7 @@ export default function OrgApplicationPage() {
                             <label className="label" htmlFor="apply-applicant-email">이메일 <span className="text-red-500">*</span></label>
                             <input
                                 id="apply-applicant-email"
-                                type="email" name="applicantEmail" value={form.applicantEmail}
+                                type="email" name="applicantEmail" autoComplete="email" value={form.applicantEmail}
                                 onChange={handleChange} className={`input ${currentUser?.email ? 'bg-surface-50 dark:bg-surface-800' : ''}`} readOnly={!!currentUser?.email}
                                 placeholder="example@email.com" required
                             />
@@ -96,7 +96,7 @@ export default function OrgApplicationPage() {
                             <label className="label" htmlFor="apply-applicant-phone">전화번호</label>
                             <input
                                 id="apply-applicant-phone"
-                                type="tel" name="applicantPhone" value={form.applicantPhone}
+                                type="tel" name="applicantPhone" autoComplete="tel" value={form.applicantPhone}
                                 onChange={handlePhoneChange} className="input" placeholder="010-0000-0000"
                             />
                         </div>
@@ -111,7 +111,7 @@ export default function OrgApplicationPage() {
                             <label className="label" htmlFor="apply-org-name">기관명 <span className="text-red-500">*</span></label>
                             <input
                                 id="apply-org-name"
-                                type="text" name="orgName" value={form.orgName}
+                                type="text" name="orgName" autoComplete="organization" value={form.orgName}
                                 onChange={handleChange} className="input" placeholder="○○복지관" required
                             />
                         </div>
@@ -121,7 +121,10 @@ export default function OrgApplicationPage() {
                             <div
                                 role="button"
                                 tabIndex={0}
-                                aria-label="증빙서류 파일 선택 또는 끌어다 놓기"
+                                // role="button" 의 자식 텍스트는 낭독되지 않으므로 선택된 파일을 이름에 담는다
+                                aria-label={imageFile
+                                    ? `증빙서류 ${imageFile.name} 선택됨, 다른 파일로 바꾸기`
+                                    : '증빙서류 파일 선택 또는 끌어다 놓기'}
                                 onClick={() => fileInputRef.current?.click()}
                                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
                                 onDragOver={handleDragOver}
@@ -192,8 +195,11 @@ export default function OrgApplicationPage() {
                         </div>
                     </div>
 
+                    {/* 낭독용 영역은 항상 두고 내용만 바꿔야 스크린리더가 에러를 읽는다.
+                        sr-only(absolute)라 space-y 간격을 먹지 않는다. */}
+                    <span role="alert" className="sr-only">{error}</span>
                     {error && (
-                        <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-600 dark:bg-red-900/20 dark:border-red-700/40 dark:text-red-300 animate-slide-down">
+                        <div aria-hidden="true" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-700/40 dark:text-red-300 animate-slide-down">
                             {error}
                         </div>
                     )}
@@ -205,6 +211,7 @@ export default function OrgApplicationPage() {
                                 type="checkbox"
                                 checked={agreeTerms}
                                 onChange={(e) => setAgreeTerms(e.target.checked)}
+                                required
                                 className="mt-0.5 w-4 h-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500"
                             />
                             <span className="text-sm text-surface-600 dark:text-surface-400 group-hover:text-surface-800 dark:text-surface-200 transition-colors">
@@ -216,6 +223,7 @@ export default function OrgApplicationPage() {
                                 type="checkbox"
                                 checked={agreePrivacy}
                                 onChange={(e) => setAgreePrivacy(e.target.checked)}
+                                required
                                 className="mt-0.5 w-4 h-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500"
                             />
                             <span className="text-sm text-surface-600 dark:text-surface-400 group-hover:text-surface-800 dark:text-surface-200 transition-colors">
@@ -234,7 +242,7 @@ export default function OrgApplicationPage() {
                         </button>
                         <button
                             type="submit"
-                            disabled={loading || !agreeTerms || !agreePrivacy}
+                            disabled={loading}
                             className="btn-primary flex-1"
                         >
                             {loading ? (
