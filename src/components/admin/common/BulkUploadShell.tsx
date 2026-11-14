@@ -233,7 +233,7 @@ export function BulkUploadErrorList({ errors }: { errors: string[] }) {
         <AlertTriangle className="w-4 h-4" />
         업로드 오류 ({errors.length}건)
       </p>
-      <ul className="text-xs text-red-600 dark:text-red-400 space-y-0.5 max-h-32 overflow-y-auto">
+      <ul className="text-xs text-red-700 dark:text-red-400 space-y-0.5 max-h-32 overflow-y-auto">
         {errors.map((err, i) => (
           <li key={i}>• {err}</li>
         ))}

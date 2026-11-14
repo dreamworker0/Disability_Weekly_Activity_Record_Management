@@ -144,7 +144,7 @@ export default function ActivityRecordTab() {
                     <label htmlFor="record-note" className="block text-xs font-semibold text-surface-600 dark:text-surface-400 mb-1.5">특이사항</label>
                     <textarea id="record-note" value={note} onChange={e => setNote(e.target.value)} className="input w-full resize-none" rows={2} placeholder="특이사항 (선택)" />
                 </div>
-                {errorMsg && <p className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">{errorMsg}</p>}
+                {errorMsg && <p className="text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">{errorMsg}</p>}
                 {successMsg && <p className="text-sm text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg px-3 py-2">✅ {successMsg}</p>}
                 <button type="submit" disabled={submitting} className="btn-primary w-full">
                     {submitting ? '저장 중...' : '활동기록 저장'}
