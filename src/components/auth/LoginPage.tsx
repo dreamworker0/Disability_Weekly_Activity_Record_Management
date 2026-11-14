@@ -6,6 +6,8 @@ import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
 import { logger } from '../../lib/logger';
 
+const COPY_FAILED_MESSAGE = '주소를 복사하지 못했습니다. 주소창의 주소를 길게 눌러 복사하세요.';
+
 export default function LoginPage() {
     useForceLightMode();
     const navigate = useNavigate();
@@ -151,9 +153,12 @@ export default function LoginPage() {
                                 )}
                             </button>
 
+                            {/* 복사 결과 낭독 — 성공은 status, 실패는 alert. 미리 렌더링해 둔 sr-only 영역의 내용만 바꾼다. */}
+                            <span role="status" className="sr-only">{copied ? '주소를 복사했습니다.' : ''}</span>
+                            <span role="alert" className="sr-only">{copyFailed ? COPY_FAILED_MESSAGE : ''}</span>
                             {copyFailed && (
-                                <p role="alert" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800/40 dark:text-red-300">
-                                    주소를 복사하지 못했습니다. 주소창의 주소를 길게 눌러 복사하세요.
+                                <p aria-hidden="true" className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800/40 dark:text-red-300">
+                                    {COPY_FAILED_MESSAGE}
                                 </p>
                             )}
 
@@ -169,8 +174,11 @@ export default function LoginPage() {
                                 <p className="text-sm text-surface-600 dark:text-surface-400">Google 계정으로 로그인하세요</p>
                             </div>
 
+                            {/* 낭독용 영역은 항상 두고 내용만 바꾼다 — 에러와 함께 새로 끼워 넣은 alert 는
+                                스크린리더에 따라 읽히지 않는다. sr-only(absolute)라 space-y 간격을 먹지 않는다. */}
+                            <span role="alert" className="sr-only">{error}</span>
                             {error && (
-                                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-xl px-4 py-3 text-sm text-red-700 dark:text-red-400 animate-slide-down">
+                                <div aria-hidden="true" className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/40 rounded-xl px-4 py-3 text-sm text-red-700 dark:text-red-400 animate-slide-down">
                                     {error}
                                 </div>
                             )}
