@@ -141,4 +141,27 @@ describe('schedulePrefetchMonthlyData', () => {
       expect(mockWarn).toHaveBeenCalledWith('[prefetch] 월 데이터 프리페치 실패:', expect.any(Error));
     });
   });
+
+  /**
+   * 2026-11-30: 절전에서 깨어난 기기가 토큰을 갱신하는 몇 초 사이 프리페치가 permission-denied 를
+   * 받아 Sentry 이슈가 생겼다. 실제 메뉴 로딩이 자기 실패를 보고하므로 프리페치는 조용히 접는다.
+   */
+  describe('로그인 상태의 일시적 실패', () => {
+    it.each(['permission-denied', 'unauthenticated', 'unavailable'])('%s 는 Sentry 경고 없이 다음 진입으로 미룬다', async (code) => {
+      vi.mocked(fetchMonthlyOrgData).mockRejectedValueOnce(Object.assign(new Error('x'), { code }));
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+      schedulePrefetchMonthlyData(ORG);
+      await flushPrefetch();
+
+      expect(mockWarn).not.toHaveBeenCalled();
+      expect(debugSpy).toHaveBeenCalled();
+      debugSpy.mockRestore();
+
+      // 시도 기록이 되돌려져 다음 진입에서 다시 받는다
+      schedulePrefetchMonthlyData(ORG);
+      await flushPrefetch();
+      expect(fetchMonthlyOrgData).toHaveBeenCalledTimes(3);
+    });
+  });
 });

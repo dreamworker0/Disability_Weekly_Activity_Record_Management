@@ -295,6 +295,37 @@ describe('syncMonth', () => {
       expect(mockLoggerWarn).toHaveBeenCalledTimes(1);
     });
 
+    // 2026-11-30: 절전 복귀 직후 토큰 갱신 공백에 집계 쿼리가 permission-denied → Sentry 이슈.
+    // 전체 페치가 대신하고 그것도 실패하면 호출 측이 보고하므로 여기서는 Sentry 로 보내지 않는다.
+    it.each(['permission-denied', 'unauthenticated', 'unavailable', 'deadline-exceeded'])(
+      '일시적 오류(%s)는 Sentry 로 보내지 않고 전체 페치로 폴백한다',
+      async (code) => {
+        await seedCache([cachedDoc('p1', '2026-06-01')]);
+        stubGetDocs({ delta: [], full: [serverDoc('p1', '2026-06-01', 5_000_000)] });
+        mockGetCountFromServer.mockRejectedValue(Object.assign(new Error('Missing or insufficient permissions.'), { code }));
+        const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+        const result = await runSync();
+
+        expect(result.map((d) => d.id)).toEqual(['p1']);
+        expect(fullCalls()).toHaveLength(1);
+        expect(mockLoggerWarn).not.toHaveBeenCalled();
+        expect(mockLoggerError).not.toHaveBeenCalled();
+        expect(debugSpy).toHaveBeenCalledTimes(1);
+        debugSpy.mockRestore();
+      },
+    );
+
+    it('일시적 오류 뒤 전체 페치마저 실패하면 에러를 호출 측으로 던진다 (호출 측이 보고)', async () => {
+      await seedCache([cachedDoc('p1', '2026-06-01')]);
+      const denied = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+      mockGetDocs.mockRejectedValue(denied);
+      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+
+      await expect(runSync()).rejects.toBe(denied);
+      debugSpy.mockRestore();
+    });
+
     it('캐시 문서가 Zod 검증에 실패하면 캐시 미스로 보고 전체 페치한다', async () => {
       // date 가 숫자 → TestSchema safeParse 실패
       await seedCache([{ id: 'p1', date: 123, name: 'x' } as unknown as TestDoc]);

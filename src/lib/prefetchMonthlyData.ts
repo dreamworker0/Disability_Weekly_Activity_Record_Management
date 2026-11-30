@@ -9,6 +9,7 @@
 import { format } from 'date-fns';
 import { fetchMonthlyOrgData, peekMonthlyOrgData } from './firestore/monthlyOrgData';
 import type { MonthlyOrgDataOptions } from './firestore/monthlyOrgData';
+import { isTransientReadError } from './firestore/transientReadError';
 import { auth } from './firebase';
 import { logger } from './logger';
 
@@ -77,6 +78,12 @@ export function schedulePrefetchMonthlyData(orgId: string): void {
       attempted.delete(key);
       // 로그아웃하며 끊긴 조회는 오류가 아니라 예상된 취소다 — 로그를 남기지 않는다
       if (!signedIn()) return;
+      // 로그인 중이어도 토큰 갱신 공백·네트워크 끊김은 다음 진입에서 풀린다. 실제 메뉴 로딩이
+      // 자기 실패를 따로 보고하므로 여기서는 콘솔에만 남긴다 (2026-11-30 절전 복귀 사례)
+      if (isTransientReadError(err)) {
+        console.debug('[prefetch] 월 데이터 프리페치 일시 실패 — 다음 진입에서 재시도:', err);
+        return;
+      }
       logger.warn('[prefetch] 월 데이터 프리페치 실패:', err);
     }
   };
