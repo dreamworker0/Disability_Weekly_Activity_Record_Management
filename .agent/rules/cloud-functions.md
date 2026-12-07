@@ -12,7 +12,7 @@ description: Cloud Functions 코딩 컨벤션. functions/ 디렉터리의 코드
 
 ## 1. 기술 스택
 
-- **런타임**: Node.js 22 (`engines.node: "22"`)
+- **런타임**: Node.js 24 (`engines.node: "24"`)
 - **모듈 시스템**: 소스는 `import`/`export` 문법을 쓰지만 **빌드 산출물은 CommonJS** 다
   (`functions/tsconfig.json` 의 `module: "commonjs"`, `functions/package.json` 에 `"type": "module"` 없음).
   그래서 `utils/sentry.ts` 의 지연 `require()` 가 성립한다 — 빌드 방식을 ESM 으로 바꾸지 말 것.
@@ -247,4 +247,4 @@ firebase deploy --only functions
 firebase deploy --only functions:functionName
 ```
 
-> ⚠️ 배포 전 반드시 Node 22 확인: `fnm use 22 && node --version`
+> ⚠️ 배포 전 반드시 Node 24 확인: `fnm use 24 && node --version`
