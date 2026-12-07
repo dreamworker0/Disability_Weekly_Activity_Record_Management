@@ -12,7 +12,8 @@ description: Cloud Functions 코딩 컨벤션. functions/ 디렉터리의 코드
 
 ## 1. 기술 스택
 
-- **런타임**: Node.js 24 (`engines.node: "24"`)
+- **런타임**: Node.js 22 (`firebase.json` `nodejs22`, `engines.node: "22"`). 빌드·CI·로컬은 Node 24.
+  - **24 로 못 올리는 이유**: `onUserDelete`(`firebase-functions/v1` `auth.user().onDelete`)가 Gen1 이고, Gen1 은 `nodejs24` 를 지원하지 않는다(2026-12-07 배포 실패: `Runtime "nodejs24" is not supported on GCF Gen1`). 런타임은 코드베이스 단위라 함수 하나만 22 로 둘 수 없다. Auth 삭제 트리거는 2세대 대응이 없으므로, 24 로 올리려면 먼저 `onUserDelete` 를 Gen1 에서 빼야 한다. `nodejs22` 지원 중단 2027-04-30 전까지 처리.
 - **모듈 시스템**: 소스는 `import`/`export` 문법을 쓰지만 **빌드 산출물은 CommonJS** 다
   (`functions/tsconfig.json` 의 `module: "commonjs"`, `functions/package.json` 에 `"type": "module"` 없음).
   그래서 `utils/sentry.ts` 의 지연 `require()` 가 성립한다 — 빌드 방식을 ESM 으로 바꾸지 말 것.

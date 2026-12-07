@@ -89,6 +89,16 @@ describe('빌드·런타임 설정 — 사고로 되돌린 값', () => {
   it('Firestore 강제 롱 폴링을 쓰지 않는다 (R3 — WebChannel 정상 환경에서 성능 저하)', () => {
     expect(read('src/lib/firebase.ts')).not.toContain('experimentalForceLongPolling');
   });
+
+  it('Gen1 함수가 남아 있는 동안 Functions 런타임이 nodejs22 를 넘지 않는다 (R21 — Gen1 은 nodejs24 미지원)', () => {
+    // 2026-12-07 #449 배포에서 onUserDelete(Gen1)만 실패해 배포 전체가 실패로 끝났다.
+    // 런타임은 코드베이스 단위라 함수 하나만 22 로 둘 수 없다.
+    const gen1 = grepFunctions(/from ['"]firebase-functions\/v1['"]/);
+    if (gen1.length === 0) return; // Gen1 이 모두 빠지면 이 제약도 풀린다
+    const runtimes = [...read('firebase.json').matchAll(/"runtime":\s*"nodejs(\d+)"/g)].map((m) => Number(m[1]));
+    expect(runtimes.length).toBeGreaterThan(0);
+    for (const v of runtimes) expect(v, `Gen1 사용 파일: ${gen1.join(', ')}`).toBeLessThanOrEqual(22);
+  });
 });
 
 describe('죽은 코드가 되살아나지 않았다', () => {

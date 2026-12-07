@@ -322,7 +322,7 @@ import { TIME_SLOTS, PROGRAM_MAIN_CATEGORIES } from '../../lib/constants';
 - **라우팅**: React Router v7 (`Routes`, `Route`, `NavLink`, `useNavigate`, `useLocation` 등)
 - **Firebase**: v9+ Modular SDK (`import { ... } from 'firebase/firestore'`)
 - **빌드**: Vite (HMR, ESM)
-- **Node.js**: v24 (Firebase Functions 런타임 `nodejs24`)
+- **Node.js**: 빌드·CI·로컬 v24, Firebase Functions 런타임은 `nodejs22`(Gen1 `onUserDelete` 때문 — `cloud-functions.md` 참고)
 
 ---
 

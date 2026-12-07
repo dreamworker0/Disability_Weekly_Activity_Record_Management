@@ -37,7 +37,7 @@
 | State | Zustand | v5 | 전역 UI 상태만, 도메인 데이터는 훅 |
 | Routing | React Router | v7 | — |
 | Backend | Firebase JS SDK | v12 (Modular) | Auth, Firestore, Functions, Storage |
-| Functions | Cloud Functions | v7 (2nd gen) | Node 24, 리전 `asia-northeast3`, **CommonJS 빌드** |
+| Functions | Cloud Functions | v7 (2nd gen + Gen1 `onUserDelete`) | 런타임 `nodejs22`(Gen1 이 24 미지원 — 빌드·CI 는 Node 24), 리전 `asia-northeast3`, **CommonJS 빌드** |
 | Build | Vite | — | HMR, ESM, 분할 엔트리 (`build`가 `npx cap copy` 포함) |
 | Native | Capacitor | v8 | Android/iOS 래퍼 (`capacitor.config.ts`) |
 | Test | Vitest + Playwright | — | jsdom, E2E emulator 지원 |
