@@ -28,12 +28,23 @@
  */
 import { cleanSecret } from "./cleanSecret";
 
+/**
+ * Gemini Developer API 버전.
+ *
+ * `@google/genai` 3.0 부터 SDK 기본값이 `v1beta` → `v1` 로 바뀌었다. `v1` 에는 일부 모델·별칭과
+ * 기능이 없어서, 기본값을 따라가면 SDK 업그레이드만으로 운영 호출이 조용히 달라질 수 있다.
+ * 단위 테스트는 SDK 를 모킹하므로 그 차이를 잡지 못한다. 2.x 시절과 같은 `v1beta` 를 명시해 둔다.
+ * `v1` 로 옮길 때는 쓰는 모델(`gemini-3.1-flash-lite`)과 `responseMimeType` 이 `v1` 에서 되는지
+ * 실제 호출로 확인한 뒤 바꾼다.
+ */
+export const GEMINI_API_VERSION = "v1beta";
+
 /** `@google/genai` 클라이언트를 필요한 시점에 만든다. */
 export async function createGenAI(apiKey: string) {
     const { GoogleGenAI } = await import("@google/genai");
     // cleanSecret: Secret Manager 값 앞에 BOM(U+FEFF)이 섞이면 인증이 조용히 실패한다
     // (2026-07-29 에 Gemini 전 기능이 무음 장애였다).
-    return new GoogleGenAI({ apiKey: cleanSecret(apiKey) });
+    return new GoogleGenAI({ apiKey: cleanSecret(apiKey), apiVersion: GEMINI_API_VERSION });
 }
 
 /** Gmail SMTP 전송기를 필요한 시점에 만든다. 두 발송 경로가 같은 설정을 쓴다. */
