@@ -9,11 +9,34 @@
  * captureError/flushSentry는 noop으로 동작한다.
  */
 
+import type { NodeOptions } from "@sentry/node";
+
 const DSN = process.env.SENTRY_DSN_FUNCTIONS || "";
 const IS_TEST = process.env.NODE_ENV === "test";
 
+/**
+ * Sentry 로 보내는 데이터 범위 — **비워 두면 안 된다.**
+ * @sentry/node 11 부터 이 옵션을 비우면 사용자 정보(IP)·쿠키·HTTP 요청/응답 본문·DB 쿼리 데이터를
+ * 기본으로 수집한다(v10 은 sendDefaultPii 를 비워 두면 수집하지 않았다). callable 요청 본문에는 이용자
+ * 이름 등 개인정보가 담기므로, 공식 마이그레이션 가이드(v10-to-v11)의 "v10 기본 유지" 설정을 명시한다.
+ * stackFrameVariables(지역 변수 값)는 v10 에서도 켜져 있던 값이라 그대로 둔다(2026-12-07).
+ * `import type` 은 컴파일 때 지워지므로 아래 지연 require 의도(콜드스타트 절약)를 해치지 않는다.
+ */
+const PII_HEADER_DENY = ["forwarded", "-ip", "remote-", "via", "-user"];
+export const SENTRY_DATA_COLLECTION: NonNullable<NodeOptions["dataCollection"]> = {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: { request: { deny: PII_HEADER_DENY }, response: { deny: PII_HEADER_DENY } },
+    httpBodies: [],
+    urlQueryParams: { deny: PII_HEADER_DENY },
+    genAI: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    graphQL: { document: false, variables: false },
+};
+
 interface SentryLike {
-    init(options: { dsn: string; environment: string; tracesSampleRate: number }): void;
+    init(options: Pick<NodeOptions, "dsn" | "environment" | "tracesSampleRate" | "dataCollection">): void;
     captureException(error: unknown, options?: { extra?: Record<string, unknown> }): void;
     captureMessage(message: string, options?: { level?: string; extra?: Record<string, unknown> }): void;
     flush(timeoutMs?: number): Promise<boolean>;
@@ -36,6 +59,7 @@ function getSentry(): SentryLike | null {
                 dsn: DSN,
                 environment: "cloud-functions",
                 tracesSampleRate: 0,
+                dataCollection: SENTRY_DATA_COLLECTION,
             });
         } catch {
             // @sentry/node 로드 실패 시 무시
