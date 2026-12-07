@@ -85,7 +85,7 @@
   },
   "functions": {
     "source": "functions",
-    "runtime": "nodejs24"
+    "runtime": "nodejs22"
   },
   "storage": [
     {
