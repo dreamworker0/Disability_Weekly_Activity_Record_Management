@@ -54,10 +54,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
-          node-version: 22
+          node-version: 24
           # 셀프호스티드 러너에서는 GitHub 캐시를 쓰지 않는다. 러너가 상주해 ~/.npm 이 그대로
           # 남으므로 원격 캐시는 이득 없이 업/다운로드 시간만 먹는다(실측: 작업 1분 56초에 캐시
           # 저장 8분 1초가 붙어 타임아웃, 2026-09-14). 조건은 != 로 쓰고 'npm' 을 참 쪽에 둔다 —
@@ -343,11 +343,11 @@ jobs:
             echo "::notice::위험 경로 변경이 없어 PR 인증 E2E 를 건너뜁니다."
           fi
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         if: steps.paths.outputs.run == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies

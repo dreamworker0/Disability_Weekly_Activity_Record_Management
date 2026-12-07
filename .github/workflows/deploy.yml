@@ -99,10 +99,10 @@ jobs:
           # (workflow_dispatch면 head_sha가 비어 있어 기본 브랜치 HEAD가 그대로 쓰인다)
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
-          node-version: 22
+          node-version: 24
           # 호스티드 고정이므로 GitHub 캐시를 쓴다(셀프호스티드 시절에는 ~/.npm 이 상주해
           # 꺼 두었다). functions/ 의 lockfile 도 키에 넣어 두 번의 npm ci 가 함께 덕을 본다.
           cache: npm

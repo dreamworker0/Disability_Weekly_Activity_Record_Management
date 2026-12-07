@@ -429,7 +429,7 @@ firebase deploy --only firestore:rules,storage
 npm run dev
 
 # 전체 배포 (표준 경로는 master 푸시 → GitHub Actions 자동 배포)
-fnm use 22 && npm run build && firebase deploy
+fnm use 24 && npm run build && firebase deploy
 
 # Functions만 배포
 firebase deploy --only functions

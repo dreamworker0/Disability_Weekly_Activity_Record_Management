@@ -322,7 +322,7 @@ import { TIME_SLOTS, PROGRAM_MAIN_CATEGORIES } from '../../lib/constants';
 - **라우팅**: React Router v7 (`Routes`, `Route`, `NavLink`, `useNavigate`, `useLocation` 등)
 - **Firebase**: v9+ Modular SDK (`import { ... } from 'firebase/firestore'`)
 - **빌드**: Vite (HMR, ESM)
-- **Node.js**: v22 (Firebase Functions 호환성)
+- **Node.js**: v24 (Firebase Functions 런타임 `nodejs24`)
 
 ---
 
