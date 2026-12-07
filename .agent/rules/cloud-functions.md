@@ -12,7 +12,7 @@ description: Cloud Functions 코딩 컨벤션. functions/ 디렉터리의 코드
 
 ## 1. 기술 스택
 
-- **런타임**: Node.js 24 (`engines.node: "24"`)
+- **런타임**: Node.js 22 (`firebase.json` `runtime: "nodejs22"`, `engines.node: "22"`) — 로컬·CI·웹 빌드는 Node 24 지만, 1세대(Gen1) `onUserDelete` 때문에 Functions 런타임은 `nodejs22` 로 둔다(Gen1 은 nodejs24 미지원 — 2026-12-07 배포 실패). `onUserDelete`(`firebase-functions/v1` auth onDelete)는 2세대 대응 트리거가 없어 1세대로 남는다. 런타임을 올리려면 먼저 이 함수를 별도 codebase 로 떼어야 한다 — `functions/src/__tests__/gen1RuntimeCompat.test.ts` 가 이를 고정한다
 - **모듈 시스템**: 소스는 `import`/`export` 문법을 쓰지만 **빌드 산출물은 CommonJS** 다
   (`functions/tsconfig.json` 의 `module: "commonjs"`, `functions/package.json` 에 `"type": "module"` 없음).
   그래서 `utils/sentry.ts` 의 지연 `require()` 가 성립한다 — 빌드 방식을 ESM 으로 바꾸지 말 것.

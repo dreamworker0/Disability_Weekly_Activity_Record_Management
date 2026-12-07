@@ -35,7 +35,7 @@
 ### 백엔드 & 인프라
 * **인증**: Firebase Auth (Google 로그인 전용)
 * **데이터베이스**: Cloud Firestore (실시간 구독 + 하이브리드 캐시)
-* **서버리스**: Cloud Functions for Firebase (TypeScript → CommonJS 빌드, Node.js 24)
+* **서버리스**: Cloud Functions for Firebase (TypeScript → CommonJS 빌드, 런타임 Node.js 22 — 1세대 `onUserDelete` 제약, 빌드는 Node.js 24)
 * **호스팅**: Firebase Hosting
 * **모니터링 & AI**: Sentry (`@sentry/node`), Google GenAI (`@google/genai`)
 * **알림톡**: 알리고 API + Cafe24 PHP 프록시 (카카오 알림톡)

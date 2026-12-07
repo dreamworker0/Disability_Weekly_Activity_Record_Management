@@ -146,7 +146,7 @@ export default defineConfig([globalIgnores([
     globals: globals.node,
   },
 }, {
-  // ── Cloud Functions (Node 24, CJS 빌드) ─────────────────────────────────
+  // ── Cloud Functions (런타임 Node 22, CJS 빌드) ─────────────────────────────────
   // 프론트 블록은 브라우저 전역·React 규칙을 전제하므로 별 블록으로 둔다.
   files: ['functions/src/**/*.ts'],
   extends: [tseslint.configs.recommended],
