@@ -35,7 +35,7 @@
 ### 백엔드 & 인프라
 * **인증**: Firebase Auth (Google 로그인 전용)
 * **데이터베이스**: Cloud Firestore (실시간 구독 + 하이브리드 캐시)
-* **서버리스**: Cloud Functions for Firebase (TypeScript → CommonJS 빌드, 런타임 Node.js 22 — 빌드·CI 는 Node 24)
+* **서버리스**: Cloud Functions for Firebase (TypeScript → CommonJS 빌드, Node.js 24)
 * **호스팅**: Firebase Hosting
 * **모니터링 & AI**: Sentry (`@sentry/node`), Google GenAI (`@google/genai`)
 * **알림톡**: 알리고 API + Cafe24 PHP 프록시 (카카오 알림톡)
@@ -212,7 +212,7 @@ Disability_Weekly_Activity_Record_Management/
 
 ## Cloud Functions 카탈로그
 
-**`functions/src/index.ts` 의 export 집합과 1:1로 유지한다 — 총 44개.**
+**`functions/src/index.ts` 의 export 집합과 1:1로 유지한다 — 총 43개.**
 `npm run check:agent-docs` 가 양쪽을 대조해 누락과 유령 항목을 모두 실패시킨다. 예전에는 이
 표가 손으로 유지돼, 스케줄러 통합(개별 → `nightlyMaintenance`/`weeklyMaintenance`) 이후에도
 옛 구성을 그대로 기술했고 신규 함수 다수가 빠져 있었다.
@@ -239,13 +239,12 @@ Disability_Weekly_Activity_Record_Management/
 | `createOrder` `confirmPayment` | 토스페이먼츠 주문 생성·결제 확정 |
 | `recordAuditSession` | 로그인 직후 접속 세션 기록 — IP·UA 는 서버만 신뢰 가능 ([ADR-0006](docs/decisions/0006-personal-data-audit-logging.md)) |
 
-### 트리거 — Firestore (14)
+### 트리거 — Firestore (13)
 
 | 함수 | 용도 |
 |---|---|
 | `setCustomClaims` | `users` 변경 → Custom Claims 동기화. rules 권한의 유일한 원천 |
 | `trackFirstEmployee` | 기관 첫 직원 가입 추적 |
-| `onUserDelete` | 계정 삭제 시 `users` 문서 익명화 |
 | `notifyRoleChange` | 역할 변경 알림 |
 | `autoApproveOrgApplication` | 기관 신청 자동승인 — 엄격 4조건(기관명 일치·고유번호·비영리·중복 없음). 미통과는 자동거절이 아니라 `pending` 유지 ([ADR-0015](docs/decisions/0015-org-auto-approval-strict-criteria.md)) |
 | `auditBeneficiaryWrite` `auditActivityRecordWrite` `auditActivityPlanWrite` `auditUserWrite` `auditBeneficiaryMonthlyActivityWrite` `auditVoucherPaymentWrite` `auditClassMatchingWrite` `auditHourHistoryWrite` | 개인정보 쓰기 감사 로그 (2년 보관, 법정의무). 대상 컬렉션 정본은 `functions/src/triggers/auditDataWrite.ts` 의 `AUDITED_COLLECTIONS` |
@@ -258,7 +257,7 @@ Disability_Weekly_Activity_Record_Management/
 
 | 함수 | 스케줄 | 하는 일 |
 |---|---|---|
-| `nightlyMaintenance` | 매일 00:05 KST | `WEEKLY_TASKS` 와 같은 러너로 순차 실행 — 종결 이용자 반영 → 회수된 접근 정합성 → 인증서 이미지 정리 → 공휴일 동기화. 종결 반영이 맨 앞인 이유는 뒤 작업들이 이용 상태를 읽기 때문 |
+| `nightlyMaintenance` | 매일 00:05 KST | `WEEKLY_TASKS` 와 같은 러너로 순차 실행 — 종결 이용자 반영 → 회수된 접근 정합성 → 삭제된 Auth 계정의 `users` 익명화(예전 1세대 `onUserDelete` 대체) → 인증서 이미지 정리 → 공휴일 동기화. 종결 반영이 맨 앞인 이유는 뒤 작업들이 이용 상태를 읽기 때문 |
 | `weeklyMaintenance` | 매주 일요일 03:00 KST | Firestore 전체 백업 → soft-delete 30일 경과 기관 영구 삭제 → 고아 참조 탐지(알림만, 삭제 안 함 — [ADR-0013](docs/decisions/0013-beneficiary-hard-delete-guard.md)). 백업이 맨 앞인 것이 이 목록의 요점이다 |
 | `archiveAccessLogs` | 매월 2일 03:10 KST | 접속기록 월별 아카이브 (Storage export). 03:00 주간 백업과 겹치지 않게 10분 뒤 |
 | `computeDashboardStats` | 6시간마다 | superAdmin 대시보드 통계 사전 계산. **시간당 → 6시간으로 늦춘 것은 읽기 비용 대응이므로 되돌리지 말 것**(R8) |

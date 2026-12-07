@@ -90,7 +90,7 @@ async function executeJoinOrganization(params: {
 
     // 7. admin 자동 선출 — **멤버가 0명인 기관의 첫 가입자만**.
     //    "admin 이 없으면 admin" 이던 예전 조건은 권한 상승 경로였다:
-    //    유일한 admin 이 탈퇴하면(onUserDelete 가 role/organizationId 를 비운다) 멤버는
+    //    유일한 admin 이 탈퇴하면(익명화 작업 anonymizeDeletedAuthUsers 가 role/organizationId 를 비운다) 멤버는
     //    있는데 admin 은 없는 상태가 되고, 코드를 아는 사람이 자기 문서의 organizationId 를
     //    null 로 바꿨다가 다시 가입하면 admin 이 됐다.
     //    ⚠️ api/joinOrganization.ts 의 조건과 **같이 유지해야 한다** — 이 파일은 실제 함수를
@@ -241,7 +241,7 @@ describe("joinOrganization — 에뮬레이터 통합 테스트", () => {
 
     it("admin 이 없어도 멤버가 있으면 admin 으로 승격되지 않는다", async () => {
         // 유일한 admin 이 계정을 탈퇴한 뒤의 상태를 재현한다:
-        // onUserDelete 가 role·organizationId 를 null 로 비우므로 '그 기관의 admin' 이 사라지고,
+        // 익명화 작업(anonymizeDeletedAuthUsers)이 role·organizationId 를 null 로 비우므로 '그 기관의 admin' 이 사라지고,
         // 남은 직원 문서만 organizationId 를 들고 있다.
         await auth.createUser({ uid: "ex-admin", email: "exadmin@example.com" });
         await db.collection("users").doc("ex-admin").set({

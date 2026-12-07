@@ -116,7 +116,7 @@ export const joinOrganization = onCall(
                 // admin 자동 선출은 **아직 아무도 없는 기관의 첫 가입자**에게만 한다.
                 //
                 // 예전 조건은 "이 기관에 admin 문서가 없으면 admin" 이었다. 그런데 기관의
-                // 유일한 admin 이 계정을 탈퇴하면 onUserDelete 가 그 문서의 role·
+                // 유일한 admin 이 계정을 탈퇴하면 익명화 작업(anonymizeDeletedAuthUsers)이 그 문서의 role·
                 // organizationId 를 null 로 비우므로, **멤버는 있는데 admin 은 없는** 상태가
                 // 생긴다. 그 상태에서 초대코드를 아는 사람이
                 //   ① 자기 users 문서를 { organizationId: null, role: 'employee' } 로 바꾸고

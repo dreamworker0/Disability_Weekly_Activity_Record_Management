@@ -122,7 +122,7 @@
 `joinOrganization` 의 admin 자동 선출 조건은 `membersSnap.empty` 다. "이 기관에 `role == 'admin'`
 문서가 없으면 admin" 이던 예전 조건은 **직원 → 관리자 권한 상승 경로**였다:
 
-1. 기관의 유일한 admin 이 계정을 탈퇴하면 `onUserDelete` 가 그 문서의 `role`·`organizationId` 를
+1. 기관의 유일한 admin 이 계정을 탈퇴하면 익명화 작업(`anonymizeDeletedAuthUsers`, 예전 `onUserDelete`)이 그 문서의 `role`·`organizationId` 를
    `null` 로 비운다 → **멤버는 있는데 admin 은 없는** 상태가 생긴다.
 2. 초대코드를 아는 사람이 자기 `users` 문서를 `{ organizationId: null, role: 'employee' }` 로
    바꾼다 (`firestore.rules` 가 '기관 나가기'로 허용하는 경로이고, 프로젝트 자체 테스트
