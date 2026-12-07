@@ -213,8 +213,10 @@ describe("정비 배치 배선", () => {
         // (1) 교집합 없음
         expect(nightly.filter((n) => weekly.includes(n))).toEqual([]);
 
-        // (2) 합치기 전 개별 스케줄 함수였던 7개 + 2026-10 추가된 점검 알림이 하나도 빠지지 않았다
+        // (2) 합치기 전 개별 스케줄 함수였던 7개 + 2026-10 추가된 점검 알림
+        //     + 2026-12 onUserDelete(1세대 트리거)를 대신한 익명화 작업이 하나도 빠지지 않았다
         expect([...nightly, ...weekly].sort()).toEqual([
+            "anonymizeDeletedAuthUsers",
             "auditOrphanReferences",
             "auditReviewReminder",
             "autoPurgeOrgs",

@@ -4,7 +4,7 @@
  * 초대코드는 "아는 사람은 누구나 이 기관의 멤버가 된다"는 단일 자격증명이다. 그래서 가입이
  * **어떤 역할을 주는지**가 보안 경계다. 예전 조건("이 기관에 admin 문서가 없으면 admin")은
  * 권한 상승 경로였다:
- *   ① 기관의 유일한 admin 이 계정을 탈퇴하면 onUserDelete 가 그 문서의 role·organizationId 를
+ *   ① 기관의 유일한 admin 이 계정을 탈퇴하면 익명화 작업(anonymizeDeletedAuthUsers)이 그 문서의 role·organizationId 를
  *      null 로 비운다 → 멤버는 있는데 admin 은 없는 상태
  *   ② 코드를 아는 사람이 자기 users 문서를 { organizationId: null, role: 'employee' } 로 바꾼다
  *      (firestore.rules 가 '기관 나가기'로 허용하는 경로)

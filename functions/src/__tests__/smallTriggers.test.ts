@@ -1,14 +1,13 @@
 /**
- * 작은 트리거 3종 — trackFirstEmployee · notifyRoleChange · onUserDelete.
+ * 작은 트리거 2종 — trackFirstEmployee · notifyRoleChange.
  *
  * 각각 짧지만 조용히 틀리기 쉬운 조건을 갖고 있다.
  *  - trackFirstEmployee: 기관당 **한 번만** 기록하고, superAdmin·기관 없는 사용자는 세지 않는다.
  *    소요일은 승인일(없으면 생성일) 기준이며 음수가 되지 않는다.
  *  - notifyRoleChange: superAdmin **승격**일 때만 경보를 보낸다(유지·강등·삭제는 조용히).
  *    국외 웹훅이라 이메일은 마스킹한다.
- *  - onUserDelete: Auth 계정 삭제 시 users 문서를 익명화하고 role/organizationId 를 비운다 —
- *    삭제된 사용자가 기관 멤버 쿼리·admin 판정에 잡히지 않게.
- * 셋 다 실패해도 throw 하지 않는다(트리거 재시도 루프 방지).
+ *  (onUserDelete 는 2026-12 에 정기 작업 anonymizeDeletedAuthUsers 로 바뀌었다 — 그쪽 테스트 참고.)
+ * 둘 다 실패해도 throw 하지 않는다(트리거 재시도 루프 방지).
  */
 type Handler = (...args: unknown[]) => Promise<unknown>;
 
@@ -17,8 +16,6 @@ const mockUpdate = jest.fn();
 const mockDocRef = jest.fn();
 const mockDiscord = jest.fn();
 const mockLog = jest.fn();
-/** 1세대 트리거 등록 리전 — 모듈 로드 때 기록되므로 clearAllMocks 에 지워지지 않는 배열로 둔다. */
-const mockV1Regions: string[] = [];
 
 // "firebase-functions/firestore" 와 "firebase-functions/v2/firestore" 는 같은 파일로 풀린다 —
 // jest 목은 해석된 경로 기준이라 나중 것이 앞의 것을 덮으므로 두 팩토리가 같은 모양이어야 한다.
@@ -29,13 +26,6 @@ jest.mock("firebase-functions/firestore", () => ({
 jest.mock("firebase-functions/v2/firestore", () => ({
     onDocumentCreated: (_opts: unknown, handler: Handler) => handler,
     onDocumentWritten: (_path: unknown, handler: Handler) => handler,
-}));
-// 1세대 Auth 트리거 — functions.region(...).auth.user().onDelete(handler) 체인을 핸들러로 접는다.
-jest.mock("firebase-functions/v1", () => ({
-    region: (r: string) => {
-        mockV1Regions.push(r);
-        return { auth: { user: () => ({ onDelete: (handler: Handler) => handler }) } };
-    },
 }));
 jest.mock("firebase-admin/firestore", () => ({
     getFirestore: () => ({
@@ -53,11 +43,9 @@ jest.mock("../utils/helpers", () => ({ log: (...a: unknown[]) => mockLog(...a) }
 
 import { trackFirstEmployee } from "../triggers/trackFirstEmployee";
 import { notifyRoleChange } from "../triggers/notifyRoleChange";
-import { onUserDelete } from "../triggers/onUserDelete";
 
 const trackHandler = trackFirstEmployee as unknown as Handler;
 const roleHandler = notifyRoleChange as unknown as Handler;
-const deleteHandler = onUserDelete as unknown as Handler;
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-11-11T03:00:00Z");
@@ -235,41 +223,3 @@ describe("notifyRoleChange", () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-describe("onUserDelete", () => {
-    it("서울 리전(asia-northeast3)의 1세대 Auth 삭제 트리거로 등록된다", () => {
-        expect(mockV1Regions).toContain("asia-northeast3");
-    });
-
-    it("users/{uid} 를 익명화하고 role·organizationId 를 비운다", async () => {
-        await deleteHandler({ uid: "u-9" });
-
-        expect(mockDocRef).toHaveBeenCalledWith("users/u-9");
-        expect(mockUpdate).toHaveBeenCalledWith({
-            name: "*** (탈퇴된 사용자)",
-            email: "deleted-user-u-9@example.com",
-            phone: "***-****-****",
-            status: "disabled",
-            role: null,
-            organizationId: null,
-            photoURL: "",
-            deletedAt: "SERVER_TS",
-        });
-        expect(mockLog).toHaveBeenCalledWith("INFO", "onUserDelete", "유저 익명화 처리 완료", { uid: "u-9" });
-    });
-
-    it("users 문서가 없으면(NOT_FOUND=5) INFO 로 남기고 조용히 끝난다", async () => {
-        mockUpdate.mockRejectedValue(Object.assign(new Error("NOT_FOUND"), { code: 5 }));
-
-        await expect(deleteHandler({ uid: "u-9" })).resolves.toBeUndefined();
-        expect(mockLog).toHaveBeenCalledWith("INFO", "onUserDelete", expect.stringContaining("존재하지 않아"), { uid: "u-9" });
-        expect(mockLog).not.toHaveBeenCalledWith("ERROR", expect.anything(), expect.anything(), expect.anything());
-    });
-
-    it("그 밖의 실패는 ERROR 로 남기되 throw 하지 않는다", async () => {
-        mockUpdate.mockRejectedValue(Object.assign(new Error("PERMISSION_DENIED"), { code: 7 }));
-
-        await expect(deleteHandler({ uid: "u-9" })).resolves.toBeUndefined();
-        expect(mockLog).toHaveBeenCalledWith("ERROR", "onUserDelete", "유저 익명화 실패", { uid: "u-9", error: "PERMISSION_DENIED" });
-    });
-});

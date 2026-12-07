@@ -2,6 +2,8 @@
  * nightlyMaintenance — 매일 새벽 정비 배치 (Cloud Scheduler 작업 1개)
  *
  * 2026-10 에 접속기록 점검 알림(auditReviewReminder)을 다섯 번째 작업으로 더했다 — 새 스케줄러 작업을 만들지 않으려고.
+ * 2026-12 에 탈퇴 사용자 익명화(anonymizeDeletedAuthUsers)를 여섯 번째로 더했다 — 1세대 Auth 트리거
+ * `onUserDelete` 를 대신한다(Gen1 이 nodejs24 를 막아서 — R21).
  *
  * 합치기 전에는 네 개의 개별 스케줄 함수였다(00:05 / 03:20 / 04:00 / 06:00).
  * 작업 수가 곧 고정비라 하나로 묶었다 — 사유·트레이드오프는 `maintenanceRunner.ts`.
@@ -24,6 +26,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { runMaintenanceTasks, type MaintenanceTask } from "./maintenanceRunner";
 import { runSyncTerminatedBeneficiaries } from "./syncTerminatedBeneficiaries";
 import { runReconcileRevokedAccess } from "./reconcileRevokedAccess";
+import { runAnonymizeDeletedAuthUsers } from "./anonymizeDeletedAuthUsers";
 import { runCleanupCertificateImages } from "./cleanupCertificateImages";
 import { runSyncHolidays } from "./syncHolidays";
 import { runAuditReviewReminder } from "./auditReviewReminder";
@@ -33,6 +36,8 @@ export const NIGHTLY_TASKS: readonly MaintenanceTask[] = [
     // 종결 반영이 먼저다 — 뒤 작업들이 이용 상태를 읽는다.
     { name: "syncTerminatedBeneficiaries", run: runSyncTerminatedBeneficiaries },
     { name: "reconcileRevokedAccess", run: runReconcileRevokedAccess },
+    // Auth 계정이 삭제된 사용자의 users 문서 익명화 — 예전 1세대 onUserDelete 트리거의 대체
+    { name: "anonymizeDeletedAuthUsers", run: runAnonymizeDeletedAuthUsers },
     { name: "cleanupCertificateImages", run: runCleanupCertificateImages },
     { name: "syncHolidays", run: runSyncHolidays },
     // 매월 1·8일만 실제로 동작한다(그 외 날은 읽기 0건으로 끝남) — 지난달 접속기록 점검 독촉

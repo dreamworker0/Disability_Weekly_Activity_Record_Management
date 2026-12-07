@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-장애인 주간 활동 지원 관리 PWA — multi-tenant web app for social welfare organizations to manage disability activity support records, weekly/monthly plans, OCR-driven org verification, and Kakao alimtalk/FCM notifications. Frontend is Vite + React 19 + TS; backend is Firebase (Firestore, Auth, Cloud Functions on Node 22 runtime (`nodejs22` — Gen1 `onUserDelete` blocks 24; build/CI use Node 24), Storage, Hosting).
+장애인 주간 활동 지원 관리 PWA — multi-tenant web app for social welfare organizations to manage disability activity support records, weekly/monthly plans, OCR-driven org verification, and Kakao alimtalk/FCM notifications. Frontend is Vite + React 19 + TS; backend is Firebase (Firestore, Auth, Cloud Functions on Node 24, Storage, Hosting).
 
 ## Commands
 

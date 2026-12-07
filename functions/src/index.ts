@@ -51,7 +51,8 @@ export { recordAuditSession } from "./api/recordAuditSession";
 // =======================
 export { setCustomClaims } from "./triggers/setCustomClaims";
 export { trackFirstEmployee } from "./triggers/trackFirstEmployee";
-export { onUserDelete } from "./triggers/onUserDelete";
+// onUserDelete(1세대 Auth 트리거)는 2026-12 에 없앴다 — 익명화는 nightlyMaintenance 의
+// anonymizeDeletedAuthUsers 가 한다(Gen1 이 nodejs24 를 막아서, R21).
 export { notifyRoleChange } from "./triggers/notifyRoleChange";
 export { autoApproveOrgApplication } from "./triggers/autoApproveOrgApplication";
 // 개인정보 쓰기 감사 로그 (ADR-0006 Phase 1) — 행위자를 서버가 직접 기록하므로 위조 불가

@@ -225,16 +225,9 @@
 
 ---
 
-### 2.3 `onUserDelete`
+### 2.3 ~~`onUserDelete`~~ (2026-12 제거)
 
-| 항목 | 내용 |
-|------|------|
-| **타입** | `auth.user().onDelete` (v1 Auth 트리거) |
-| **트리거 조건** | Firebase Auth 사용자 삭제 시 |
-| **설명** | 탈퇴한 사용자의 Firestore 문서를 익명화 처리 (개인정보 삭제) |
-| **응답 형식** | (반환값 없음) |
-| **권한 요구사항** | (트리거 — 권한 검사 없음) |
-| **비고** | v1 함수 (`firebase-functions/v1`). 이름, 이메일, 전화번호를 마스킹 처리하고 `status: 'disabled'`, `deletedAt` 기록 |
+1세대 Auth 삭제 트리거였다. 1세대는 `nodejs24` 를 지원하지 않아 Functions 전체 런타임을 Node 22 에 묶었으므로(R21), 같은 익명화를 `nightlyMaintenance` 의 `anonymizeDeletedAuthUsers` 작업(매일 00:05, Auth 계정이 없는 `users` 문서를 찾아 익명화, 1회 20건 상한)으로 옮겼다. 익명화 값(이름·이메일·전화 마스킹, `status: 'disabled'`, `role`·`organizationId` null, `deletedAt`)은 같다.
 
 ---
 
@@ -273,14 +266,14 @@
 >
 > | 러너 | 스케줄 (KST) | 순서대로 실행하는 작업 |
 > |---|---|---|
-> | `nightlyMaintenance` | 매일 00:05, `retryCount: 0` | `syncTerminatedBeneficiaries` → `reconcileRevokedAccess` → `cleanupCertificateImages` → `syncHolidays` |
+> | `nightlyMaintenance` | 매일 00:05, `retryCount: 0` | `syncTerminatedBeneficiaries` → `reconcileRevokedAccess` → `anonymizeDeletedAuthUsers` → `cleanupCertificateImages` → `syncHolidays` → `auditReviewReminder` |
 > | `weeklyMaintenance` | 매주 일요일 03:00, `retryCount: 1` | `backupFirestore` → `autoPurgeOrgs` → `auditOrphanReferences` |
 >
 > 각 작업은 try/catch 로 격리되어 하나가 실패해도 나머지가 돌고, 전부 돌린 뒤 실패가 있으면
 > 집계 에러를 던져 실패 알림이 걸린다. 아래 개별 항목의 **스케줄·retryCount 는 소속 러너의
 > 것**이다.
 
-### 3.1 `syncHolidays` (nightlyMaintenance 작업 4)
+### 3.1 `syncHolidays` (nightlyMaintenance 작업 5)
 
 | 항목 | 내용 |
 |------|------|
@@ -319,7 +312,7 @@
 
 ---
 
-### 3.4 `cleanupCertificateImages` (nightlyMaintenance 작업 3)
+### 3.4 `cleanupCertificateImages` (nightlyMaintenance 작업 4)
 
 | 항목 | 내용 |
 |------|------|
@@ -485,5 +478,5 @@
 | **admin / superAdmin** | `disableUser`, `createOrder` |
 | **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
-| **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `onUserDelete`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
+| **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
 | **스케줄러 (권한 없음)** | `nightlyMaintenance`, `weeklyMaintenance`, `archiveAccessLogs`, `snapshotMonthlyBilling`, `computeDashboardStats` |
