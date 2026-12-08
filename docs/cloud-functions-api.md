@@ -98,7 +98,7 @@
 |------|------|
 | **타입** | `onCall` |
 | **설명** | 기관 가입 신청서 및 비영리 증빙서류 업로드 (로그인 불요, 공개 엔드포인트) |
-| **필수 파라미터** | `orgName` (string), `applicantName` (string), `applicantEmail` (string), `applicantPhone` (string), `imageBase64` (string), `imageMimeType` (string). 선택: `message` (string) |
+| **필수 파라미터** | `orgName` (string), `applicantName` (string), `applicantEmail` (string), `applicantPhone` (string, **휴대폰 번호만** — 010·011·016~019, 하이픈 무관. 승인 초대 코드 알림톡 수신용이라 유선 번호는 `invalid-argument`), `imageBase64` (string), `imageMimeType` (string). 선택: `message` (string) |
 | **응답 형식** | `{ success: true, orgId, uniqueNumberImageUrl }` |
 | **권한 요구사항** | **인증 불요** (공개 엔드포인트) |
 | **비고** | `memory: 512MiB`, `timeout: 120s`, `enforceAppCheck: true`. Rate Limit 3중(좁은 키 → 넓은 키, 모두 fail-closed): 이메일 시간당 3회 → IP 시간당 5회 → 전역 일 200회. 파일 크기 5MB 제한. Storage에 증빙서류 업로드 후 Firestore `organizations` 컬렉션에 `pending` 상태 문서 생성 |

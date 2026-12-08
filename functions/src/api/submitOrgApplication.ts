@@ -12,6 +12,7 @@ import { boundedString, parseInput, trimmed, optionalInput } from "../utils/vali
 
 const REQUIRED = "필수 입력 항목이 누락되었습니다.";
 const IMAGE_REQUIRED = "증빙서류 이미지 데이터가 누락되었습니다.";
+const MOBILE_PHONE_REQUIRED = "카카오톡을 받을 수 있는 휴대폰 번호(010 등)를 입력해 주세요.";
 
 // 비로그인 공개 엔드포인트다 — 상한이 없으면 누구나 임의 크기 문서를 만들 수 있다.
 // 이미지 상한은 ocrDocument 와 같은 MAX_BASE64_SIZE(원본 ~5MB)를 쓴다.
@@ -19,7 +20,12 @@ const inputSchema = z.object({
     orgName: trimmed(REQUIRED, 200),
     applicantName: trimmed(REQUIRED, 100),
     applicantEmail: trimmed(REQUIRED, 320),
-    applicantPhone: trimmed(REQUIRED, 40),
+    // 승인되면 초대 코드가 이 번호로 카카오 알림톡으로 간다 — 유선 번호면 받지 못하므로
+    // 휴대폰(010·011·016~019)만 받는다. 화면(useOrgApplication.isMobilePhone)과 같은 규칙.
+    applicantPhone: trimmed(REQUIRED, 40).refine(
+        (v) => /^01[016789]\d{7,8}$/.test(v.replace(/[\s-]/g, "")),
+        MOBILE_PHONE_REQUIRED,
+    ),
     // 신청 메시지는 예전에도 필수가 아니었다(위 검증 목록에 없었다).
     message: optionalInput(boundedString("신청 메시지가 올바르지 않습니다.", 2000)),
     imageBase64: z.string({ error: IMAGE_REQUIRED })

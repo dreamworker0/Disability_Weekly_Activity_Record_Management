@@ -61,6 +61,17 @@ export function formatPhoneNumber(value: string) {
     return `${nums.slice(0, 3)}-${nums.slice(3, 7)}-${nums.slice(7)}`;
 }
 
+/**
+ * 휴대폰 번호인지(010·011·016~019, 하이픈 무관).
+ * 승인되면 초대 코드가 이 번호로 카카오 알림톡으로 간다 — 사무실 유선 번호면 받지 못한다.
+ * 서버(functions/src/api/submitOrgApplication.ts)도 같은 규칙으로 거른다.
+ */
+export function isMobilePhone(value: string) {
+    return /^01[016789]\d{7,8}$/.test(value.replace(/[\s-]/g, ''));
+}
+
+export const MOBILE_PHONE_ERROR = '카카오톡을 받을 수 있는 휴대폰 번호(010 등)를 입력해 주세요.';
+
 export default function useOrgApplication() {
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const currentUser = firebaseAuth.currentUser;
@@ -137,12 +148,15 @@ export default function useOrgApplication() {
     const handleSubmit = useCallback(async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        if (!form.orgName || !form.applicantName || !form.applicantEmail) {
+        if (!form.orgName || !form.applicantName || !form.applicantEmail || !form.applicantPhone) {
             setError('필수 항목을 모두 입력해주세요.');
             return;
         }
 
-
+        if (!isMobilePhone(form.applicantPhone)) {
+            setError(MOBILE_PHONE_ERROR);
+            return;
+        }
 
         if (!imageFile) {
             setError('비영리 증빙서류를 업로드해주세요.');
@@ -192,7 +206,9 @@ export default function useOrgApplication() {
                 const code = (err as { code?: string }).code;
                 if (errorMsg.includes('resource-exhausted') || errorMsg.includes('요청이 너무 많습니다')) {
                     setError('요청 횟수를 초과했습니다. 나중에 다시 시도해주세요.');
-                } else if (code === 'functions/failed-precondition') {
+                } else if (code === 'functions/failed-precondition' || code === 'functions/invalid-argument') {
+                    // invalid-argument 도 서버가 고칠 곳을 한국어로 담아 보낸다(parseInput —
+                    // 예: 휴대폰 번호가 아님). 화면 검증을 건너뛴 이전 번들에서도 이유가 보인다.
                     // 서버가 "무엇을 고쳐야 하는지" 를 담아 보낸 안내다(예: 증빙서류가
                     // 아닌 파일). 일반 문구로 덮으면 신청자는 같은 파일로 재시도만
                     // 반복하게 되고, 정작 서류를 바꿔야 한다는 걸 알 수 없다.
