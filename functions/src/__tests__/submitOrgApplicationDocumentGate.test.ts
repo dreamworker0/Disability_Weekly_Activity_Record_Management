@@ -200,4 +200,25 @@ describe("submitOrgApplication — 접수 전 서류 확인", () => {
             await expect(call({ orgName: "" })).rejects.toThrow(/필수 입력 항목/);
         });
     });
+
+    // 승인 초대 코드는 신청자 번호로 카카오 알림톡으로 간다 — 유선 번호면 못 받는다.
+    describe("신청자 번호는 휴대폰만 받는다", () => {
+        it.each(["02-123-4567", "031-1234-5678", "070-1234-5678", "1588-1234"])(
+            "%s(유선·대표번호)는 OCR 전에 거부된다",
+            async applicantPhone => {
+                await expect(call({ applicantPhone })).rejects.toMatchObject({ code: "invalid-argument" });
+                await expect(call({ applicantPhone })).rejects.toThrow(/휴대폰 번호/);
+                expect(mockAnalyzeOrgDocument).not.toHaveBeenCalled();
+            },
+        );
+
+        it.each(["010-1234-5678", "01012345678", "011-123-4567", " 010 1234 5678 "])(
+            "%s 는 접수된다",
+            async applicantPhone => {
+                mockAnalyzeOrgDocument.mockResolvedValue(ocrResult("고유번호증"));
+
+                await expect(call({ applicantPhone })).resolves.toHaveProperty("orgId", "org-1");
+            },
+        );
+    });
 });
