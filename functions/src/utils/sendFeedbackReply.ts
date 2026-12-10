@@ -20,6 +20,7 @@ import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { createMailTransporter } from "./lazyDeps";
 import { escapeHtml } from "./escapeHtml";
 import { maskEmail } from "./maskPii";
+import { markdownToPlainText, renderMarkdownEmailHtml } from "./miniMarkdown";
 
 const db = getFirestore();
 
@@ -34,9 +35,16 @@ const inputSchema = z.object({
 const QUOTE_MAX = 1000;
 const SIMPLE_EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
-/** 사람이 적은 여러 줄 글을 메일 HTML 로 — 이스케이프한 뒤 줄바꿈만 살린다 */
-function toHtmlParagraph(text: string): string {
-    return escapeHtml(text).replace(/\r?\n/g, "<br>");
+/** 푸시 알림에 싣는 답변 미리보기 길이 */
+const PREVIEW_MAX = 80;
+
+/**
+ * 푸시 미리보기 — 답변은 마크다운이라 기호를 걷어 낸다(푸시는 서식을 그리지 못해 **·# 가 그대로 보인다).
+ * 줄바꿈도 한 칸 띄어쓰기로 접는다. 앱 내 알림에는 원문을 두고 알림함 화면이 서식대로 그린다.
+ */
+export function replyPushPreview(reply: string): string {
+    const plain = markdownToPlainText(reply).replace(/\s*\n\s*/g, " ").trim();
+    return plain.length > PREVIEW_MAX ? `${plain.slice(0, PREVIEW_MAX)}...` : plain;
 }
 
 /**
@@ -53,7 +61,8 @@ export async function sendPublicInquiryReplyEmail(params: {
         throw new Error("GMAIL_USER 또는 GMAIL_APP_PASSWORD 가 설정되지 않았습니다.");
     }
     // 이름·문의 내용은 문의자가 적은 값이다 — 공식 발신자 명의 메일에 그대로 넣으면 임의 HTML(링크)을
-    // 실어 보낼 수 있다(utils/escapeHtml.ts). 답변도 사람이 쓴 글이라 같이 이스케이프한다.
+    // 실어 보낼 수 있다(utils/escapeHtml.ts). 답변·문의 본문은 마크다운으로 해석해 그리되,
+    // renderMarkdownEmailHtml 이 글자를 모두 이스케이프하고 http·https·mailto 링크만 만든다.
     const question = params.question.length > QUOTE_MAX ? `${params.question.slice(0, QUOTE_MAX)}…` : params.question;
     const greeting = params.userName ? `${escapeHtml(params.userName)}님, 안녕하세요.` : "안녕하세요.";
 
@@ -62,7 +71,7 @@ export async function sendPublicInquiryReplyEmail(params: {
         from: `"장애인 주간활동 기록 시스템" <${process.env.GMAIL_USER}>`,
         to: params.to,
         subject: "[주간활동기록] 문의하신 내용에 답변드립니다",
-        text: `${params.userName ? `${params.userName}님, ` : ""}안녕하세요.\n\n${params.reply}\n\n---\n보내 주신 문의:\n${question}\n`,
+        text: `${params.userName ? `${params.userName}님, ` : ""}안녕하세요.\n\n${markdownToPlainText(params.reply)}\n\n---\n보내 주신 문의:\n${markdownToPlainText(question)}\n`,
         html: `
             <div style="font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
                 <div style="background: linear-gradient(135deg, #3B82F6, #2563EB); color: white; padding: 24px; border-radius: 12px 12px 0 0;">
@@ -71,11 +80,11 @@ export async function sendPublicInquiryReplyEmail(params: {
                 <div style="background: #F8FAFC; padding: 24px; border: 1px solid #E2E8F0; border-top: none; border-radius: 0 0 12px 12px;">
                     <p style="color: #1E293B; font-size: 16px;">${greeting}</p>
                     <div style="background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin: 16px 0; color: #1E293B; line-height: 1.7;">
-                        ${toHtmlParagraph(params.reply)}
+                        ${renderMarkdownEmailHtml(params.reply)}
                     </div>
                     <p style="color: #64748B; font-size: 13px; margin: 20px 0 6px;">보내 주신 문의</p>
                     <div style="border-left: 3px solid #CBD5E1; padding: 4px 12px; color: #64748B; font-size: 13px; line-height: 1.6;">
-                        ${toHtmlParagraph(question)}
+                        ${renderMarkdownEmailHtml(question)}
                     </div>
                 </div>
                 <p style="text-align: center; color: #94A3B8; font-size: 12px; margin-top: 16px;">
@@ -165,8 +174,8 @@ export const sendFeedbackReply = onCall(
         const orgId = feedbackData.organizationId || "";
 
         if (targetUid) {
-            // 답변 미리보기 (알림에 표시할 짧은 텍스트)
-            const previewText = reply.length > 80 ? reply.slice(0, 80) + "..." : reply;
+            // 답변 미리보기 (푸시에 표시할 짧은 평문)
+            const previewText = replyPushPreview(reply);
 
             // FCM 푸시 알림
             await sendPushToUser(targetUid, {
@@ -174,7 +183,7 @@ export const sendFeedbackReply = onCall(
                 body: previewText,
             });
 
-            // 앱 내 알림 (전체 내용 저장)
+            // 앱 내 알림 (마크다운 원문 전체 저장 — 알림함이 서식대로 그린다)
             await createInAppNotification(
                 targetUid,
                 "feedback_reply",
