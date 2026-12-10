@@ -61,4 +61,9 @@ export const SHARED_FILES = [
         target: 'functions/src/utils/hhmm.ts',
         why: 'HH:mm 구간 길이 — 프론트 기록지와 서버 대시보드가 같은 활동기록에서 다른 시간을 내면 안 된다',
     },
+    {
+        source: 'src/lib/miniMarkdown.ts',
+        target: 'functions/src/utils/miniMarkdown.ts',
+        why: '건의 답변 마크다운 해석 — 운영자 화면·알림함과 답변 푸시·이메일이 같은 글을 다르게 보여 주면 안 된다',
+    },
 ];

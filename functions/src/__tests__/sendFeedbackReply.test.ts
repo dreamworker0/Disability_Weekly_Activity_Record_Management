@@ -40,7 +40,7 @@ jest.mock("../utils/lazyDeps", () => ({
     createMailTransporter: async () => ({ sendMail: (...a: unknown[]) => mockSendMail(...a) }),
 }));
 
-import { sendFeedbackReply } from "../utils/sendFeedbackReply";
+import { sendFeedbackReply, replyPushPreview } from "../utils/sendFeedbackReply";
 
 const call = sendFeedbackReply as unknown as CallHandler;
 const superAdmin = (data: Record<string, unknown>) => ({ auth: { uid: "sa", token: { role: "superAdmin" } }, data });
@@ -126,6 +126,46 @@ describe("sendFeedbackReply — 로그인 사용자의 건의", () => {
         expect(mockPush).toHaveBeenCalledWith("emp-1", expect.objectContaining({ title: "의견에 답변이 도착했습니다" }));
         expect(mockInApp).toHaveBeenCalledWith("emp-1", "feedback_reply", expect.any(String), "확인했습니다.", "org-1");
         expect(mockSendMail).not.toHaveBeenCalled();
+    });
+});
+
+describe("sendFeedbackReply — 마크다운 답변", () => {
+    const MD_REPLY = "## 안내\n**초대 코드**를 받아 가입하세요.\n- 관리자에게 요청\n- [도움말](https://example.com/faq) 참고";
+
+    it("이메일 HTML 은 서식대로, 텍스트 본문은 기호를 걷은 평문으로 보낸다", async () => {
+        seed(PUBLIC);
+        await call(superAdmin({ feedbackId: "fb-1", replyText: MD_REPLY }));
+        const { html, text } = mockSendMail.mock.calls[0][0];
+        expect(html).toContain("<strong>초대 코드</strong>");
+        expect(html).toContain("<ul");
+        expect(html).toContain('<a href="https://example.com/faq"');
+        expect(html).not.toContain("**");
+        expect(text).toContain("초대 코드를 받아 가입하세요.");
+        expect(text).toContain("• 관리자에게 요청");
+        expect(text).not.toMatch(/\*\*|##|\]\(/);
+    });
+
+    it("문의에 적힌 위험한 링크·HTML 은 메일에서 링크·태그가 되지 않는다", async () => {
+        seed({ ...PUBLIC, message: "[여기](javascript:alert(1)) <img src=x onerror=alert(1)>" });
+        await call(superAdmin({ feedbackId: "fb-1", replyText: "답변" }));
+        const { html } = mockSendMail.mock.calls[0][0];
+        expect(html).not.toContain('href="javascript');
+        expect(html).not.toContain("<img");
+        expect(html).toContain("&lt;img");
+    });
+
+    it("푸시 미리보기는 평문(80자 자르기), 앱 내 알림은 마크다운 원문 그대로", async () => {
+        seed({ authorUid: "emp-1", organizationId: "org-1", status: "unread" });
+        await call(superAdmin({ feedbackId: "fb-2", replyText: MD_REPLY }));
+        const body: string = mockPush.mock.calls[0][1].body;
+        expect(body).not.toMatch(/\*\*|##|\]\(|\n/);
+        expect(body.startsWith("안내 초대 코드를 받아 가입하세요.")).toBe(true);
+        expect(mockInApp).toHaveBeenCalledWith("emp-1", "feedback_reply", expect.any(String), MD_REPLY, "org-1");
+    });
+
+    it("긴 답변의 푸시 미리보기는 기호를 걷은 뒤 80자에서 자른다", () => {
+        const preview = replyPushPreview(`**${"가".repeat(100)}**`);
+        expect(preview).toBe(`${"가".repeat(80)}...`);
     });
 });
 

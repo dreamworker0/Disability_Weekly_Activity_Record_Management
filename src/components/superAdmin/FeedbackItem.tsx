@@ -1,6 +1,12 @@
 import { useState, useEffect, memo } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import type { Feedback } from '../../types';
+import MarkdownText from '../common/MarkdownText';
+import MarkdownEditor from '../common/MarkdownEditor';
+import { markdownToPlainText } from '../../lib/miniMarkdown';
+
+/** 답변 상한 — 서버 sendFeedbackReply 의 입력 검증(5000자)과 같다 */
+const REPLY_MAX_LENGTH = 5000;
 
 interface FeedbackItemProps {
     fb: Feedback;
@@ -87,8 +93,9 @@ export default memo(function FeedbackItem({
                                 )}
                             </div>
                         )}
+                        {/* 한 줄 요약은 서식 없이 — 펼친 본문(아래)이 서식대로 그린다 */}
                         <p className={`text-sm text-surface-600 dark:text-surface-400 ${isExpanded ? '' : 'line-clamp-2'}`}>
-                            {fb.message}
+                            {markdownToPlainText(fb.message || '')}
                         </p>
                         <div className="flex items-center gap-3 mt-2 text-xs text-surface-500 dark:text-surface-400">
                             <span>{formatTimestampFull(fb.createdAt) || '-'}</span>
@@ -161,9 +168,7 @@ export default memo(function FeedbackItem({
             {/* 확장된 내용 */}
             {isExpanded && (
                 <div className="border-t border-surface-100 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/50 p-4 animate-slide-down">
-                    <div className="text-sm text-surface-700 dark:text-surface-300 whitespace-pre-wrap mb-4">
-                        {fb.message}
-                    </div>
+                    <MarkdownText text={fb.message || ''} className="text-sm text-surface-700 dark:text-surface-300 mb-4" />
 
                     {/* 첨부 이미지 */}
                     {fb.imageUrls && fb.imageUrls.length > 0 && (
@@ -220,9 +225,10 @@ export default memo(function FeedbackItem({
                                         </span>
                                     )}
                                 </div>
-                                <div className="text-sm text-surface-700 dark:text-surface-300 whitespace-pre-wrap bg-green-50/50 dark:bg-green-900/10 rounded-xl p-3 border border-green-200/50 dark:border-green-800/30">
-                                    {fb.reply}
-                                </div>
+                                <MarkdownText
+                                    text={fb.reply || ''}
+                                    className="text-sm text-surface-700 dark:text-surface-300 bg-green-50/50 dark:bg-green-900/10 rounded-xl p-3 border border-green-200/50 dark:border-green-800/30"
+                                />
                             </div>
                         ) : (
                             /* 미답변 — AI 초안 + 편집 + 발송 */
@@ -276,12 +282,16 @@ export default memo(function FeedbackItem({
                                     </button>
                                 </div>
 
-                                {/* 답변 편집 textarea */}
-                                <textarea
+                                {/* 답변 편집 — 서식 단추 줄 + 쓰기/미리보기. 서식 단추는 이 운영자 답변 칸에만 둔다
+                                    (사용자 건의·문의 입력 칸에는 붙이지 않는다 — MarkdownEditor 머리말 참고) */}
+                                <label htmlFor={`feedback-reply-${fb.id}`} className="sr-only">답변 내용</label>
+                                <MarkdownEditor
+                                    id={`feedback-reply-${fb.id}`}
                                     value={replyText}
-                                    onChange={(e) => setReplyText(e.target.value)}
-                                    className="w-full min-h-[200px] p-3 rounded-xl border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-700 text-sm md:text-base text-surface-700 dark:text-surface-300 resize-y focus:ring-2 focus:ring-primary-300 dark:focus:ring-primary-700 focus:border-transparent transition-all"
+                                    onChange={setReplyText}
+                                    maxLength={REPLY_MAX_LENGTH}
                                     placeholder="답변을 작성하세요..."
+                                    textareaClassName="min-h-[200px]"
                                 />
 
                                 {/* 에러 메시지 */}
