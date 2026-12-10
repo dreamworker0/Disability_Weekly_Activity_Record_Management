@@ -9,8 +9,8 @@ interface Props {
     billingTrend: { month: string; orgs: number; beneficiaries: number; amount: number }[];
 }
 
-/** 2027-01-01 KST 유료 전환 (utils/payment.ts 의 isBillingActive 와 같은 기준) */
-const BILLING_START_MONTH = '2027-01';
+/** 2028-01-01 KST 유료 전환 (utils/payment.ts 의 isBillingActive 와 같은 기준) */
+const BILLING_START_MONTH = '2028-01';
 
 /**
  * 청구 예정 인원·금액 추세 — 매월 1일 재적 인원 스냅샷(billingSnapshots) 집계.

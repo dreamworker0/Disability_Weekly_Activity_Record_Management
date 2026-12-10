@@ -14,7 +14,7 @@ test.describe('랜딩 페이지', () => {
         await expect(page.getByRole('button', { name: '서비스 도입 신청' })).toBeVisible();
         await expect(page.getByRole('button', { name: '직원 로그인' })).toBeVisible();
         // 무료 기간 배지
-        await expect(page.getByText(/2026년 12월 31일까지 전면 무료/)).toBeVisible();
+        await expect(page.getByText(/2027년 12월 31일까지 전면 무료/)).toBeVisible();
     });
 
     test('주간활동·바우처 포지셔닝 문구가 히어로에 노출된다', async ({ page }) => {
@@ -66,10 +66,10 @@ test.describe('랜딩 페이지', () => {
     test('요금 안내 섹션에 무료 기간과 유료 전환 시점이 표시된다', async ({ page }) => {
         await expect(page.getByRole('heading', { name: '요금 안내' })).toBeVisible({ timeout: 10000 });
         // 무료 단계
-        await expect(page.getByText('2026년 12월 31일까지', { exact: true })).toBeVisible();
+        await expect(page.getByText('2027년 12월 31일까지', { exact: true })).toBeVisible();
         await expect(page.getByText('무료', { exact: true })).toBeVisible();
         // 유료 전환 단계
-        await expect(page.getByText('2027년 1월부터', { exact: true })).toBeVisible();
+        await expect(page.getByText('2028년 1월부터', { exact: true })).toBeVisible();
         await expect(page.getByText('당사자 1인당 월 5,000원', { exact: true })).toBeVisible();
         // 결제 미작동 고지 (하단 각주 — 카드 안의 같은 문장과 구분되도록 뒷문장으로 특정)
         await expect(page.getByText(/그 전까지는 결제가 진행되지 않습니다/)).toBeVisible();

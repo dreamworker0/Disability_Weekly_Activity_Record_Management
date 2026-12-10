@@ -2,7 +2,7 @@
  * createOrder 의 무료 이용 기간 게이트 + 과금 기준 단위 테스트.
  *
  * 두 가지가 관심사다.
- * 1) 2026-12-31 까지는 전면 무료이므로 서버가 주문 생성 자체를 거부한다 (UI 우회 방어).
+ * 1) 2027-12-31 까지는 전면 무료이므로 서버가 주문 생성 자체를 거부한다 (UI 우회 방어).
  * 2) 금액은 결제 시점의 인원이 아니라 **청구월 1일 스냅샷**에서 나온다 — 언제 결제 버튼을
  *    누르든 그 달 청구액이 같아야 한다.
  *
@@ -97,7 +97,7 @@ describe("createOrder", () => {
         jest.clearAllMocks();
         mockCheckRateLimitByUid.mockResolvedValue(undefined);
         mockPaidOrdersGet.mockResolvedValue({ empty: true });
-        givenSnapshot(3, "2027-01");
+        givenSnapshot(3, "2028-01");
         mockBeneficiariesGet.mockResolvedValue({ docs: [] });
     });
 
@@ -106,20 +106,20 @@ describe("createOrder", () => {
     afterAll(() => testEnv.cleanup());
 
     describe("무료 이용 기간 게이트", () => {
-        it("유료 전환 시점은 2027-01-01 00:00 KST 다", () => {
-            expect(BILLING_START_EPOCH_MS).toBe(kst(2027, 1, 1));
+        it("유료 전환 시점은 2028-01-01 00:00 KST 다", () => {
+            expect(BILLING_START_EPOCH_MS).toBe(kst(2028, 1, 1));
         });
 
         it("무료 기간에는 admin 이어도 주문 생성이 거부된다", async () => {
-            freezeNow(kst(2026, 8, 9, 12));
+            freezeNow(kst(2027, 8, 9, 12));
 
             await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow(
-                /2026년 12월 31일까지는 무료 이용 기간입니다/
+                /2027년 12월 31일까지는 무료 이용 기간입니다/
             );
         });
 
         it("무료 기간에는 인원 조회도, 주문 기록도 하지 않는다", async () => {
-            freezeNow(kst(2026, 8, 9, 12));
+            freezeNow(kst(2027, 8, 9, 12));
 
             await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow();
 
@@ -128,8 +128,8 @@ describe("createOrder", () => {
             expect(mockOrderSet).not.toHaveBeenCalled();
         });
 
-        it("2026-12-31 23:59 KST 까지는 여전히 거부된다", async () => {
-            freezeNow(kst(2026, 12, 31, 23, 59));
+        it("2027-12-31 23:59 KST 까지는 여전히 거부된다", async () => {
+            freezeNow(kst(2027, 12, 31, 23, 59));
 
             await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow(
                 /무료 이용 기간/
@@ -137,7 +137,7 @@ describe("createOrder", () => {
         });
 
         it("게이트는 역할 검증보다 뒤에 있다 — 무료 기간에도 employee 는 역할 오류를 받는다", async () => {
-            freezeNow(kst(2026, 8, 9, 12));
+            freezeNow(kst(2027, 8, 9, 12));
 
             await expect(
                 wrappedCreateOrder({
@@ -149,39 +149,39 @@ describe("createOrder", () => {
     });
 
     describe("금액은 청구월 1일 스냅샷에서 나온다", () => {
-        it("2027-01-01 00:00 KST 부터는 주문이 생성된다", async () => {
-            freezeNow(kst(2027, 1, 1, 0, 0));
+        it("2028-01-01 00:00 KST 부터는 주문이 생성된다", async () => {
+            freezeNow(kst(2028, 1, 1, 0, 0));
 
             const result = await wrappedCreateOrder({ data: {}, auth: adminAuth });
 
-            expect(result.billingMonth).toBe("2027-01");
-            expect(result.basisDate).toBe("2027-01-01");
+            expect(result.billingMonth).toBe("2028-01");
+            expect(result.basisDate).toBe("2028-01-01");
             expect(result.beneficiaryCount).toBe(3);
             expect(result.amount).toBe(3 * UNIT_PRICE_PER_BENEFICIARY);
             expect(mockOrderSet).toHaveBeenCalledTimes(1);
         });
 
         it("월 중에 결제해도 기준일은 그 달 1일이고 금액이 같다", async () => {
-            freezeNow(kst(2027, 1, 25, 18));
+            freezeNow(kst(2028, 1, 25, 18));
 
             const result = await wrappedCreateOrder({ data: {}, auth: adminAuth });
 
-            expect(result.basisDate).toBe("2027-01-01");
+            expect(result.basisDate).toBe("2028-01-01");
             expect(result.amount).toBe(3 * UNIT_PRICE_PER_BENEFICIARY);
             // 스냅샷을 읽었을 뿐, 결제 시점 인원을 다시 세지 않았다.
             expect(mockBeneficiariesGet).not.toHaveBeenCalled();
         });
 
         it("주문 문서에 청구월·기준일이 함께 기록된다", async () => {
-            freezeNow(kst(2027, 1, 25, 18));
+            freezeNow(kst(2028, 1, 25, 18));
 
             await wrappedCreateOrder({ data: {}, auth: adminAuth });
 
             expect(mockOrderSet).toHaveBeenCalledWith(
                 expect.objectContaining({
                     orgId: "org-1",
-                    billingMonth: "2027-01",
-                    basisDate: "2027-01-01",
+                    billingMonth: "2028-01",
+                    basisDate: "2028-01-01",
                     amount: 3 * UNIT_PRICE_PER_BENEFICIARY,
                     status: "PENDING",
                 })
@@ -189,19 +189,19 @@ describe("createOrder", () => {
         });
 
         it("스냅샷이 없으면 같은 기준일로 계산해 저장한 뒤 사용한다", async () => {
-            freezeNow(kst(2027, 2, 10, 9));
+            freezeNow(kst(2028, 2, 10, 9));
             mockSnapshotGet.mockResolvedValue({ exists: false });
             mockBeneficiariesGet.mockResolvedValue({
                 docs: [
-                    // 기준일(2027-02-01) 재적
-                    { data: () => ({ registrationDate: "2026-11-01", isActive: true }) },
+                    // 기준일(2028-02-01) 재적
+                    { data: () => ({ registrationDate: "2027-11-01", isActive: true }) },
                     // 기준일 이후 등록 → 이번 달 청구 대상 아님
-                    { data: () => ({ registrationDate: "2027-02-20", isActive: true }) },
+                    { data: () => ({ registrationDate: "2028-02-20", isActive: true }) },
                     // 기준일 전 종결 → 대상 아님
                     {
                         data: () => ({
-                            registrationDate: "2026-01-01",
-                            terminationDate: "2027-01-15",
+                            registrationDate: "2027-01-01",
+                            terminationDate: "2028-01-15",
                             isActive: false,
                         }),
                     },
@@ -216,8 +216,8 @@ describe("createOrder", () => {
         });
 
         it("기준일 재적 인원이 없으면 청구할 금액이 없다고 거부한다", async () => {
-            freezeNow(kst(2027, 1, 10));
-            givenSnapshot(0, "2027-01");
+            freezeNow(kst(2028, 1, 10));
+            givenSnapshot(0, "2028-01");
 
             await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow(
                 /재적 중인 이용자가 없어/
@@ -232,7 +232,7 @@ describe("createOrder", () => {
      */
     describe("호출자 자격", () => {
         it("로그인하지 않았으면 거부한다", async () => {
-            freezeNow(kst(2027, 1, 20));
+            freezeNow(kst(2028, 1, 20));
 
             await expect(wrappedCreateOrder({ data: {}, auth: null as any }))
                 .rejects.toThrow("인증이 필요합니다.");
@@ -240,7 +240,7 @@ describe("createOrder", () => {
         });
 
         it("orgId claim 이 없으면 거부한다 (다른 기관 청구를 만들 수 없다)", async () => {
-            freezeNow(kst(2027, 1, 20));
+            freezeNow(kst(2028, 1, 20));
 
             await expect(wrappedCreateOrder({
                 data: {},
@@ -250,7 +250,7 @@ describe("createOrder", () => {
         });
 
         it("employee 는 주문을 만들 수 없다", async () => {
-            freezeNow(kst(2027, 1, 20));
+            freezeNow(kst(2028, 1, 20));
 
             await expect(wrappedCreateOrder({
                 data: {},
@@ -260,7 +260,7 @@ describe("createOrder", () => {
         });
 
         it("superAdmin 은 주문을 만들 수 있다", async () => {
-            freezeNow(kst(2027, 1, 20));
+            freezeNow(kst(2028, 1, 20));
 
             await expect(wrappedCreateOrder({
                 data: {},
@@ -269,7 +269,7 @@ describe("createOrder", () => {
         });
 
         it("자격 검증은 Rate Limit 뒤에 있다 — 한도 초과면 역할과 무관하게 막힌다", async () => {
-            freezeNow(kst(2027, 1, 20));
+            freezeNow(kst(2028, 1, 20));
             mockCheckRateLimitByUid.mockRejectedValue(new Error("한도 초과"));
 
             await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow("한도 초과");
@@ -279,17 +279,17 @@ describe("createOrder", () => {
 
     describe("같은 달 중복 결제 차단", () => {
         it("이미 PAID 인 주문이 있으면 거부한다", async () => {
-            freezeNow(kst(2027, 1, 20));
+            freezeNow(kst(2028, 1, 20));
             mockPaidOrdersGet.mockResolvedValue({ empty: false });
 
             await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow(
-                "2027년 1월 이용료는 이미 결제가 완료되었습니다."
+                "2028년 1월 이용료는 이미 결제가 완료되었습니다."
             );
             expect(mockOrderSet).not.toHaveBeenCalled();
         });
 
         it("중복 확인은 인원 조회보다 앞에 있다 — 불필요한 읽기를 하지 않는다", async () => {
-            freezeNow(kst(2027, 1, 20));
+            freezeNow(kst(2028, 1, 20));
             mockPaidOrdersGet.mockResolvedValue({ empty: false });
 
             await expect(wrappedCreateOrder({ data: {}, auth: adminAuth })).rejects.toThrow();

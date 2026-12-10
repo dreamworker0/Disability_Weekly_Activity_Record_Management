@@ -172,7 +172,7 @@ export default function LandingPage() {
         <div className="min-h-screen flex flex-col bg-surface-950 text-surface-100 font-sans selection:bg-primary-500/30 selection:text-primary-200 overflow-x-hidden relative">
             <SEOHead
                 title="장애인 주간활동 · 바우처 결제 관리 앱 - 사회복지기관 전용"
-                description="장애인 주간활동서비스와 바우처 결제 대조에 최적화된 기록 관리 서비스. 활동 계획 수립부터 일지 기록, 결제 내역 검수까지 한 곳에서. 2026년 12월 31일까지 무료."
+                description="장애인 주간활동서비스와 바우처 결제 대조에 최적화된 기록 관리 서비스. 활동 계획 수립부터 일지 기록, 결제 내역 검수까지 한 곳에서. 2027년 12월 31일까지 무료."
                 path="/"
                 isHome
             />

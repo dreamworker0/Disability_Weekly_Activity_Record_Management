@@ -59,8 +59,8 @@ const wrappedConfirmPayment = testEnv.wrap(confirmPayment) as unknown as TestCal
 
 const adminAuth = { uid: "admin-1", token: { role: "admin", orgId: "org-1" } as any, rawToken: "test-token" };
 
-/** 유료 전환(2027-01-01 KST) 이후 시각. 이 시각을 고정해야 createOrder 가 시행일 게이트를 통과한다. */
-const AFTER_BILLING_START = Date.UTC(2027, 1, 1);
+/** 유료 전환(2028-01-01 KST) 이후 시각. 이 시각을 고정해야 createOrder 가 시행일 게이트를 통과한다. */
+const AFTER_BILLING_START = Date.UTC(2028, 1, 1);
 
 describe("결제 함수 레이트리밋 배선", () => {
     let nowSpy: jest.SpyInstance<number, []>;
@@ -69,13 +69,13 @@ describe("결제 함수 레이트리밋 배선", () => {
         jest.clearAllMocks();
         mockCheckRateLimitByUid.mockResolvedValue(undefined);
         mockPaidOrdersGet.mockResolvedValue({ empty: true });
-        // 청구월(2027-02) 스냅샷이 이미 있는 상태 — 레이트리밋 배선만 보기 위한 최소 설정.
+        // 청구월(2028-02) 스냅샷이 이미 있는 상태 — 레이트리밋 배선만 보기 위한 최소 설정.
         mockSnapshotGet.mockResolvedValue({
             exists: true,
             data: () => ({
                 orgId: "org-1",
-                billingMonth: "2027-02",
-                basisDate: "2027-02-01",
+                billingMonth: "2028-02",
+                basisDate: "2028-02-01",
                 beneficiaryCount: 1,
                 unitPrice: 5000,
                 amount: 5000,
