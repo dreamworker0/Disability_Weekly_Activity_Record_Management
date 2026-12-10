@@ -21,8 +21,8 @@ const kst = (
 ): number => Date.UTC(year, month - 1, day, hour - 9, minute);
 
 describe('billingPolicy', () => {
-    it('유료 전환 시점은 2027-01-01 00:00 KST 이다', () => {
-        expect(BILLING_START_EPOCH_MS).toBe(kst(2027, 1, 1));
+    it('유료 전환 시점은 2028-01-01 00:00 KST 이다', () => {
+        expect(BILLING_START_EPOCH_MS).toBe(kst(2028, 1, 1));
     });
 
     describe('isBillingActive — 경계값', () => {
@@ -30,16 +30,16 @@ describe('billingPolicy', () => {
             expect(isBillingActive(kst(2026, 8, 9, 12))).toBe(false);
         });
 
-        it('2026-12-31 23:59 KST 까지는 무료다', () => {
-            expect(isBillingActive(kst(2026, 12, 31, 23, 59))).toBe(false);
+        it('2027-12-31 23:59 KST 까지는 무료다', () => {
+            expect(isBillingActive(kst(2027, 12, 31, 23, 59))).toBe(false);
         });
 
-        it('2027-01-01 00:00 KST 부터 과금이 시작된다', () => {
-            expect(isBillingActive(kst(2027, 1, 1, 0, 0))).toBe(true);
+        it('2028-01-01 00:00 KST 부터 과금이 시작된다', () => {
+            expect(isBillingActive(kst(2028, 1, 1, 0, 0))).toBe(true);
         });
 
-        it('전환 이후(2027-02-01)에는 계속 과금 상태다', () => {
-            expect(isBillingActive(kst(2027, 2, 1))).toBe(true);
+        it('전환 이후(2028-02-01)에는 계속 과금 상태다', () => {
+            expect(isBillingActive(kst(2028, 2, 1))).toBe(true);
         });
     });
 

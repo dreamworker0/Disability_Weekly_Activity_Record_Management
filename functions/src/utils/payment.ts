@@ -16,10 +16,10 @@ export const BILLING_BASIS_LABEL = "매월 1일 재적 인원";
 
 /**
  * 유료 전환 시각 (epoch ms).
- * 2027-01-01 00:00 KST = 2026-12-31 15:00 UTC — 런타임 타임존과 무관하게 비교된다.
+ * 2028-01-01 00:00 KST = 2027-12-31 15:00 UTC — 런타임 타임존과 무관하게 비교된다.
  * 이 시각 전에는 전면 무료이며 주문 생성 자체를 막는다.
  */
-export const BILLING_START_EPOCH_MS = Date.UTC(2026, 11, 31, 15, 0, 0);
+export const BILLING_START_EPOCH_MS = Date.UTC(2027, 11, 31, 15, 0, 0);
 
 /** 유료 과금이 시작됐는지 여부. false 면 결제를 진행할 수 없다. */
 export function isBillingActive(now: number = Date.now()): boolean {
