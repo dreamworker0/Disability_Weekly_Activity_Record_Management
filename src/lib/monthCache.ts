@@ -217,3 +217,16 @@ export async function dropMonths(col: string, orgId: string, yearMonths: string[
     // no-op
   }
 }
+
+/** 모든 월 엔트리 삭제 — 로그아웃 시 공용 PC 에 이용자 자료가 남지 않게 한다(clearLocalUserData) */
+export async function clearAllMonths(): Promise<void> {
+  const b = getBackend();
+  if (!b) return;
+  try {
+    for (const key of await b.keys()) {
+      await b.delete(key);
+    }
+  } catch {
+    // no-op
+  }
+}

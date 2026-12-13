@@ -173,7 +173,7 @@ describe("submitPublicFeedback — 남용 상한", () => {
         expect(optionsByName["submitPublicFeedback:global"]).toEqual({ failClosed: true });
     });
 
-    it("IP 키는 x-forwarded-for 의 첫 항목으로 센다", async () => {
+    it("IP 키는 x-forwarded-for 에서 Google 이 붙인 접속 주소로 센다", async () => {
         await callWith({}, { "x-forwarded-for": "203.0.113.9, 10.0.0.1" });
 
         expect(mockCheckByUid).toHaveBeenCalledWith(

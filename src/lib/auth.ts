@@ -73,4 +73,14 @@ export const logout = async () => {
         
         throw error;
     }
+    // 공용 PC 에 업무 자료가 남지 않게 브라우저 저장소를 비우고 로그인 화면을 새로 불러온다
+    // (보안 점검 6번). Firestore 를 내리므로 새로 불러오기는 빠뜨리면 안 된다.
+    // 동적 import — 이 파일은 로그인 화면에서도 쓰여 Firestore SDK 를 미리 받게 하면 안 된다.
+    try {
+        const { clearLocalUserData } = await import('./clearLocalUserData');
+        await clearLocalUserData();
+    } catch (err) {
+        logger.info('[Logout] 저장 자료 비우기 실패:', err);
+    }
+    if (typeof window !== 'undefined') window.location.replace('/login');
 };

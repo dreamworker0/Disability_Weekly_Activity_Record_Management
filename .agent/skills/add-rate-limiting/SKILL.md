@@ -71,8 +71,10 @@ const g = await getRateLimits("myFnGlobal");
 await checkGlobalRateLimit("myFn", g.max, g.windowSec, failClosed);
 ```
 
-`clientIpOf` 는 `x-forwarded-for` 의 **첫 항목**만 쓰고(뒤쪽은 우리 인프라가 붙인 것), IP 모양이
-아니면 `"unknown"` 으로 접는다 — 문자를 걸러 잔재를 남기면 서로 다른 입력이 같은 키로 뭉쳐
+`clientIpOf` 는 `x-forwarded-for` 를 **뒤에서부터** 읽어 Google 프론트엔드가 덧붙인 실제 접속 주소를
+쓴다 — 첫 항목은 보내는 사람이 꾸밀 수 있어, 요청마다 바꾸면 IP 상한을 끝없이 피하고 전역 상한을 소진시킬
+수 있었다(2026-12 보안 점검 10번). 부하분산기·사설망 주소(35.191/16, 130.211/22, 10/8 등)는 건너뛴다.
+IP 모양이 아니면 `"unknown"` 으로 접는다 — 문자를 걸러 잔재를 남기면 서로 다른 입력이 같은 키로 뭉쳐
 카운트가 뒤섞인다.
 
 ---

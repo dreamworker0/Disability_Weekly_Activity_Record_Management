@@ -60,6 +60,20 @@ beforeEach(() => {
     mockUpdate.mockClear();
 });
 
+describe("generateFeedbackDraft — Discord 로 나가는 개인정보", () => {
+    // 보안 점검 7번 — 본문에는 이용자 실명·건강 정보가 섞이기 쉬워 국외 웹훅으로 보내지 않는다
+    it("본문을 보내지 않고 작성자 이름·이메일은 가린다", async () => {
+        await fire("emp-1");
+
+        const sent = JSON.stringify(sendDiscordAlert.mock.calls[0][0]);
+        expect(sent).not.toContain("건의합니다");
+        expect(sent).not.toContain("홍길동");
+        expect(sent).toContain("홍*동");
+        expect(sent).not.toContain("a@b.c");
+        expect(sent).toContain("fb-1");
+    });
+});
+
 describe("generateFeedbackDraft — 작성자별 상한", () => {
     it("로그인 사용자 의견은 작성자 uid 로 failClosed 상한을 센다", async () => {
         await fire("emp-1");

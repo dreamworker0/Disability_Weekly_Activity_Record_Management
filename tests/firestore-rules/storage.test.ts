@@ -160,18 +160,46 @@ describe('storage — organizations/** 읽기는 유지된다', () => {
   });
 });
 
+describe('storage — feedbacks 사진은 기관 소속자만, 정해진 이름으로만 (보안 점검 9번)', () => {
+  it('기관이 없는 계정은 본인 폴더라도 올릴 수 없다', async () => {
+    const ctx = authed('stranger', {});
+    await assertFails(
+      uploadBytes(ref(ctx.storage(), 'feedbacks/stranger/1734000000000_0.jpg'), PNG, META),
+    );
+  });
+
+  it('앱이 만들지 않는 파일 이름은 거부된다', async () => {
+    const ctx = authed(EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      uploadBytes(ref(ctx.storage(), `feedbacks/${EMP_A.uid}/1.png`), PNG, META),
+    );
+    await assertFails(
+      uploadBytes(ref(ctx.storage(), `feedbacks/${EMP_A.uid}/1734000000000_9.jpg`), PNG, META),
+    );
+  });
+
+  it('같은 이름에 덮어쓸 수 없다', async () => {
+    // 다른 테스트와 겹치지 않는 이름 — 이 파일은 테스트 사이에 Storage 를 비우지 않는다
+    await seedFile(`feedbacks/${EMP_A.uid}/1734000000999_4.jpg`);
+    const ctx = authed(EMP_A.uid, EMP_A.claims);
+    await assertFails(
+      uploadBytes(ref(ctx.storage(), `feedbacks/${EMP_A.uid}/1734000000999_4.jpg`), PNG, META),
+    );
+  });
+});
+
 describe('storage — feedbacks 는 본인 폴더만', () => {
   it('본인 폴더에 이미지를 올릴 수 있다 (FeedbackForm 정상 경로)', async () => {
     const ctx = authed(EMP_A.uid, EMP_A.claims);
     await assertSucceeds(
-      uploadBytes(ref(ctx.storage(), `feedbacks/${EMP_A.uid}/1.png`), PNG, META),
+      uploadBytes(ref(ctx.storage(), `feedbacks/${EMP_A.uid}/1734000000000_0.jpg`), PNG, META),
     );
   });
 
   it('남의 폴더에는 올릴 수 없다', async () => {
     const ctx = authed(EMP_A.uid, EMP_A.claims);
     await assertFails(
-      uploadBytes(ref(ctx.storage(), `feedbacks/${EMP_B.uid}/1.png`), PNG, META),
+      uploadBytes(ref(ctx.storage(), `feedbacks/${EMP_B.uid}/1734000000000_0.jpg`), PNG, META),
     );
   });
 
@@ -190,9 +218,10 @@ describe('storage — feedbacks 는 본인 폴더만', () => {
     );
   });
 
-  it('OCR 신고 폴더도 본인 폴더만', async () => {
+  // 보안 점검 9번 — 올리는 화면이 없는 경로라 쓰기를 닫았다
+  it('OCR 신고 폴더는 본인 폴더라도 올릴 수 없다', async () => {
     const mine = authed(EMP_A.uid, EMP_A.claims);
-    await assertSucceeds(
+    await assertFails(
       uploadBytes(ref(mine.storage(), `feedbacks/ocr-report/${EMP_A.uid}/1.png`), PNG, META),
     );
     await assertFails(

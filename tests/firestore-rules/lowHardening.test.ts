@@ -110,9 +110,20 @@ describe('favorites — 소유자 변경 금지', () => {
     await seed('favorites/f1', { userId: EMP_A.uid, target: 'x' });
   });
 
-  it('본인 즐겨찾기 내용은 고칠 수 있다', async () => {
+  // 보안 점검 9번 — 쓰는 화면이 없어 생성·수정을 닫았다(크기 검사 없이 무한정 쌓이던 길)
+  it('본인 즐겨찾기도 고칠 수 없다', async () => {
     const ctx = authed(env, EMP_A.uid, EMP_A.claims);
-    await assertSucceeds(updateDoc(doc(ctx.firestore(), 'favorites/f1'), { target: 'y' }));
+    await assertFails(updateDoc(doc(ctx.firestore(), 'favorites/f1'), { target: 'y' }));
+  });
+
+  it('새 즐겨찾기를 만들 수 없다', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertFails(setDoc(doc(ctx.firestore(), 'favorites/f2'), { userId: EMP_A.uid, target: 'x'.repeat(10) }));
+  });
+
+  it('남아 있는 본인 즐겨찾기는 지울 수 있다', async () => {
+    const ctx = authed(env, EMP_A.uid, EMP_A.claims);
+    await assertSucceeds(deleteDoc(doc(ctx.firestore(), 'favorites/f1')));
   });
 
   it('userId 를 남으로 바꿀 수 없다', async () => {

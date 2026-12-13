@@ -20,6 +20,7 @@ interface GenerateRequest {
 const mockGenerateContent = jest.fn();
 const mockCreateGenAI = jest.fn();
 const mockRateLimit = jest.fn();
+const mockGlobalLimit = jest.fn();
 
 jest.mock("firebase-functions/v2/https", () => {
     class HttpsError extends Error {
@@ -35,7 +36,10 @@ jest.mock("firebase-functions/params", () => ({ defineSecret: () => ({ value: ()
 // wrapHandler 는 핸들러를 그대로 돌려준다 — 래퍼 동작은 wrapHandlerReporting.test 가 본다.
 jest.mock("../utils/helpers", () => ({ log: jest.fn(), wrapHandler: (_name: string, h: unknown) => h, ALREADY_REPORTED: { reported: true } }));
 jest.mock("../utils/faqData", () => ({ buildFaqPromptText: () => "[FAQ 본문]" }));
-jest.mock("../utils/rateLimit", () => ({ checkRateLimitByUid: (...a: unknown[]) => mockRateLimit(...a) }));
+jest.mock("../utils/rateLimit", () => ({
+    checkRateLimitByUid: (...a: unknown[]) => mockRateLimit(...a),
+    checkGlobalRateLimit: (...a: unknown[]) => mockGlobalLimit(...a),
+}));
 jest.mock("../utils/constants", () => ({
     getRateLimits: jest.fn().mockResolvedValue({ max: 5, windowSec: 60 }),
 }));
@@ -46,7 +50,7 @@ import { UNTRUSTED_LABEL } from "../utils/promptBoundary";
 
 const call = askAI as unknown as CallHandler;
 
-const EMPLOYEE = { uid: "emp-1", token: { role: "employee" } };
+const EMPLOYEE = { uid: "emp-1", token: { role: "employee", orgId: "org-1" } };
 
 /** `auth: null` 은 비로그인 호출이다(기본값 매개변수에 undefined 를 넘기면 기본값이 쓰이므로 null 로 표현). */
 function ask(question: unknown, auth: unknown = EMPLOYEE) {
@@ -70,6 +74,7 @@ function openIds(prompt: string): string[] {
 beforeEach(() => {
     jest.clearAllMocks();
     mockRateLimit.mockResolvedValue(undefined);
+    mockGlobalLimit.mockResolvedValue(undefined);
     mockGenerateContent.mockResolvedValue({ text: "  초대 코드로 가입하시면 됩니다.\n자세한 내용은 FAQ를 참고해주세요.  " });
     mockCreateGenAI.mockResolvedValue({ models: { generateContent: (...a: unknown[]) => mockGenerateContent(...a) } });
     jest.spyOn(console, "error").mockImplementation(() => {});
@@ -81,6 +86,35 @@ describe("askAI — 인증", () => {
     it("로그인하지 않으면 unauthenticated 로 거부하고 아무것도 부르지 않는다", async () => {
         await expect(ask("가입은 어떻게 하나요?", null)).rejects.toMatchObject({ code: "unauthenticated" });
         expect(mockRateLimit).not.toHaveBeenCalled();
+        expect(mockCreateGenAI).not.toHaveBeenCalled();
+    });
+});
+
+describe("askAI — 기관 소속자만 (보안 점검 8번)", () => {
+    it("기관이 없는 계정은 permission-denied 로 거부하고 상한·Gemini 를 부르지 않는다", async () => {
+        await expect(ask("가입은 어떻게 하나요?", { uid: "stranger", token: {} }))
+            .rejects.toMatchObject({ code: "permission-denied" });
+        expect(mockRateLimit).not.toHaveBeenCalled();
+        expect(mockCreateGenAI).not.toHaveBeenCalled();
+    });
+
+    it("기관이 없어도 운영자는 쓸 수 있다", async () => {
+        await expect(ask("가입은 어떻게 하나요?", { uid: "super-1", token: { role: "superAdmin" } }))
+            .resolves.toHaveProperty("answer");
+    });
+
+    it("분당·사람당 하루·전체 하루 상한을 모두 failClosed 로 센다", async () => {
+        await ask("가입은 어떻게 하나요?");
+        expect(mockRateLimit).toHaveBeenCalledWith("askAIDaily", "emp-1", 5, 60, { failClosed: true });
+        expect(mockGlobalLimit).toHaveBeenCalledWith("askAIGlobal", 5, 60, { failClosed: true });
+    });
+
+    it("전체 하루 상한에 닿으면 Gemini 를 부르지 않는다", async () => {
+        const { HttpsError } = jest.requireMock("firebase-functions/v2/https") as {
+            HttpsError: new (c: string, m: string) => Error;
+        };
+        mockGlobalLimit.mockRejectedValue(new HttpsError("resource-exhausted", "몰림"));
+        await expect(ask("가입은 어떻게 하나요?")).rejects.toMatchObject({ code: "resource-exhausted" });
         expect(mockCreateGenAI).not.toHaveBeenCalled();
     });
 });

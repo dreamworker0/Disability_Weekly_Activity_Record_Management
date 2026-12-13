@@ -60,7 +60,7 @@
 | 컬렉션 | 접근 제어 방식 | 비고 |
 |--------|---------------|------|
 | `organizations` | 경로 파라미터 `{orgId}` | 기관 자체 문서 |
-| `favorites` | `userId == request.auth.uid` | 사용자별 개인 데이터 |
+| `favorites` | `userId == request.auth.uid` | 사용자별 개인 데이터 — 쓰는 화면이 없어 생성·수정은 닫혀 있다(읽기·삭제만) |
 | `orgApplications` | `applicantEmail == request.auth.token.email` | 기관 신청 |
 | `orders` | `uid == request.auth.uid` | 결제 주문 (CF 전용 쓰기) |
 | `payments` | `uid == request.auth.uid` | 결제 내역 |

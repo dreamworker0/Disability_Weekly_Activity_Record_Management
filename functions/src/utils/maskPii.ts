@@ -23,3 +23,15 @@ export function maskEmail(email: string | undefined | null): string {
     // 로컬파트가 2자 이하면 앞글자만 남겨도 사실상 노출이므로 전부 가린다
     return local.length <= 2 ? `***${domain}` : `${local.slice(0, 2)}***${domain}`;
 }
+
+/**
+ * 홍길동 → 홍*동, 남궁민수 → 남**수, 이산 → 이*
+ * 운영 알림은 누구 건인지 짐작할 정도면 충분하다 — 실명 원문은 국외 채널로 보내지 않는다.
+ */
+export function maskName(name: string | undefined | null): string {
+    const chars = Array.from((name ?? "").trim());
+    if (chars.length === 0) return "없음";
+    if (chars.length === 1) return "*";
+    if (chars.length === 2) return `${chars[0]}*`;
+    return `${chars[0]}${"*".repeat(chars.length - 2)}${chars[chars.length - 1]}`;
+}

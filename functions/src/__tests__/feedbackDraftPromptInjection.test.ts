@@ -45,7 +45,7 @@ jest.mock("firebase-admin/firestore", () => ({
 }));
 
 jest.mock("../utils/discord", () => ({ sendDiscordAlert: jest.fn().mockResolvedValue(undefined) }));
-jest.mock("../utils/maskPii", () => ({ maskEmail: (v: string) => v }));
+jest.mock("../utils/maskPii", () => ({ maskEmail: (v: string) => v, maskName: (v: string) => v }));
 jest.mock("../utils/faqData", () => ({ buildFaqPromptText: () => "[FAQ 본문]" }));
 jest.mock("../utils/feedbackImage", () => ({ loadFeedbackImageParts: jest.fn().mockResolvedValue([]) }));
 

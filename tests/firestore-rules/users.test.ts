@@ -216,3 +216,65 @@ describe('users — role/orgId immutability for self-edit', () => {
     );
   });
 });
+
+// 보안 점검 3번 — users.email 로 사람을 찾아 승격하는 addSuperAdmin 을 가로채지 못하게 한다.
+describe('users — email must be the signed-in account email', () => {
+  const withEmail = (uid: string, email: string, claims: Record<string, unknown> = {}) =>
+    env.authenticatedContext(uid, { orgId: null, ...claims, email });
+
+  it('user CANNOT change their email to someone else\'s', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = withEmail(EMP_A.uid, 'e@x.com', EMP_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { email: 'next-super@x.com' }),
+    );
+  });
+
+  it('user CAN sync their email to the signed-in account email', async () => {
+    await seedUser(EMP_A.uid, { email: 'old@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = withEmail(EMP_A.uid, 'new@x.com', EMP_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { email: 'new@x.com' }),
+    );
+  });
+
+  it('user CANNOT smuggle an email change into the leave-org path', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = withEmail(EMP_A.uid, 'e@x.com', EMP_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), {
+        organizationId: null, role: 'employee', email: 'next-super@x.com',
+      }),
+    );
+  });
+
+  it('create with an email other than the token email is rejected', async () => {
+    const ctx = withEmail('fresh-uid', 'me@x.com');
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'users', 'fresh-uid'), { email: 'next-super@x.com' }),
+    );
+  });
+
+  it('create with the token email is allowed', async () => {
+    const ctx = withEmail('fresh-uid', 'me@x.com');
+    await assertSucceeds(
+      setDoc(doc(ctx.firestore(), 'users', 'fresh-uid'), { email: 'me@x.com' }),
+    );
+  });
+
+  it('org admin CANNOT rewrite a member\'s email', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = withEmail(ADMIN_A.uid, 'admin@x.com', ADMIN_A.claims);
+    await assertFails(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { email: 'next-super@x.com' }),
+    );
+  });
+
+  it('org admin can still edit other member fields', async () => {
+    await seedUser(EMP_A.uid, { email: 'e@x.com', role: 'employee', organizationId: ORG_A });
+    const ctx = withEmail(ADMIN_A.uid, 'admin@x.com', ADMIN_A.claims);
+    await assertSucceeds(
+      updateDoc(doc(ctx.firestore(), 'users', EMP_A.uid), { name: '홍길동' }),
+    );
+  });
+});

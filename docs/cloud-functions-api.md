@@ -87,8 +87,8 @@
 | **설명** | AI 도우미 — FAQ + 사용 설명서 기반으로 Gemini flash-lite가 사용자 질문에 답변 |
 | **필수 파라미터** | `question` (string, 최대 500자) |
 | **응답 형식** | `{ answer: string }` |
-| **권한 요구사항** | 인증된 사용자 (로그인 필수) |
-| **비고** | `timeout: 30s`, `enforceAppCheck: true`, `cors: true`, secrets: `GEMINI_API_KEY`. Rate Limit: 분당 5회 |
+| **권한 요구사항** | 기관 소속 사용자(Custom Claims `orgId`) 또는 superAdmin. 기관이 없으면 `permission-denied` |
+| **비고** | `timeout: 30s`, `enforceAppCheck: true`, `cors: true`, secrets: `GEMINI_API_KEY`. Rate Limit(모두 fail-closed): uid당 분당 5회(`askAI`) · uid당 일 50회(`askAIDaily`) · 전역 일 2000회(`askAIGlobal`) |
 
 ---
 
@@ -474,9 +474,9 @@
 | 권한 | 함수 |
 |------|------|
 | **인증 불요** (공개) | `submitOrgApplication`, `submitPublicFeedback` |
-| **인증 필수** (로그인만) | `joinOrganization`, `askAI`, `confirmPayment` |
+| **인증 필수** (로그인만) | `joinOrganization`, `confirmPayment` |
 | **admin / superAdmin** | `disableUser`, `createOrder` |
 | **superAdmin 전용** | `ocrDocument`, `restoreUser`, `regenerateFeedbackDraft`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
-| **기관 소속 사용자** | `sendAdminNotice` |
+| **기관 소속 사용자** | `sendAdminNotice`, `askAI`(superAdmin 도 허용) |
 | **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
 | **스케줄러 (권한 없음)** | `nightlyMaintenance`, `weeklyMaintenance`, `archiveAccessLogs`, `snapshotMonthlyBilling`, `computeDashboardStats` |
