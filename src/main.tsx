@@ -25,6 +25,7 @@ import { initInstallPromptCapture } from './lib/pwaInstall';
 import { forwardServiceWorkerControllerChange } from './lib/pwaUpdate';
 import './index.css';
 import { logger } from './lib/logger';
+import { savePendingInviteCode } from './lib/pendingInviteCode';
 
 // PWA 설치 이벤트 전역 캡처. beforeinstallprompt 는 페이지당 한 번뿐이고 아래의
 // Auth 확인이 끝나야 React 가 뜨므로, 화면이 아니라 여기서 붙잡아 둔다.
@@ -36,11 +37,8 @@ initInstallPromptCapture();
 const params = new URLSearchParams(window.location.search);
 const inviteCode = params.get('code');
 if (inviteCode) {
-  // 공백 제거, 대문자 변환 후 최대 6자리 추출
-  const cleanCode = inviteCode.replace(/\s/g, '').toUpperCase().slice(0, 6);
-  if (cleanCode) {
-    localStorage.setItem('pendingInviteCode', cleanCode);
-  }
+  // 공백 제거·대문자·6자리로 정리해 창을 닫으면 지워지는 저장소에 둔다(lib/pendingInviteCode)
+  savePendingInviteCode(inviteCode);
   params.delete('code');
   const newUrl = params.toString()
     ? `${window.location.pathname}?${params}`

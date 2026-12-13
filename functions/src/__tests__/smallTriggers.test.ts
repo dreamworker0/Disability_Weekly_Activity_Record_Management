@@ -38,7 +38,7 @@ jest.mock("firebase-admin/firestore", () => ({
     }),
     FieldValue: { serverTimestamp: () => "SERVER_TS" },
 }));
-jest.mock("../utils/discord", () => ({ sendDiscordAlert: (...a: unknown[]) => mockDiscord(...a) }));
+jest.mock("../utils/discord", () => ({ escapeDiscordMarkdown: (s: string) => s, sendDiscordAlert: (...a: unknown[]) => mockDiscord(...a) }));
 jest.mock("../utils/helpers", () => ({ log: (...a: unknown[]) => mockLog(...a) }));
 
 import { trackFirstEmployee } from "../triggers/trackFirstEmployee";

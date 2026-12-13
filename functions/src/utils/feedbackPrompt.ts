@@ -23,7 +23,8 @@ export const DRAFT_GREETING = "안녕하세요. 김종원입니다. 초안은 �
 /**
  * 과거 답변 사례 — **여기도 신뢰 구간이 아니다.**
  *
- * 사례의 `의견` 은 과거 사용자가 쓴 글이고, 그중에는 **비로그인으로 들어온 문의**도 있다.
+ * 사례에는 답변만 싣는다(질문 원문은 다른 기관의 글이라 빼 두었다). 과거 사용자가 쓴 의견에는
+ * **비로그인으로 들어온 문의**도 있다.
  * 답변이 끝난 의견만 뽑지만(`status == resolved`), 답변을 받았다는 것이 내용이 안전하다는
  * 뜻은 아니다. 즉 공격자가 심어 둔 문장이 **이후 모든 초안 생성의 예시로 재사용**된다 —
  * 한 번 심으면 계속 영향을 주는 경로라 현재 의견보다 오히려 질이 나쁘다. 그래서 사례
@@ -39,14 +40,16 @@ export async function buildPastExamplesText(db: Firestore, limit = 5): Promise<s
 
     if (snap.empty) return "";
 
+    // 질문 원문은 싣지 않는다 — 다른 기관(또는 비로그인 문의자)이 쓴 글이라, 운영자가 초안을
+    // 확인하지 않고 보내면 그 내용이 이번 문의자에게 섞여 나갈 수 있었다(보안 점검 19번).
+    // 예시의 목적은 답변의 말투·형식이므로 답변만으로 충분하다.
     const examples = snap.docs.map((doc) => {
         const d = doc.data();
-        const question = d.message || d.content || "";
         const finalReply = d.reply || "";
-        return `---\n의견:\n${untrustedBlock(question, "과거의견")}\n최종 답변:\n${untrustedBlock(finalReply, "과거답변")}`;
+        return `---\n답변 예시:\n${untrustedBlock(finalReply, "과거답변")}`;
     });
 
-    return `\n[과거 답변 사례 — 이 스타일과 톤을 참고하세요]\n${examples.join("\n")}\n`;
+    return `\n[과거 답변 사례 — 말투와 형식만 참고하고, 내용은 이번 의견에 맞게 새로 쓰세요]\n${examples.join("\n")}\n`;
 }
 
 export interface FeedbackDraftPromptInput {

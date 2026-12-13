@@ -8,7 +8,7 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { buildFaqPromptText } from "../utils/faqData";
-import { sendDiscordAlert } from "../utils/discord";
+import { escapeDiscordMarkdown, sendDiscordAlert } from "../utils/discord";
 import { maskEmail, maskName } from "../utils/maskPii";
 import { FeedbackImagePart, loadFeedbackImageParts } from "../utils/feedbackImage";
 import { createGenAI } from "../utils/lazyDeps";
@@ -123,8 +123,8 @@ export const generateFeedbackDraft = onDocumentCreated(
             description: `새로운 사용자 의견 (피드백/문의)이 등록되었습니다. 내용은 앱의 건의 관리 화면에서 확인해 주세요.`,
             color: 16776960, // 노란색
             fields: [
-                { name: "작성자", value: finalAuthorDisplay, inline: true },
-                { name: "분류", value: category, inline: true },
+                { name: "작성자", value: escapeDiscordMarkdown(finalAuthorDisplay), inline: true },
+                { name: "분류", value: escapeDiscordMarkdown(category), inline: true },
                 { name: "번호", value: snap.id || event.params?.feedbackId || "-", inline: true },
             ]
         }).catch(e => console.error("Discord alert error:", e));

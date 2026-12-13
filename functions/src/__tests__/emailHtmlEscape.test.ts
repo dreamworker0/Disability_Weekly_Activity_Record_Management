@@ -12,6 +12,7 @@ jest.mock("../utils/lazyDeps", () => ({
     createMailTransporter: jest.fn(async () => ({ sendMail })),
 }));
 jest.mock("../utils/discord", () => ({
+    escapeDiscordMarkdown: (s: string) => s,
     sendDiscordAlert: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("firebase-functions/params", () => ({

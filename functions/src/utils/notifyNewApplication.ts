@@ -2,7 +2,7 @@
  * notifyNewApplication — 기관 신청 시 슈퍼관리자에게 이메일 알림 및 디스코드 알림
  */
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
-import { sendDiscordAlert } from "./discord";
+import { escapeDiscordMarkdown, sendDiscordAlert } from "./discord";
 import { maskEmail, maskPhone, maskName } from "./maskPii";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { createMailTransporter } from "./lazyDeps";
@@ -18,6 +18,8 @@ export const notifyNewApplication = onDocumentWritten(
 
         const orgId = event.params.orgId;
         const orgName = (after.name as string) || "이름 없음";
+        // Discord 서식에 넣는 기관명 — 신청자가 정한 값이라 서식 기호를 무력화한다(보안 점검 14번)
+        const orgNameMd = escapeDiscordMarkdown(orgName);
         const applicantName = (after.applicantName as string) || "이름 없음";
         // 원문 — 담당자 안내 메일 본문처럼 실제 연락에 필요한 곳에만 쓴다
         const rawEmail = after.applicantEmail as string | undefined;
@@ -45,7 +47,7 @@ export const notifyNewApplication = onDocumentWritten(
             // 원문이 필요하면 아래 관리자 이메일 또는 신청 관리 페이지에서 확인한다.
             await sendDiscordAlert({
                 title: `🏢 🆕 새 기관 신청 접수`,
-                description: `**${orgName}** (신청자: ${maskName(applicantName)}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
+                description: `**${orgNameMd}** (신청자: ${maskName(applicantName)}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
                 color: 3447003, // 파란색 계열
                 fields: [
                     { name: "신청자 연락처", value: maskPhone(rawPhone), inline: true },
@@ -148,7 +150,7 @@ export const notifyNewApplication = onDocumentWritten(
             
             await sendDiscordAlert({
                 title: `⛔ 🏢 기관 신청 보류(거절)`,
-                description: `**${orgName}** 기관의 가입 신청이 보류되었습니다.\n\n**사유**: ${reason}`,
+                description: `**${orgNameMd}** 기관의 가입 신청이 보류되었습니다.\n\n**사유**: ${reason}`,
                 color: 15158332, // 빨간색 계열
                 fields: [
                     { name: "신청자", value: maskName(applicantName), inline: true }
@@ -160,7 +162,7 @@ export const notifyNewApplication = onDocumentWritten(
         else if (isApproved) {
             await sendDiscordAlert({
                 title: `🎉 🏢 기관 가입 승인 완료`,
-                description: `**${orgName}** 기관이 성공적으로 계정을 발급받았습니다.`,
+                description: `**${orgNameMd}** 기관이 성공적으로 계정을 발급받았습니다.`,
                 color: 5763719, // 녹색 계열 (Success)
                 fields: [
                     { name: "신청자", value: maskName(applicantName), inline: true }
@@ -175,11 +177,11 @@ export const notifyNewApplication = onDocumentWritten(
             const reasonDetail = (after.withdrawalReasonDetail as string) || "";
             await sendDiscordAlert({
                 title: `👋 🏢 기관 자진 탈퇴`,
-                description: `**${orgName}** 기관이 서비스를 자진 탈퇴했습니다.\n\n**사유**: ${reasonLabel}` +
-                    (reasonDetail ? `\n**상세**: ${reasonDetail}` : ""),
+                description: `**${orgNameMd}** 기관이 서비스를 자진 탈퇴했습니다.\n\n**사유**: ${reasonLabel}` +
+                    (reasonDetail ? `\n**상세**: ${escapeDiscordMarkdown(reasonDetail).slice(0, 1000)}` : ""),
                 color: 15105570, // 주황색 계열
                 fields: [
-                    { name: "탈퇴 기관", value: orgName, inline: true }
+                    { name: "탈퇴 기관", value: orgNameMd, inline: true }
                 ]
             }).catch(e => console.error("Discord alert error:", e));
         }

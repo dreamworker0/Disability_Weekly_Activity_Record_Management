@@ -119,10 +119,17 @@ describe('storage — organizations/** 읽기는 유지된다', () => {
     await assertSucceeds(getBytes(ref(ctx.storage(), CERT)));
   });
 
-  it('같은 기관 멤버는 읽는다', async () => {
+  it('같은 기관 관리자는 읽는다', async () => {
+    await seedFile(CERT);
+    const ctx = authed(ADMIN_A.uid, ADMIN_A.claims);
+    await assertSucceeds(getBytes(ref(ctx.storage(), CERT)));
+  });
+
+  // 보안 점검 17번 — 고유번호증 원본은 기관 관리 서류다
+  it('같은 기관 직원은 읽을 수 없다', async () => {
     await seedFile(CERT);
     const ctx = authed(EMP_A.uid, EMP_A.claims);
-    await assertSucceeds(getBytes(ref(ctx.storage(), CERT)));
+    await assertFails(getBytes(ref(ctx.storage(), CERT)));
   });
 
   // Storage 에뮬레이터는 storage.rules 안의 **크로스서비스 `firestore.get()` 을 구현하지
@@ -141,9 +148,9 @@ describe('storage — organizations/** 읽기는 유지된다', () => {
   // 이어진 신청자 fallback 까지 통째로 거부됐다. 지금은 `.get(키, 기본값)` 이라 조용히 false 다.
   // (예외가 나면 아래는 거부가 아니라 **에러**로 끝나므로 assertFails 로는 구분되지 않아,
   //  '읽을 수 있는 사용자' 로 헬퍼가 정상 평가됨을 확인한다.)
-  it('role 클레임이 없어도 헬퍼가 평가 예외를 내지 않는다 (orgId 만 있는 멤버)', async () => {
+  it('orgId 클레임이 없어도 헬퍼가 평가 예외를 내지 않는다 (기관 없는 superAdmin)', async () => {
     await seedFile(CERT);
-    const ctx = env.authenticatedContext(EMP_A.uid, { orgId: ORG_A } as Record<string, unknown>);
+    const ctx = env.authenticatedContext(SUPER.uid, { role: 'superAdmin' } as Record<string, unknown>);
     await assertSucceeds(getBytes(ref(ctx.storage(), CERT)));
   });
 

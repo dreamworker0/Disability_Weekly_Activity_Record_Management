@@ -26,7 +26,7 @@ jest.mock("firebase-admin/firestore", () => ({
         }),
     }),
 }));
-jest.mock("../utils/discord", () => ({ sendDiscordAlert: (...a: unknown[]) => sendDiscordAlert(...a) }));
+jest.mock("../utils/discord", () => ({ escapeDiscordMarkdown: (s: string) => s, sendDiscordAlert: (...a: unknown[]) => sendDiscordAlert(...a) }));
 jest.mock("../utils/faqData", () => ({ buildFaqPromptText: () => "[FAQ]" }));
 jest.mock("../utils/feedbackImage", () => ({ loadFeedbackImageParts: jest.fn().mockResolvedValue([]) }));
 jest.mock("../utils/lazyDeps", () => ({

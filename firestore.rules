@@ -13,8 +13,13 @@ service cloud.firestore {
         && request.auth.token.role == 'superAdmin';
     }
 
+    // 기관 번호가 실제로 있을 때만 일치로 본다. 예전에는 기관이 없는 사용자(claims orgId=null)와
+    // orgId 가 null 인 문서가 null == null 로 '같은 기관'이 되어, 기관 없는 사람끼리 활동기록 문서를
+    // 만들고 서로 읽을 수 있었다(보안 점검 12번).
     function isOrgMember(orgId) {
       return isSignedIn()
+        && orgId is string
+        && orgId.size() > 0
         && request.auth.token.orgId == orgId;
     }
 

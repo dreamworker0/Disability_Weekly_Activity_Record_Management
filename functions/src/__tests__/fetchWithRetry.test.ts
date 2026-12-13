@@ -2,7 +2,7 @@
  * fetchWithRetry — 외부 API 호출(알림톡, OCR, holidayProxy 등) 의 신뢰성 단위 테스트.
  * 알림톡 PHP 프록시 같은 SPOF 가 일시 실패해도 재시도가 정상 동작하는지 보장한다.
  */
-import { fetchWithRetry } from '../utils/fetchWithRetry';
+import { fetchWithRetry, redactUrl } from '../utils/fetchWithRetry';
 
 describe('fetchWithRetry', () => {
   const originalFetch = global.fetch;
@@ -69,5 +69,18 @@ describe('fetchWithRetry', () => {
     await expect(
       fetchWithRetry('https://x.test', { retries: 1, baseDelayMs: 1, timeoutMs: 10 }),
     ).rejects.toThrow(/timeout/);
+  });
+});
+
+// 보안 점검 16번 — 재시도 로그에 인증키가 든 주소를 통째로 남기지 않는다
+describe('redactUrl', () => {
+  it('쿼리(인증키)를 떼고 호스트·경로만 남긴다', () => {
+    const out = redactUrl('https://apis.data.go.kr/B090041/getRestDeInfo?serviceKey=SECRET123&solYear=2027');
+    expect(out).toBe('https://apis.data.go.kr/B090041/getRestDeInfo?[생략]');
+    expect(out).not.toContain('SECRET123');
+  });
+
+  it('주소가 아니면 통째로 가린다', () => {
+    expect(redactUrl('not a url SECRET')).toBe('[주소 생략]');
   });
 });

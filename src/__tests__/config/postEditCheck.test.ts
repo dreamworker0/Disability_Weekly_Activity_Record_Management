@@ -67,8 +67,19 @@ describe('decide — 코드', () => {
         expect(decide('src/lib/callable.ts').cmd).toContain('--no-warn-ignored');
     });
 
-    it('경로를 인용해 공백이 있어도 한 인수로 넘어간다', () => {
-        expect(decide('src/some dir/a.ts').cmd).toContain('"src/some dir/a.ts"');
+    it('공백이 있는 경로도 한 인수로 넘어간다', () => {
+        expect(decide('src/some dir/a.ts').args?.at(-1)).toBe('src/some dir/a.ts');
+    });
+
+    // 보안 점검 20번 — 파일 이름에 든 명령이 실행되던 길
+    it('파일 이름은 셸을 거치지 않고 "--" 뒤 한 인수로만 넘어간다', () => {
+        const evil = 'src/a"; calc; ".ts';
+        const { file, args } = decide(evil);
+        expect(file).toBe(process.execPath);
+        expect(args?.at(-1)).toBe(evil);
+        expect(args?.at(-2)).toBe('--');
+        expect(args?.[0]).toMatch(/eslint[\\/]bin[\\/]eslint\.js$/);
+        expect(args).toEqual(expect.arrayContaining(['--max-warnings=0', '--no-warn-ignored']));
     });
 });
 

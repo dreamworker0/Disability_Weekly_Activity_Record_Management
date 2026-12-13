@@ -5,6 +5,7 @@ import { logout } from '../../lib/auth';
 import { auth } from '../../lib/firebase';
 import { callWithTokenRefresh } from '../../lib/callable';
 import { refreshTokenSilently } from '../../lib/tokenRefresh';
+import { clearPendingInviteCode, getPendingInviteCode, savePendingInviteCode } from '../../lib/pendingInviteCode';
 
 export default function InviteCodePage() {
     const { user, userData, isSuperAdmin } = useAuth();
@@ -14,16 +15,16 @@ export default function InviteCodePage() {
         const urlCode = params.get('code');
         if (urlCode) return urlCode.replace(/\s/g, '').toUpperCase().slice(0, 6);
 
-        // 2. localStorage 확인 (리다이렉트 등으로 URL에서 파라미터가 유실되었을 경우 복원)
-        const savedCode = localStorage.getItem('pendingInviteCode');
-        if (savedCode) return savedCode.replace(/\s/g, '').toUpperCase().slice(0, 6);
-
-        return '';
+        // 2. 초대 링크로 받아 보관해 둔 코드 (로그인 리다이렉트 등으로 URL 에서 사라졌을 때)
+        return getPendingInviteCode();
     });
+    // 링크로 받은 코드는 미리 채워만 두고, 가입은 사용자가 버튼을 눌러야 한다.
+    // 예전에는 링크를 누르면 확인 없이 바로 가입돼, 남이 보낸 링크 한 번으로 엉뚱한 기관에
+    // 들어가 그 기관에 이용자 정보를 입력할 수 있었다(보안 점검 18번).
+    const [prefilledFromLink] = useState(() => code.length === 6);
     
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
-    const [autoSubmitAttempted, setAutoSubmitAttempted] = useState(false);
     const navigate = useNavigate();
     const baseId = useId();
     const codeInputRef = useRef<HTMLInputElement>(null);
@@ -77,7 +78,7 @@ export default function InviteCodePage() {
             if (auth.currentUser) await refreshTokenSilently(auth.currentUser);
 
             // 가입 성공 후 저장된 초대 코드 정리
-            localStorage.removeItem('pendingInviteCode');
+            clearPendingInviteCode();
 
             // onSnapshot이 자동으로 userData를 업데이트하므로 잠시 대기
             await new Promise(resolve => setTimeout(resolve, 1000));
@@ -99,15 +100,6 @@ export default function InviteCodePage() {
             setLoading(false);
         }
     };
-
-    // 자동 가입 처리: 초대 링크를 타고 왔거나 저장된 코드가 6자리인 경우 자동 실행
-    useEffect(() => {
-        if (code.length === 6 && user && !user.isAnonymous && !autoSubmitAttempted && !error) {
-            setAutoSubmitAttempted(true);
-            processJoinOrg(code);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [code, user, autoSubmitAttempted, error]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -178,6 +170,12 @@ export default function InviteCodePage() {
                                 />
                             </div>
 
+                            {prefilledFromLink && !error && (
+                                <p role="status" className="bg-primary-50 border border-primary-200 rounded-xl px-4 py-3 text-sm text-primary-800 dark:bg-primary-900/20 dark:border-primary-800/40 dark:text-primary-200">
+                                    초대 링크의 코드를 채워 두었습니다. 기관 관리자에게 직접 받은 링크가 맞는지 확인한 뒤 &lsquo;기관 참여하기&rsquo;를 눌러 주세요.
+                                </p>
+                            )}
+
                             {error && (
                                 <p id={`${baseId}-code-error`} className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:border-red-800/40 dark:text-red-300 animate-slide-down">{error}</p>
                             )}
@@ -202,7 +200,7 @@ export default function InviteCodePage() {
                                 <p className="text-sm text-amber-800 dark:text-amber-200 mb-3 font-medium">안전한 사용을 위해 로그인이 필요합니다.</p>
                                 <button
                                     onClick={() => {
-                                        if (code) localStorage.setItem('pendingInviteCode', code);
+                                        if (code) savePendingInviteCode(code);
                                         logout().then(() => navigate('/login'));
                                     }}
                                     className="btn-primary w-full shadow-sm text-sm"
