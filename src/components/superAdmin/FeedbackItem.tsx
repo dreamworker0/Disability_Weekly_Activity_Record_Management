@@ -4,6 +4,7 @@ import type { Feedback } from '../../types';
 import MarkdownText from '../common/MarkdownText';
 import MarkdownEditor from '../common/MarkdownEditor';
 import { markdownToPlainText } from '../../lib/miniMarkdown';
+import { isOwnFeedbackImageUrl } from '../../lib/feedbackImageUrl';
 
 /** 답변 상한 — 서버 sendFeedbackReply 의 입력 검증(5000자)과 같다 */
 const REPLY_MAX_LENGTH = 5000;
@@ -53,6 +54,8 @@ export default memo(function FeedbackItem({
     // 첨부 이미지는 업로드 90일 뒤 Storage 수명 주기가 파기한다(내부관리계획 제11조).
     // 파기된 뒤에도 imageUrls 는 Firestore 에 남으므로, 깨진 이미지 아이콘 대신 파기 사실을 보여준다.
     const [purgedImages, setPurgedImages] = useState<Set<string>>(new Set());
+    // 우리 저장소의 작성자 본인 폴더 사진만 띄운다 — 외부 주소를 열면 운영자 접속 위치가 새어 나간다.
+    const imageUrls = (fb.imageUrls ?? []).filter((url) => isOwnFeedbackImageUrl(url, fb.authorUid));
 
     // 초안이 새로 생성되면 상태값 업데이트
     useEffect(() => {
@@ -99,12 +102,12 @@ export default memo(function FeedbackItem({
                         </p>
                         <div className="flex items-center gap-3 mt-2 text-xs text-surface-500 dark:text-surface-400">
                             <span>{formatTimestampFull(fb.createdAt) || '-'}</span>
-                            {fb.imageUrls && fb.imageUrls.length > 0 && (
+                            {imageUrls.length > 0 && (
                                 <span className="flex items-center gap-1">
                                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 21h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75a1.5 1.5 0 0 0-1.5 1.5v13.5a1.5 1.5 0 0 0 0 3z" />
                                     </svg>
-                                    이미지 {fb.imageUrls?.length ?? 0}장
+                                    이미지 {imageUrls.length}장
                                 </span>
                             )}
                         </div>
@@ -171,11 +174,11 @@ export default memo(function FeedbackItem({
                     <MarkdownText text={fb.message || ''} className="text-sm text-surface-700 dark:text-surface-300 mb-4" />
 
                     {/* 첨부 이미지 */}
-                    {fb.imageUrls && fb.imageUrls.length > 0 && (
+                    {imageUrls.length > 0 && (
                         <div>
                             <p className="text-xs font-medium text-surface-500 dark:text-surface-400 mb-2">첨부 이미지</p>
                             <div className="flex gap-3 flex-wrap">
-                                {fb.imageUrls?.map((url: string, idx: number) => (
+                                {imageUrls.map((url: string, idx: number) => (
                                     purgedImages.has(url) ? (
                                         <div
                                             key={idx}

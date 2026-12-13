@@ -5,6 +5,7 @@ import { isInAppBrowser, openInExternalBrowser, copyUrlToClipboard } from '../..
 import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
 import { logger } from '../../lib/logger';
+import { getPendingInviteCode } from '../../lib/pendingInviteCode';
 
 const COPY_FAILED_MESSAGE = '주소를 복사하지 못했습니다. 주소창의 주소를 길게 눌러 복사하세요.';
 
@@ -41,7 +42,7 @@ export default function LoginPage() {
     /** 공유할 URL 획득 (초대 코드가 로컬스토리지에 있으면 복원) */
     const getShareUrl = () => {
         const url = new URL(window.location.href);
-        const code = localStorage.getItem('pendingInviteCode');
+        const code = getPendingInviteCode();
         if (code) {
             url.searchParams.set('code', code);
         }

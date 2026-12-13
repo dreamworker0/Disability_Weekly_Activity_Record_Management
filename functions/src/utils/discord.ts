@@ -5,6 +5,25 @@ import { scrubPiiString } from "./scrubPii";
 // cleanSecret: 값에 BOM·개행이 섞이면 fetch 가 URL 파싱에서 바로 실패한다.
 const DISCORD_WEBHOOK_URL = cleanSecret(process.env.DISCORD_WEBHOOK_URL);
 
+/** Discord embed 한도 — 넘으면 요청 전체가 400 으로 거절돼 알림이 아예 오지 않는다 */
+const FIELD_NAME_MAX = 256;
+const FIELD_VALUE_MAX = 1000; // 한도는 1024 — 말줄임표 여유
+const TITLE_MAX = 256;
+
+function clip(text: string, max: number): string {
+    const chars = Array.from(text);
+    return chars.length <= max ? text : `${chars.slice(0, max - 1).join("")}…`;
+}
+
+/**
+ * 사용자가 정한 값(기관명·탈퇴 사유 등)을 Discord 서식에 넣기 전에 서식 기호를 무력화한다.
+ * 기관명에 `[여기](https://…)` 를 넣어 운영자 채널에 가짜 링크를 띄우거나 `**` 로 알림 모양을
+ * 흐트러뜨리던 길을 막는다(보안 점검 14번). 우리가 쓰는 서식(** 굵게)은 호출부가 바깥에 붙인다.
+ */
+export function escapeDiscordMarkdown(text: string): string {
+    return String(text ?? "").replace(/([\\*_~`|>[\]()#])/g, "\\$1");
+}
+
 export interface DiscordAlertOptions {
     title: string;
     description: string;
@@ -40,13 +59,14 @@ export async function sendDiscordAlert({
             body: JSON.stringify({
                 embeds: [
                     {
-                        title: scrubPiiString(title),
+                        title: clip(scrubPiiString(title), TITLE_MAX),
                         description: scrubPiiString(description).substring(0, 4000), // Discord 본문 길이 제한 방어
                         color,
                         timestamp: new Date().toISOString(),
                         fields: fields.map((f) => ({
-                            name: scrubPiiString(f.name),
-                            value: scrubPiiString(f.value),
+                            name: clip(scrubPiiString(f.name), FIELD_NAME_MAX),
+                            // 빈 값도 Discord 가 거절한다
+                            value: clip(scrubPiiString(f.value), FIELD_VALUE_MAX) || "-",
                             inline: f.inline,
                         })),
                     },

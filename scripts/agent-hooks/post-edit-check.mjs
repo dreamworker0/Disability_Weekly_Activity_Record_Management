@@ -16,7 +16,7 @@
  *
  * cwd 에 의존하지 않는다: 저장소 루트를 스크립트 위치(scripts/agent-hooks/)에서 역산.
  */
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,11 @@ export { toRepoRelative };
  *    (그게 이 훅이 메우려던 공백이다). `__tests__/postEditCheck.test.ts` 가 이걸 고정한다.
  *    `--no-warn-ignored`: 무시 대상 파일을 편집했을 때 경고로 실패하지 않게 한다.
  *
- * @returns {{kind: 'agent-docs'|'eslint'|'skip', cmd: string|null, label: string|null}}
+ * ⚠️ 파일 이름을 셸 명령 문자열에 끼워 넣지 말 것. 예전에는 `npx eslint "${rel}"` 을 execSync 로
+ *    돌려, 이름에 `"` 나 `$(…)` 가 든 파일을 편집하면 그 부분이 명령으로 실행됐다(보안 점검 20번).
+ *    eslint 는 셸 없이 execFileSync(node, [eslint.js, …, '--', rel]) 로 부른다. `cmd` 는 표시용이다.
+ *
+ * @returns {{kind: 'agent-docs'|'eslint'|'skip', cmd: string|null, label: string|null, file?: string, args?: string[]}}
  */
 export function decide(rel) {
     if (!rel) return { kind: 'skip', cmd: null, label: null };
@@ -50,10 +54,13 @@ export function decide(rel) {
     }
 
     if (/\.(tsx?|jsx?)$/.test(rel)) {
+        const flags = ['--max-warnings=0', '--no-warn-ignored'];
         return {
             kind: 'eslint',
-            cmd: `npx eslint --max-warnings=0 --no-warn-ignored "${rel}"`,
+            cmd: `npx eslint ${flags.join(' ')} "${rel}"`,
             label: 'eslint',
+            file: process.execPath,
+            args: [path.join(root, 'node_modules', 'eslint', 'bin', 'eslint.js'), ...flags, '--', rel],
         };
     }
 
@@ -73,11 +80,13 @@ if (isMain) {
     }
 
     const rel = toRepoRelative(filePath);
-    const { cmd, label } = decide(rel);
+    const { cmd, label, file, args } = decide(rel);
     if (!cmd) process.exit(0);
 
     try {
-        execSync(cmd, { cwd: root, stdio: 'pipe' });
+        // 파일 이름이 들어가는 명령은 셸을 거치지 않는다. 고정 문자열(agent-docs)만 execSync.
+        if (file && args) execFileSync(file, args, { cwd: root, stdio: 'pipe' });
+        else execSync(cmd, { cwd: root, stdio: 'pipe' });
         process.exit(0);
     } catch (e) {
         const out = `${e.stdout?.toString() || ''}${e.stderr?.toString() || ''}`.trim();

@@ -11,7 +11,7 @@
  * 설정 한 줄(`runs-on`)이 이 경계를 정하고, 예산 압박으로 되돌리고 싶어지기 쉬운 자리라
  * 여기서 못 박는다:
  *  - deploy.yml 의 모든 잡은 **ubuntu-latest 리터럴**이다(변수 스위치 없음)
- *  - ci.yml 은 Dependabot PR 을 **PR 작성자 기준**으로 호스티드에 보낸다
+ *  - ci.yml 의 모든 잡도 **ubuntu-latest 리터럴**이다(예전 CI_RUNNER 스위치는 없앴다)
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
@@ -43,21 +43,20 @@ describe('deploy.yml — 호스티드 고정', () => {
     });
 });
 
-describe('ci.yml — Dependabot PR 은 호스티드', () => {
-    const [runsOn] = runsOnValues(workflow('ci.yml'));
+describe('ci.yml — 호스티드 고정 (보안 점검 21번)', () => {
+    const ci = workflow('ci.yml');
 
-    it('Dependabot 이 작성한 PR 이면 ubuntu-latest 로 간다', () => {
-        expect(runsOn).toContain("github.event.pull_request.user.login == 'dependabot[bot]'");
-        // 그 조건이 CI_RUNNER(셀프호스티드)보다 **먼저** 평가돼야 한다
-        expect(runsOn.indexOf('dependabot[bot]')).toBeLessThan(runsOn.indexOf('vars.CI_RUNNER'));
+    // PR(외부인·Dependabot 포함)의 코드가 상주 러너에서 돌면 캐시·바이너리 오염이 다음 잡으로 번진다.
+    // 예전 `vars.CI_RUNNER` 스위치는 변수 하나로 그 길을 조용히 되살릴 수 있었다.
+    it('모든 잡의 runs-on 이 ubuntu-latest 리터럴이다', () => {
+        const values = runsOnValues(ci);
+        expect(values.length).toBeGreaterThanOrEqual(1);
+        for (const v of values) expect(v).toBe('ubuntu-latest');
     });
 
-    it('판정에 github.actor 를 쓰지 않는다 (사람이 재실행하면 값이 바뀐다)', () => {
-        expect(runsOn).not.toContain('github.actor');
-    });
-
-    it('master push 는 계속 호스티드다', () => {
-        expect(runsOn).toContain("github.event_name == 'push'");
+    it('러너를 바꾸는 변수 스위치를 쓰지 않는다', () => {
+        const code = ci.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+        expect(code).not.toMatch(/vars\.CI_RUNNER/);
     });
 });
 

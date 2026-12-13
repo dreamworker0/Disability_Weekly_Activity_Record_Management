@@ -15,6 +15,10 @@ function isOrgMember(orgId) {
   return request.auth != null && request.auth.token.get('orgId', '') == orgId;
 }
 
+function isOrgAdmin(orgId) {
+  return isOrgMember(orgId) && request.auth.token.get('role', '') == 'admin';
+}
+
 service firebase.storage {
   match /b/{bucket}/o {
     // 기관 증빙서류(고유번호증 등) — **읽기 전용**이다.
@@ -37,7 +41,10 @@ service firebase.storage {
       // Firestore fallback 이 필요하다. (심사 화면의 DocumentViewer 는 이 규칙이 아니라 superAdmin
       // 전용 콜러블 getOrgDocument 로 받는다. 파일에 다운로드 토큰을 붙이면 이 규칙을 통째로
       // 우회하는 공개 링크가 생기므로 붙이지 않는다 — do-not-reintroduce R20.)
-      allow read: if isOrgMember(orgId)
+      //
+      // 기관 멤버 중 **관리자만** 읽는다. 고유번호증 원본은 기관 관리 서류라 직원이 볼 일이 없다
+      // (보안 점검 17번). 화면에서 이 경로를 직접 읽는 코드는 없다(firebase/storage 는 건의 사진만 쓴다).
+      allow read: if isOrgAdmin(orgId)
                   || isSuperAdmin()
                   || (request.auth != null
                       && firestore.get(/databases/(default)/documents/organizations/$(orgId)).data.applicantUid == request.auth.uid);

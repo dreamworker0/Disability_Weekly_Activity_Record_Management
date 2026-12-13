@@ -4,7 +4,7 @@ import {
   assertSucceeds,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { ADMIN_A, EMP_A, ORG_A, ORG_B, authed, createTestEnv } from './setup';
 
 let env: RulesTestEnvironment;
@@ -253,5 +253,28 @@ describe('activityRecords — 작성자 경로의 상태값·작성시각 제한
     await assertSucceeds(
       updateDoc(doc(ctx.firestore(), 'activityRecords', 'rec-1'), { status: 'completed' }),
     );
+  });
+});
+
+// 보안 점검 12번 — 기관 없는 사용자끼리 null == null 로 '같은 기관'이 되던 길
+describe('activityRecords — 기관이 없는 사용자', () => {
+  it('기관 없는 사용자는 orgId 가 null 인 기록을 만들 수 없다', async () => {
+    const ctx = authed(env, 'no-org-1', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'activityRecords', 'rec-null'), {
+        orgId: null,
+        createdBy: 'no-org-1',
+        createdAt: serverTimestamp(),
+        content: 'x',
+      }),
+    );
+  });
+
+  it('기관 없는 사용자는 orgId 가 null 인 남의 기록을 읽을 수 없다', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'activityRecords', 'rec-null2'), { orgId: null, createdBy: 'no-org-1' });
+    });
+    const ctx = authed(env, 'no-org-2', {});
+    await assertFails(getDoc(doc(ctx.firestore(), 'activityRecords', 'rec-null2')));
   });
 });

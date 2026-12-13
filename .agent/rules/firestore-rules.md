@@ -24,7 +24,7 @@ description: Firestore & Storage 보안 규칙 수정 가이드. firestore.rules
 |------|------|
 | `isSignedIn()` | 로그인 여부 (`request.auth != null`) |
 | `isSuperAdmin()` | `request.auth.token.role == 'superAdmin'` |
-| `isOrgMember(orgId)` | `request.auth.token.orgId == orgId` — 해당 기관 소속 여부 |
+| `isOrgMember(orgId)` | `orgId is string && orgId.size() > 0 && request.auth.token.orgId == orgId` — 해당 기관 소속 여부. 기관 번호가 비어 있으면 늘 false 다(기관 없는 사용자끼리 `null == null` 로 같은 기관이 되던 문제, 2026-12 보안 점검 12번) |
 | `isOrgAdmin(orgId)` | 해당 기관 소속 + `role == 'admin'` |
 | `isOwner(uid)` | 자신의 문서 여부 (`request.auth.uid == uid`) |
 | `userOrgId()` | 현재 사용자의 orgId claim |
@@ -140,8 +140,8 @@ match /organizations/{orgId} {
 
 `storage.rules`도 동일하게 **Custom Claims 헬퍼**(`isSuperAdmin()`, `isOrgMember(orgId)`)를 최상단에 정의해 사용한다. `allow read, write: if request.auth != null` 같은 **로그인만 확인하는 전역 규칙은 금지** — 실제 파일은 경로별로 좁게 연다:
 
-- `organizations/{orgId}/**` — 기관 고유번호증 사본. read/write 모두 기관 소속(claims) 또는 신청자 본인(`firestore.get()`으로 `applicantUid` 확인 — 신청자는 아직 claims가 없어 Firestore fallback 유지)으로 제한.
-- `feedbacks/{userId}/…`, `feedbacks/ocr-report/{userId}/…` — 본인 폴더만 읽기/쓰기.
+- `organizations/{orgId}/**` — 기관 고유번호증 사본. **클라이언트 쓰기 불가**(서버만 쓴다). 읽기는 그 기관 **관리자**(claims role=admin)·superAdmin·신청자 본인(`firestore.get()`으로 `applicantUid` 확인 — 신청자는 아직 claims가 없어 Firestore fallback 유지). 직원은 못 읽는다(2026-12 보안 점검 17번).
+- `feedbacks/{userId}/…` — 건의 사진. 본인 폴더, 기관 소속자(claims orgId)만, 앱이 만드는 이름(`{밀리초}_{0~4}.jpg`)으로 새로 만들기만(덮어쓰기·삭제 불가). `feedbacks/ocr-report/{userId}/…` 는 쓰는 화면이 없어 쓰기를 닫았다(읽기만).
 
 새 업로드 경로를 열 때는 기존 패턴대로 **크기·타입 제한**을 반드시 포함한다:
 

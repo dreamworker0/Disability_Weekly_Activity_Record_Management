@@ -28,24 +28,16 @@ concurrency:
 
 jobs:
   ci:
-    # PR 은 로컬 WSL 러너, master push 는 호스티드로 나눈다.
+    # ⛔ CI 는 **항상 GitHub 호스티드**에서 돈다. 셀프호스티드로 되돌리지 말 것.
     #
-    # 분(minute) 소모는 거의 전부 PR 쪽이다(2026-09 보름 실측 CI 1,263분 중 대부분).
-    # 그 대부분을 로컬로 옮겨 과금을 없애면서, master push 에서만 도는 E2E 는
-    # 호스티드에 남겨 타이밍 안정성을 지킨다 — 이 PC 는 4개 리포의 러너 5개를
-    # 함께 돌리므로 경합이 평상시 상태이고(실적관리 ci.yml 만 7잡 병렬),
-    # 그 여파로 CI 가 9분 34초 → 14분 20초로 느려지면서 Authed E2E 22개 중
-    # 3개가 60초 타임아웃으로 실패했다(2026-09-15, OOM 아님).
-    #
-    # 리포 변수 CI_RUNNER 를 지우면 PR 도 즉시 ubuntu-latest 로 되돌아간다.
-    # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것(dcb2166 참고).
-    #
-    # ⛔ **Dependabot PR 은 항상 호스티드.** 그 PR 의 내용은 외부 npm 패키지의 새 버전이고,
-    # `npm ci` 가 install 스크립트를 실행한다. 상주 러너에서 돌리면 악성 버전 하나가
-    # ~/.npm·npx 캐시나 러너 바이너리에 남아 이후 잡(같은 PC 의 다른 리포 포함)으로 번질 수
-    # 있다. 사람 PR 은 작성자가 협업자뿐이라 로컬에 둔다. 판정은 PR **작성자**로 한다 —
-    # github.actor 는 사람이 재실행하면 바뀌어 Dependabot 코드가 로컬로 새어 들어간다.
-    runs-on: ${{ ((github.event_name == 'push' || github.event.pull_request.user.login == 'dependabot[bot]') && 'ubuntu-latest') || vars.CI_RUNNER || 'ubuntu-latest' }}
+    # 예전에는 리포 변수 CI_RUNNER 로 PR 을 PC(WSL) 상주 러너에서 돌렸다(분 예산 절감).
+    # 그런데 PR 의 코드는 `npm ci`(install 스크립트 포함)·테스트로 그 PC 에서 그대로 실행되고,
+    # ~/.npm·npx 캐시나 러너 바이너리에 남은 것이 이후 잡(같은 PC 의 다른 리포 포함)으로 번질
+    # 수 있다. 저장소가 공개였던 동안에는 외부인의 PR 이 그 길을 탈 수 있었다(보안 점검 21번).
+    # 지금은 저장소가 비공개이고 러너도 내렸지만, 변수 하나로 조용히 되살아나는 분기를 남기지
+    # 않는다 — deploy.yml 의 gate 잡과 같은 원칙이다. 아래 `runner.environment` 분기들은
+    # 호스티드에서는 늘 같은 쪽으로 평가되므로 그대로 두어도 동작이 같다.
+    runs-on: ubuntu-latest
     # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
     timeout-minutes: 25
     env:

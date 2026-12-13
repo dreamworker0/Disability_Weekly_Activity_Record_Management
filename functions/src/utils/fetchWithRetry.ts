@@ -4,6 +4,16 @@
  * 외부 API 연동 시 네트워크 지연이나 일시적 장애를 극복하고
  * Cloud Functions의 무한 대기를 방지합니다.
  */
+/** 로그용 주소 — 쿼리·조각을 떼고 호스트·경로만 남긴다 */
+export function redactUrl(url: string): string {
+    try {
+        const u = new URL(url);
+        return `${u.origin}${u.pathname}${u.search ? "?[생략]" : ""}`;
+    } catch {
+        return "[주소 생략]";
+    }
+}
+
 export interface FetchWithRetryOptions extends RequestInit {
     retries?: number;
     baseDelayMs?: number;
@@ -50,7 +60,8 @@ export async function fetchWithRetry(url: string, options: FetchWithRetryOptions
             }
 
             const delay = baseDelayMs * Math.pow(2, attempt);
-            console.warn(`[fetchWithRetry] Attempt ${attempt + 1} failed, retrying in ${delay}ms... URL: ${url}`);
+            // 주소의 쿼리(인증키 serviceKey 등)는 기록하지 않는다 — 로그를 볼 수 있는 사람이면 키를 볼 수 있었다(보안 점검 16번)
+            console.warn(`[fetchWithRetry] Attempt ${attempt + 1} failed, retrying in ${delay}ms... URL: ${redactUrl(url)}`);
             await new Promise(resolve => setTimeout(resolve, delay));
             attempt++;
         }
