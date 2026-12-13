@@ -7,6 +7,7 @@
  */
 import { getStorage } from "firebase-admin/storage";
 import { createGenAI } from "./lazyDeps";
+import { hasValidCheckDigit, normalizeBusinessNumber } from "./businessNumber";
 
 // 클라이언트(useOrgApplications 'AI 재분석')가 소비하는 계약 — 기관명 대조 검증.
 export interface OcrResult {
@@ -18,6 +19,11 @@ export interface OcrResult {
     aiVerified: boolean;
     /** 비영리 서류로 판별됐는지 — 자동 승인 조건 중 하나. 화면에 미충족 사유로 표시된다. */
     nonProfit: boolean;
+    /**
+     * 고유번호가 10자리이고 검증번호(마지막 자리)가 맞는지 — 자동 승인 조건.
+     * OCR 오독이나 아무렇게나 그린 위조 서류의 번호는 대부분 여기서 걸린다.
+     */
+    uniqueNumberValid: boolean;
     raw: string;
 }
 
@@ -259,7 +265,9 @@ export async function analyzeOrgDocument(
         model: "gemini-3.1-flash-lite",
         // JSON 강제 — 모델이 항상 유효한 JSON 만 응답하도록 해 파싱 실패율을 낮춘다.
         // (아래 정규식 매칭은 방어적 폴백으로 유지)
-        config: { responseMimeType: "application/json" },
+        // maxOutputTokens: 응답은 짧은 JSON 하나다. 상한이 없으면 서류 속 문구가 모델을 길게
+        // 말하게 만들어 호출당 출력 비용이 커질 수 있다.
+        config: { responseMimeType: "application/json", maxOutputTokens: 1024 },
         contents: [
             {
                 role: "user",
@@ -286,6 +294,7 @@ export async function analyzeOrgDocument(
         address: null,
         aiVerified: false,
         nonProfit: false,
+        uniqueNumberValid: false,
         raw: text,
     };
 
@@ -306,9 +315,15 @@ export async function analyzeOrgDocument(
     if (typeof orgName === "string" && orgName.trim() && result.extractedName) {
         result.nameMatch = isSameOrgName(orgName, result.extractedName);
     }
-    // aiVerified: 기관명이 일치하고 고유번호까지 추출된 경우 자동 검증 통과로 표시.
-    // (운영자 최종 승인 보조 신호 — 판정 규칙은 필요 시 조정 가능)
-    result.aiVerified = result.nameMatch && !!result.uniqueNumber;
+    // 고유번호는 표기를 하나로 맞춘 뒤 검증번호를 확인한다(utils/businessNumber.ts).
+    // 표기를 맞추지 않으면 하이픈만 빼서 중복 검사를 피할 수 있었다. 10자리가 아니면
+    // 읽은 그대로 두어 운영자가 화면에서 무엇을 읽었는지 볼 수 있게 한다.
+    const normalizedNumber = normalizeBusinessNumber(result.uniqueNumber);
+    if (normalizedNumber) result.uniqueNumber = normalizedNumber;
+    result.uniqueNumberValid = hasValidCheckDigit(result.uniqueNumber);
+
+    // aiVerified: 기관명이 일치하고, 검증번호까지 맞는 고유번호를 읽은 경우에만 통과로 표시.
+    result.aiVerified = result.nameMatch && result.uniqueNumberValid;
 
     // 비영리 판별은 자동 승인 조건이자 화면의 미충족 사유 — 두 호출 경로가 같은 값을 쓰도록 여기서 계산한다.
     result.nonProfit = isNonProfitDocument(
@@ -319,7 +334,8 @@ export async function analyzeOrgDocument(
     );
 
     console.log(
-        `OCR 완료: nameMatch=${result.nameMatch}, aiVerified=${result.aiVerified}, nonProfit=${result.nonProfit}`,
+        `OCR 완료: nameMatch=${result.nameMatch}, uniqueNumberValid=${result.uniqueNumberValid}, ` +
+            `aiVerified=${result.aiVerified}, nonProfit=${result.nonProfit}`,
     );
 
     return result;

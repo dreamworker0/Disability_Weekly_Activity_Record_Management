@@ -7,7 +7,7 @@
  *
  * 자동 승인 조건 (AND):
  *   1. 서류상 기관명 = 신청 기관명 (nameMatch)
- *   2. 고유번호(사업자/고유) 추출됨
+ *   2. 고유번호(사업자/고유) 추출됨 + 검증번호(마지막 자리)가 맞음 (uniqueNumberValid)
  *   3. 비영리 문서로 판별됨 (고유번호증 또는 비영리 키워드/사업자번호 점수)
  *   4. 동일 고유번호의 pending/approved 기관이 존재하지 않음 (중복 방지)
  *
@@ -28,6 +28,7 @@ import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
 import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
+import { businessNumberLookupKeys } from "../utils/businessNumber";
 
 /**
  * 화면에 남길 실패 메시지 정리 — 길이 제한 + API 키 형태 마스킹.
@@ -109,6 +110,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
                     nameMatch: ocr.nameMatch,
                     address: ocr.address,
                     nonProfit: ocr.nonProfit,
+                    uniqueNumberValid: ocr.uniqueNumberValid,
                     duplicateUniqueNumber,
                 },
                 uniqueNumber: ocr.uniqueNumber || "",
@@ -117,7 +119,8 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 aiVerifyError: FieldValue.delete(),
             });
 
-            // 엄격 기준: nameMatch(=ocr.aiVerified) + 고유번호 + 비영리. 하나라도 불충족이면 pending 유지.
+            // 엄격 기준: nameMatch + 검증번호가 맞는 고유번호(둘이 곧 ocr.aiVerified) + 비영리.
+            // 하나라도 불충족이면 pending 유지.
             const wantApprove = ocr.aiVerified && ocr.nonProfit;
 
             // 승인 확정은 트랜잭션으로: 라이브 상태 재확인(멱등성) + 중복 고유번호 재확인(경합 직렬화) + 문서 쓰기.
@@ -136,10 +139,13 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 }
 
                 // 중복 고유번호 재확인 — 트랜잭션 내 쿼리로 동시 신청 경합까지 직렬화한다.
+                // 승인 경로에서는 aiVerified 가 검증번호까지 확인했으므로 uniqueNumber 는 이미
+                // `000-00-00000` 표기다. 정규화 이전에 숫자만으로 저장된 문서도 함께 본다 —
+                // 예전에는 문자열 그대로 비교해서 하이픈만 빼면 중복 검사를 피할 수 있었다.
                 if (ocr.uniqueNumber) {
                     const dupSnap = await tx.get(
                         db.collection("organizations")
-                            .where("uniqueNumber", "==", ocr.uniqueNumber)
+                            .where("uniqueNumber", "in", businessNumberLookupKeys(ocr.uniqueNumber))
                             .where("status", "in", ["pending", "approved"]),
                     );
                     if (dupSnap.docs.some((d) => d.id !== orgId)) {

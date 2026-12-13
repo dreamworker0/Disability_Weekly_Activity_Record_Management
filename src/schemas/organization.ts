@@ -55,6 +55,8 @@ export const organizationSchema = z.object({
         address: z.string().optional().catch(undefined),
         /** 자동 승인 조건 — 비영리 서류로 판별됐는지. 화면의 미충족 사유 표시에 쓰인다. */
         nonProfit: z.boolean().optional().catch(undefined),
+        /** 자동 승인 조건 — 고유번호가 10자리이고 검증번호(마지막 자리)가 맞는지. */
+        uniqueNumberValid: z.boolean().optional().catch(undefined),
         /** 자동 승인 조건 — 같은 고유번호의 pending/approved 기관이 이미 있는지. */
         duplicateUniqueNumber: z.boolean().optional().catch(undefined),
         // rejected·reason(자동거절 기능 잔재)은 2026-07-29 제거했다 — 기능은 2026-06 에 삭제됐고,

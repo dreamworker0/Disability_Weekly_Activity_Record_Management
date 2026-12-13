@@ -27,10 +27,10 @@
 |------|------|
 | **타입** | `onCall` |
 | **설명** | 비영리 증빙 서류를 Gemini API로 OCR 처리하여 기관 정보를 추출 |
-| **필수 파라미터** | `storagePath` (string) 또는 `imageBase64` (string) 중 하나 필수. 선택: `mimeType` (string) |
+| **필수 파라미터** | `storagePath` (string, `organizations/{orgId}/` 안의 증빙 경로). 선택: `orgName` (string). 파일을 직접 넣는 `imageBase64` 경로는 2026-12 제거(아무 계정이나 AI 요금을 쓰게 할 수 있었음) |
 | **응답 형식** | `{ orgName, bizNumber, repName, address, phone, isNonProfit, orgType, confidence, raw }` |
-| **권한 요구사항** | 인증된 사용자 (로그인 필수) |
-| **비고** | `memory: 512MiB`, `minInstances: 0`(상시 워밍 제거 — Cloud Run 비용 절감, 2026-07 재도입 금지), `concurrency: 5`, `enforceAppCheck: true`, secrets: `GEMINI_API_KEY`. Rate Limit: 사용자당 분당 3회. 이미지 크기 최대 5MB |
+| **권한 요구사항** | superAdmin 전용 (신청 관리 'AI 재분석') |
+| **비고** | `memory: 512MiB`, `minInstances: 0`(상시 워밍 제거 — Cloud Run 비용 절감, 2026-07 재도입 금지), `concurrency: 5`, `enforceAppCheck: true`, secrets: `GEMINI_API_KEY`. Rate Limit: 사용자당 분당 3회. Gemini 응답 `maxOutputTokens: 1024`. 고유번호는 `000-00-00000` 으로 정규화하고 검증번호를 확인한다(`uniqueNumberValid`) |
 
 ---
 
@@ -474,9 +474,9 @@
 | 권한 | 함수 |
 |------|------|
 | **인증 불요** (공개) | `submitOrgApplication`, `submitPublicFeedback` |
-| **인증 필수** (로그인만) | `ocrDocument`, `joinOrganization`, `askAI`, `confirmPayment` |
+| **인증 필수** (로그인만) | `joinOrganization`, `askAI`, `confirmPayment` |
 | **admin / superAdmin** | `disableUser`, `createOrder` |
-| **superAdmin 전용** | `restoreUser`, `regenerateFeedbackDraft`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
+| **superAdmin 전용** | `ocrDocument`, `restoreUser`, `regenerateFeedbackDraft`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
 | **기관 소속 사용자** | `sendAdminNotice` |
 | **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
 | **스케줄러 (권한 없음)** | `nightlyMaintenance`, `weeklyMaintenance`, `archiveAccessLogs`, `snapshotMonthlyBilling`, `computeDashboardStats` |
