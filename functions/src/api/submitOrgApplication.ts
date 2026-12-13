@@ -13,12 +13,29 @@ import { boundedString, parseInput, trimmed, optionalInput } from "../utils/vali
 const REQUIRED = "필수 입력 항목이 누락되었습니다.";
 const IMAGE_REQUIRED = "증빙서류 이미지 데이터가 누락되었습니다.";
 const MOBILE_PHONE_REQUIRED = "카카오톡을 받을 수 있는 휴대폰 번호(010 등)를 입력해 주세요.";
+const ORG_NAME_PLAIN = "기관명에는 인터넷 주소나 < > [ ] { } 같은 기호를 쓸 수 없습니다.";
+const APPLICANT_NAME_PLAIN = "신청자 이름에는 인터넷 주소나 < > [ ] { } 같은 기호를 쓸 수 없습니다.";
+
+/**
+ * 기관명·신청자 이름은 승인 알림톡(우리 카카오 채널 명의), 승인 메일, 운영자 Discord 알림
+ * 본문에 그대로 들어간다. 비로그인 신청자가 여기에 링크나 서식 기호를 넣으면 공식 채널로
+ * 낚시 문구를 보낼 수 있었다(위조 서류로 자동 승인까지 받으면 수신 번호도 신청자가 정한다).
+ * 이름에 필요한 글자(한글·영문·숫자·공백·괄호·가운뎃점 등)는 그대로 두고 주소 모양과
+ * 서식 기호만 막는다 — `(사)○○복지관` 같은 괄호 표기는 흔하다.
+ */
+export function isPlainName(value: string): boolean {
+    if (/[<>[\]{}`|\\]/.test(value)) return false;
+    if (/(https?:\/\/|www\.)/i.test(value)) return false;
+    // 도메인 모양 — "abc.com", "evil.kr/..." 등
+    if (/[a-z0-9-]+\.(com|net|org|kr|co|io|me|xyz|link|site|info|biz|ly|app|dev|shop)\b/i.test(value)) return false;
+    return true;
+}
 
 // 비로그인 공개 엔드포인트다 — 상한이 없으면 누구나 임의 크기 문서를 만들 수 있다.
-// 이미지 상한은 ocrDocument 와 같은 MAX_BASE64_SIZE(원본 ~5MB)를 쓴다.
+// 이미지 상한은 MAX_BASE64_SIZE(원본 ~5MB)다.
 const inputSchema = z.object({
-    orgName: trimmed(REQUIRED, 200),
-    applicantName: trimmed(REQUIRED, 100),
+    orgName: trimmed(REQUIRED, 200).refine(isPlainName, ORG_NAME_PLAIN),
+    applicantName: trimmed(REQUIRED, 100).refine(isPlainName, APPLICANT_NAME_PLAIN),
     applicantEmail: trimmed(REQUIRED, 320),
     // 승인되면 초대 코드가 이 번호로 카카오 알림톡으로 간다 — 유선 번호면 받지 못하므로
     // 휴대폰(010·011·016~019)만 받는다. 화면(useOrgApplication.isMobilePhone)과 같은 규칙.

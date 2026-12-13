@@ -53,6 +53,21 @@ describe('getAutoApprovalBlockers', () => {
         expect(keys).toContain('duplicateUniqueNumber');
     });
 
+    it('읽은 고유번호의 검증번호가 틀리면 그 번호와 함께 사유로 올린다', () => {
+        const app = makeApp({
+            aiVerified: false,
+            aiVerifyDetail: detail({ uniqueNumber: '220-81-62518', uniqueNumberValid: false }),
+        });
+        const blockers = getAutoApprovalBlockers(app);
+        expect(blockers.map(b => b.key)).toEqual(['invalidUniqueNumber']);
+        expect(blockers[0].detail).toContain('220-81-62518');
+    });
+
+    it('검증번호 정보가 없는(구버전) 문서는 번호 오류로 단정하지 않는다', () => {
+        const app = makeApp({ aiVerified: true, aiVerifyDetail: detail({ uniqueNumberValid: undefined }) });
+        expect(getAutoApprovalBlockers(app)).toEqual([]);
+    });
+
     it('여러 조건이 동시에 걸리면 모두 나열한다', () => {
         const app = makeApp({
             aiVerified: false,

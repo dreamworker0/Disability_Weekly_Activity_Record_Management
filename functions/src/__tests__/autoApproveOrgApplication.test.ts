@@ -20,7 +20,7 @@ type QueryLike = { kind: "query"; name: string; filters: unknown[][] };
 /** 테스트가 들여다보는 "라이브" 기관 문서 — 트랜잭션 update 가 여기에 반영된다. */
 let live: { exists: boolean; data: Record<string, unknown> };
 /** 중복 고유번호 쿼리가 돌려줄 문서들 */
-let dupDocs: Array<{ id: string }>;
+let dupDocs: Array<{ id: string; status?: string }>;
 
 const mockPreGet = jest.fn();
 const mockTxGet = jest.fn();
@@ -95,20 +95,24 @@ function event(data: Record<string, unknown> | undefined, orgId = "org-1") {
 }
 
 /**
- * OCR 결과. aiVerified 는 실제 analyzeOrgDocument 와 같은 규칙(기관명 일치 && 고유번호 추출)으로 만든다
+ * OCR 결과. aiVerified 는 실제 analyzeOrgDocument 와 같은 규칙(기관명 일치 && 검증번호가 맞는 고유번호)으로 만든다
  * — 목이 실제로는 나올 수 없는 조합을 만들어 내면 테스트가 엉뚱한 경로를 검증하게 된다.
  */
-function ocr(over: { nameMatch?: boolean; uniqueNumber?: string | null; nonProfit?: boolean } = {}) {
+function ocr(
+    over: { nameMatch?: boolean; uniqueNumber?: string | null; nonProfit?: boolean; uniqueNumberValid?: boolean } = {},
+) {
     const nameMatch = over.nameMatch ?? true;
     const uniqueNumber = "uniqueNumber" in over ? over.uniqueNumber ?? null : "123-82-12345";
+    const uniqueNumberValid = !!uniqueNumber && (over.uniqueNumberValid ?? true);
     return {
         documentType: "고유번호증",
         uniqueNumber,
         extractedName: nameMatch ? "행복복지관" : "다른복지관",
         nameMatch,
         address: "서울시 중구",
-        aiVerified: nameMatch && !!uniqueNumber,
+        aiVerified: nameMatch && uniqueNumberValid,
         nonProfit: over.nonProfit ?? true,
+        uniqueNumberValid,
         raw: "{}",
     };
 }
@@ -143,7 +147,8 @@ beforeEach(() => {
     mockTxGet.mockImplementation(async (target: { kind: string }) => {
         if (target.kind === "query") {
             mockDupQuery((target as QueryLike).filters);
-            return { docs: dupDocs };
+            // 상태를 주지 않은 문서는 pending 으로 본다(같은 번호로 신청 중인 기관)
+            return { docs: dupDocs.map((d) => ({ id: d.id, data: () => ({ status: d.status ?? "pending" }) })) };
         }
         return snapshot();
     });
@@ -181,6 +186,7 @@ describe("autoApproveOrgApplication — 네 조건을 모두 만족하면 승인
                 nameMatch: true,
                 address: "서울시 중구",
                 nonProfit: true,
+                uniqueNumberValid: true,
                 duplicateUniqueNumber: false,
             },
             uniqueNumber: "123-82-12345",
@@ -230,12 +236,14 @@ describe("autoApproveOrgApplication — 네 조건을 모두 만족하면 승인
         expect(allocOrder).toBeLessThan(writeOrder);
     });
 
-    it("중복 검사는 같은 고유번호의 pending/approved 기관을 트랜잭션 안에서 조회한다", async () => {
+    // 하이픈 표기와 숫자 표기를 함께 본다 — 예전에는 문자열 그대로 비교해서 하이픈만 빼면
+    // 이미 등록된 번호로도 중복 검사를 통과했다.
+    it("중복 검사는 같은 고유번호(두 표기)의 pending/approved 기관을 트랜잭션 안에서 조회한다", async () => {
         await handler(event(APPLICATION));
 
+        // 상태(pending/approved)는 메모리에서 거른다 — 한 쿼리에 in 절이 둘이면 Firestore 가 거부할 수 있다
         expect(mockDupQuery).toHaveBeenCalledWith([
-            ["uniqueNumber", "==", "123-82-12345"],
-            ["status", "in", ["pending", "approved"]],
+            ["uniqueNumber", "in", ["123-82-12345", "1238212345"]],
         ]);
     });
 
@@ -270,6 +278,8 @@ describe("autoApproveOrgApplication — 조건 하나라도 놓치면 pending �
     it.each([
         ["기관명 불일치", { nameMatch: false }],
         ["고유번호 미추출", { uniqueNumber: null }],
+        // 위조·오독 서류의 번호는 대부분 검증번호가 맞지 않는다
+        ["고유번호 검증번호 불일치", { uniqueNumberValid: false }],
         ["비영리 아님", { nonProfit: false }],
         ["기관명 불일치 + 비영리 아님", { nameMatch: false, nonProfit: false }],
     ])("%s → 승인하지 않고 검증 상세만 기록한다", async (_label, over) => {
@@ -284,7 +294,12 @@ describe("autoApproveOrgApplication — 조건 하나라도 놓치면 pending �
         expect(patch).not.toHaveProperty("inviteCode");
         expect(patch).toMatchObject({
             aiVerified: result.aiVerified,
-            aiVerifyDetail: { nameMatch: result.nameMatch, nonProfit: result.nonProfit, duplicateUniqueNumber: false },
+            aiVerifyDetail: {
+                nameMatch: result.nameMatch,
+                nonProfit: result.nonProfit,
+                uniqueNumberValid: result.uniqueNumberValid,
+                duplicateUniqueNumber: false,
+            },
             uniqueNumber: result.uniqueNumber || "",
         });
         expect(live.data.status).toBe("pending");
@@ -292,6 +307,18 @@ describe("autoApproveOrgApplication — 조건 하나라도 놓치면 pending �
         expect(mockSideEffects).not.toHaveBeenCalled();
         // 미충족이면 중복 조회 비용도 쓰지 않는다
         expect(mockDupQuery).not.toHaveBeenCalled();
+    });
+
+    it("같은 번호라도 거절·탈퇴·삭제된 기관은 중복으로 보지 않고 승인한다", async () => {
+        dupDocs = [
+            { id: "org-r", status: "rejected" },
+            { id: "org-w", status: "withdrawn" },
+            { id: "org-d", status: "deleted" },
+        ];
+
+        await handler(event(APPLICATION));
+
+        expect(live.data.status).toBe("approved");
     });
 
     it("같은 고유번호의 다른 기관이 있으면 승인 보류 + duplicateUniqueNumber 를 기록한다", async () => {
@@ -309,7 +336,7 @@ describe("autoApproveOrgApplication — 조건 하나라도 놓치면 pending �
     });
 
     it("어떤 미충족 경우에도 status 를 rejected 로 바꾸지 않는다", async () => {
-        for (const over of [{ nameMatch: false }, { uniqueNumber: null }, { nonProfit: false }]) {
+        for (const over of [{ nameMatch: false }, { uniqueNumber: null }, { uniqueNumberValid: false }, { nonProfit: false }]) {
             live = { exists: true, data: { ...APPLICATION } };
             mockAnalyze.mockResolvedValue(ocr(over));
             await handler(event(APPLICATION));

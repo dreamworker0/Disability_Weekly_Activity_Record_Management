@@ -221,4 +221,29 @@ describe("submitOrgApplication — 접수 전 서류 확인", () => {
             },
         );
     });
+
+    // 기관명·신청자 이름은 승인 알림톡(공식 카카오 채널)·메일·Discord 본문에 그대로 들어간다.
+    describe("기관명·신청자 이름에는 링크와 서식 기호를 받지 않는다", () => {
+        it.each([
+            ["orgName", "[신청 승인 바로가기](https://evil.example)"],
+            ["orgName", "행복복지관 www.evil.example"],
+            ["orgName", "행복복지관 evil.kr 에서 재로그인"],
+            ["orgName", "<b>행복복지관</b>"],
+            ["applicantName", "홍길동 https://evil.example"],
+            ["applicantName", "홍길동{}"],
+        ])("%s=%s 는 OCR 전에 거부된다", async (field, value) => {
+            await expect(call({ [field]: value })).rejects.toMatchObject({ code: "invalid-argument" });
+            await expect(call({ [field]: value })).rejects.toThrow(/인터넷 주소나/);
+            expect(mockAnalyzeOrgDocument).not.toHaveBeenCalled();
+        });
+
+        it.each(["(사)행복복지관", "사회복지법인 행복·나눔 센터", "Hope Center 2"])(
+            "괄호·가운뎃점·영문 이름(%s)은 접수된다",
+            async orgName => {
+                mockAnalyzeOrgDocument.mockResolvedValue(ocrResult("고유번호증"));
+
+                await expect(call({ orgName })).resolves.toHaveProperty("orgId", "org-1");
+            },
+        );
+    });
 });

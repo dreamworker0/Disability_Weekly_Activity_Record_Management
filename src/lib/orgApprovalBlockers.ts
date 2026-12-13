@@ -3,7 +3,7 @@
  *
  * 서버(autoApproveOrgApplication)의 자동 승인 조건은 AND 4가지다:
  *   1. 서류상 기관명 = 신청 기관명 (nameMatch)
- *   2. 고유번호/사업자등록번호 추출됨
+ *   2. 고유번호/사업자등록번호 추출됨 + 검증번호가 맞음 (uniqueNumberValid)
  *   3. 비영리 서류로 판별됨 (nonProfit)
  *   4. 같은 고유번호의 pending/approved 기관이 없음 (duplicateUniqueNumber)
  *
@@ -15,7 +15,7 @@ import type { Organization } from '../types';
 
 export interface OrgApprovalBlocker {
     /** React key + 테스트 식별자 */
-    key: 'nameMismatch' | 'noUniqueNumber' | 'notNonProfit' | 'duplicateUniqueNumber' | 'unknown';
+    key: 'nameMismatch' | 'noUniqueNumber' | 'invalidUniqueNumber' | 'notNonProfit' | 'duplicateUniqueNumber' | 'unknown';
     /** 운영자에게 보여줄 사유 한 줄 */
     label: string;
     /** 근거가 되는 실제 값 (있을 때만) */
@@ -44,6 +44,16 @@ export function getAutoApprovalBlockers(app: Organization): OrgApprovalBlocker[]
         blockers.push({
             key: 'noUniqueNumber',
             label: '서류에서 고유번호(또는 사업자등록번호)를 읽지 못했습니다.',
+        });
+    }
+
+    // 번호는 읽었는데 있을 수 없는 번호 — OCR 오독이거나 서류가 위조됐을 수 있다.
+    // 이 값도 검증번호 확인 이전에 분석된 문서에는 없으므로 false 일 때만 사유로 올린다.
+    if (detail.uniqueNumber && detail.uniqueNumberValid === false) {
+        blockers.push({
+            key: 'invalidUniqueNumber',
+            label: '읽은 고유번호가 올바른 번호가 아닙니다(검증번호 불일치). 서류 원본의 번호를 직접 확인해 주세요.',
+            detail: `읽은 번호: ${detail.uniqueNumber}`,
         });
     }
 
