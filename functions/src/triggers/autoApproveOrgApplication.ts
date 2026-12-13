@@ -143,12 +143,16 @@ export const autoApproveOrgApplication = onDocumentCreated(
                 // `000-00-00000` 표기다. 정규화 이전에 숫자만으로 저장된 문서도 함께 본다 —
                 // 예전에는 문자열 그대로 비교해서 하이픈만 빼면 중복 검사를 피할 수 있었다.
                 if (ocr.uniqueNumber) {
+                    // 상태(pending/approved)는 메모리에서 거른다 — 한 쿼리에 in 절을 둘 두면
+                    // (uniqueNumber in + status in) Firestore 가 거부할 수 있다. 같은 번호의 기관은
+                    // 많아야 몇 건이라 읽기 비용 차이는 없다.
                     const dupSnap = await tx.get(
                         db.collection("organizations")
-                            .where("uniqueNumber", "in", businessNumberLookupKeys(ocr.uniqueNumber))
-                            .where("status", "in", ["pending", "approved"]),
+                            .where("uniqueNumber", "in", businessNumberLookupKeys(ocr.uniqueNumber)),
                     );
-                    if (dupSnap.docs.some((d) => d.id !== orgId)) {
+                    const isLive = (d: { data: () => Record<string, unknown> | undefined }) =>
+                        ["pending", "approved"].includes(String(d.data()?.status));
+                    if (dupSnap.docs.some((d) => d.id !== orgId && isLive(d))) {
                         tx.update(ref, buildDetailUpdate(true)); // 중복이면 승인 보류, pending 유지
                         return { approved: false as const, duplicate: true };
                     }

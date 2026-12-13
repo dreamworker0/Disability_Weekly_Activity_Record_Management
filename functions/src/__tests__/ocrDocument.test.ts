@@ -216,21 +216,39 @@ describe("ocrDocument — 중복 고유번호 판정", () => {
         expect(mockDupGet).not.toHaveBeenCalled();
     });
 
-    it("pending/approved 기관을 하이픈 표기·숫자 표기 둘 다로 조회한다 (트리거와 같은 조건)", async () => {
+    it("하이픈 표기·숫자 표기 둘 다로 조회하고, 상태는 쿼리에 넣지 않는다 (트리거와 같은 조건)", async () => {
         await call(req({ storagePath: PATH }));
         expect(mockWhere).toHaveBeenCalledWith("uniqueNumber", "in", ["123-80-45678", "1238045678"]);
-        expect(mockWhere).toHaveBeenCalledWith("status", "in", ["pending", "approved"]);
+        // 한 쿼리에 in 절이 둘이면 Firestore 가 거부할 수 있어 상태는 메모리에서 거른다
+        expect(mockWhere).toHaveBeenCalledTimes(1);
+    });
+
+    it("같은 번호라도 거절·탈퇴된 기관은 중복이 아니다", async () => {
+        mockDupGet.mockResolvedValue({
+            docs: [
+                { id: "org-9", data: () => ({ status: "rejected" }) },
+                { id: "org-8", data: () => ({ status: "withdrawn" }) },
+            ],
+        });
+
+        const res = await call(req({ storagePath: PATH }));
+        expect(res.duplicateUniqueNumber).toBe(false);
     });
 
     it("자기 기관은 중복으로 세지 않는다", async () => {
-        mockDupGet.mockResolvedValue({ docs: [{ id: "org-1" }] });
+        mockDupGet.mockResolvedValue({ docs: [{ id: "org-1", data: () => ({ status: "pending" }) }] });
 
         const res = await call(req({ storagePath: PATH }));
         expect(res.duplicateUniqueNumber).toBe(false);
     });
 
     it("다른 기관이 같은 고유번호를 쓰면 true", async () => {
-        mockDupGet.mockResolvedValue({ docs: [{ id: "org-1" }, { id: "org-9" }] });
+        mockDupGet.mockResolvedValue({
+            docs: [
+                { id: "org-1", data: () => ({ status: "pending" }) },
+                { id: "org-9", data: () => ({ status: "approved" }) },
+            ],
+        });
 
         const res = await call(req({ storagePath: PATH }));
         expect(res.duplicateUniqueNumber).toBe(true);

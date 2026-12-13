@@ -20,7 +20,7 @@ type QueryLike = { kind: "query"; name: string; filters: unknown[][] };
 /** 테스트가 들여다보는 "라이브" 기관 문서 — 트랜잭션 update 가 여기에 반영된다. */
 let live: { exists: boolean; data: Record<string, unknown> };
 /** 중복 고유번호 쿼리가 돌려줄 문서들 */
-let dupDocs: Array<{ id: string }>;
+let dupDocs: Array<{ id: string; status?: string }>;
 
 const mockPreGet = jest.fn();
 const mockTxGet = jest.fn();
@@ -147,7 +147,8 @@ beforeEach(() => {
     mockTxGet.mockImplementation(async (target: { kind: string }) => {
         if (target.kind === "query") {
             mockDupQuery((target as QueryLike).filters);
-            return { docs: dupDocs };
+            // 상태를 주지 않은 문서는 pending 으로 본다(같은 번호로 신청 중인 기관)
+            return { docs: dupDocs.map((d) => ({ id: d.id, data: () => ({ status: d.status ?? "pending" }) })) };
         }
         return snapshot();
     });
@@ -240,9 +241,9 @@ describe("autoApproveOrgApplication — 네 조건을 모두 만족하면 승인
     it("중복 검사는 같은 고유번호(두 표기)의 pending/approved 기관을 트랜잭션 안에서 조회한다", async () => {
         await handler(event(APPLICATION));
 
+        // 상태(pending/approved)는 메모리에서 거른다 — 한 쿼리에 in 절이 둘이면 Firestore 가 거부할 수 있다
         expect(mockDupQuery).toHaveBeenCalledWith([
             ["uniqueNumber", "in", ["123-82-12345", "1238212345"]],
-            ["status", "in", ["pending", "approved"]],
         ]);
     });
 
@@ -306,6 +307,18 @@ describe("autoApproveOrgApplication — 조건 하나라도 놓치면 pending �
         expect(mockSideEffects).not.toHaveBeenCalled();
         // 미충족이면 중복 조회 비용도 쓰지 않는다
         expect(mockDupQuery).not.toHaveBeenCalled();
+    });
+
+    it("같은 번호라도 거절·탈퇴·삭제된 기관은 중복으로 보지 않고 승인한다", async () => {
+        dupDocs = [
+            { id: "org-r", status: "rejected" },
+            { id: "org-w", status: "withdrawn" },
+            { id: "org-d", status: "deleted" },
+        ];
+
+        await handler(event(APPLICATION));
+
+        expect(live.data.status).toBe("approved");
     });
 
     it("같은 고유번호의 다른 기관이 있으면 승인 보류 + duplicateUniqueNumber 를 기록한다", async () => {

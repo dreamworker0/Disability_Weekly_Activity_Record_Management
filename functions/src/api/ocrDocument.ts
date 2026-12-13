@@ -37,12 +37,15 @@ async function hasDuplicateUniqueNumber(uniqueNumber: string, selfOrgId: string 
     // 표기를 맞춘 번호로 조회한다 — 정규화 전에 저장된 숫자만 있는 표기도 함께 본다.
     const normalized = normalizeBusinessNumber(uniqueNumber);
     const keys = normalized ? businessNumberLookupKeys(normalized) : [uniqueNumber];
+    // 상태는 메모리에서 거른다 — 한 쿼리에 in 절을 둘(uniqueNumber·status) 두면 Firestore 가
+    // 거부할 수 있다. 같은 번호의 기관은 많아야 몇 건이다.
     const snap = await getFirestore()
         .collection("organizations")
         .where("uniqueNumber", "in", keys)
-        .where("status", "in", ["pending", "approved"])
         .get();
-    return snap.docs.some((d) => d.id !== selfOrgId);
+    return snap.docs.some(
+        (d) => d.id !== selfOrgId && ["pending", "approved"].includes(String(d.data()?.status)),
+    );
 }
 
 export const ocrDocument = onCall(
