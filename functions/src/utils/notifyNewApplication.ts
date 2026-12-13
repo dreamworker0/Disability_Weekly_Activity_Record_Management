@@ -3,7 +3,7 @@
  */
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { sendDiscordAlert } from "./discord";
-import { maskEmail, maskPhone } from "./maskPii";
+import { maskEmail, maskPhone, maskName } from "./maskPii";
 import { GMAIL_APP_PASSWORD } from "./secretParams";
 import { createMailTransporter } from "./lazyDeps";
 import { escapeHtml } from "./escapeHtml";
@@ -45,7 +45,7 @@ export const notifyNewApplication = onDocumentWritten(
             // 원문이 필요하면 아래 관리자 이메일 또는 신청 관리 페이지에서 확인한다.
             await sendDiscordAlert({
                 title: `🏢 🆕 새 기관 신청 접수`,
-                description: `**${orgName}** (이름: ${applicantName}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
+                description: `**${orgName}** (신청자: ${maskName(applicantName)}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
                 color: 3447003, // 파란색 계열
                 fields: [
                     { name: "신청자 연락처", value: maskPhone(rawPhone), inline: true },
@@ -151,7 +151,7 @@ export const notifyNewApplication = onDocumentWritten(
                 description: `**${orgName}** 기관의 가입 신청이 보류되었습니다.\n\n**사유**: ${reason}`,
                 color: 15158332, // 빨간색 계열
                 fields: [
-                    { name: "신청자", value: applicantName, inline: true }
+                    { name: "신청자", value: maskName(applicantName), inline: true }
                 ]
             }).catch(e => console.error("Discord alert error:", e));
         }
@@ -163,7 +163,7 @@ export const notifyNewApplication = onDocumentWritten(
                 description: `**${orgName}** 기관이 성공적으로 계정을 발급받았습니다.`,
                 color: 5763719, // 녹색 계열 (Success)
                 fields: [
-                    { name: "신청자", value: applicantName, inline: true }
+                    { name: "신청자", value: maskName(applicantName), inline: true }
                 ]
             }).catch(e => console.error("Discord alert error:", e));
         }

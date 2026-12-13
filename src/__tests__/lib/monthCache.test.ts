@@ -5,6 +5,7 @@ import {
   removeIds,
   removeIdEverywhere,
   dropMonths,
+  clearAllMonths,
   SCHEMA_VERSION,
   __setMonthCacheBackendForTests,
   type MonthCacheBackend,
@@ -167,5 +168,17 @@ describe('monthCache', () => {
       await expect(removeIdEverywhere(COL, 'p1')).resolves.toBeUndefined();
       await expect(dropMonths(COL, ORG, [YM])).resolves.toBeUndefined();
     });
+  });
+});
+
+describe('clearAllMonths — 로그아웃 시 공용 PC 에 자료가 남지 않게 (보안 점검 6번)', () => {
+  it('모든 기관·컬렉션의 월 엔트리를 지운다', async () => {
+    await setMonth(COL, ORG, YM, entry([{ id: 'a' }]));
+    await setMonth('activityRecords', 'org-2', '2026-05', entry([{ id: 'b' }]));
+
+    await clearAllMonths();
+
+    expect(backend.store.size).toBe(0);
+    expect(await getMonth(COL, ORG, YM)).toBeNull();
   });
 });

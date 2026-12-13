@@ -135,7 +135,7 @@ export default function useOrgManagement() {
         if (!await confirm({ message: `${org.name} 기관을 복구하시겠습니까?` })) return;
         try {
             await restoreOrganization(org.id);
-            showToast('기관이 복구되었습니다.', 'success');
+            showToast('기관이 복구되었습니다. 초대코드를 새로 발급했으니 기관 관리자에게 새 코드를 전달해 주세요.', 'success');
             await fetchOrganizations();
         } catch (err) {
             logger.error('복구 실패:', err);

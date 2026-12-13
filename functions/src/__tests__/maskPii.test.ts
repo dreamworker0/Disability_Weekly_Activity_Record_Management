@@ -3,7 +3,7 @@
  * 마스킹이 조용히 풀리면 개인정보가 국외 제3자에게 평문으로 흘러가므로,
  * "원문이 결과에 남지 않는다"를 회귀 테스트로 고정한다.
  */
-import { maskEmail, maskPhone } from '../utils/maskPii';
+import { maskEmail, maskName, maskPhone } from '../utils/maskPii';
 
 describe('maskPhone', () => {
   it('하이픈 있는 휴대폰 번호를 앞 3자리·뒤 2자리만 남긴다', () => {
@@ -57,5 +57,25 @@ describe('maskEmail', () => {
     expect(maskEmail('')).toBe('없음');
     expect(maskEmail(undefined)).toBe('없음');
     expect(maskEmail(null)).toBe('없음');
+  });
+});
+
+describe('maskName', () => {
+  it('세 글자 이름은 가운데를 가린다', () => {
+    expect(maskName('홍길동')).toBe('홍*동');
+  });
+
+  it('네 글자 이름은 가운데 두 글자를 가린다', () => {
+    expect(maskName('남궁민수')).toBe('남**수');
+  });
+
+  it('두 글자 이름은 뒤 글자를 가린다', () => {
+    expect(maskName('이산')).toBe('이*');
+  });
+
+  it('한 글자·빈 값도 원문을 남기지 않는다', () => {
+    expect(maskName('김')).toBe('*');
+    expect(maskName('')).toBe('없음');
+    expect(maskName(undefined)).toBe('없음');
   });
 });

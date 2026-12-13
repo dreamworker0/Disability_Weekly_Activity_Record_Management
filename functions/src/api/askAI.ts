@@ -10,7 +10,7 @@ import { z } from "zod";
 import { parseInput } from "../utils/validateInput";
 import { defineSecret } from "firebase-functions/params";
 import { buildFaqPromptText } from "../utils/faqData";
-import { checkRateLimitByUid } from "../utils/rateLimit";
+import { checkGlobalRateLimit, checkRateLimitByUid } from "../utils/rateLimit";
 import { createGenAI } from "../utils/lazyDeps";
 import { getRateLimits } from "../utils/constants";
 import { untrustedBlock, UNTRUSTED_INPUT_RULE } from "../utils/promptBoundary";
@@ -64,14 +64,26 @@ export const askAI = onCall(
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
 
+        // 기관 소속자와 운영자만 쓴다 — 화면도 기관 앱(관리자 설정·직원 더보기·건의) 안에만 있다.
+        // 예전에는 아무 Google 계정이나 부를 수 있었다(보안 점검 8번).
+        const token = request.auth.token as { orgId?: unknown; role?: unknown };
+        const hasOrg = typeof token.orgId === "string" && token.orgId.length > 0;
+        if (!hasOrg && token.role !== "superAdmin") {
+            throw new HttpsError("permission-denied", "기관에 가입한 뒤 사용할 수 있습니다.");
+        }
+
         const uid = request.auth.uid;
         const { question } = parseInput(inputSchema, request.data);
 
-        // Rate limit: 1분에 5회
-        const rl = await getRateLimits("askAI");
         // failClosed — 호출 1건이 Gemini 토큰 비용이다. 레이트리밋 저장소 장애가
         // 무제한 호출 창이 되지 않게 가용성보다 비용 차단을 택한다.
+        // 분당 → 사람당 하루 → 서비스 전체 하루 순으로 센다.
+        const rl = await getRateLimits("askAI");
         await checkRateLimitByUid("askAI", uid, rl.max, rl.windowSec, { failClosed: true });
+        const daily = await getRateLimits("askAIDaily");
+        await checkRateLimitByUid("askAIDaily", uid, daily.max, daily.windowSec, { failClosed: true });
+        const global = await getRateLimits("askAIGlobal");
+        await checkGlobalRateLimit("askAIGlobal", global.max, global.windowSec, { failClosed: true });
 
         try {
             const faqText = buildFaqPromptText();

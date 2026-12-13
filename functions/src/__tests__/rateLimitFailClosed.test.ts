@@ -163,13 +163,27 @@ describe("checkRateLimitByIp — 기존 동작 유지", () => {
 });
 
 describe("clientIpOf", () => {
-    it("x-forwarded-for 의 첫 항목을 쓴다 (뒤쪽은 우리 인프라가 붙인 것)", () => {
+    // 보안 점검 10번 — 첫 항목은 보내는 사람이 꾸밀 수 있다. Google 이 맨 뒤에 붙인 값을 쓴다.
+    it("x-forwarded-for 의 맨 뒤 항목(Google 이 붙인 실제 접속 주소)을 쓴다", () => {
+        expect(clientIpOf({ headers: { "x-forwarded-for": "1.1.1.1, 2.2.2.2, 203.0.113.9" } }))
+            .toBe("203.0.113.9");
+    });
+
+    it("요청마다 앞쪽 값을 바꿔 보내도 같은 키로 센다", () => {
+        const a = clientIpOf({ headers: { "x-forwarded-for": "9.9.9.1, 203.0.113.9" } });
+        const b = clientIpOf({ headers: { "x-forwarded-for": "9.9.9.2, 203.0.113.9" } });
+        expect(a).toBe(b);
+    });
+
+    it("부하분산기·사설망 주소는 건너뛰고 그 앞의 접속 주소를 쓴다", () => {
+        expect(clientIpOf({ headers: { "x-forwarded-for": "1.1.1.1, 203.0.113.9, 35.191.0.5" } }))
+            .toBe("203.0.113.9");
         expect(clientIpOf({ headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1, 10.0.0.2" } }))
             .toBe("203.0.113.9");
     });
 
     it("헤더가 배열로 와도 처리한다", () => {
-        expect(clientIpOf({ headers: { "x-forwarded-for": ["203.0.113.9", "198.51.100.1"] } }))
+        expect(clientIpOf({ headers: { "x-forwarded-for": ["198.51.100.1", "203.0.113.9"] } }))
             .toBe("203.0.113.9");
     });
 

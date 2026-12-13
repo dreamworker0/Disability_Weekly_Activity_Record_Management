@@ -137,8 +137,15 @@ export const permanentDeleteOrganization = async (orgId: string) => {
 };
 
 // 삭제된 기관 복구 (deleted / withdrawn 공통)
+//
+// 복구 전에 초대코드를 새로 발급한다. 삭제·탈퇴된 기관은 소속 계정이 회수돼 멤버가 0명이고,
+// joinOrganization 은 멤버 0명인 기관의 첫 가입자를 admin 으로 세운다. 옛 코드를 그대로 두면
+// 그 코드를 아는 퇴사자나 단톡방에서 본 외부인이 복구 직후 먼저 가입해 admin 이 된다
+// (보안 점검 4번). 새 코드는 운영자 화면에만 보이므로 운영자가 정한 사람에게만 전달된다.
+// 재발급이 실패하면 복구하지 않는다 — 옛 코드가 살아 있는 채로 복구되는 쪽이 더 위험하다.
 export const restoreOrganization = async (orgId: string) => {
     try {
+        await callWithTokenRefresh<{ orgId: string }, unknown>('regenerateInviteCode', { orgId });
         await updateDoc(doc(db, 'organizations', orgId), {
             status: 'approved',
             deletedAt: null,

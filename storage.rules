@@ -44,22 +44,30 @@ service firebase.storage {
       allow write: if false;
     }
 
-    // OCR 인식 오류 신고 이미지 업로드 (본인 폴더만)
+    // OCR 인식 오류 신고 이미지 — 지금 이 경로에 올리는 화면이 없다. 쓰기를 닫는다
+    // (보안 점검 9번 — 아무 계정으로나 5MB 사진을 끝없이 올릴 수 있던 길). 남은 파일은 읽기만.
     match /feedbacks/ocr-report/{userId}/{fileName} {
       allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
-      allow write: if request.auth != null
-                   && request.auth.uid == userId
-                   && request.resource.size < 5 * 1024 * 1024
-                   && request.resource.contentType.matches('image/.*');
+      allow write: if false;
     }
 
-    // 일반 피드백 이미지 업로드 (본인 폴더만)
+    // 건의 첨부 사진 (본인 폴더만). 90일 수명주기로 파기된다.
+    //
+    // 기관 소속자만 올린다 — 건의 화면은 기관 앱 안에만 있다. 예전에는 아무 Google 계정이나
+    // 5MB 사진을 끝없이 올려 저장·전송 비용을 키울 수 있었다(보안 점검 9번).
+    // 파일 이름도 앱이 만드는 모양(`{밀리초}_{0~4}.jpg`, uploadFeedbackImage)으로 묶는다.
+    // 덮어쓰기는 막는다 — 같은 이름에 반복해서 올리는 것으로 쓰기 횟수를 키우지 못하게 한다.
+    // (Storage 는 기존 파일에 바이트를 다시 쓰는 것도 create 로 평가하므로 resource == null 을 함께 본다.)
     match /feedbacks/{userId}/{fileName} {
       allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
-      allow write: if request.auth != null
+      allow create: if request.auth != null
                    && request.auth.uid == userId
+                   && request.auth.token.orgId is string
+                   && resource == null
+                   && fileName.matches('^[0-9]{13}_[0-4][.]jpg$')
                    && request.resource.size < 5 * 1024 * 1024
                    && request.resource.contentType.matches('image/.*');
+      allow update, delete: if false;
     }
   }
 }

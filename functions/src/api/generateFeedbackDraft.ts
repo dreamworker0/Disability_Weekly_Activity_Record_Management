@@ -9,7 +9,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { buildFaqPromptText } from "../utils/faqData";
 import { sendDiscordAlert } from "../utils/discord";
-import { maskEmail } from "../utils/maskPii";
+import { maskEmail, maskName } from "../utils/maskPii";
 import { FeedbackImagePart, loadFeedbackImageParts } from "../utils/feedbackImage";
 import { createGenAI } from "../utils/lazyDeps";
 import { buildFeedbackDraftPrompt, buildPastExamplesText } from "../utils/feedbackPrompt";
@@ -86,9 +86,10 @@ export const generateFeedbackDraft = onDocumentCreated(
         }
 
         // --- 디스코드 알림 ---
-        // 국외(미국) 웹훅으로 나가므로 작성자 이메일은 마스킹한다.
-        // 실제 답변은 앱 내 건의 관리 화면에서 하므로 원문 주소가 필요하지 않다.
-        const userNameInfo = data.userName || data.authorName || "";
+        // 국외(미국) 웹훅으로 나가므로 **본문은 보내지 않고** 작성자 이름·이메일은 가린다.
+        // 사회복지사가 "○○○ 이용자 발작 기록이…"처럼 이용자 실명과 건강 정보를 본문에 쓰는 일이
+        // 흔하다(보안 점검 7번). 내용은 앱의 건의 관리 화면에서 보고 답한다.
+        const userNameInfo = data.userName || data.authorName ? maskName(data.userName || data.authorName) : "";
         const emailInfo = data.userEmail || data.authorEmail || "";
         const maskedEmailInfo = emailInfo ? maskEmail(emailInfo) : "";
 
@@ -119,12 +120,12 @@ export const generateFeedbackDraft = onDocumentCreated(
         
         await sendDiscordAlert({
             title: `💡 🆕 사용자 의견 등록`,
-            description: `새로운 사용자 의견 (피드백/문의)이 등록되었습니다.`,
+            description: `새로운 사용자 의견 (피드백/문의)이 등록되었습니다. 내용은 앱의 건의 관리 화면에서 확인해 주세요.`,
             color: 16776960, // 노란색
             fields: [
                 { name: "작성자", value: finalAuthorDisplay, inline: true },
                 { name: "분류", value: category, inline: true },
-                { name: "내용", value: message, inline: false },
+                { name: "번호", value: snap.id || event.params?.feedbackId || "-", inline: true },
             ]
         }).catch(e => console.error("Discord alert error:", e));
         // ---------------------

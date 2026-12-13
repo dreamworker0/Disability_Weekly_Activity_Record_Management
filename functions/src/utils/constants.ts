@@ -41,6 +41,11 @@ export const DEFAULT_RATE_LIMITS = {
     // AI — Gemini 토큰이 곧 비용이다. 남용 스파이크는 재배포를 기다릴 수 없으므로
     // 반드시 Remote Config 로 조일 수 있는 이 표에 둔다.
     askAI: { max: 5, windowSec: 60 },                        // uid당 분당 5회
+    // 분당 상한만으로는 계정 하나가 하루 7천 번 넘게 부를 수 있었다(호출 1건 ≈ FAQ 전체 1만 토큰,
+    // 보안 점검 8번). 정상 사용은 하루 몇 번이다.
+    askAIDaily: { max: 50, windowSec: 86400 },               // uid당 일 50회
+    // 최종 방어선 — 계정을 여러 개 만들어 나눠 부르는 남용을 하루 단위로 묶는다.
+    askAIGlobal: { max: 2000, windowSec: 86400 },            // 전역 일 2000회
     regenerateFeedbackDraft: { max: 20, windowSec: 3600 },   // uid당 시간당 20회 (superAdmin 전용)
     // 로그인 사용자의 앱 내 건의(feedbacks 직접 생성) → generateFeedbackDraft 트리거.
     // 콜러블이 아니라 **클라이언트가 쓸 수 있는 문서의 생성 트리거**라 호출부 상한이 없었다 —

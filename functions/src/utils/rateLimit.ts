@@ -205,27 +205,41 @@ export async function checkRateLimitByIp(
     }
 }
 
+/** Google 프론트엔드·부하분산기와 사설망 주소 — 클라이언트 주소가 아니다 */
+function isInfraIp(ip: string): boolean {
+    return /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|35\.191\.|130\.211\.)/.test(ip);
+}
+
+function normalizeIp(raw: string): string | null {
+    const ip = raw.trim().slice(0, 45);
+    // IP 모양이 아니면 버린다 — 걸러낸 잔재를 문서 ID 로 쓰면 서로 다른 입력이 같은 키로
+    // 뭉쳐 카운트가 뒤섞인다. (IPv4 = 점 4묶음, IPv6 = 16진수와 콜론만.)
+    const isIpv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(ip);
+    const isIpv6 = ip.includes(":") && /^[0-9a-fA-F:]+$/.test(ip);
+    return isIpv4 || isIpv6 ? ip : null;
+}
+
 /**
  * 콜러블 요청에서 클라이언트 IP 를 뽑는다.
  *
- * Cloud Functions 는 프록시 뒤에 있어 `x-forwarded-for` 의 **첫 항목**이 클라이언트다
- * (뒤쪽은 우리 인프라가 붙인 것이라 신뢰할 수 없다 — 첫 항목도 위조 가능하지만, 위조하면
- * 그만큼 키가 흩어져 카운트가 늘지 않을 뿐이므로 전역 상한과 함께 쓴다).
+ * `x-forwarded-for` 는 보내는 사람이 채워 보낼 수 있고, Google 프론트엔드는 실제 접속 주소를
+ * **맨 뒤에 덧붙인다**. 예전에는 첫 항목을 믿어서 요청마다 가짜 주소를 넣으면 IP 상한을 끝없이
+ * 피할 수 있었다 — 그렇게 전역 하루 상한(200회)을 다 써 버리면 진짜 기관의 신청·문의가 24시간
+ * 막혔다(보안 점검 10번). 그래서 **뒤에서부터** 읽는다. 부하분산기를 거치면 그 주소가 맨 뒤에
+ * 붙으므로 Google 인프라·사설망 주소는 건너뛴다.
  *
  * @returns Firestore 문서 ID 로 쓸 수 있게 정규화한 IP. 알 수 없으면 `"unknown"`.
  */
 export function clientIpOf(rawRequest: { headers?: Record<string, unknown>; ip?: string } | undefined): string {
     const forwarded = rawRequest?.headers?.["x-forwarded-for"];
-    const chain = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-    const first = typeof chain === "string" ? chain.split(",")[0].trim() : "";
-    const ip = (first || (typeof rawRequest?.ip === "string" ? rawRequest.ip : "")).slice(0, 45);
-    // IP 모양이 아니면 문자를 걸러 남기지 않고 'unknown' 으로 접는다 — 걸러낸 잔재를
-    // 문서 ID 로 쓰면 서로 다른 입력이 같은 키로 뭉쳐 카운트가 뒤섞인다.
-    // (IPv4 = 점 4묶음, IPv6 = 16진수와 콜론만. '/' 같은 경로 문자는 여기서 전부 탈락한다.)
-    const isIpv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(ip);
-    const isIpv6 = ip.includes(":") && /^[0-9a-fA-F:]+$/.test(ip);
-    if (!isIpv4 && !isIpv6) return "unknown";
-    return ip;
+    const chain = Array.isArray(forwarded) ? forwarded.join(",") : forwarded;
+    const hops = typeof chain === "string" ? chain.split(",") : [];
+    for (let i = hops.length - 1; i >= 0; i--) {
+        const ip = normalizeIp(hops[i]);
+        if (ip && !isInfraIp(ip)) return ip;
+    }
+    const direct = typeof rawRequest?.ip === "string" ? normalizeIp(rawRequest.ip) : null;
+    return direct ?? "unknown";
 }
 
 /**

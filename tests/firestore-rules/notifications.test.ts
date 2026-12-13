@@ -54,10 +54,12 @@ beforeEach(async () => {
 });
 
 describe('notifications — create authorization', () => {
-  it('org member can create notification for a recipient in the same org', async () => {
+  // 보안 점검 5번 — 화면에서 알림을 만드는 것은 운영자만. 직원이 관리자에게 '운영자 답변'처럼
+  // 꾸민 가짜 알림(피싱 링크)을 보내던 길을 닫는다.
+  it('org member CANNOT create notification even for a recipient in the same org', async () => {
     await seedUser('recipient-A', ORG_A);
     const ctx = authed(env, EMP_A.uid, EMP_A.claims);
-    await assertSucceeds(
+    await assertFails(
       setDoc(doc(ctx.firestore(), 'notifications', 'n1'), {
         targetUid: 'recipient-A',
         organizationId: ORG_A,
@@ -123,6 +125,18 @@ describe('notifications — create authorization', () => {
     );
   });
 
+  it('superAdmin 도 기관 격리 필드 없이는 만들 수 없다 (기관 파기 때 고아로 남는다)', async () => {
+    await seedUser('recipient-B', ORG_B);
+    const ctx = authed(env, SUPER.uid, SUPER.claims);
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'notifications', 'n5b'), {
+        targetUid: 'recipient-B',
+        title: 'approval',
+        message: 'no org tag',
+      }),
+    );
+  });
+
   // 발신자 위장 — 같은 기관 안에서도 "관리자가 보낸 공지" 로 꾸며 링크를 누르게 하는 경로다.
   it('org member CANNOT spoof senderUid as another user', async () => {
     await seedUser('recipient-A', ORG_A);
@@ -166,16 +180,35 @@ describe('notifications — create authorization', () => {
     );
   });
 
-  it('admin can create notification for a recipient in own org', async () => {
+  it('admin CANNOT create notification for a recipient in own org (server-only path)', async () => {
     await seedUser('recipient-A', ORG_A);
     const ctx = authed(env, ADMIN_A.uid, ADMIN_A.claims);
-    await assertSucceeds(
+    await assertFails(
       setDoc(doc(ctx.firestore(), 'notifications', 'n6'), {
         targetUid: 'recipient-A',
         organizationId: ORG_A,
         senderUid: ADMIN_A.uid,
         title: 'notice',
         message: 'team announcement',
+      }),
+    );
+  });
+});
+
+describe('notifications — users without an org', () => {
+  // 보안 점검 12번 — orgId 가 둘 다 null 이면 '같은 기관'으로 판정되던 길
+  it('user without org CANNOT notify another user without org', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users', 'lonely'), { email: 'l@x.com', organizationId: null });
+    });
+    const ctx = authed(env, 'no-org', {});
+    await assertFails(
+      setDoc(doc(ctx.firestore(), 'notifications', 'n9'), {
+        targetUid: 'lonely',
+        organizationId: null,
+        senderUid: 'no-org',
+        title: '운영자 답변',
+        message: '다시 로그인하세요',
       }),
     );
   });
