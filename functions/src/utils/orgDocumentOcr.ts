@@ -259,8 +259,9 @@ export async function analyzeOrgDocument(
 확인할 수 없는 값은 null로 표시하세요.`;
 
     // Claude 우선 · Gemini 보조 (utils/aiGenerate.ts).
-    // 시간: 세 호출자(ocrDocument·submitOrgApplication·autoApprove) 모두 함수 120초지만, 신청 화면의
-    // 호출 제한은 SDK 기본 70초다 — Claude 30초 + Gemini 몫이 그 안에 들어가게 잡는다.
+    // 시간: 세 호출자(ocrDocument·submitOrgApplication·autoApprove) 모두 함수 120초이고, 화면 쪽
+    // 호출 제한도 120초로 맞춰 두었다(src/lib/ocr.ts, src/hooks/useOrgApplication.ts). Claude 에는
+    // 재시도 포함 전체 30초만 쓰고, 나머지는 Gemini·파일 처리·저장 몫이다.
     // 아래 정규식 매칭은 두 모델 모두에 대한 방어적 폴백이다(Claude 는 ```json 울타리를 칠 수 있다).
     const response = await generateAiText(
         {

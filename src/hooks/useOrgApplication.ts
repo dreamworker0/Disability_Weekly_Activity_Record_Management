@@ -195,6 +195,10 @@ export default function useOrgApplication() {
                 message: form.message.trim(),
                 imageBase64: base64Data,
                 imageMimeType: finalMimeType,
+            }, {
+                // 서버 함수 제한(120초)과 맞춘다. SDK 기본 70초로 두면 AI 서류 확인이 늦을 때
+                // 화면은 실패로 끝나는데 서버는 접수를 마쳐, 신청자가 다시 제출하게 된다.
+                timeout: 120_000,
             });
 
             // 완료

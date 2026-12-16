@@ -59,12 +59,15 @@ describe("Claude 가 답하면 Claude 답을 쓴다", () => {
         expect(mockGeminiGenerate).not.toHaveBeenCalled();
     });
 
-    it("모델·effort·max_tokens·서버 측 거절 폴백을 넘기고, 재시도는 1회로 줄인다", async () => {
+    it("모델·effort·max_tokens·서버 측 거절 폴백을 넘기고, 재시도는 끄고 마감 신호를 건다", async () => {
         mockClaudeCreate.mockResolvedValue(claudeReply("답"));
 
         await generateAiText(request({ effort: "medium", claudeMaxTokens: 12000, claudeTimeoutMs: 40_000 }), KEYS);
 
-        expect(mockCreateAnthropic).toHaveBeenCalledWith("claude-key", { timeoutMs: 40_000, maxRetries: 1 });
+        // SDK 의 timeout 은 시도마다 걸리고 시간 초과도 재시도한다 — 재시도를 켜 두면 Claude 대기가
+        // claudeTimeoutMs 의 배가 되어 함수 제한 안에 Gemini 를 못 부른다.
+        expect(mockCreateAnthropic).toHaveBeenCalledWith("claude-key", { timeoutMs: 40_000, maxRetries: 0 });
+        expect(mockClaudeCreate.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
         const params = mockClaudeCreate.mock.calls[0][0];
         expect(params).toMatchObject({
             model: CLAUDE_MODEL,
@@ -177,6 +180,43 @@ describe("Gemini 로 넘기는 경우", () => {
         const logged = (console.warn as jest.Mock).mock.calls.map((c) => String(c[0])).join("\n");
         expect(logged).toContain("Error 400");
         expect(logged).not.toContain("이용자 실명");
+    });
+});
+
+describe("Claude 가 멈춰 있을 때", () => {
+    beforeEach(() => {
+        // Date.now 스파이(시행일 고정)는 남겨 둔다.
+        jest.useFakeTimers({ doNotFake: ["Date"] });
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it("응답이 없어도 claudeTimeoutMs 가 지나면 끊고 Gemini 로 넘긴다", async () => {
+        // 마감 신호가 올 때까지 끝나지 않는 Claude 호출
+        mockClaudeCreate.mockImplementation(
+            (_params: unknown, opts: { signal: AbortSignal }) =>
+                new Promise((_resolve, reject) => {
+                    opts.signal.addEventListener("abort", () => reject(new Error("Request was aborted.")));
+                }),
+        );
+
+        const pending = generateAiText(request({ claudeTimeoutMs: 30_000 }), KEYS);
+
+        await jest.advanceTimersByTimeAsync(29_999);
+        expect(mockGeminiGenerate).not.toHaveBeenCalled();
+
+        await jest.advanceTimersByTimeAsync(1);
+        await expect(pending).resolves.toEqual({ text: "제미나이 답", provider: "gemini" });
+        expect(mockClaudeCreate).toHaveBeenCalledTimes(1);
+    });
+
+    it("Claude 가 제때 답하면 마감 타이머를 남기지 않는다", async () => {
+        mockClaudeCreate.mockResolvedValue(claudeReply("답"));
+
+        await generateAiText(request(), KEYS);
+
+        expect(jest.getTimerCount()).toBe(0);
     });
 });
 

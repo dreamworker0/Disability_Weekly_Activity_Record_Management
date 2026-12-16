@@ -139,16 +139,29 @@ function describeError(err: unknown): string {
 }
 
 async function callClaude(req: AiRequest, content: ClaudeContentBlock[], apiKey: string): Promise<string> {
-    // maxRetries 1 — 일시 오류(429·529)는 한 번만 다시 해 보고, 그다음은 Gemini 몫이다.
-    const client = await createAnthropic(apiKey, { timeoutMs: req.claudeTimeoutMs, maxRetries: 1 });
-    const response = await client.beta.messages.create({
-        model: CLAUDE_MODEL,
-        max_tokens: req.claudeMaxTokens,
-        betas: [SERVER_SIDE_FALLBACK_BETA],
-        fallbacks: "default",
-        output_config: { effort: req.effort },
-        messages: [{ role: "user", content }],
-    });
+    // claudeTimeoutMs 는 Claude 에 쓰는 **전체** 시간이다. SDK 의 timeout 은 시도 한 번마다 걸리고
+    // 시간 초과도 재시도하므로, 재시도를 끄고(maxRetries 0) 응답 본문 읽기까지 포함한 마감을
+    // AbortController 로 한 번 더 건다. 일시 오류(429·529)는 다시 시도하지 않고 바로 Gemini 로 넘긴다
+    // — 함수 제한 시간 안에 Gemini 몫을 남기는 쪽이 재시도보다 낫다.
+    const client = await createAnthropic(apiKey, { timeoutMs: req.claudeTimeoutMs, maxRetries: 0 });
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), req.claudeTimeoutMs);
+    let response;
+    try {
+        response = await client.beta.messages.create(
+            {
+                model: CLAUDE_MODEL,
+                max_tokens: req.claudeMaxTokens,
+                betas: [SERVER_SIDE_FALLBACK_BETA],
+                fallbacks: "default",
+                output_config: { effort: req.effort },
+                messages: [{ role: "user", content }],
+            },
+            { signal: controller.signal },
+        );
+    } finally {
+        clearTimeout(deadline);
+    }
 
     if (response.stop_reason === "refusal") {
         throw new Error(`Claude 응답 거절 (분류: ${response.stop_details?.category ?? "없음"})`);

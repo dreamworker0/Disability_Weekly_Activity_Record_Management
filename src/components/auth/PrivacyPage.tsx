@@ -98,7 +98,7 @@ export default function PrivacyPage() {
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-3">
                             <p>
                                 서비스는 아래 세 가지 기능에서 생성형 AI를 이용합니다. 기본으로 Anthropic, PBC의 Claude API를 이용하고,
-                                Claude API에 장애가 있거나 응답이 늦어지면 Google LLC의 Gemini API로 대신 처리합니다.
+                                Claude API로 처리할 수 없는 경우(장애·지연, Claude API가 지원하지 않는 첨부 파일 형식, 응답 거절 등)에는 Google LLC의 Gemini API로 대신 처리합니다.
                                 해당 처리는 제7조의 처리위탁 및 제8조의 국외 이전에 해당합니다.
                             </p>
 
@@ -106,7 +106,7 @@ export default function PrivacyPage() {
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">📄 증빙서류 처리</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
                                     <li>증빙서류(고유번호증/사업자등록증)는 기관 신청 심사 목적으로만 사용됩니다.</li>
-                                    <li>AI(Claude API, 장애 시 Gemini API)가 문서 유형을 판별하고 기관 정보를 안전하게 추출합니다.</li>
+                                    <li>AI(Claude API, 처리할 수 없는 경우 Gemini API)가 문서 유형을 판별하고 기관 정보를 안전하게 추출합니다.</li>
                                     <li>업로드된 사본은 Firebase Storage에 암호화되어 저장되며, <strong>심사 완료 후 30일 경과 시 자동 삭제</strong>됩니다.</li>
                                 </ul>
                             </div>
@@ -114,8 +114,8 @@ export default function PrivacyPage() {
                             <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 dark:bg-amber-900/20 dark:border-amber-800">
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">💬 건의하기 및 AI 도우미</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
-                                    <li>건의하기로 접수된 <strong>문의 내용과 첨부 이미지</strong>는 답변 초안을 생성하기 위해 AI(Claude API, 장애 시 Gemini API)로 전송됩니다.</li>
-                                    <li>AI 도우미(자주 하는 질문)에 입력한 <strong>질문 내용</strong>도 답변 생성을 위해 AI(Claude API, 장애 시 Gemini API)로 전송됩니다.</li>
+                                    <li>건의하기로 접수된 <strong>문의 내용과 첨부 이미지</strong>는 답변 초안을 생성하기 위해 AI(Claude API, 처리할 수 없는 경우 Gemini API)로 전송됩니다.</li>
+                                    <li>AI 도우미(자주 하는 질문)에 입력한 <strong>질문 내용</strong>도 답변 생성을 위해 AI(Claude API, 처리할 수 없는 경우 Gemini API)로 전송됩니다.</li>
                                     <li>건의 내용과 작성자 정보(이름·소속 기관명)는 운영자 확인을 위해 내부 알림 채널로도 전달되며, 이메일 주소는 마스킹 처리됩니다.</li>
                                 </ul>
                             </div>
@@ -199,7 +199,7 @@ export default function PrivacyPage() {
                                         </tr>
                                         <tr>
                                             <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Google LLC (Gemini API)</th>
-                                            <td className={TD}>위 AI 처리 업무의 대체 처리 (Claude API 장애·지연 시)</td>
+                                            <td className={TD}>위 AI 처리 업무의 대체 처리 (Claude API로 처리할 수 없는 경우: 장애·지연, 지원하지 않는 첨부 형식 등)</td>
                                             <td className={TD}>증빙서류 이미지, 건의 내용 및 첨부 이미지, AI 도우미 질문 내용</td>
                                         </tr>
                                         <tr>
@@ -450,7 +450,7 @@ export default function PrivacyPage() {
                         <p className="text-xs text-surface-500 dark:text-surface-400">본 개인정보 처리방침은 2026년 12월 23일부터 시행됩니다.</p>
                         <p className="text-xs text-surface-500 dark:text-surface-400">
                             개정 내용: 제3조·제7조·제8조 AI 처리 수탁자에 Anthropic, PBC(Claude API, 미국) 추가,
-                            Google LLC(Gemini API)는 Claude API 장애·지연 시의 대체 처리로 변경
+                            Google LLC(Gemini API)는 Claude API로 처리할 수 없는 경우(장애·지연, 지원하지 않는 첨부 형식 등)의 대체 처리로 변경
                         </p>
                     </div>
                 </div>
