@@ -55,7 +55,10 @@ jest.mock("../utils/helpers", () => ({
     log: jest.fn(),
     wrapHandler: (_name: string, handler: CallHandler) => handler,
 }));
-jest.mock("../utils/secretParams", () => ({ GEMINI_API_KEY: { value: () => "test-key" } }));
+jest.mock("../utils/secretParams", () => ({
+    AI_SECRETS: [],
+    aiKeys: () => ({ claude: "claude-test-key", gemini: "gemini-test-key" }),
+}));
 // 레이트리밋 단계에서 순서만 보므로 OCR 은 "판단 불가"(통과)로 둔다.
 jest.mock("../utils/orgDocumentOcr", () => ({
     analyzeOrgDocument: jest.fn().mockResolvedValue({ documentType: null }),

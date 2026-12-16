@@ -12,6 +12,7 @@
  * | 패키지 | 디스크 | 최상위 import 하던 곳 |
  * |---|---|---|
  * | `@google/genai` | **11 MB** | `askAI` · `generateFeedbackDraft` · `regenerateFeedbackDraft` · `orgDocumentOcr` |
+ * | `@anthropic-ai/sdk` | **28 MB** | (2026-12 추가) 같은 네 곳 — `utils/aiGenerate.ts` 를 거친다 |
  * | `nodemailer` | 694 KB | `notifyNewApplication` · `sendApprovalEmail` |
  *
  * `auditBeneficiaryWrite` 같은 **고빈도 트리거**가 쓰지도 않는 11 MB 를 콜드스타트마다
@@ -45,6 +46,22 @@ export async function createGenAI(apiKey: string) {
     // cleanSecret: Secret Manager 값 앞에 BOM(U+FEFF)이 섞이면 인증이 조용히 실패한다
     // (2026-07-29 에 Gemini 전 기능이 무음 장애였다).
     return new GoogleGenAI({ apiKey: cleanSecret(apiKey), apiVersion: GEMINI_API_VERSION });
+}
+
+/**
+ * `@anthropic-ai/sdk` 클라이언트를 필요한 시점에 만든다 (디스크 28 MB — 최상위 import 금지).
+ *
+ * `maxRetries` 는 호출자가 정한다. AI 호출은 Claude 가 실패하면 Gemini 로 넘기므로
+ * (utils/aiGenerate.ts) SDK 기본값(2회)만큼 재시도하면 함수 제한 시간을 그 재시도에 다 쓴다.
+ */
+export async function createAnthropic(apiKey: string, options: { timeoutMs: number; maxRetries: number }) {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    return new Anthropic({
+        // cleanSecret: Gemini 키 BOM 사고(2026-07)와 같은 이유.
+        apiKey: cleanSecret(apiKey),
+        timeout: options.timeoutMs,
+        maxRetries: options.maxRetries,
+    });
 }
 
 /** Gmail SMTP 전송기를 필요한 시점에 만든다. 두 발송 경로가 같은 설정을 쓴다. */

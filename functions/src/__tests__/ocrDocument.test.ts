@@ -40,7 +40,7 @@ jest.mock("firebase-functions/v2/https", () => {
         },
     };
 });
-jest.mock("firebase-functions/params", () => ({ defineSecret: () => ({ value: () => "x" }) }));
+jest.mock("firebase-functions/params", () => ({ defineSecret: (name: string) => ({ value: () => `${name}-value` }) }));
 // wrapHandler 는 핸들러를 그대로 돌려준다 — 래퍼 동작은 wrapHandlerReporting.test 가 본다.
 jest.mock("../utils/helpers", () => ({ log: jest.fn(), wrapHandler: (_name: string, h: unknown) => h, ALREADY_REPORTED: { reported: true } }));
 jest.mock("firebase-admin/firestore", () => ({
@@ -80,6 +80,9 @@ jest.mock("../utils/orgDocumentOcr", () => {
 import { ocrDocument } from "../api/ocrDocument";
 
 const call = ocrDocument as unknown as CallHandler;
+
+/** defineSecret 모킹이 돌려주는 값 — 함수가 두 키를 묶어 OCR 에 넘기는지 본다 */
+const AI_KEYS = { claude: "ANTHROPIC_API_KEY-value", gemini: "GEMINI_API_KEY-value" };
 
 const OCR_RESULT = {
     documentType: "고유번호증",
@@ -171,7 +174,7 @@ describe("ocrDocument — 입력 검증", () => {
     it("imageBase64 를 함께 보내도 무시하고 storagePath 의 파일로 OCR 한다", async () => {
         await call(req({ storagePath: PATH, imageBase64: "abc", mimeType: "text/plain" }));
         expect(mockDownload).toHaveBeenCalledWith(PATH);
-        expect(mockAnalyze).toHaveBeenCalledWith("ZG93bmxvYWRlZA==", "application/pdf", undefined, "x");
+        expect(mockAnalyze).toHaveBeenCalledWith("ZG93bmxvYWRlZA==", "application/pdf", undefined, AI_KEYS);
     });
 
     it("콜러블 SDK 가 undefined 를 null 로 바꿔 보낸 orgName 은 '없음' 으로 받는다", async () => {
@@ -192,7 +195,7 @@ describe("ocrDocument — storagePath", () => {
     it("superAdmin 은 어느 기관의 증빙이든 내려받아 그 파일의 MIME 으로 OCR 한다", async () => {
         const res = await call(req({ storagePath: PATH, orgName: "행복복지관" }));
         expect(mockDownload).toHaveBeenCalledWith(PATH);
-        expect(mockAnalyze).toHaveBeenCalledWith("ZG93bmxvYWRlZA==", "application/pdf", "행복복지관", "x");
+        expect(mockAnalyze).toHaveBeenCalledWith("ZG93bmxvYWRlZA==", "application/pdf", "행복복지관", AI_KEYS);
         expect(res).toEqual({ ...OCR_RESULT, duplicateUniqueNumber: false });
     });
 

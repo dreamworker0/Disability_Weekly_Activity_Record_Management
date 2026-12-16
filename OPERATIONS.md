@@ -84,7 +84,8 @@ firebase functions:log --only ocrDocument
 
 | 에러 | 원인 | 조치 |
 |------|------|------|
-| `Gemini API quota exceeded` | AI API 일일 한도 초과 (ocrDocument·askAI 등) | Google Cloud Console → API 할당량 확인/증가 |
+| `[함수명] Claude 실패 — Gemini 로 넘김: …` (경고) | 주력 AI(Claude) 호출 실패·거절·시간 초과 — 기능은 Gemini 로 계속 동작 | 잦으면 Anthropic Console 에서 키·사용 한도·결제 확인. 상태 코드 401=키, 429=한도, 529=과부하 |
+| `Gemini API quota exceeded` | 보조 AI 일일 한도 초과 (Claude 도 실패한 경우에만 드러남) | Google Cloud Console → API 할당량 확인/증가 |
 | `messaging/registration-token-not-registered` | FCM 토큰 만료 | 자동 삭제됨 (조치 불필요, `functions/src/utils/sendNotification.ts`) |
 | `GMAIL_USER 또는 GMAIL_APP_PASSWORD 환경변수가 설정되지 않았습니다` | `functions/.env`의 `GMAIL_USER` 누락 또는 호출 함수의 `secrets: [GMAIL_APP_PASSWORD]` 미선언 | `functions/src/utils/secretParams.ts` 주석 참고 → 수정 후 `firebase deploy --only functions` |
 

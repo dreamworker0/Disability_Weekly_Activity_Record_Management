@@ -140,7 +140,8 @@ const AskAIModal: React.FC<AskAIModalProps> = ({ isOpen, onClose }) => {
             const result = await callWithTokenRefresh<{ question: string }, { answer: string }>(
                 'askAI',
                 { question: trimmed },
-                { timeout: 30000 },
+                // 서버(askAI) 제한 60초보다 조금 길게 — Claude 가 늦어 Gemini 로 넘어간 답까지 받는다.
+                { timeout: 65000 },
             );
             setMessages(prev => [...prev, { role: 'ai', text: result.data.answer }]);
         } catch (err: unknown) {

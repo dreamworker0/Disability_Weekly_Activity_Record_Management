@@ -25,7 +25,7 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath, toOrgStoragePath } from "../utils/orgDocumentOcr";
 import { sendApprovalSideEffects } from "../utils/sendApprovalSideEffects";
-import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
+import { AI_SECRETS, aiKeys, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN } from "../utils/secretParams";
 import { captureError } from "../utils/sentry";
 import { allocateInviteCode, inviteCodeFields } from "../utils/inviteCode";
 import { businessNumberLookupKeys } from "../utils/businessNumber";
@@ -48,7 +48,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
         memory: "512MiB",
         timeoutSeconds: 120,
         // minInstances 미지정 = 0 유지 (상시 워밍 512MiB 재도입 금지 — do-not-reintroduce R4)
-        secrets: [GEMINI_API_KEY, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN],
+        secrets: [...AI_SECRETS, GMAIL_APP_PASSWORD, ALIMTALK_PROXY_TOKEN],
     },
     async (event) => {
         const snap = event.data;
@@ -96,7 +96,7 @@ export const autoApproveOrgApplication = onDocumentCreated(
             }
 
             const { base64, mimeType } = await downloadFileAsBase64(storagePath);
-            const ocr = await analyzeOrgDocument(base64, mimeType, orgName, GEMINI_API_KEY.value());
+            const ocr = await analyzeOrgDocument(base64, mimeType, orgName, aiKeys());
 
             // OCR 결과는 승인 여부와 무관하게 항상 기록 → 수동 검토 보조 + 재분석 결과 제공.
             // 자동 승인 조건 4가지(기관명 일치·고유번호·비영리·중복없음)를 모두 문서에 남긴다 —

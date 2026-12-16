@@ -36,7 +36,7 @@ const mockCaptureError = jest.fn();
 jest.mock("firebase-functions/v2/firestore", () => ({
     onDocumentCreated: (_opts: unknown, handler: TriggerHandler) => handler,
 }));
-jest.mock("firebase-functions/params", () => ({ defineSecret: () => ({ value: () => "gemini-key" }) }));
+jest.mock("firebase-functions/params", () => ({ defineSecret: (name: string) => ({ value: () => `${name}-value` }) }));
 jest.mock("firebase-admin/firestore", () => {
     const makeQuery = (name: string, filters: unknown[][]): unknown => ({
         kind: "query",
@@ -200,11 +200,14 @@ describe("autoApproveOrgApplication — 네 조건을 모두 만족하면 승인
         });
     });
 
-    it("증빙 다운로드 URL 을 기관 폴더 경로로 풀어 OCR 하고, 신청 기관명·Gemini 키를 넘긴다", async () => {
+    it("증빙 다운로드 URL 을 기관 폴더 경로로 풀어 OCR 하고, 신청 기관명·AI 키 묶음(Claude·Gemini)을 넘긴다", async () => {
         await handler(event(APPLICATION));
 
         expect(mockDownload).toHaveBeenCalledWith("organizations/org-1/cert.jpg");
-        expect(mockAnalyze).toHaveBeenCalledWith("BASE64", "image/jpeg", "행복복지관", "gemini-key");
+        expect(mockAnalyze).toHaveBeenCalledWith("BASE64", "image/jpeg", "행복복지관", {
+            claude: "ANTHROPIC_API_KEY-value",
+            gemini: "GEMINI_API_KEY-value",
+        });
     });
 
     it("증빙이 URL 이 아니라 Storage 경로로 저장돼 있어도 그대로 쓴다", async () => {

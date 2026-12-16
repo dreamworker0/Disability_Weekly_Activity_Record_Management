@@ -5,7 +5,7 @@ import { ALREADY_REPORTED, log, wrapHandler } from "../utils/helpers";
 import { checkGlobalRateLimit, checkRateLimitByUid, clientIpOf } from "../utils/rateLimit";
 import { getRateLimits, MAX_BASE64_SIZE } from "../utils/constants";
 import { analyzeOrgDocument, isRegistrationDocument, orgDocumentPath } from "../utils/orgDocumentOcr";
-import { GEMINI_API_KEY } from "../utils/secretParams";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { maskEmail } from "../utils/maskPii";
 import { z } from "zod";
 import { boundedString, parseInput, trimmed, optionalInput } from "../utils/validateInput";
@@ -68,11 +68,11 @@ export const submitOrgApplication = onCall(
     {
         region: "asia-northeast3",
         memory: "512MiB",
-        // 저장 전에 OCR 로 서류를 한 번 본다(§4-1) — Gemini 왕복 몫으로 120s.
+        // 저장 전에 OCR 로 서류를 한 번 본다(§4-1) — AI 왕복 몫으로 120s.
         timeoutSeconds: 120,
         // 로그인 전 공개 엔드포인트 — App Check 로 봇 차단 (디버그 토큰 등록 완료 2026-06-11)
         enforceAppCheck: true,
-        secrets: [GEMINI_API_KEY],
+        secrets: AI_SECRETS,
     },
     wrapHandler("submitOrgApplication", async (request: CallableRequest<unknown>) => {
         // 1. 필수 값 검증 — trimmed 필드는 여기서 이미 앞뒤 공백이 떨어진 상태다.
@@ -82,7 +82,7 @@ export const submitOrgApplication = onCall(
 
         // 2. Rate Limit 검사 — 키를 세 겹으로 둔다.
         //
-        // 이 함수는 비인증 공개 엔드포인트이고 호출 1건이 곧 비용이다: Gemini OCR 1회(§4-1) +
+        // 이 함수는 비인증 공개 엔드포인트이고 호출 1건이 곧 비용이다: AI OCR 1회(§4-1) +
         // Storage 5MB 쓰기 + organizations 문서 생성(→ autoApproveOrgApplication 트리거가
         // OCR 을 **한 번 더** 돈다). 그런데 예전 키는 `applicantEmail` **하나**였고 그 값은
         // 공격자가 정한다 — 이메일만 갈아 끼우면 상한이 없는 것과 같았다.
@@ -97,7 +97,7 @@ export const submitOrgApplication = onCall(
         // 서비스 거부 수단이 되는 것이다. 좁은 키를 먼저 통과한 요청만 전역을 소비하게 해서,
         // 한 IP 가 하루에 전역에 넣을 수 있는 양을 ②의 한도(시간당 5회)로 묶는다.
         //
-        // 세 검사 모두 `failClosed` 다. 레이트리밋 저장소가 죽은 창이 곧 무제한 Gemini 비용
+        // 세 검사 모두 `failClosed` 다. 레이트리밋 저장소가 죽은 창이 곧 무제한 AI 비용
         // 창이 되므로, 여기서는 가용성보다 비용 차단을 택한다(기관 신청은 재시도가 가능한
         // 일회성 작업이라 트레이드오프가 성립한다).
         const failClosed = { failClosed: true } as const;
@@ -158,7 +158,7 @@ export const submitOrgApplication = onCall(
                     decodedBase64,
                     payload.imageMimeType,
                     payload.orgName,
-                    GEMINI_API_KEY.value(),
+                    aiKeys(),
                 );
                 const looksLikeRegistration = isRegistrationDocument(ocr.documentType);
 
@@ -181,7 +181,7 @@ export const submitOrgApplication = onCall(
                 // 게이트가 내린 판단은 그대로 올려보낸다.
                 if (ocrErr instanceof HttpsError) throw ocrErr;
                 // OCR 자체가 실패한 것(키 문제·타임아웃·API 장애)은 신청자 잘못이 아니다.
-                // 여기서 막으면 Gemini 장애가 곧 신규 가입 중단이 된다 — 통과시키고
+                // 여기서 막으면 AI 장애가 곧 신규 가입 중단이 된다 — 통과시키고
                 // 기존 흐름(트리거 분석 → pending → 수동 검토)에 맡긴다.
                 log("WARNING", "submitOrgApplication", "서류 사전 확인 실패 — 검사 없이 접수 진행", {
                     email: maskEmail(email),

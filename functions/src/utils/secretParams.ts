@@ -22,3 +22,15 @@ export const ALIMTALK_PROXY_TOKEN = defineSecret("ALIMTALK_PROXY_TOKEN");
 // autoApproveOrgApplication 트리거처럼 여러 헬퍼를 함께 쓰는 함수는 여기서 공유 선언한다.
 // (동일 시크릿을 여러 번 defineSecret 해도 동일 Secret Manager 자원을 가리켜 안전)
 export const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
+// 주력 AI(Claude) 키 — 2026-12 부터 AI 호출은 Claude 를 먼저 쓰고 Gemini 는 보조다(utils/aiGenerate.ts).
+// AI 를 부르는 모든 함수가 GEMINI_API_KEY 와 **함께** 선언한다. 미등록이면 배포가 실패하므로
+// 머지 전에 `firebase functions:secrets:set ANTHROPIC_API_KEY` 를 먼저 한다.
+export const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
+
+/** AI 를 부르는 함수가 `secrets` 에 넣는 목록. */
+export const AI_SECRETS = [ANTHROPIC_API_KEY, GEMINI_API_KEY];
+
+/** aiGenerate 에 넘길 키 묶음. 함수 실행 중에만 부른다(배포 분석 중에는 값이 없다). */
+export function aiKeys(): { claude: string; gemini: string } {
+    return { claude: ANTHROPIC_API_KEY.value(), gemini: GEMINI_API_KEY.value() };
+}

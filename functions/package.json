@@ -19,6 +19,7 @@
   },
   "main": "lib/index.js",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@google/genai": "^3.7.0",
     "@sentry/node": "^11.23.0",
     "firebase-admin": "^13.0.0",

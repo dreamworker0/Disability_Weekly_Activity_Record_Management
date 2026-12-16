@@ -18,6 +18,7 @@ const SRC = resolve(__dirname, "..");
 const HEAVY = [
     { name: "@google/genai", why: "디스크 11 MB — 모든 함수의 콜드스타트에 실린다" },
     { name: "nodemailer", why: "메일 발송 경로에서만 필요하다" },
+    { name: "@anthropic-ai/sdk", why: "디스크 28 MB — AI 경로(utils/aiGenerate.ts)에서만 필요하다" },
 ];
 
 /** 지연 로더 자신은 예외다(그 안에서 동적 import 한다). */
@@ -49,7 +50,7 @@ describe("무거운 의존성 — 최상위 import 금지", () => {
         expect(offenders).toEqual([]);
     });
 
-    it("지연 로더가 두 패키지를 모두 동적 import 한다", () => {
+    it("지연 로더가 위 패키지를 모두 동적 import 한다", () => {
         const source = readFileSync(join(SRC, "utils", "lazyDeps.ts"), "utf8");
         for (const { name } of HEAVY) {
             expect(source).toContain(`await import("${name}")`);
