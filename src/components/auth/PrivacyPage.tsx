@@ -429,7 +429,7 @@ export default function PrivacyPage() {
                                         </tr>
                                         <tr>
                                             <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>연락처</th>
-                                            <td className={TD}>ehseh@gmail.com</td>
+                                            <td className={TD}>ehsheh@gmail.com</td>
                                         </tr>
                                     </tbody>
                                 </table>
