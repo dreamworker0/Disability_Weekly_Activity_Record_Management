@@ -27,8 +27,12 @@
 import { createAnthropic, createGenAI } from "./lazyDeps";
 import { cleanSecret } from "./cleanSecret";
 
-/** 주력 모델. Claude Opus 5.5 — 사고(thinking)는 끌 수 없고 깊이는 `effort` 로만 정한다. */
-export const CLAUDE_MODEL = "claude-opus-5-5";
+/**
+ * 주력 모델. Claude Sonnet 5.5 — 짧은 안내·추출·초안 작성에는 Opus 급이 필요 없어 비용이 절반인
+ * Sonnet 을 쓴다(2026-12-16 결정). 사고(thinking)는 기본으로 켜져 있고 깊이는 `effort` 로 정한다.
+ * 온도(temperature)는 기본값 외에는 400 으로 거부하므로 보내지 않는다.
+ */
+export const CLAUDE_MODEL = "claude-sonnet-5-5";
 /** 보조 모델. 예전 주력이었다. */
 export const GEMINI_MODEL = "gemini-3.1-flash-lite";
 
@@ -71,7 +75,7 @@ export interface AiRequest {
     parts: AiPart[];
     /**
      * Claude 깊이. 짧은 안내·추출은 `low`, 초안 작성은 `medium`.
-     * Opus 5.5 의 기본값은 `medium` 이라 명시해 둔다.
+     * Sonnet 5.5 의 기본값은 `high` 라 비용·지연을 줄이려고 명시해 둔다.
      */
     effort: "low" | "medium" | "high";
     /**
