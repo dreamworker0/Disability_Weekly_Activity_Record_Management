@@ -76,7 +76,7 @@ describe("Claude 가 답하면 Claude 답을 쓴다", () => {
             fallbacks: "default",
             output_config: { effort: "medium" },
         });
-        // Opus 5.5 는 sampling 파라미터·thinking 끄기를 400 으로 거부한다 — 보내지 않는다.
+        // Sonnet 5.5 는 기본값이 아닌 sampling 파라미터·thinking 끄기를 400 으로 거부한다 — 보내지 않는다.
         expect(params).not.toHaveProperty("temperature");
         expect(params).not.toHaveProperty("thinking");
     });
