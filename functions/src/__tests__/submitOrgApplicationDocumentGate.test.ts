@@ -55,7 +55,10 @@ jest.mock("../utils/helpers", () => ({
     log: jest.fn(),
     wrapHandler: (_name: string, handler: CallHandler) => handler,
 }));
-jest.mock("../utils/secretParams", () => ({ GEMINI_API_KEY: { value: () => "test-key" } }));
+jest.mock("../utils/secretParams", () => ({
+    AI_SECRETS: [],
+    aiKeys: () => ({ claude: "claude-test-key", gemini: "gemini-test-key" }),
+}));
 jest.mock("../utils/orgDocumentOcr", () => ({
     analyzeOrgDocument: (...args: unknown[]) => mockAnalyzeOrgDocument(...args),
     // 실제 판정 로직을 그대로 쓴다 — 게이트가 이 함수와 함께 옳게 동작하는지 봐야 한다.

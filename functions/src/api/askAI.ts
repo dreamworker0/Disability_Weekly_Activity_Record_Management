@@ -2,20 +2,18 @@
  * askAI — AI에게 물어보기 Cloud Function
  *
  * FAQ 데이터 + 사용 설명서를 컨텍스트로 활용하여
- * Gemini flash-lite로 사용자 질문에 답변한다.
+ * Claude(주력)·Gemini(보조)로 사용자 질문에 답변한다 — utils/aiGenerate.ts.
  */
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { wrapHandler } from "../utils/helpers";
 import { z } from "zod";
 import { parseInput } from "../utils/validateInput";
-import { defineSecret } from "firebase-functions/params";
 import { buildFaqPromptText } from "../utils/faqData";
 import { checkGlobalRateLimit, checkRateLimitByUid } from "../utils/rateLimit";
-import { createGenAI } from "../utils/lazyDeps";
+import { generateAiText } from "../utils/aiGenerate";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { getRateLimits } from "../utils/constants";
 import { untrustedBlock, UNTRUSTED_INPUT_RULE } from "../utils/promptBoundary";
-
-const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 /**
  * 사용 설명서 요약 텍스트 (manualSections.ts의 핵심 내용을 축약)
@@ -52,11 +50,13 @@ const inputSchema = z.object({
 export const askAI = onCall(
     {
         region: "asia-northeast3",
-        timeoutSeconds: 30,
+        // 60초 — Claude(사고 포함)가 느리거나 실패해 Gemini 로 넘어가는 경우까지 담는다.
+        // 화면 쪽 호출 제한(AskAIModal 의 timeout)도 같이 맞춘다.
+        timeoutSeconds: 60,
         memory: "256MiB",
         enforceAppCheck: true,
         cors: true,
-        secrets: [geminiApiKey],
+        secrets: AI_SECRETS,
     },
     wrapHandler("askAI", async (request: CallableRequest) => {
         // 인증 확인
@@ -75,7 +75,7 @@ export const askAI = onCall(
         const uid = request.auth.uid;
         const { question } = parseInput(inputSchema, request.data);
 
-        // failClosed — 호출 1건이 Gemini 토큰 비용이다. 레이트리밋 저장소 장애가
+        // failClosed — 호출 1건이 AI(Claude·Gemini) 토큰 비용이다. 레이트리밋 저장소 장애가
         // 무제한 호출 창이 되지 않게 가용성보다 비용 차단을 택한다.
         // 분당 → 사람당 하루 → 서비스 전체 하루 순으로 센다.
         const rl = await getRateLimits("askAI");
@@ -120,19 +120,22 @@ ${untrustedBlock(question)}
 
 답변:`;
 
-            // 지연 로드 — @google/genai 는 11 MB 라 최상위 import 하면 모든 함수의
-            // 콜드스타트 비용이 된다(utils/lazyDeps.ts 참고).
-            const ai = await createGenAI(geminiApiKey.value());
-            const response = await ai.models.generateContent({
-                model: "gemini-3.1-flash-lite",
-                contents: [{ role: "user", parts: [{ text: prompt }] }],
-                config: {
-                    maxOutputTokens: 500,
-                    temperature: 0.3,
+            // Claude 우선 · Gemini 보조 (utils/aiGenerate.ts). 답 길이는 프롬프트의 "2~4문장" 규칙이
+            // 정한다 — Claude 의 max_tokens 는 사고 토큰까지 포함한 상한이라 넉넉히 잡는다.
+            // 시간: 함수 60초 중 Claude 35초, 나머지가 Gemini 몫이다.
+            const response = await generateAiText(
+                {
+                    label: "[askAI]",
+                    parts: [{ text: prompt }],
+                    effort: "low",
+                    claudeMaxTokens: 4000,
+                    claudeTimeoutMs: 35_000,
+                    gemini: { maxOutputTokens: 500, temperature: 0.3 },
                 },
-            });
+                aiKeys(),
+            );
 
-            const answer = response.text?.trim() || "죄송합니다, 답변을 생성하지 못했습니다. '건의하기'를 통해 개발자에게 직접 문의해주세요.";
+            const answer = response.text || "죄송합니다, 답변을 생성하지 못했습니다. '건의하기'를 통해 개발자에게 직접 문의해주세요.";
 
             return { answer };
         } catch (err: unknown) {

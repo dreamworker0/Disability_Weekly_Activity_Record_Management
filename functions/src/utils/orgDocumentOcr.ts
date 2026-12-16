@@ -1,12 +1,12 @@
 /**
- * orgDocumentOcr — 기관 증빙 서류 OCR 코어 (Gemini)
+ * orgDocumentOcr — 기관 증빙 서류 OCR 코어 (Claude 주력 · Gemini 보조)
  *
  * ocrDocument(콜러블 · superAdmin 'AI 재분석')과 autoApproveOrgApplication(트리거)이
  * 동일한 판별 로직을 공유하도록 프롬프트·다운로드·파싱을 이 모듈로 단일화한다.
  * 인증·Rate Limit·경로 인가는 호출자(콜러블)의 책임이며 여기서는 순수 OCR 만 수행한다.
  */
 import { getStorage } from "firebase-admin/storage";
-import { createGenAI } from "./lazyDeps";
+import { type AiKeys, generateAiText } from "./aiGenerate";
 import { hasValidCheckDigit, normalizeBusinessNumber } from "./businessNumber";
 
 // 클라이언트(useOrgApplications 'AI 재분석')가 소비하는 계약 — 기관명 대조 검증.
@@ -233,22 +233,19 @@ export function isSameOrgName(appliedName: string, documentName: string): boolea
 }
 
 /**
- * Gemini 로 서류를 분석해 문서유형·고유번호·기관명·주소를 추출하고, 신청 기관명과 대조한다.
+ * AI(Claude 주력 · Gemini 보조)로 서류를 분석해 문서유형·고유번호·기관명·주소를 추출하고,
+ * 신청 기관명과 대조한다.
  * @param base64Data 서류 이미지 base64 (data: prefix 제외)
  * @param mimeType 이미지 MIME 타입
  * @param orgName 신청한 기관명 (대조 기준)
- * @param apiKey Gemini API 키 (호출자가 defineSecret 값으로 주입)
+ * @param keys AI 키 묶음 (호출자가 secretParams.aiKeys() 로 주입)
  */
 export async function analyzeOrgDocument(
     base64Data: string,
     mimeType: string,
     orgName: unknown,
-    apiKey: string,
+    keys: AiKeys,
 ): Promise<OcrResult> {
-    // 시크릿에 BOM 이 섞여 있으면 헤더 변환 단계에서 던진다 — cleanSecret 참고.
-    // 지연 로드 — utils/lazyDeps.ts 참고.
-    const ai = await createGenAI(apiKey);
-
     const prompt = `이 이미지는 비영리 기관의 증빙 서류(고유번호증, 사업자등록증, 법인등기부등본 등)입니다.
 다음 항목을 추출해주세요:
 1. documentType: 문서 유형 (예: 고유번호증, 사업자등록증, 법인등기부등본)
@@ -261,30 +258,25 @@ export async function analyzeOrgDocument(
 
 확인할 수 없는 값은 null로 표시하세요.`;
 
-    const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash-lite",
-        // JSON 강제 — 모델이 항상 유효한 JSON 만 응답하도록 해 파싱 실패율을 낮춘다.
-        // (아래 정규식 매칭은 방어적 폴백으로 유지)
-        // maxOutputTokens: 응답은 짧은 JSON 하나다. 상한이 없으면 서류 속 문구가 모델을 길게
-        // 말하게 만들어 호출당 출력 비용이 커질 수 있다.
-        config: { responseMimeType: "application/json", maxOutputTokens: 1024 },
-        contents: [
-            {
-                role: "user",
-                parts: [
-                    {
-                        inlineData: {
-                            mimeType,
-                            data: base64Data,
-                        },
-                    },
-                    { text: prompt },
-                ],
-            },
-        ],
-    });
+    // Claude 우선 · Gemini 보조 (utils/aiGenerate.ts).
+    // 시간: 세 호출자(ocrDocument·submitOrgApplication·autoApprove) 모두 함수 120초지만, 신청 화면의
+    // 호출 제한은 SDK 기본 70초다 — Claude 30초 + Gemini 몫이 그 안에 들어가게 잡는다.
+    // 아래 정규식 매칭은 두 모델 모두에 대한 방어적 폴백이다(Claude 는 ```json 울타리를 칠 수 있다).
+    const response = await generateAiText(
+        {
+            label: "[orgDocumentOcr]",
+            parts: [{ inlineData: { mimeType, data: base64Data } }, { text: prompt }],
+            effort: "low",
+            claudeMaxTokens: 4000,
+            claudeTimeoutMs: 30_000,
+            // JSON 강제 + maxOutputTokens: 응답은 짧은 JSON 하나다. 상한이 없으면 서류 속 문구가
+            // 모델을 길게 말하게 만들어 호출당 출력 비용이 커질 수 있다.
+            gemini: { json: true, maxOutputTokens: 1024 },
+        },
+        keys,
+    );
 
-    const text = response.text?.trim() || "";
+    const text = response.text;
 
     const result: OcrResult = {
         documentType: null,

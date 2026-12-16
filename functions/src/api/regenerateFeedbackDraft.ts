@@ -1,21 +1,19 @@
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { wrapHandler } from "../utils/helpers";
 import { getFirestore } from "firebase-admin/firestore";
-import { defineSecret } from "firebase-functions/params";
 import { buildFaqPromptText } from "../utils/faqData";
 import { z } from "zod";
 import { parseInput, docId } from "../utils/validateInput";
 import { loadFeedbackImageParts } from "../utils/feedbackImage";
-import { createGenAI } from "../utils/lazyDeps";
+import { type AiPart, generateAiText } from "../utils/aiGenerate";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { buildFeedbackDraftPrompt, buildPastExamplesText } from "../utils/feedbackPrompt";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 
-const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
 
-/** 최근 답변 완료된 피드백을 조회하여 few-shot example 텍스트 생성 */
-/** Gemini 응답 JSON 파싱 */
+/** AI 응답 JSON 파싱 */
 function parseAiResponse(text: string): {
     faqId: string | null;
     confidence: number;
@@ -43,7 +41,7 @@ function parseAiResponse(text: string): {
 const inputSchema = z.object({ feedbackId: docId("피드백 ID가 필요합니다.") });
 
 export const regenerateFeedbackDraft = onCall(
-    { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true, secrets: [geminiApiKey] },
+    { region: "asia-northeast3", timeoutSeconds: 60, enforceAppCheck: true, secrets: AI_SECRETS },
     wrapHandler("regenerateFeedbackDraft", async (request: CallableRequest) => {
         // 인증 확인
         if (!request.auth) {
@@ -84,7 +82,7 @@ export const regenerateFeedbackDraft = onCall(
             // 2. 과거 답변 사례 조회
             const pastExamples = await buildPastExamplesText(db, 5);
 
-            // 3. Gemini 프롬프트 구성 — generateFeedbackDraft 와 **같은 구현**을 쓴다.
+            // 3. AI 프롬프트 구성 — generateFeedbackDraft 와 **같은 구현**을 쓴다.
             //    사용자 본문은 울타리 안에 들어간다(promptBoundary).
             //    `withGreetingRule: false` 는 기존 동작 보존이다 — 재생성 초안에는 인사말
             //    강제 규칙이 없었다. 통일하면 기존 초안 문구가 조용히 바뀐다.
@@ -95,7 +93,7 @@ export const regenerateFeedbackDraft = onCall(
                 withGreetingRule: false,
             });
 
-            // 4. 첨부 이미지 처리 및 Gemini API 호출
+            // 4. 첨부 이미지 처리 및 AI 호출
             // imageUrls 는 로그인한 누구나 임의 문자열을 넣을 수 있는 필드다. URL 을 fetch 하지
             // 않고 우리 버킷의 작성자 본인 폴더 경로로만 파싱해 Admin SDK 로 읽는다 → SSRF 표면 없음.
             const imageParts = await loadFeedbackImageParts(
@@ -103,22 +101,22 @@ export const regenerateFeedbackDraft = onCall(
                 data.authorUid,
                 "[regenerateFeedbackDraft]",
             );
-            interface GeminiPart {
-                text?: string;
-                inlineData?: { data: string; mimeType: string };
-            }
-            const parts: GeminiPart[] = [{ text: prompt }, ...imageParts];
+            const parts: AiPart[] = [{ text: prompt }, ...imageParts];
 
-            // 지연 로드 — @google/genai 는 11 MB 라 최상위 import 하면 모든 함수의
-            // 콜드스타트 비용이 된다(utils/lazyDeps.ts 참고).
-            const ai = await createGenAI(geminiApiKey.value());
-            const response = await ai.models.generateContent({
-                model: "gemini-3.1-flash-lite",
-                contents: [{ role: "user", parts }],
-            });
+            // Claude 우선 · Gemini 보조 (utils/aiGenerate.ts). 함수 60초(화면 호출 제한 70초 안)
+            // 중 Claude 40초, 나머지가 Gemini 몫이다.
+            const response = await generateAiText(
+                {
+                    label: "[regenerateFeedbackDraft]",
+                    parts,
+                    effort: "medium",
+                    claudeMaxTokens: 12000,
+                    claudeTimeoutMs: 40_000,
+                },
+                aiKeys(),
+            );
 
-            const text = response.text?.trim() || "";
-            const result = parseAiResponse(text);
+            const result = parseAiResponse(response.text);
             // 응답을 읽지 못하면(빈 초안) 기존 초안을 덮어쓰지 않는다 — 예전에는 빈 초안으로 덮어쓰고
             // success 를 돌려줬다. 아래 catch 가 internal 로 바꾸고 wrapHandler 가 보고한다.
             if (!result.draft) {

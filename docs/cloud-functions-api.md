@@ -30,7 +30,7 @@
 | **필수 파라미터** | `storagePath` (string, `organizations/{orgId}/` 안의 증빙 경로). 선택: `orgName` (string). 파일을 직접 넣는 `imageBase64` 경로는 2026-12 제거(아무 계정이나 AI 요금을 쓰게 할 수 있었음) |
 | **응답 형식** | `{ orgName, bizNumber, repName, address, phone, isNonProfit, orgType, confidence, raw }` |
 | **권한 요구사항** | superAdmin 전용 (신청 관리 'AI 재분석') |
-| **비고** | `memory: 512MiB`, `minInstances: 0`(상시 워밍 제거 — Cloud Run 비용 절감, 2026-07 재도입 금지), `concurrency: 5`, `enforceAppCheck: true`, secrets: `GEMINI_API_KEY`. Rate Limit: 사용자당 분당 3회. Gemini 응답 `maxOutputTokens: 1024`. 고유번호는 `000-00-00000` 으로 정규화하고 검증번호를 확인한다(`uniqueNumberValid`) |
+| **비고** | `memory: 512MiB`, `minInstances: 0`(상시 워밍 제거 — Cloud Run 비용 절감, 2026-07 재도입 금지), `concurrency: 5`, `enforceAppCheck: true`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. Rate Limit: 사용자당 분당 3회. AI 는 Claude 우선 · Gemini 보조(`utils/aiGenerate.ts`, Claude 30초 제한), Gemini 응답 `maxOutputTokens: 1024`. 고유번호는 `000-00-00000` 으로 정규화하고 검증번호를 확인한다(`uniqueNumberValid`) |
 
 ---
 
@@ -84,11 +84,11 @@
 | 항목 | 내용 |
 |------|------|
 | **타입** | `onCall` |
-| **설명** | AI 도우미 — FAQ + 사용 설명서 기반으로 Gemini flash-lite가 사용자 질문에 답변 |
+| **설명** | AI 도우미 — FAQ + 사용 설명서 기반으로 AI(Claude 우선 · Gemini 보조 — `utils/aiGenerate.ts`)가 사용자 질문에 답변 |
 | **필수 파라미터** | `question` (string, 최대 500자) |
 | **응답 형식** | `{ answer: string }` |
 | **권한 요구사항** | 기관 소속 사용자(Custom Claims `orgId`) 또는 superAdmin. 기관이 없으면 `permission-denied` |
-| **비고** | `timeout: 30s`, `enforceAppCheck: true`, `cors: true`, secrets: `GEMINI_API_KEY`. Rate Limit(모두 fail-closed): uid당 분당 5회(`askAI`) · uid당 일 50회(`askAIDaily`) · 전역 일 2000회(`askAIGlobal`) |
+| **비고** | `timeout: 60s`(Claude 35초 + Gemini 몫), `enforceAppCheck: true`, `cors: true`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. Rate Limit(모두 fail-closed): uid당 분당 5회(`askAI`) · uid당 일 50회(`askAIDaily`) · 전역 일 2000회(`askAIGlobal`) |
 
 ---
 

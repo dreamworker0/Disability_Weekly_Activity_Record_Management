@@ -1,10 +1,10 @@
 /**
- * ocrDocument — 비영리 증빙 서류 OCR (Gemini API)
+ * ocrDocument — 비영리 증빙 서류 OCR (Claude 주력 · Gemini 보조 — utils/aiGenerate.ts)
  */
 import { onCall, HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { wrapHandler } from "../utils/helpers";
 import { getFirestore } from "firebase-admin/firestore";
-import { defineSecret } from "firebase-functions/params";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits } from "../utils/constants";
 import { analyzeOrgDocument, downloadFileAsBase64, parseOrgStoragePath } from "../utils/orgDocumentOcr";
@@ -24,8 +24,6 @@ const inputSchema = z.object({
     storagePath: boundedString("storagePath 가 올바르지 않습니다.", 1024),
     orgName: optionalInput(boundedString("orgName 이 올바르지 않습니다.", 200)),
 });
-
-const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 /**
  * 같은 고유번호로 이미 등록된 pending/approved 기관이 있는지 확인한다.
@@ -56,7 +54,7 @@ export const ocrDocument = onCall(
         enforceAppCheck: true,
         minInstances: 0, // 상시 워밍 512MiB 인스턴스가 Cloud Run 비용 1위였음(2026-06-27 제거). 재도입 금지.
         concurrency: 5,
-        secrets: [geminiApiKey],
+        secrets: AI_SECRETS,
     },
     wrapHandler("ocrDocument", async (request: CallableRequest) => {
         if (!request.auth) {
@@ -70,7 +68,7 @@ export const ocrDocument = onCall(
 
         // Rate Limiting: 사용자당 분당 3회
         const rl = await getRateLimits("ocrDocument");
-        // failClosed — 호출 1건이 Gemini OCR 비용이다. 레이트리밋 저장소가 죽은 창을
+        // failClosed — 호출 1건이 AI OCR 비용이다. 레이트리밋 저장소가 죽은 창을
         // 무제한 호출 창으로 열어 두지 않는다(R4 로 상시 워밍을 끈 함수라 비용 민감도가 높다).
         await checkRateLimitByUid("ocrDocument", request.auth.uid, rl.max, rl.windowSec, { failClosed: true });
 
@@ -86,7 +84,7 @@ export const ocrDocument = onCall(
         try {
             const { base64: base64Data, mimeType: fileMimeType } = await downloadFileAsBase64(storagePath);
 
-            const result = await analyzeOrgDocument(base64Data, fileMimeType, orgName, geminiApiKey.value());
+            const result = await analyzeOrgDocument(base64Data, fileMimeType, orgName, aiKeys());
 
             // 자동 승인 4개 조건 중 마지막(중복 없음)은 OCR 만으로 알 수 없어 여기서 조회한다.
             const duplicateUniqueNumber = result.uniqueNumber

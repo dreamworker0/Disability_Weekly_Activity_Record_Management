@@ -2,25 +2,23 @@
  * generateFeedbackDraft — 의견 등록 시 AI 답변 초안 자동 생성
  *
  * Firestore `feedbacks` 컬렉션 onCreate 트리거.
- * Gemini API로 FAQ 매칭 + 과거 답변 사례 참고 + 답변 초안을 생성한다.
+ * AI(Claude 주력 · Gemini 보조)로 FAQ 매칭 + 과거 답변 사례 참고 + 답변 초안을 생성한다.
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
-import { defineSecret } from "firebase-functions/params";
 import { buildFaqPromptText } from "../utils/faqData";
 import { escapeDiscordMarkdown, sendDiscordAlert } from "../utils/discord";
 import { maskEmail, maskName } from "../utils/maskPii";
-import { FeedbackImagePart, loadFeedbackImageParts } from "../utils/feedbackImage";
-import { createGenAI } from "../utils/lazyDeps";
+import { loadFeedbackImageParts } from "../utils/feedbackImage";
+import { type AiPart, generateAiText } from "../utils/aiGenerate";
+import { AI_SECRETS, aiKeys } from "../utils/secretParams";
 import { buildFeedbackDraftPrompt, buildPastExamplesText } from "../utils/feedbackPrompt";
 import { checkRateLimitByUid } from "../utils/rateLimit";
 import { getRateLimits, PUBLIC_INQUIRY_AUTHOR_UID } from "../utils/constants";
 
-const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const db = getFirestore();
 
-/** 최근 답변 완료된 피드백을 조회하여 few-shot example 텍스트 생성 */
-/** Gemini 응답 JSON 파싱 */
+/** AI 응답 JSON 파싱 */
 function parseAiResponse(text: string): {
     faqId: string | null;
     confidence: number;
@@ -51,7 +49,7 @@ export const generateFeedbackDraft = onDocumentCreated(
         region: "asia-northeast3",
         timeoutSeconds: 90,
         memory: "512MiB",
-        secrets: [geminiApiKey],
+        secrets: AI_SECRETS,
     },
     async (event) => {
         const snap = event.data;
@@ -137,7 +135,7 @@ export const generateFeedbackDraft = onDocumentCreated(
             // 2. 과거 답변 사례 조회
             const pastExamples = await buildPastExamplesText(db, 5);
 
-            // 3. Gemini 프롬프트 구성 — 사용자 본문은 울타리 안에 들어간다(promptBoundary).
+            // 3. AI 프롬프트 구성 — 사용자 본문은 울타리 안에 들어간다(promptBoundary).
             //    프롬프트 자체는 regenerateFeedbackDraft 와 **같은 구현**을 쓴다. 복제를
             //    남겨 두면 한쪽만 고쳐지는 일이 생긴다.
             const prompt = buildFeedbackDraftPrompt({
@@ -147,7 +145,7 @@ export const generateFeedbackDraft = onDocumentCreated(
                 withGreetingRule: true,
             });
 
-            // 4. 첨부 이미지 처리 및 Gemini API 호출
+            // 4. 첨부 이미지 처리 및 AI 호출
             // imageUrls 는 로그인한 누구나 임의 문자열을 넣을 수 있는 필드다. URL 을 fetch 하지
             // 않고 우리 버킷의 작성자 본인 폴더 경로로만 파싱해 Admin SDK 로 읽는다 → SSRF 표면 없음.
             const imageParts = await loadFeedbackImageParts(
@@ -155,18 +153,21 @@ export const generateFeedbackDraft = onDocumentCreated(
                 data.authorUid,
                 "[generateFeedbackDraft]",
             );
-            const parts: Array<{ text?: string } | FeedbackImagePart> = [{ text: prompt }, ...imageParts];
+            const parts: AiPart[] = [{ text: prompt }, ...imageParts];
 
-            // 지연 로드 — @google/genai 는 11 MB 라 최상위 import 하면 모든 함수의
-            // 콜드스타트 비용이 된다(utils/lazyDeps.ts 참고).
-            const ai = await createGenAI(geminiApiKey.value());
-            const response = await ai.models.generateContent({
-                model: "gemini-3.1-flash-lite",
-                contents: [{ role: "user", parts }],
-            });
+            // Claude 우선 · Gemini 보조 (utils/aiGenerate.ts). 함수 90초 중 Claude 60초.
+            const response = await generateAiText(
+                {
+                    label: "[generateFeedbackDraft]",
+                    parts,
+                    effort: "medium",
+                    claudeMaxTokens: 12000,
+                    claudeTimeoutMs: 60_000,
+                },
+                aiKeys(),
+            );
 
-            const text = response.text?.trim() || "";
-            const result = parseAiResponse(text);
+            const result = parseAiResponse(response.text);
 
             // AI가 규칙을 놓칠 경우를 대비하여 접두어 강제 추가
             const prefix = "안녕하세요. 김종원입니다. 초안은 인공지능이 작성합니다.";

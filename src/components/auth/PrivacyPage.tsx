@@ -30,8 +30,8 @@ export default function PrivacyPage() {
                 <div className="bg-white dark:bg-surface-800 rounded-2xl shadow-soft p-6 md:p-8 space-y-8">
                     <div className="text-center border-b border-surface-100 dark:border-surface-700 pb-6">
                         <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">개인정보 처리방침</h1>
-                        <p className="text-sm text-surface-500 dark:text-surface-400">시행일: 2026년 10월 11일</p>
-                        <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">공고일: 2026년 10월 4일 · 이전 처리방침 시행일: 2026년 8월 4일</p>
+                        <p className="text-sm text-surface-500 dark:text-surface-400">시행일: 2026년 12월 23일</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">공고일: 2026년 12월 16일 · 이전 처리방침 시행일: 2026년 10월 11일</p>
                     </div>
 
                     {/* 제1조 */}
@@ -97,7 +97,8 @@ export default function PrivacyPage() {
                         <h2 className="text-lg font-semibold text-surface-800 dark:text-surface-200">제3조 (AI 처리 및 데이터 보존)</h2>
                         <div className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed space-y-3">
                             <p>
-                                서비스는 아래 세 가지 기능에서 Google LLC의 생성형 AI(Gemini API)를 이용하며,
+                                서비스는 아래 세 가지 기능에서 생성형 AI를 이용합니다. 기본으로 Anthropic, PBC의 Claude API를 이용하고,
+                                Claude API에 장애가 있거나 응답이 늦어지면 Google LLC의 Gemini API로 대신 처리합니다.
                                 해당 처리는 제7조의 처리위탁 및 제8조의 국외 이전에 해당합니다.
                             </p>
 
@@ -105,7 +106,7 @@ export default function PrivacyPage() {
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">📄 증빙서류 처리</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
                                     <li>증빙서류(고유번호증/사업자등록증)는 기관 신청 심사 목적으로만 사용됩니다.</li>
-                                    <li>Google Gemini API를 통해 AI가 문서 유형을 판별하고 기관 정보를 안전하게 추출합니다.</li>
+                                    <li>AI(Claude API, 장애 시 Gemini API)가 문서 유형을 판별하고 기관 정보를 안전하게 추출합니다.</li>
                                     <li>업로드된 사본은 Firebase Storage에 암호화되어 저장되며, <strong>심사 완료 후 30일 경과 시 자동 삭제</strong>됩니다.</li>
                                 </ul>
                             </div>
@@ -113,8 +114,8 @@ export default function PrivacyPage() {
                             <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 dark:bg-amber-900/20 dark:border-amber-800">
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">💬 건의하기 및 AI 도우미</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
-                                    <li>건의하기로 접수된 <strong>문의 내용과 첨부 이미지</strong>는 답변 초안을 생성하기 위해 Gemini API로 전송됩니다.</li>
-                                    <li>AI 도우미(자주 하는 질문)에 입력한 <strong>질문 내용</strong>도 답변 생성을 위해 Gemini API로 전송됩니다.</li>
+                                    <li>건의하기로 접수된 <strong>문의 내용과 첨부 이미지</strong>는 답변 초안을 생성하기 위해 AI(Claude API, 장애 시 Gemini API)로 전송됩니다.</li>
+                                    <li>AI 도우미(자주 하는 질문)에 입력한 <strong>질문 내용</strong>도 답변 생성을 위해 AI(Claude API, 장애 시 Gemini API)로 전송됩니다.</li>
                                     <li>건의 내용과 작성자 정보(이름·소속 기관명)는 운영자 확인을 위해 내부 알림 채널로도 전달되며, 이메일 주소는 마스킹 처리됩니다.</li>
                                 </ul>
                             </div>
@@ -192,8 +193,13 @@ export default function PrivacyPage() {
                                             <td className={TD}>서비스에 저장되는 개인정보 전체</td>
                                         </tr>
                                         <tr>
-                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Google LLC (Gemini API)</th>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Anthropic, PBC (Claude API)</th>
                                             <td className={TD}>증빙서류 판별 및 기관 정보 추출, 건의하기 답변 초안 생성, AI 도우미 응답 생성</td>
+                                            <td className={TD}>증빙서류 이미지, 건의 내용 및 첨부 이미지, AI 도우미 질문 내용</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>Google LLC (Gemini API)</th>
+                                            <td className={TD}>위 AI 처리 업무의 대체 처리 (Claude API 장애·지연 시)</td>
                                             <td className={TD}>증빙서류 이미지, 건의 내용 및 첨부 이미지, AI 도우미 질문 내용</td>
                                         </tr>
                                         <tr>
@@ -263,6 +269,17 @@ export default function PrivacyPage() {
                                             <td className={TD}>미국 등 Google이 운영하는 데이터센터 소재 국가</td>
                                             <td className={TD}>서비스에 저장되는 개인정보 전체, 증빙서류·건의 내용 및 첨부 이미지, 안내 메일 수신자 정보</td>
                                             <td className={TD}>인프라 운영, AI 처리, 이메일 발송</td>
+                                            <td className={TD}>위탁 목적 달성 시 또는 위탁 계약 종료 시까지</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row" className={`${TD} font-medium text-surface-700 dark:text-surface-300`}>
+                                                Anthropic, PBC
+                                                <br />
+                                                <span className="font-normal break-all">anthropic.com/legal/privacy</span>
+                                            </th>
+                                            <td className={TD}>미국</td>
+                                            <td className={TD}>증빙서류 이미지, 건의 내용 및 첨부 이미지, AI 도우미 질문 내용</td>
+                                            <td className={TD}>AI 처리</td>
                                             <td className={TD}>위탁 목적 달성 시 또는 위탁 계약 종료 시까지</td>
                                         </tr>
                                         <tr>
@@ -430,10 +447,10 @@ export default function PrivacyPage() {
                     </section>
 
                     <div className="border-t border-surface-100 dark:border-surface-700 pt-4 text-center space-y-1">
-                        <p className="text-xs text-surface-500 dark:text-surface-400">본 개인정보 처리방침은 2026년 10월 11일부터 시행됩니다.</p>
+                        <p className="text-xs text-surface-500 dark:text-surface-400">본 개인정보 처리방침은 2026년 12월 23일부터 시행됩니다.</p>
                         <p className="text-xs text-surface-500 dark:text-surface-400">
-                            개정 내용: 제1조 수집 항목 명확화(Google 로그인으로 받는 이름·프로필 사진, 직원 직위·부서,
-                            자동 생성 항목인 계정 식별자·접속 정보·푸시 알림 기기 토큰 명시), 제2조 이용 목적 보완
+                            개정 내용: 제3조·제7조·제8조 AI 처리 수탁자에 Anthropic, PBC(Claude API, 미국) 추가,
+                            Google LLC(Gemini API)는 Claude API 장애·지연 시의 대체 처리로 변경
                         </p>
                     </div>
                 </div>

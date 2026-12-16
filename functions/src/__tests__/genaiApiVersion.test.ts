@@ -13,7 +13,17 @@ jest.mock("@google/genai", () => ({
     },
 }));
 
-import { createGenAI, GEMINI_API_VERSION } from "../utils/lazyDeps";
+const anthropicArgs: unknown[] = [];
+jest.mock("@anthropic-ai/sdk", () => ({
+    __esModule: true,
+    default: class {
+        constructor(opts: unknown) {
+            anthropicArgs.push(opts);
+        }
+    },
+}));
+
+import { createAnthropic, createGenAI, GEMINI_API_VERSION } from "../utils/lazyDeps";
 
 describe("createGenAI", () => {
     beforeEach(() => {
@@ -29,5 +39,16 @@ describe("createGenAI", () => {
     it("시크릿 값의 BOM·공백을 다듬는다", async () => {
         await createGenAI("﻿ key\n");
         expect(constructorArgs).toEqual([{ apiKey: "key", apiVersion: "v1beta" }]);
+    });
+});
+
+describe("createAnthropic", () => {
+    beforeEach(() => {
+        anthropicArgs.length = 0;
+    });
+
+    it("제한 시간·재시도 횟수를 호출자 값으로 넘기고 시크릿의 BOM·공백을 다듬는다", async () => {
+        await createAnthropic("\uFEFF key\n", { timeoutMs: 30_000, maxRetries: 1 });
+        expect(anthropicArgs).toEqual([{ apiKey: "key", timeout: 30_000, maxRetries: 1 }]);
     });
 });

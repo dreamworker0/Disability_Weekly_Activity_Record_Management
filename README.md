@@ -129,7 +129,8 @@ SENTRY_DSN_FUNCTIONS=...
 같은 키가 남아 있으면 배포가 실패한다 (`functions/src/utils/secretParams.ts` 주석 참고):
 
 ```
-GEMINI_API_KEY        # OCR·AI (ocrDocument, askAI 등)
+ANTHROPIC_API_KEY     # 주력 AI — Claude (ocrDocument, askAI 등, utils/aiGenerate.ts)
+GEMINI_API_KEY        # 보조 AI — Claude 실패·거절 시 Gemini
 TOSS_SECRET_KEY       # 토스페이먼츠 결제 승인 (confirmPayment)
 GMAIL_APP_PASSWORD    # Gmail SMTP 앱 비밀번호
 ALIMTALK_PROXY_TOKEN  # 알림톡 프록시 인증 토큰
@@ -223,7 +224,7 @@ Disability_Weekly_Activity_Record_Management/
 
 | 함수 | 용도 |
 |---|---|
-| `ocrDocument` | 증빙서류 OCR (Gemini). 512MiB/120s, 레이트리밋 fail-closed |
+| `ocrDocument` | 증빙서류 OCR (Claude 우선 · Gemini 보조). 512MiB/120s, 레이트리밋 fail-closed |
 | `disableUser` `restoreUser` `reactivateUser` | 접근 회수·복구. rules 는 `status` 를 보지 않으므로 claims 삭제 + refresh token 폐기 + Auth disable 이 함께 필요 ([ADR-0016](docs/decisions/0016-access-revocation-requires-claims-and-token.md)) |
 | `joinOrganization` | 초대코드로 기관 가입. 멤버 0명일 때만 admin |
 | `regenerateInviteCode` | 초대코드 재발급 — 값은 서버가 CSPRNG 로 생성 + 트랜잭션 중복 확인. 클라이언트가 값을 정하면 남의 기관 코드를 복제할 수 있어 서버 전용 ([ADR-0018](docs/decisions/0018-invite-code-server-only-lifecycle.md)) |
@@ -232,7 +233,7 @@ Disability_Weekly_Activity_Record_Management/
 | `withdrawOrganization` | 기관 자진 탈퇴 |
 | `purgeOrganizationNow` | 삭제·탈퇴 기관 즉시 영구 삭제 (superAdmin) — 주간 자동 파기(`autoPurgeOrgs`)와 같은 `utils/purgeOrganization.ts` 로 업무 데이터·Storage·소속 계정까지 파기. 접속기록·결제 기록은 법정 보존 |
 | `getOrgDocument` | 기관 증빙서류 사본 열람 (superAdmin) — 다운로드 토큰 URL 대신 인가를 거쳐 파일을 내려준다. 그 기관의 `uniqueNumberImage.{jpg,pdf}` 만 |
-| `askAI` | 인앱 AI 문의 (Gemini). 레이트리밋 fail-closed |
+| `askAI` | 인앱 AI 문의 (Claude 우선 · Gemini 보조). 레이트리밋 fail-closed |
 | `submitOrgApplication` | 기관 가입 신청 — **비인증** 공개 엔드포인트. 이메일·IP·전역 3겹 레이트리밋(좁은 것부터 소모) |
 | `submitPublicFeedback` | 비로그인 의견 접수 |
 | `generateFeedbackDraft` `regenerateFeedbackDraft` | 의견 답변 AI 초안 생성·재생성 (superAdmin) |
