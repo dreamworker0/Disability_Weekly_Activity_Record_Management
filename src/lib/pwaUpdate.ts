@@ -15,3 +15,55 @@ export function forwardServiceWorkerControllerChange(): void {
         window.dispatchEvent(new Event(SW_CONTROLLER_CHANGED_EVENT));
     });
 }
+
+/** 새 SW 설치·활성화를 기다리는 최대 시간. 넘기면 그냥 새로고침한다(아무것도 못 하는 것보다 낫다). */
+const SW_APPLY_TIMEOUT_MS = 10_000;
+
+function waitForInstalled(worker: ServiceWorker, timeoutMs: number): Promise<void> {
+    return new Promise((resolve) => {
+        if (worker.state !== 'installing') return resolve();
+        const timer = setTimeout(resolve, timeoutMs);
+        worker.addEventListener('statechange', () => {
+            if (worker.state !== 'installing') {
+                clearTimeout(timer);
+                resolve();
+            }
+        });
+    });
+}
+
+/**
+ * 새 버전을 **지금 이 탭에 적용하고** 새로고침한다 — 배포 전 화면이라 새 파일이 꼭 필요할 때 쓴다.
+ *
+ * 그냥 `location.reload()` 하면 안 되는 이유: registerType 'prompt' 라 새 SW 는 사용자가 누를 때까지
+ * '대기' 상태이고, 그동안 새로고침은 **예전 SW 가 예전 프리캐시 index.html** 로 처리한다. 화면은 그대로
+ * 예전 해시의 청크를 찾아 같은 오류가 반복된다. 그래서 새 SW 를 찾아(update) 설치를 기다리고,
+ * SKIP_WAITING(src/sw.ts)으로 활성화된 뒤(controllerchange) 새로고침한다 — UpdatePrompt 의
+ * [새로고침]과 같은 순서다. SW 가 없거나 새 SW 가 없으면 그냥 새로고침한다.
+ */
+export async function applyUpdateAndReload(timeoutMs = SW_APPLY_TIMEOUT_MS): Promise<void> {
+    const reload = () => window.location.reload();
+    if (!('serviceWorker' in navigator)) return reload();
+    try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!reg) return reload();
+        if (!reg.waiting) {
+            await reg.update().catch(() => undefined);
+            if (reg.installing) await waitForInstalled(reg.installing, timeoutMs);
+        }
+        const waiting = reg.waiting;
+        if (!waiting) return reload();
+
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            reload();
+        };
+        navigator.serviceWorker.addEventListener('controllerchange', finish, { once: true });
+        setTimeout(finish, timeoutMs);
+        waiting.postMessage({ type: 'SKIP_WAITING' });
+    } catch {
+        reload();
+    }
+}

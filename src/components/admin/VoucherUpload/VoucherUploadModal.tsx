@@ -7,6 +7,7 @@ import { formatYearMonth } from '../../../hooks/useVoucherUpload';
 import type { User } from '../../../types/user';
 import { logger } from '../../../lib/logger';
 import ModalShell from '../../common/ModalShell';
+import { applyUpdateAndReload } from '../../../lib/pwaUpdate';
 
 interface VoucherUploadModalProps {
     orgId: string;
@@ -246,8 +247,8 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                             {needsReload && (
                                 <button
                                     type="button"
-                                    onClick={() => window.location.reload()}
-                                    className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-md bg-red-600 text-white hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600 transition-colors"
+                                    onClick={() => { void applyUpdateAndReload(); }}
+                                    className="shrink-0 min-h-[48px] px-4 text-sm font-medium rounded-md bg-red-600 text-white hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600 transition-colors"
                                 >
                                     새로고침
                                 </button>
