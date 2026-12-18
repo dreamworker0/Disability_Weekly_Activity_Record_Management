@@ -115,3 +115,56 @@ describe('VoucherUploadModal — 중복 업로드 확인 창', () => {
         expect(mockSave).not.toHaveBeenCalled();
     });
 });
+
+describe('VoucherUploadModal — 엑셀 파서 워커 오류', () => {
+    let fireWorkerError: (evt: Event) => void;
+
+    class FailingWorker {
+        onmessage: ((evt: { data: unknown }) => void) | null = null;
+        onerror: ((evt: Event) => void) | null = null;
+        constructor() {
+            fireWorkerError = (evt) => this.onerror?.(evt);
+        }
+        postMessage() {}
+        terminate() {}
+    }
+
+    function pickFile() {
+        render(
+            <VoucherUploadModal orgId="org-1" userData={null} monthOptions={['2026-06']} onUploadSuccess={vi.fn()} onClose={vi.fn()} />,
+        );
+        const input = document.getElementById('voucher-file-input') as HTMLInputElement;
+        fireEvent.change(input, { target: { files: [{ name: '결제승인.xlsx', arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }] } });
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.stubGlobal('Worker', FailingWorker);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('워커 파일을 못 불러오면(메시지 없는 error) 새로고침 안내를 띄우고 error 로 보고하지 않는다', async () => {
+        const { logger } = await import('../../lib/logger');
+        pickFile();
+        await waitFor(() => expect(fireWorkerError).toBeDefined());
+        fireWorkerError(new Event('error'));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('새 버전으로 업데이트');
+        expect(screen.getByRole('button', { name: '새로고침' })).toBeInTheDocument();
+        expect(logger.warn).toHaveBeenCalled();
+        expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it('워커 안에서 난 예외는 위치를 담은 Error 로 보고하고 새로고침 버튼은 띄우지 않는다', async () => {
+        const { logger } = await import('../../lib/logger');
+        pickFile();
+        await waitFor(() => expect(fireWorkerError).toBeDefined());
+        fireWorkerError(new ErrorEvent('error', { message: 'boom', filename: 'w.js', lineno: 3, colno: 7 }));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('파일 형식을 확인');
+        expect(screen.queryByRole('button', { name: '새로고침' })).not.toBeInTheDocument();
+        const reported = vi.mocked(logger.error).mock.calls[0][1] as Error;
+        expect(reported).toBeInstanceOf(Error);
+        expect(reported.message).toBe('boom (w.js:3:7)');
+    });
+});

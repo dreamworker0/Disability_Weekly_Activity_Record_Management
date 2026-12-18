@@ -7,6 +7,7 @@ import { formatYearMonth } from '../../../hooks/useVoucherUpload';
 import type { User } from '../../../types/user';
 import { logger } from '../../../lib/logger';
 import ModalShell from '../../common/ModalShell';
+import { applyUpdateAndReload } from '../../../lib/pwaUpdate';
 
 interface VoucherUploadModalProps {
     orgId: string;
@@ -25,6 +26,8 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
     const [parsing, setParsing] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
+    // 파서 워커 파일을 못 불러온 경우(배포로 예전 파일이 사라짐) — 새로고침 버튼을 같이 보여 준다.
+    const [needsReload, setNeedsReload] = useState(false);
     const titleId = useId();
     const { confirm } = useConfirm();
 
@@ -33,6 +36,7 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
         if (!file) return;
         setFileName(file.name);
         setErrorMsg('');
+        setNeedsReload(false);
         setPreview([]);
         setDetectedYearMonth('');
         setParsing(true);
@@ -58,11 +62,27 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                     worker.terminate();
                 };
 
-                worker.onerror = (err) => {
-                    logger.error('[VoucherUpload] Web Worker Error:', err);
-                    setErrorMsg('엑셀 파일을 읽는 중 오류가 발생했습니다. (Worker Error)');
+                worker.onerror = (evt: ErrorEvent | Event) => {
+                    evt.preventDefault();
                     setParsing(false);
                     worker.terminate();
+                    const detail = evt instanceof ErrorEvent ? evt : null;
+                    if (!detail?.message) {
+                        // 메시지 없는 error 이벤트 = 워커 스크립트 자체를 못 불러왔다. 대부분 이 화면이
+                        // 배포 전 버전이라 예전 해시의 워커 파일을 찾는데, 호스팅은 없는 파일 요청에
+                        // index.html 을 돌려주므로(SPA rewrite) 모듈 워커가 로드에 실패한다.
+                        // 코드 버그가 아니라 새로고침으로 풀리는 상황이라 warning 으로만 남긴다.
+                        logger.warn('[VoucherUpload] 엑셀 파서 워커를 불러오지 못함 — 배포 전 화면일 가능성');
+                        setErrorMsg('앱이 새 버전으로 업데이트되어 엑셀 읽기 기능을 불러오지 못했습니다. 페이지를 새로고침한 뒤 파일을 다시 선택해 주세요.');
+                        setNeedsReload(true);
+                        return;
+                    }
+                    // 워커 안에서 난 진짜 예외 — 위치까지 Error 로 남겨 Sentry 에서 원인을 볼 수 있게 한다.
+                    logger.error(
+                        '[VoucherUpload] Web Worker Error:',
+                        new Error(`${detail.message} (${detail.filename}:${detail.lineno}:${detail.colno})`),
+                    );
+                    setErrorMsg('엑셀 파일을 읽는 중 오류가 발생했습니다. 파일 형식을 확인해 주세요.');
                 };
             })
             .catch((err) => {
@@ -223,7 +243,16 @@ export default function VoucherUploadModal({ orgId, userData, monthOptions, onUp
                             <svg aria-hidden="true" className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
-                            {errorMsg}
+                            <span className="flex-1">{errorMsg}</span>
+                            {needsReload && (
+                                <button
+                                    type="button"
+                                    onClick={() => { void applyUpdateAndReload(); }}
+                                    className="shrink-0 min-h-[48px] px-4 text-sm font-medium rounded-md bg-red-600 text-white hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600 transition-colors"
+                                >
+                                    새로고침
+                                </button>
+                            )}
                         </div>
                     )}
                     {successMsg && (
