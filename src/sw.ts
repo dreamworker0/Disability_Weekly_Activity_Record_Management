@@ -89,6 +89,13 @@ registerRoute(
     new StaleWhileRevalidate({
         cacheName: 'heavy-chunks',
         plugins: [
+            // 배포로 사라진 예전 해시 청크를 요청하면 호스팅이 SPA rewrite 로 index.html 을 200 으로
+            // 돌려준다. 그 HTML 을 JS 자리에 캐시하면 30일 동안 같은 URL 이 계속 깨지므로
+            // 자바스크립트 응답만 캐시한다.
+            {
+                cacheWillUpdate: async ({ response }) =>
+                    response.ok && /javascript/i.test(response.headers.get('content-type') ?? '') ? response : null,
+            },
             new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true }),
         ],
     })
