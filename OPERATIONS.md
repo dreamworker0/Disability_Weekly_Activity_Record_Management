@@ -195,7 +195,7 @@ gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프�
 |---|---|:--:|
 | `succeeded` | export 완료 확인됨 | ✅ 실행 |
 | `failed` | 요청 실패 또는 LRO 오류 종료 (예외 → 재시도·실패 알림) | ⛔ 보류 |
-| `unknown` | 300초 마감 안에 완료를 확인하지 못함 | ⛔ 보류 |
+| `unknown` | 480초 마감 안에 완료를 확인하지 못함 | ⛔ 보류 |
 | `running` | 이전 실행의 export 가 아직 진행 중 (새 export 를 걸지 않았다) | ⛔ 보류 |
 
 > **이전 동작과의 차이**: 예전에는 백업이 실패한 주에도 영구 삭제가 그대로 진행됐다.
