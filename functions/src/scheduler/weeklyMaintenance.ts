@@ -50,7 +50,8 @@ export const weeklyMaintenance = onSchedule(
         schedule: "0 3 * * 0", // 매주 일요일 03:00 KST
         timeZone: "Asia/Seoul",
         retryCount: 1,
-        timeoutSeconds: 540,
+        // 백업 대기 480초(BACKUP_WAIT_BUDGET_MS) + 뒤 두 작업 240초. 스케줄 함수 상한은 1800초.
+        timeoutSeconds: 720,
         memory: "512MiB",
     },
     async () => {

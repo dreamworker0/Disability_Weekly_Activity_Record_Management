@@ -195,7 +195,7 @@ gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프�
 |---|---|:--:|
 | `succeeded` | export 완료 확인됨 | ✅ 실행 |
 | `failed` | 요청 실패 또는 LRO 오류 종료 (예외 → 재시도·실패 알림) | ⛔ 보류 |
-| `unknown` | 300초 마감 안에 완료를 확인하지 못함 | ⛔ 보류 |
+| `unknown` | 480초 마감 안에 완료를 확인하지 못함 | ⛔ 보류 |
 | `running` | 이전 실행의 export 가 아직 진행 중 (새 export 를 걸지 않았다) | ⛔ 보류 |
 
 > **이전 동작과의 차이**: 예전에는 백업이 실패한 주에도 영구 삭제가 그대로 진행됐다.
@@ -215,7 +215,7 @@ gcloud scheduler jobs run <잡이름> --location=asia-northeast3 --project=<프�
 | 알림 속 사유 | 원인 | 할 일 |
 |---|---|---|
 | `선행 작업 backupFirestore: …PERMISSION_DENIED…` 등 실패 문구 | export 요청 또는 LRO 실패 | 위 §4.2 의 IAM 절차 → 다음 주 실행에서 자동 해소. 급하면 스케줄러 잡 수동 실행 |
-| `…백업 완료를 확인하지 못했습니다…` (`unknown`) | 300초 안에 끝나지 않음 | `backups/firestore/<날짜>/` 에 파일이 쌓이는지 확인. 정상이면 **조치 불필요** — 다음 실행이 이어서 확인하고 그때 파기가 진행된다 |
+| `…백업 완료를 확인하지 못했습니다…` (`unknown`) | 480초 안에 끝나지 않음 | `backups/firestore/<날짜>/` 에 파일이 쌓이는지 확인. 정상이면 **조치 불필요** — 다음 실행이 이어서 확인하고 그때 파기가 진행된다 |
 | `…이전 실행의 백업이 아직 진행 중입니다…` (`running`) | 앞 실행의 export 가 계속 중 | 같음. 며칠째 같은 알림이면 `system/firestoreBackup.pending` 의 작업을 `gcloud firestore operations describe <이름>` 으로 확인 |
 
 보류가 **2주 이상 이어지면** 파기 의무(개인정보 보호법)가 밀리는 것이므로, 백업 문제를
