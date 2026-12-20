@@ -74,6 +74,7 @@ const db = getFirestore();
 기본값(`256MiB`, `60s`)으로 부족한 경우에만 명시한다:
 - OCR/AI 함수: `memory: "512MiB"`, `timeoutSeconds: 120`
 - 백업/아카이빙: `memory: "1GiB"`, `timeoutSeconds: 540`
+  - 예외: `weeklyMaintenance` 는 `timeoutSeconds: 720` (백업 완료 대기 480초 + 뒤 작업 240초, 2026-12-20)
 
 ### 3.3 Firestore 트리거 무한 루프 방지
 

@@ -16,7 +16,7 @@
  *
  * ## 작업 이름을 영속화하는 이유
  *
- * 전체 export 는 9분(`weeklyMaintenance` 의 `timeoutSeconds: 540`)을 넘길 수 있다. 그때
+ * 전체 export 는 12분(`weeklyMaintenance` 의 `timeoutSeconds: 720`)을 넘길 수 있다. 그때
  * 확인을 포기하고 다음 실행에 넘기는데, 작업 이름을 남기지 않으면 재시도·다음 주 실행이
  * **같은 날짜 prefix 로 export 를 또 요청**한다(중복 비용 + 경로 충돌). 그래서 진행 중인
  * 작업 하나를 `system/firestoreBackup` 에 남기고, 다음 실행은 그것부터 이어서 확인한다.
@@ -34,13 +34,16 @@ export const BACKUP_STATE_PATH = "system/firestoreBackup";
 /**
  * 백업 완료 확인에 쓸 시간 예산(ms).
  *
- * `weeklyMaintenance` 의 `timeoutSeconds: 540` 중 백업 몫이다. 남은 240초는 뒤의
+ * `weeklyMaintenance` 의 `timeoutSeconds: 720` 중 백업 몫이다. 남은 240초는 뒤의
  * `autoPurgeOrgs`·`auditOrphanReferences` 가 쓴다 — 백업을 기다리다 함수가 통째로 타임아웃
  * 되면 파기가 "보류" 가 아니라 **실행 자체가 안 된 것**이 되고, 그건 로그로도 구분이 안 된다.
  * 이 값을 늘리려면 `weeklyMaintenance` 의 `timeoutSeconds` 와 함께 늘리고
  * `.agent/rules/cloud-functions.md` §3.2 표도 같이 고칠 것.
+ *
+ * 2026-12-20 300초 → 480초: 평소 1분 40초 걸리던 export 가 5분 4초 걸려 4초 차로 확인을
+ * 놓쳤고, 실제로는 성공한 백업 때문에 파기가 한 주 밀리고 ERROR 알림이 났다.
  */
-export const BACKUP_WAIT_BUDGET_MS = 300_000;
+export const BACKUP_WAIT_BUDGET_MS = 480_000;
 
 /** 진행 확인 간격(ms). export 는 분 단위라 초 단위로 쪼아 봐야 API 호출만 는다. */
 export const BACKUP_POLL_INTERVAL_MS = 15_000;
