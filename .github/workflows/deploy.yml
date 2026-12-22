@@ -219,8 +219,9 @@ jobs:
       # `storage` 가 여기 없으면 firebase.json 이 storage.rules 를 선언해도 **자동 배포되지
       # 않는다**. 2026-09 까지 실제로 빠져 있어서 "master 푸시 = 배포" 가 Storage 규칙에는
       # 거짓이었다 — 머지된 storage.rules 변경이 조용히 프로덕션에 나가지 않았다.
+      # firebase-tools 버전은 ci.yml 과 같게 고정한다(이유는 ci.yml 의 Setup Java 주석).
       - name: Deploy Functions & Rules & Indexes
-        run: npx firebase-tools deploy --only functions,firestore:rules,firestore:indexes,storage --force --project disability-record-app
+        run: npx firebase-tools@16.0.1 deploy --only functions,firestore:rules,firestore:indexes,storage --force --project disability-record-app
 
 
 
@@ -238,7 +239,7 @@ jobs:
         # 인증은 위 "Authenticate to Google Cloud" 가 내보낸 GOOGLE_APPLICATION_CREDENTIALS 를 쓴다.
         run: |
           set +e
-          OUT=$(npx firebase-tools deploy --only hosting --force --project disability-record-app 2>&1)
+          OUT=$(npx firebase-tools@16.0.1 deploy --only hosting --force --project disability-record-app 2>&1)
           CODE=$?
           set -e
           echo "$OUT"
