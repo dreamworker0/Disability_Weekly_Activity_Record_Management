@@ -39,7 +39,7 @@
  * package.json:  "check:agent-docs": "tsx scripts/check-agent-docs.ts"
  * CI(ci.yml):    - run: npm run check:agent-docs
  *
- * 주의: ci.yml 은 paths-ignore 로 **.md 변경만 있는 PR 은 건너뛴다.
+ * 주의: 문서(.md · docs/)만 바뀐 PR 에서는 ci.yml 의 changes 잡이 ci 잡을 건너뛰게 한다.
  *       그래서 이 검사는 pre-commit 훅에도 걸어 로컬 커밋(문서 전용 포함)에서 잡는다.
  */
 import fs from 'fs';
