@@ -24,7 +24,7 @@
  *              error-context.md 처럼 저장소 밖/생성물 이름은 백틱 없이 평문으로 쓴다.
  *            (과거 사례: 한때 없던 구현계획서.md 를 3개 문서가 참조,
  *             OPERATIONS.md 가 삭제된 docs/API_FALLBACK.md 링크 유지)
- *            ※ `장애인활동지원앱_구현계획서.md` 는 **지금은 루트에 추적 중인 살아 있는 문서**다.
+ *            ※ `장애인활동지원앱_구현계획서.md` 는 갱신이 멈춰 2026-12 에 docs/archive/ 로 옮겼다.
  *              (한글 경로는 `git ls-files` 기본 출력에서 8진수로 이스케이프되므로
  *               확인할 때 `git -c core.quotepath=false ls-files` 를 쓴다.)
  *  [ERROR] 5. 규칙 ID(D/S/R) 참조 검증 — 정의 문서(D: agents.md, S: AGENTS_SHARED.md,
