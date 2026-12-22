@@ -34,9 +34,8 @@ jobs:
     # 그런데 PR 의 코드는 `npm ci`(install 스크립트 포함)·테스트로 그 PC 에서 그대로 실행되고,
     # ~/.npm·npx 캐시나 러너 바이너리에 남은 것이 이후 잡(같은 PC 의 다른 리포 포함)으로 번질
     # 수 있다. 저장소가 공개였던 동안에는 외부인의 PR 이 그 길을 탈 수 있었다(보안 점검 21번).
-    # 지금은 저장소가 비공개이고 러너도 내렸지만, 변수 하나로 조용히 되살아나는 분기를 남기지
-    # 않는다 — deploy.yml 의 gate 잡과 같은 원칙이다. 아래 `runner.environment` 분기들은
-    # 호스티드에서는 늘 같은 쪽으로 평가되므로 그대로 두어도 동작이 같다.
+    # 저장소는 다시 공개다 — 그 위험이 그대로 살아 있으므로 deploy.yml 의 gate 잡과 같은 원칙으로
+    # 리터럴로 고정한다(src/__tests__/config/runnerIsolation.test.ts).
     runs-on: ubuntu-latest
     # E2E를 master push로 분리하면서 PR 단계는 훨씬 짧아짐 (목표: ~8~10분)
     timeout-minutes: 25
@@ -50,14 +49,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          # 셀프호스티드 러너에서는 GitHub 캐시를 쓰지 않는다. 러너가 상주해 ~/.npm 이 그대로
-          # 남으므로 원격 캐시는 이득 없이 업/다운로드 시간만 먹는다(실측: 작업 1분 56초에 캐시
-          # 저장 8분 1초가 붙어 타임아웃, 2026-09-14). 조건은 != 로 쓰고 'npm' 을 참 쪽에 둔다 —
-          # 참 쪽에 '' 를 두면 `true && ''` 가 falsy 라 `|| 'npm'` 이 발동해 늘 'npm' 이 된다.
-          # ⚠️ 판정은 vars 가 아니라 runner.environment 로 한다. 이 잡은 이벤트에 따라
-          #    호스티드/셀프호스티드를 오가므로(위 runs-on), 변수로 판정하면 master push 가
-          #    호스티드에서 도는데도 캐시를 꺼버려 매번 새로 받는다.
-          cache: ${{ runner.environment != 'self-hosted' && 'npm' || '' }}
+          cache: npm
           # functions/의 별도 package-lock.json도 캐시 키에 포함시켜서
           # cd functions && npm ci 도 npm 전역 캐시를 제대로 활용하게 함
           cache-dependency-path: |
@@ -174,11 +166,8 @@ jobs:
       # 커버리지 게이트는 외부 SaaS 없이 로컬에서만 강제한다.
       # --coverage 가 vitest.config.js 의 임계치(래칫)를 실제 게이트로 강제하며, 커버리지
       # 리포트를 제3자로 전송하지 않는다(개인정보 서비스라 외부 전송을 배제하는 선택).
-      # 셀프호스티드에서만 워커를 4개로 묶는다(2026-10-18 부하 점검). 기본값은 코어 수에 맞춰 8~15개라,
-      # 이 PC 에서 잡 2~3개가 겹치면 16스레드에 30개 이상이 몰리고 WSL 메모리가 Windows 페이징으로 밀려
-      # 모든 스텝이 2~10배 느려졌다(단위 테스트 5초 제한 초과 실패까지). 호스티드는 기본값 그대로다.
       - name: Unit tests (+coverage gate)
-        run: npx vitest run --coverage ${{ runner.environment == 'self-hosted' && '--maxWorkers=4' || '' }}
+        run: npx vitest run --coverage
 
       - name: Functions unit tests
         run: cd functions && npm test -- --maxWorkers=2 --workerIdleMemoryLimit=512MB
@@ -196,9 +185,6 @@ jobs:
           java-version: 25
 
       - name: Cache Firebase emulators
-        # 셀프호스티드에서는 건너뛴다 — ~/.cache 가 러너에 그대로 남아 원격 캐시가
-        # 이득 없이 181MB 업/다운로드만 유발한다(setup-node 의 cache 주석 참고).
-        if: runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/firebase/emulators
@@ -210,23 +196,19 @@ jobs:
       # storage 에뮬레이터도 함께 띄운다 — tests/firestore-rules/storage.test.ts 가
       # storage.rules 를 검증한다(같은 vitest config 안에 있다).
       - name: Firestore Rules tests (emulator)
-        # 이 리포 전용 포트 대역(28000번대)으로 띄운다 — scripts/ci-emulator-config.mjs 참고.
-        # 셀프호스티드 러너는 WSL 미러 네트워킹으로 Windows 와 포트를 공유해, 기본 포트(8080·9199·
-        # 4400…)로 띄우면 이 PC 에서 로컬로 띄운 에뮬레이터와 "port taken" 으로 부딪쳤다. 예전의
-        # 공용 잠금(/tmp/firebase-emulators.lock)은 WSL 러너끼리만 막고 Windows 쪽은 못 막았다.
-        # 포트가 다른 리포와 겹치지 않으므로 잠금은 이 리포 잡끼리만 건다(남의 잡을 기다리지 않는다).
+        # 포트를 28000번대로 옮긴 설정으로 띄운다 — scripts/ci-emulator-config.mjs 참고.
         run: |
           node scripts/ci-emulator-config.mjs
-          flock /tmp/disability-weekly-emulators.lock npx firebase-tools emulators:exec --config firebase.ci.json --only firestore,storage "npm run test:rules"
+          npx firebase-tools emulators:exec --config firebase.ci.json --only firestore,storage "npm run test:rules"
 
       # Cloud Functions 에뮬레이터 통합 테스트(*.emulator.test.ts) — 실제 Firestore·Auth 왕복으로 파기·결제·
       # 권한 회수를 본다. 2026-11 전에는 jest 기본 설정이 제외하고 CI 도 따로 돌리지 않아 한 번도
       # 실행되지 않았다 — 그 사이 assertCallerActive 가 추가돼 disableUser·reactivateUser 테스트가
-      # 조용히 깨져 있었다. 위 Rules 단계와 같은 전용 포트 대역·잠금을 쓴다.
+      # 조용히 깨져 있었다. 위 Rules 단계와 같은 전용 포트 대역을 쓴다.
       - name: Functions emulator tests
         run: |
           node scripts/ci-emulator-config.mjs
-          flock /tmp/disability-weekly-emulators.lock npx firebase-tools emulators:exec --config firebase.ci.json --only firestore,auth --project demo-functions-emulator "npm --prefix functions run test:emulator"
+          npx firebase-tools emulators:exec --config firebase.ci.json --only firestore,auth --project demo-functions-emulator "npm --prefix functions run test:emulator"
 
       # ══════════════════════════════════════════════════════════════
       # 아래부터는 master push(=머지 완료 시점)에서만 실행.
@@ -240,8 +222,7 @@ jobs:
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright browsers
-        # 셀프호스티드에서는 건너뛴다 — Cache Firebase emulators 의 주석 참고.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && runner.environment != 'self-hosted'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -249,14 +230,7 @@ jobs:
 
       - name: Install Playwright browsers
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        # 셀프호스티드에서는 --with-deps 를 뺀다. 이 플래그는 내부적으로 root 로 승격해
-        # apt-get 을 돌리는데, 러너 사용자에게 비밀번호 없는 sudo 가 없어
-        # "sudo: a password is required" 로 실패한다(2026-09-14 master CI, run 34847160819).
-        # 브라우저 실행에 필요한 시스템 패키지는 러너를 만들 때 root 로 미리 설치해 뒀으므로
-        # 플래그 없이 브라우저만 받으면 된다. 호스티드 러너는 매번 새 VM 이라 그대로 필요하다.
-        # ⚠️ 삼항의 참 쪽에 falsy 값을 두지 말 것 — 빈 문자열을 두면 || 가 발동해
-        #    조건이 무시된다(dcb2166 에서 같은 실수를 고쳤다).
-        run: npx playwright install ${{ runner.environment != 'self-hosted' && '--with-deps' || '' }} chromium
+        run: npx playwright install --with-deps chromium
 
       - name: E2E tests
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -271,7 +245,7 @@ jobs:
       # npm run test:e2e:emulator 스크립트와 동일한 인자.
       - name: Authed E2E (emulator)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: flock /tmp/firebase-emulators.lock npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
+        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
         env:
           CI: true
 
@@ -295,11 +269,9 @@ jobs:
   # ── PR 단계 인증 E2E ──
   # 인증 E2E 가 master push 에서만 돌던 시절, PR CI 는 초록인데 머지 직후 master CI 가 깨져
   # 배포가 건너뛰어진 일이 있었다(2026-10-18: 통합돌봄 #81 → #82). 방과후 #87 은 감사 로그
-  # 행위자가 늘 빈 값이던 실제 버그였다. 둘 다 이 스위트가 잡는 실패였다. 브랜치 보호가 없는
-  # 플랜이라 머지를 막을 수는 없으므로, 머지 전에 보이게만 한다. (통합돌봄 #83 과 같은 잡)
+  # 행위자가 늘 빈 값이던 실제 버그였다. 둘 다 이 스위트가 잡는 실패였다. 브랜치 보호를
+  # 아직 걸지 않아 머지를 막지는 못하므로, 머지 전에 보이게만 한다. (통합돌봄 #83 과 같은 잡)
   #
-  # - 호스티드에서 돈다: 위 ci 잡 주석대로 이 PC 의 상주 러너에서는 경합으로 인증 E2E 가
-  #   타임아웃 났다(2026-09-15). PR 의 나머지 검사는 지금처럼 상주 러너에 둔다.
   # - 위험 경로가 바뀐 PR 에서만 본 스텝을 돈다(아래 Detect 스텝). 아니면 체크아웃 후 바로 끝난다.
   # - 초안 PR 과 Dependabot PR 은 잡 자체를 건너뛴다. Dependabot 은 외부 패키지 새 버전이라
   #   master push 의 E2E 로 충분하고, 분을 쓰지 않는다.
@@ -378,7 +350,6 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # master push 의 "Authed E2E (emulator)" 스텝과 같은 명령이다(--project 이유는 그쪽 주석).
-      # 호스티드는 매번 새 VM 이라 에뮬레이터 포트를 다른 리포와 공유하지 않으므로 flock 이 필요 없다.
       - name: Authed E2E (emulator)
         if: steps.paths.outputs.run == 'true'
         run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"

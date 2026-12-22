@@ -7,7 +7,7 @@ import jsxA11y from 'eslint-plugin-jsx-a11y'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([globalIgnores([
-  'dist', 'coverage', 'ios', 'android', 'public', 'scripts/print-css-repro',
+  'dist', 'coverage', 'ios', 'android', 'public',
   // functions/ 는 **더 이상 통째로 무시하지 않는다** — 빌드 산출물만 제외한다.
   // 2026-09 이전에는 'functions' 전체가 무시 대상이라 CLAUDE.md 의 "enforces no-explicit-any"
   // 와 agents.md §1.1 의 "D4~D6 자동 검출" 이 Cloud Functions 에는 거짓이었다.

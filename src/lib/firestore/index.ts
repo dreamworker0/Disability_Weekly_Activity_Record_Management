@@ -7,8 +7,6 @@
 
 // 사용자 (Users)
 export {
-    getUser,
-    createUser,
     leaveOrganization,
     updateUser,
     getOrganizationMembers,
@@ -33,7 +31,6 @@ export {
     getApprovedOrganizations,
     approveOrganization,
     rejectOrganization,
-    findOrganizationByInviteCode,
     regenerateInviteCode,
 } from './organizations';
 

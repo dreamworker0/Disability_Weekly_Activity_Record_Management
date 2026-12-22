@@ -32,24 +32,14 @@ description: 프로젝트 코드 정리 체크리스트 — 미사용 코드, �
 | 디버깅용 `console.log` | ⚠️ 판단 | | `console.error`는 에러 로깅이므로 유지 |
 | `*_test.*`, `test-*` 일회성 스크립트 | ✅ | | `__tests__/` 안의 정식 테스트는 유지 |
 | `*.bak`, `*.tmp`, `*.log` 파일 | ✅ | | |
-| depcheck가 보고하는 unused dependency | ⚠️ 판단 | | 아래 §2 참고 |
+| knip이 보고하는 unused dependency | ⚠️ 판단 | | 아래 §2 참고 |
 | 빌드에 필요한 devDependency | | ❌ | autoprefixer, postcss, tailwindcss 등 |
 
-## 2. depcheck false positive 목록
+## 2. knip 오탐 처리
 
-`depcheck`가 보고하지만 실제로는 필요한 패키지들:
-
-```
-autoprefixer       ← PostCSS 플러그인 (빌드 시 자동 호출)
-postcss             ← TailwindCSS 빌드 체인
-tailwindcss         ← CSS 프레임워크
-@eslint/*           ← ESLint flat config에서 사용
-globals             ← ESLint config에서 사용
-eslint-plugin-*     ← ESLint 플러그인
-@types/*            ← TypeScript 타입 정의
-husky               ← Git 훅 (prepare 스크립트)
-lint-staged         ← 프리커밋 훅
-```
+미사용 파일·패키지는 `npm run check:dead-code`(knip)로 찾는다. 빌드 체인에서만 쓰여 오탐이 나는
+패키지(`tailwindcss`, `eslint-plugin-*`, `@commitlint/*`, `@capacitor/*` 등)는 `knip.json` 의
+`ignoreDependencies` 에 있다 — 목록의 정본은 그 파일이다.
 
 ## 3. 판단이 어려울 때
 

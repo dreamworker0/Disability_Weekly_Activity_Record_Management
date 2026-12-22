@@ -36,7 +36,7 @@ description: Firebase Auth 토큰 만료 및 갱신, 세션 유지와 관련된 
 ## 4. 백엔드(Cloud Functions)의 타임아웃 방어
 
 모바일 네트워크 지연으로 인해 토큰 검증이나 API 연동이 길어질 수 있다.
-- 2nd gen 함수의 기본 타임아웃은 `60초`다. 기본값으로 부족한 경우(OCR/AI 120초, 백업 540초 등)에만 `timeoutSeconds`를 명시한다 — [cloud-functions.md](cloud-functions.md) §3.2 참고.
+- 2nd gen 함수의 기본 타임아웃은 `60초`다. 기본값으로 부족한 경우(OCR/AI 120초, 백업 720초 등)에만 `timeoutSeconds`를 명시한다 — [cloud-functions.md](cloud-functions.md) §3.2 참고.
 - Firebase `deadline-exceeded` 에러를 피하기 위해 무거운 로직 앞단에서 충분한 여유 시간을 할당한다.
 
 ## 5. UI/UX 피드백 (AI_RULES.md Rule 2 연동)

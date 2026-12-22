@@ -47,7 +47,7 @@ description: Antigravity와 Claude Code 양쪽에서 작업할 때의 호환성 
 ## 3. 스킬 호환 포맷
 
 `.agent/skills/` 디렉토리의 스킬은 Antigravity가 자동 탐색한다.
-Claude Code는 `CLAUDE.md`의 매핑 테이블을 통해 수동 참조한다.
+Claude Code는 `.claude/skills/`만 탐색하므로 `npm run sync:claude-skills`가 만든 래퍼로 같은 스킬을 읽는다(전체 목록 표는 `CLAUDE.md`).
 
 ### SKILL.md 작성 시 호환 팁
 

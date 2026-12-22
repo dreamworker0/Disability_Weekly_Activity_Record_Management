@@ -244,9 +244,8 @@ describe('rateLimit', () => {
 
 > 🚨 **에뮬레이터 테스트는 `npm test`·pre-commit 에서 돌지 않는다.**
 > `functions/package.json` 의 `testPathIgnorePatterns: ["/node_modules/", "emulator"]` 가 제외한다.
-> CI 는 2026-11 부터 별도 단계(`Functions emulator tests`)에서 돌린다 — 이 PC 셀프호스티드
-> 러너와 로컬 에뮬레이터의 포트 충돌을 피하려고 전용 포트 대역(`scripts/ci-emulator-config.mjs`)을
-> 쓴다. 로컬: `npx firebase-tools emulators:exec --only firestore,auth --project
+> CI 는 2026-11 부터 별도 단계(`Functions emulator tests`)에서 돌린다. 기본 포트와 겹치지 않는
+> 전용 포트 대역(`scripts/ci-emulator-config.mjs`)을 쓴다. 로컬: `npx firebase-tools emulators:exec --only firestore,auth --project
 > demo-functions-emulator "npm --prefix functions run test:emulator"`.
 >
 > 그 전에는 CI 에서 **한 번도** 돌지 않았고, 그 고장은 조용했다 — 파일은 있고 이름은 그럴듯해

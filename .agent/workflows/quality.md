@@ -23,11 +23,11 @@ npm run lint
 ```
 Working directory: `.`
 
-## 3. 미사용 패키지 탐지 (depcheck)
+## 3. 미사용 파일·패키지 탐지 (knip)
 
 // turbo
 ```
-npx -y depcheck --ignores="@types/*,autoprefixer,postcss,tailwindcss,@eslint/*,globals,eslint-plugin-*"
+npm run check:dead-code
 ```
 Working directory: `.`
 

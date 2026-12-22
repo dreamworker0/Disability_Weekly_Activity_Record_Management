@@ -2,9 +2,8 @@
  * Firestore — 사용자 (Users) 관련 함수
  */
 import {
-    doc, getDoc, setDoc, updateDoc, deleteDoc,
+    doc, updateDoc, deleteDoc,
     collection, query, where, getDocs,
-    serverTimestamp,
     type DocumentData,
     getCountFromServer,
 } from 'firebase/firestore';
@@ -36,30 +35,6 @@ async function getClaimRole(): Promise<string | undefined> {
         return undefined;
     }
 }
-
-// 사용자 조회
-export const getUser = async (uid: string) => {
-    try {
-        const snap = await getDoc(doc(db, 'users', uid).withConverter(userConverter));
-        return snap.exists() ? snap.data() : null;
-    } catch (error) {
-        captureError(error, { context: 'getUser', uid });
-        throw error;
-    }
-};
-
-// 사용자 생성
-export const createUser = async (uid: string, data: Partial<User>) => {
-    try {
-        await setDoc(doc(db, 'users', uid), {
-            ...data,
-            createdAt: serverTimestamp(),
-        });
-    } catch (error) {
-        captureError(error, { context: 'createUser', uid, data });
-        throw error;
-    }
-};
 
 // 기관 나가기 (사용자 문서 삭제 → onSnapshot이 감지 → 초대 코드 화면)
 export const leaveOrganization = async (uid: string) => {

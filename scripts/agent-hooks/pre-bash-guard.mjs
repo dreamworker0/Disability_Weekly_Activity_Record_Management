@@ -5,7 +5,7 @@
  * 이 저장소에서 그런 명령은 셋이다:
  *
  *  1. **master 로 직접 푸시** — master 푸시가 곧 프로덕션 배포다(`deploy.yml`). 그리고
- *     프라이빗 무료 플랜이라 GitHub 브랜치 보호를 걸 수 없어 서버 쪽 그물이 없다.
+ *     GitHub 브랜치 보호를 아직 걸지 않아 서버 쪽 그물이 없다.
  *     `.husky/pre-push` 가 같은 것을 막지만, 훅은 `--no-verify` 로 우회된다 —
  *     그래서 아래 2번과 함께 이중으로 둔다.
  *  2. **훅 우회**(`--no-verify` / `-n`) — type-check·lint·commitlint·빌드를 전부 건너뛴다.
@@ -67,7 +67,7 @@ export const RULES = [
         // (master 를 체크아웃한 채 인자 없는 `git push` 는 알 수 없다 — .husky/pre-push 가 맡는다.)
         re: /^git\s+push\b[^\n]*[\s:](?:master|main)(?=\s|$)/,
         escape: 'ALLOW_MASTER_PUSH',
-        why: 'master 푸시는 곧 프로덕션 배포입니다(deploy.yml). 이 저장소는 브랜치 보호를 걸 수 없어 서버 쪽 그물이 없습니다.',
+        why: 'master 푸시는 곧 프로덕션 배포입니다(deploy.yml). 이 저장소에는 아직 브랜치 보호가 없어 서버 쪽 그물이 없습니다.',
         instead: '브랜치 → PR → CI 통과 → 머지. 의도한 것이라면 `ALLOW_MASTER_PUSH=1` 을 붙이세요.',
     },
     {

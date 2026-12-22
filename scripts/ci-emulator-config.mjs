@@ -3,7 +3,10 @@
  * CI 전용 에뮬레이터 설정 — firebase.json 을 복사하되 **포트만** 이 리포 전용 대역으로 바꾼다.
  *
  * ## 왜
- * PR CI 는 이 PC 의 WSL 셀프호스티드 러너에서 돈다. `.wslconfig` 가 `networkingMode=mirrored` 라
+ * CI 는 지금 GitHub 호스티드에서만 돌아 이 충돌이 나지 않는다. 로컬에서 기본 포트를 이미 쓰고 있을
+ * 때도 쓸 수 있어 남겨 둔다. 만든 배경은 이렇다 —
+ *
+ * 예전에 PR CI 는 이 PC 의 WSL 셀프호스티드 러너에서 돌았다. `.wslconfig` 가 `networkingMode=mirrored` 라
  * WSL 과 Windows 가 포트를 **공유**한다. 그래서 Windows 에서 띄운 에뮬레이터(로컬 개발·다른
  * 프로젝트·로컬 테스트)가 기본 포트 8080·9199·4400… 을 잡고 있으면 CI 의 Rules 테스트가
  * `Could not start Firestore Emulator, port taken` 으로 깨졌다. `flock` 잠금은 WSL 러너끼리만

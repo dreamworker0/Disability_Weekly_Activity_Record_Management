@@ -1,10 +1,10 @@
 ---
-description: ESLint v9 Flat Config 자동 린트 교정 워크플로우. 프리커밋 훅(pre-commit hook)이나 자동 교정 루프에서 린트 실패가 발생할 때 실행한다.
+description: ESLint Flat Config 자동 린트 교정 워크플로우. 프리커밋 훅(pre-commit hook)이나 자동 교정 루프에서 린트 실패가 발생할 때 실행한다.
 ---
 
 # 🧹 ESLint Flat Config 자동 교정 워크플로우
 
-이 워크플로우는 **ESLint v9 Flat Config** (`eslint.config.js`)와 `typescript-eslint`가 활성화된 본 프로젝트에서, 코드 작성 중이나 Git Commit 전 `lint-staged` 단계에서 발생하는 린트(Lint) 오류를 쉽고 신속하게 자동 복구하는 절차를 정의한다.
+이 워크플로우는 **ESLint Flat Config** (`eslint.config.js`)와 `typescript-eslint`가 활성화된 본 프로젝트에서, 코드 작성 중이나 Git Commit 전 `lint-staged` 단계에서 발생하는 린트(Lint) 오류를 쉽고 신속하게 자동 복구하는 절차를 정의한다.
 
 ---
 
@@ -38,7 +38,7 @@ npx eslint src/components/admin/ --fix
 
 ## 3. 자주 발생하는 ESLint Flat Config 오류 대처법
 
-Flat Config(`eslint.config.js`) 및 ESLint 9에서는 이전 버전과 다르게 무시된 파일에 경고를 날려 커밋을 차단하는 경우가 있다.
+Flat Config(`eslint.config.js`) 에서는 이전 버전과 다르게 무시된 파일에 경고를 날려 커밋을 차단하는 경우가 있다.
 
 ### 3.1 `ignored files` 관련 프리커밋 경고 대처
 `lint-staged`나 Git commit 도중 "File ignored because of a matching ignore pattern" 이라는 오류가 발생하는 경우, 아래와 같이 무시 경고를 제외하고 린트를 돌리는 명령어를 사용한다.
@@ -47,7 +47,7 @@ Flat Config(`eslint.config.js`) 및 ESLint 9에서는 이전 버전과 다르게
 # 무시된 파일에 대한 warning을 무시하고 실행
 npx eslint --fix --no-warn-ignored "파일명"
 ```
-*(참고: 이 설정은 이미 본 프로젝트의 `package.json` > `lint-staged` 필드에 `--no-warn-ignored` 옵션으로 반영되어 있습니다.)*
+*(참고: 이 설정은 이미 본 프로젝트의 `lint-staged.config.js` 에 `--no-warn-ignored` 옵션으로 반영되어 있습니다.)*
 
 ### 3.2 수동 개입이 필요한 에러 패턴 (Auto-fix 불가능 항목)
 

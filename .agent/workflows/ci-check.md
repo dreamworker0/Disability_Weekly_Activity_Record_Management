@@ -1,17 +1,17 @@
 ---
 name: ci-check
-description: 코드 푸시 전에 보안 검사(npm audit), 타입 검증(tsc), Linter 검사를 한 번에 수행하는 통합 점검 워크플로우
+description: 코드 푸시 전에 보안 검사, Linter, 타입 검증, 테스트, 빌드를 한 번에 수행하는 통합 점검 워크플로우
 ---
 
 # 통합 품질 점검 (CI Check) 워크플로우
 
 GitHub에 코드를 Push 하거나 운영 환경으로 배포하기 전에 코드에 문법적 오류, 타입 오류, 알려진 보안 취약점이 없는지 종합적으로 검사합니다.
 
-## 1. 패키지 보안 검사 (npm audit)
-패키지 의존성에 알려진 취약점이 있는지 점검합니다.
+## 1. 보안 검사
+패키지 취약점과 저장소 보안 규칙을 점검합니다(`scripts/security-audit.ts`).
 // turbo
 ```bash
-npm audit
+npm run audit
 ```
 
 ## 2. 정적 문법 검사 (ESLint)
@@ -25,7 +25,26 @@ npm run lint
 실제 빌드 시 터지는 오류(`any` 오류, 타입 미스매치 등)가 없는지 컴파일만 실행해 검사합니다.
 // turbo
 ```bash
-npx tsc --noEmit
+npm run type-check
+```
+
+## 4. 단위 테스트
+// turbo
+```bash
+npm test
+```
+
+`functions/` 를 고쳤으면 함께 실행합니다.
+// turbo
+```bash
+npm --prefix functions run typecheck
+npm --prefix functions test
+```
+
+## 5. 프로덕션 빌드
+// turbo
+```bash
+npm run build
 ```
 
 ## 완료 후 조치

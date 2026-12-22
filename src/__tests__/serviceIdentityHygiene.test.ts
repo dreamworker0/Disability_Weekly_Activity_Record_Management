@@ -44,7 +44,6 @@ const legacyDataNormalizationPaths = new Set([
 const ignoredDirectoryNames = new Set([
   '__tests__',
   '.artifacts',
-  'print-css-repro',
 ]);
 /**
  * gitignore 된 생성물 폴더 — 저장소에 올라가지 않는 녹화 영상·스틸 이미지라 CI 에는 없다.

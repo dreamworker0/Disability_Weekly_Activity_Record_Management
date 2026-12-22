@@ -10,7 +10,6 @@ const mockGetDailyPlanTemplates = vi.fn();
 const mockGetGroupsForYearMonth = vi.fn();
 const mockSaveClassMatchings = vi.fn();
 const mockSaveClassMatchingsAndGroups = vi.fn();
-const mockDeleteClassMatching = vi.fn();
 
 vi.mock('../../lib/firestore/beneficiaries', () => ({
     getBeneficiaries: (...args: any[]) => mockGetBeneficiaries(...args),
@@ -26,7 +25,6 @@ vi.mock('../../lib/firestore/classMatchings', () => ({
     getClassMatchings: (...args: any[]) => mockGetClassMatchings(...args),
     saveClassMatchings: (...args: any[]) => mockSaveClassMatchings(...args),
     saveClassMatchingsAndGroups: (...args: any[]) => mockSaveClassMatchingsAndGroups(...args),
-    deleteClassMatching: (...args: any[]) => mockDeleteClassMatching(...args),
 }));
 
 vi.mock('../../lib/firestore/dailyPlanTemplates', () => ({
