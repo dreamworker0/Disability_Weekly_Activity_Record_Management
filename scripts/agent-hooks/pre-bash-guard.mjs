@@ -51,9 +51,9 @@ function stripPrefix(segment) {
         .replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*/, '')
         .replace(/^(npx|npm)\.(?:exe|cmd)\b/i, '$1')
         // 옵션은 종류를 가리지 않고 값까지 벗긴다(`npx --registry URL firebase deploy`). 어떤 옵션이 값을
-        // 받는지는 알 수 없으므로, 뒤따르는 낱말이 검사 대상 명령(git·firebase)이면 값으로 보지 않는다.
+        // 받는지는 알 수 없으므로, 뒤따르는 낱말이 검사 대상 명령(git·npm·firebase)이면 값으로 보지 않는다.
         // `-p`/`--package` 는 값이 `firebase-tools` 일 수 있어 따로 둔다.
-        .replace(/^(?:npx|npm\s+exec)\s+(?:(?:(?:-p|--package)\s+\S+|-\S+(?:\s+(?!(?:git|firebase|firebase-tools)(?:[@.\s]|$))[^-\s]\S*)?)\s+)*/, '')
+        .replace(/^(?:npx|npm\s+exec)\s+(?:(?:(?:-p|--package)\s+\S+|-\S+(?:\s+(?!(?:git|npm|firebase|firebase-tools)(?:[@.\s]|$))[^-\s]\S*)?)\s+)*/, '')
         .replace(/^(git|firebase|firebase-tools)\.(?:exe|cmd)\b/i, '$1');
 }
 

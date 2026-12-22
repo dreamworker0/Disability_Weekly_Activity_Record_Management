@@ -156,6 +156,8 @@ describe('pre-bash-guard — 직접 배포', () => {
         'npx --registry https://registry.npmjs.org firebase deploy',
         'npx --cache /tmp/npx --yes firebase-tools@16.0.1 deploy --only hosting',
         'npx --yes firebase.cmd deploy',
+        'npx -y npm run deploy',
+        'npm exec -- npm run deploy',
     ])('%s 를 막는다', (cmd) => {
         expect(checkBash(cmd, {}).blocked).toBe(true);
     });
