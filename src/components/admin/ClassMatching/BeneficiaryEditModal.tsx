@@ -7,6 +7,7 @@ import {
 } from '../../../lib/firestore/beneficiaryMonthlyActivities';
 import { getCityHoursSettings } from '../../../lib/firestore/cityHoursSettings';
 import { updateBeneficiary } from '../../../lib/firestore/beneficiaries';
+import { appendBeneficiaryHistory } from '../../../lib/beneficiaryHistory';
 import { getBeneficiaryEmoji } from '../../../lib/emojiUtils';
 import type { Beneficiary } from '../../../types/beneficiary';
 import type { BeneficiaryHistory } from '../../../schemas/beneficiary';
@@ -158,11 +159,7 @@ export default function BeneficiaryEditModal({
             updatedAt: new Date().toISOString(),
             reason: `${yearMonth} 시비 적용 (반별 매칭에서 설정)`,
           };
-          const existingHistory = beneficiary.history ?? [];
-          const newHistory = [
-            ...existingHistory.filter(h => h.appliedYearMonth !== yearMonth),
-            newHistoryEntry,
-          ];
+          const newHistory = appendBeneficiaryHistory(beneficiary, newHistoryEntry);
           await updateBeneficiary(beneficiary.id, {
             cityHours: cityHoursInput,
             history: newHistory,

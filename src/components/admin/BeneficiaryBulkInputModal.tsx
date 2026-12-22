@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Beneficiary, BeneficiaryFormData } from '../../types/beneficiary';
-import { updateBeneficiary, addBeneficiary } from '../../lib/firestore/beneficiaries';
+import { addBeneficiary } from '../../lib/firestore/beneficiaries';
+import { createInitialHistory } from '../../lib/beneficiaryHistory';
+import { toLocalDateStr } from '../../lib/dateUtils';
 import { useBulkRows } from '../../hooks/useBulkRows';
 import { toast } from '../../lib/notify';
 import { logger } from '../../lib/logger';
@@ -10,7 +12,6 @@ import BulkPasteGridShell from './common/BulkPasteGridShell';
 
 interface BeneficiaryInputRow {
   id: string; // 로컬 식별용
-  originalId?: string; // 기존 데이터인 경우 Firestore ID
   name: string;
   birthDate: string;
   gender: string;
@@ -161,7 +162,7 @@ function BeneficiaryBulkInputModal({
     try {
       setLoading(true);
       
-      // 기존/신규 구분하여 저장
+      const currentYM = toLocalDateStr().substring(0, 7);
       const promises = validRows.map(row => {
         const data: BeneficiaryFormData = {
           name: row.name,
@@ -178,13 +179,8 @@ function BeneficiaryBulkInputModal({
           assignedStaffUids: row.assignedStaffUids
         };
 
-        if (row.originalId) {
-          // 수정
-          return updateBeneficiary(row.originalId, data);
-        } else {
-          // 신규 추가
-          return addBeneficiary(organizationId, data);
-        }
+        // 첫 이력을 반드시 함께 저장한다. 없으면 나중에 배정시간을 바꿀 때 지난달까지 새 값으로 계산된다.
+        return addBeneficiary(organizationId, { ...data, history: createInitialHistory(data, currentYM) });
       });
 
       await Promise.all(promises);
@@ -240,11 +236,10 @@ function BeneficiaryBulkInputModal({
       footerCountText={`${rows.filter(r => r.name.trim() !== '' && r.birthDate.trim() !== '').length}건 저장 가능 (이름/생년월일 필수)`}
     >
       {rows.map((row, index) => {
-        const isExisting = !!row.originalId;
         return (
           <tr
             key={row.id}
-            className={`border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors ${isExisting ? 'bg-surface-50/50 dark:bg-surface-800/30' : 'bg-white dark:bg-surface-900'}`}
+            className={`border-b border-surface-200 dark:border-surface-700 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-colors bg-white dark:bg-surface-900`}
             onFocus={() => setActiveRowIndex(index)}
           >
             <td className="px-3 py-2 text-center text-surface-500 dark:text-surface-400 font-medium">
