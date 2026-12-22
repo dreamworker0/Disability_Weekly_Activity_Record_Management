@@ -4,6 +4,7 @@ import {
 import { db } from '../firebase';
 import { logger } from '../logger';
 import * as monthCache from '../monthCache';
+import { isTransientReadError } from './transientReadError';
 import { SCHEMA_VERSION } from '../monthCache';
 
 /**
@@ -226,6 +227,10 @@ export async function syncMonthWithMeta<T extends { id: string; date: string }>(
     const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
     if (code === 'failed-precondition') {
       logger.error(`[monthlySync] 델타 쿼리 인덱스 누락(failed-precondition) — 전체 페치로 폴백: ${opts.col}/${opts.yearMonth}`, err);
+    } else if (isTransientReadError(err)) {
+      // 토큰 갱신 공백·네트워크 끊김 — 아래 전체 페치가 대신하고, 그것도 실패하면 호출 측이
+      // 보고한다. 여기서 Sentry 로 보내면 같은 순간을 두 번 세는 잡음일 뿐이다.
+      console.debug(`[monthlySync] 델타 동기화 일시 실패(${String(code)}) — 전체 페치로 폴백: ${opts.col}/${opts.yearMonth}`);
     } else {
       logger.warn(`[monthlySync] 델타 동기화 실패 — 전체 페치로 폴백: ${opts.col}/${opts.yearMonth}`, err);
     }
