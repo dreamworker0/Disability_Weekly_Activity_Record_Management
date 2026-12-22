@@ -173,7 +173,7 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 ## §3. 프리커밋 훅 (Pre-commit Hook)
 
 Git 커밋 시 `Husky`가 **type-check → check:agent-docs(에이전트 문서 동기화 검사) → lint-staged(ESLint --fix + `vitest related`)**를 자동 실행한다.
-푸시 시에는 `pre-push` 훅이 **master 직접 푸시 차단 → type-check + build + `npm run audit` + `check:circular`**,
+푸시 시에는 `pre-push` 훅이 **master 직접 푸시 차단 → `check:shared-drift` → type-check + build + `npm run audit` + `check:circular` + `check:dead-code`**,
 커밋 메시지는 `commit-msg` 훅(commitlint)이 검증한다.
 상세 설정은 [pre-commit](rules/pre-commit.md) 참고, 설치/재설치는 `/pre-commit` 워크플로우 참고.
 

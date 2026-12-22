@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, query, where, deleteDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocs, query, where, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { ClassMatchingSchema, type ClassMatching } from '../../types/classMatching';
 import { fromFirestore } from '../../schemas/common';
@@ -78,9 +78,4 @@ export async function saveClassMatchingsAndGroups(
 
   localCache.invalidatePrefix(`${COLLECTION_NAME}_${organizationId}`);
   localCache.invalidatePrefix(`organizations_${organizationId}`);
-}
-
-export async function deleteClassMatching(id: string): Promise<void> {
-  await deleteDoc(doc(db, COLLECTION_NAME, id));
-  localCache.invalidatePrefix(`${COLLECTION_NAME}_`);
 }

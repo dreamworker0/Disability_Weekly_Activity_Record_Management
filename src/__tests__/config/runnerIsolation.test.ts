@@ -57,6 +57,7 @@ describe('ci.yml — 호스티드 고정 (보안 점검 21번)', () => {
     it('러너를 바꾸는 변수 스위치를 쓰지 않는다', () => {
         const code = ci.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
         expect(code).not.toMatch(/vars\.CI_RUNNER/);
+        expect(code).not.toMatch(/self-hosted/);
     });
 });
 

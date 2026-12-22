@@ -4,7 +4,7 @@
 import {
     doc, getDoc, updateDoc,
     collection, query, where, getDocs, getCountFromServer,
-    orderBy, limit, serverTimestamp, writeBatch,
+    orderBy, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { callWithTokenRefresh } from '../callable';
@@ -25,23 +25,6 @@ const orgConverter = createZodConverter(organizationSchema);
 //   승인 시 → approveOrganization(수동) · autoApproveOrgApplication(자동)
 //   재발급   → regenerateInviteCode
 // 서버 구현은 functions/src/utils/inviteCode.ts 한 곳이다.
-
-// 초대 코드로 기관 찾기
-export const findOrganizationByInviteCode = async (code: string) => {
-    try {
-        const q = query(
-            collection(db, 'organizations').withConverter(orgConverter),
-            where('inviteCode', '==', code),
-            where('status', '==', 'approved'),
-            limit(1)
-        );
-        const snap = await getDocs(q);
-        return snap.empty ? null : snap.docs[0].data();
-    } catch (error) {
-        captureError(error, { context: 'findOrganizationByInviteCode' });
-        throw error;
-    }
-};
 
 // 초대 코드 재발급 — **값을 클라이언트가 정하지 않는다.**
 // 초대코드는 "아는 사람은 누구나 이 기관 멤버가 된다"는 단일 자격증명이고, 가입 조회가

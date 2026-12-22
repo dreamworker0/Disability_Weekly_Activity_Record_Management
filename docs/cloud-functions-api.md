@@ -26,7 +26,7 @@
 | 항목 | 내용 |
 |------|------|
 | **타입** | `onCall` |
-| **설명** | 비영리 증빙 서류를 Gemini API로 OCR 처리하여 기관 정보를 추출 |
+| **설명** | 비영리 증빙 서류를 AI(Claude 우선 · Gemini 보조)로 OCR 처리하여 기관 정보를 추출 |
 | **필수 파라미터** | `storagePath` (string, `organizations/{orgId}/` 안의 증빙 경로). 선택: `orgName` (string). 파일을 직접 넣는 `imageBase64` 경로는 2026-12 제거(아무 계정이나 AI 요금을 쓰게 할 수 있었음) |
 | **응답 형식** | `{ orgName, bizNumber, repName, address, phone, isNonProfit, orgType, confidence, raw }` |
 | **권한 요구사항** | superAdmin 전용 (신청 관리 'AI 재분석') |
@@ -101,7 +101,7 @@
 | **필수 파라미터** | `orgName` (string), `applicantName` (string), `applicantEmail` (string), `applicantPhone` (string, **휴대폰 번호만** — 010·011·016~019, 하이픈 무관. 승인 초대 코드 알림톡 수신용이라 유선 번호는 `invalid-argument`), `imageBase64` (string), `imageMimeType` (string). 선택: `message` (string) |
 | **응답 형식** | `{ success: true, orgId, uniqueNumberImageUrl }` |
 | **권한 요구사항** | **인증 불요** (공개 엔드포인트) |
-| **비고** | `memory: 512MiB`, `timeout: 120s`, `enforceAppCheck: true`. Rate Limit 3중(좁은 키 → 넓은 키, 모두 fail-closed): 이메일 시간당 3회 → IP 시간당 5회 → 전역 일 200회. 파일 크기 5MB 제한. Storage에 증빙서류 업로드 후 Firestore `organizations` 컬렉션에 `pending` 상태 문서 생성 |
+| **비고** | `memory: 512MiB`, `timeout: 120s`, `enforceAppCheck: true`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. Rate Limit 3중(좁은 키 → 넓은 키, 모두 fail-closed): 이메일 시간당 3회 → IP 시간당 5회 → 전역 일 200회. 파일 크기 5MB 제한. Storage에 증빙서류 업로드 후 Firestore `organizations` 컬렉션에 `pending` 상태 문서 생성 |
 
 ---
 
@@ -128,7 +128,7 @@
 | **필수 파라미터** | (트리거 — 파라미터 없음) |
 | **응답 형식** | (반환값 없음, Firestore `feedbacks` 문서에 `aiDraft`, `aiMatchedFaqId`, `aiConfidence` 필드 업데이트) |
 | **권한 요구사항** | (트리거 — 권한 검사 없음) |
-| **비고** | `timeout: 90s`, `memory: 512MiB`, secrets: `GEMINI_API_KEY`. 실패 시 기본 초안 저장. 첨부 이미지가 있으면 멀티모달 분석 |
+| **비고** | `timeout: 90s`, `memory: 512MiB`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. 실패 시 기본 초안 저장. 첨부 이미지가 있으면 멀티모달 분석 |
 
 ---
 
@@ -141,7 +141,7 @@
 | **필수 파라미터** | `feedbackId` (string) |
 | **응답 형식** | `{ success: true, faqId, confidence, draft }` |
 | **권한 요구사항** | `superAdmin` 전용 |
-| **비고** | `timeout: 60s`, `enforceAppCheck: true`, secrets: `GEMINI_API_KEY`. 첨부 이미지 멀티모달 분석 포함 |
+| **비고** | `timeout: 60s`, `enforceAppCheck: true`, secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. 첨부 이미지 멀티모달 분석 포함 |
 
 ---
 
@@ -194,6 +194,84 @@
 | **응답 형식** | `{ success: boolean, message: string }` |
 | **권한 요구사항** | 해당 기관 `admin` (orgId 는 입력받지 않고 호출자 문서에서 도출) |
 | **비고** | `enforceAppCheck: true`. superAdmin soft-delete 와 달리 상태를 `withdrawn` 으로 남겨 자진 이탈을 구분한다. `deletedAt` 을 함께 써서 `autoPurgeOrgs`(30일 후 영구삭제) 흐름을 재사용 |
+
+---
+
+### 1.15 `approveOrganization`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 기관 신청 수동 승인 — 상태 변경과 초대코드 발급을 한 트랜잭션으로 처리 |
+| **필수 파라미터** | `orgId` (string) |
+| **응답 형식** | `{ inviteCode, inviteCodeIssuedAtMs }` |
+| **권한 요구사항** | `superAdmin` 전용 |
+| **비고** | `enforceAppCheck: true`. Rate Limit: 사용자당 시간당 30회. `pending` 상태만 승인한다. 알림·이메일·알림톡은 보내지 않는다(호출한 화면이 보낸다) |
+
+---
+
+### 1.16 `regenerateInviteCode`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 기관 초대코드 재발급 — 값은 서버가 정하고 중복 확인과 쓰기를 한 트랜잭션으로 처리 |
+| **필수 파라미터** | (없음). 선택: `orgId` (string, 없으면 호출자 기관) |
+| **응답 형식** | `{ inviteCode, inviteCodeIssuedAtMs }` |
+| **권한 요구사항** | 해당 기관 `admin` 또는 `superAdmin` |
+| **비고** | `enforceAppCheck: true`. Rate Limit: 사용자당 시간당 5회 |
+
+---
+
+### 1.17 `getOrgDocument`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 기관 증빙서류 사본을 심사 화면에 내려준다 — 다운로드 토큰 URL 을 만들지 않기 위한 경로 |
+| **필수 파라미터** | `orgId` (string) |
+| **응답 형식** | `{ base64, mimeType }` |
+| **권한 요구사항** | `superAdmin` 전용 (claims 와 사용자 문서를 모두 확인) |
+| **비고** | `enforceAppCheck: true`. `timeout: 60s`. Rate Limit: 사용자당 시간당 120회. 경로는 요청이 아니라 기관 문서에서 읽는다 |
+
+---
+
+### 1.18 `listOrgMembers`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 같은 기관 멤버의 이름·역할·재직 상태만 돌려준다. 이메일·전화 등 연락처는 담지 않는다 |
+| **필수 파라미터** | (없음). 선택: `orgId` (string, 없으면 호출자 기관) |
+| **응답 형식** | `{ members: [{ id, uid, name, role, status, disabledAtMs }] }` |
+| **권한 요구사항** | 기관 소속 사용자(자기 기관만), `superAdmin` |
+| **비고** | `enforceAppCheck: true`. Rate Limit 없음(화면 로딩 경로라 의도적으로 뺐다) |
+
+---
+
+### 1.19 `purgeOrganizationNow`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 기관 즉시 영구 삭제 — 지우는 범위와 순서는 주간 자동 파기(`autoPurgeOrgs`)와 같다 |
+| **필수 파라미터** | `orgId` (string) |
+| **응답 형식** | `{ success: true, purgedCount, revokedUsers }` |
+| **권한 요구사항** | `superAdmin` 전용 (claims 와 사용자 문서를 모두 확인) |
+| **비고** | `enforceAppCheck: true`. `memory: 1GiB`, `timeout: 540s`. Rate Limit: 사용자당 시간당 10회(fail-closed). `deleted`·`withdrawn` 상태의 기관만 지운다. **되돌릴 수 없다** |
+
+---
+
+### 1.20 `recordAuditSession`
+
+| 항목 | 내용 |
+|------|------|
+| **타입** | `onCall` |
+| **설명** | 로그인·로그아웃·접속 거부를 IP·User-Agent 와 함께 접속기록(`accessLogs`)에 남긴다 |
+| **필수 파라미터** | `action` (`login`·`logout`·`loginDenied`). 선택: `sessionId` (string), `denyReason` (string) |
+| **응답 형식** | `{ sessionId }` |
+| **권한 요구사항** | 인증 필수 (로그인만) |
+| **비고** | `enforceAppCheck: true`. Rate Limit: 사용자당 시간당 60회. 배경: [ADR-0006](decisions/0006-personal-data-audit-logging.md) |
 
 ---
 
@@ -253,7 +331,7 @@
 | **설명** | 증빙서류를 OCR 분석해 **엄격 기준을 모두 만족할 때만** 자동 승인. ① 서류상 기관명 = 신청 기관명 ② 고유번호 추출 ③ 비영리 판별 ④ 동일 고유번호 중복 없음 |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (트리거 — 권한 검사 없음) |
-| **비고** | secrets: `GEMINI_API_KEY`, `GMAIL_APP_PASSWORD`, `ALIMTALK_PROXY_TOKEN`. **자동 거절은 하지 않는다** — 하나라도 불충족이면 `pending` 을 유지해 superAdmin 이 수동 검토(fail-safe). 승인 확정은 트랜잭션 안에서 라이브 문서를 재확인해 at-least-once 중복 전달·수동 승인 경합을 막고, 비멱등 알림톡은 실제로 승인을 성사시킨 실행에서만 1회 발송. 2026-06 제거됐다가 2026-07-22 엄격 기준으로 재도입 — `nameMatch` 조건을 완화하지 말 것 |
+| **비고** | secrets: `ANTHROPIC_API_KEY`·`GEMINI_API_KEY`, `GMAIL_APP_PASSWORD`, `ALIMTALK_PROXY_TOKEN`. **자동 거절은 하지 않는다** — 하나라도 불충족이면 `pending` 을 유지해 superAdmin 이 수동 검토(fail-safe). 승인 확정은 트랜잭션 안에서 라이브 문서를 재확인해 at-least-once 중복 전달·수동 승인 경합을 막고, 비멱등 알림톡은 실제로 승인을 성사시킨 실행에서만 1회 발송. 2026-06 제거됐다가 2026-07-22 엄격 기준으로 재도입 — `nameMatch` 조건을 완화하지 말 것 |
 
 ---
 
@@ -463,10 +541,11 @@
 
 | Secret 이름 | 사용 함수 |
 |-------------|----------|
-| `GEMINI_API_KEY` | `ocrDocument`, `askAI`, `generateFeedbackDraft`, `regenerateFeedbackDraft` |
+| `ANTHROPIC_API_KEY` (주력 AI) | `ocrDocument`, `askAI`, `submitOrgApplication`, `generateFeedbackDraft`, `regenerateFeedbackDraft`, `autoApproveOrgApplication` |
+| `GEMINI_API_KEY` (보조 AI) | 위와 같다 — 두 키를 항상 함께 선언한다(`AI_SECRETS`) |
 | `TOSS_SECRET_KEY` | `confirmPayment` |
-| `ALIMTALK_PROXY_TOKEN` | `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk` |
-| `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `notifyNewApplication` |
+| `ALIMTALK_PROXY_TOKEN` | `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `autoApproveOrgApplication` |
+| `GMAIL_APP_PASSWORD` | `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendFeedbackReply`, `notifyNewApplication`, `autoApproveOrgApplication` |
 | `HOLIDAY_API_KEY` (params) | `nightlyMaintenance`(syncHolidays 작업) |
 
 ## 부록: 권한 요구사항 요약
@@ -474,9 +553,10 @@
 | 권한 | 함수 |
 |------|------|
 | **인증 불요** (공개) | `submitOrgApplication`, `submitPublicFeedback` |
-| **인증 필수** (로그인만) | `joinOrganization`, `confirmPayment` |
-| **admin / superAdmin** | `disableUser`, `createOrder` |
-| **superAdmin 전용** | `ocrDocument`, `restoreUser`, `regenerateFeedbackDraft`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats` |
-| **기관 소속 사용자** | `sendAdminNotice`, `askAI`(superAdmin 도 허용) |
-| **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication` |
+| **인증 필수** (로그인만) | `joinOrganization`, `confirmPayment`, `recordAuditSession` |
+| **admin / superAdmin** | `disableUser`, `reactivateUser`, `createOrder`, `regenerateInviteCode` |
+| **admin 전용** | `withdrawOrganization` |
+| **superAdmin 전용** | `ocrDocument`, `restoreUser`, `regenerateFeedbackDraft`, `sendApprovalEmail`, `sendManualApprovalAlimtalk`, `sendManualRejectionAlimtalk`, `sendFeedbackReply`, `refreshDashboardStats`, `approveOrganization`, `getOrgDocument`, `purgeOrganizationNow` |
+| **기관 소속 사용자** | `sendAdminNotice`, `askAI`·`listOrgMembers`(superAdmin 도 허용) |
+| **트리거 (권한 없음)** | `setCustomClaims`, `trackFirstEmployee`, `notifyRoleChange`, `generateFeedbackDraft`, `notifyNewApplication`, `autoApproveOrgApplication` |
 | **스케줄러 (권한 없음)** | `nightlyMaintenance`, `weeklyMaintenance`, `archiveAccessLogs`, `snapshotMonthlyBilling`, `computeDashboardStats` |

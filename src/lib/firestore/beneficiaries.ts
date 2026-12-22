@@ -8,7 +8,6 @@ import { BeneficiarySchema, BeneficiaryFormDataSchema } from '../../types/benefi
 import { localCache } from '../localCache';
 import { createDocParser } from './parseDoc';
 import { assertBeneficiaryDeletable } from './beneficiaryDeletionGuard';
-import { logger } from '../logger';
 import { assertRequiredFields } from './assertWritable';
 
 const COL = 'beneficiaries';
@@ -49,19 +48,6 @@ export async function getBeneficiaries(orgId: string): Promise<Beneficiary[]> {
     const snap = await getDocs(q);
     return snap.docs.map(d => fromDoc(d.id, d.data()));
   }, 60000); // 1분 캐시
-}
-
-export async function getBeneficiary(orgId: string, id: string): Promise<Beneficiary | null> {
-  const snap = await getDoc(doc(db, COL, id));
-  if (!snap.exists()) return null;
-  const beneficiary = fromDoc(snap.id, snap.data());
-  // 방어적 조직 격리: firestore.rules 가 1차로 교차조직 읽기를 차단하지만,
-  // 규칙이 변경/회귀하더라도 코드 레벨에서 다른 기관 문서가 새어 나가지 않도록 재확인한다.
-  if (beneficiary.orgId !== orgId) {
-    logger.warn(`[org-isolation] getBeneficiary: orgId 불일치 (요청=${orgId}, 문서=${beneficiary.orgId}, id=${id})`);
-    return null;
-  }
-  return beneficiary;
 }
 
 export async function addBeneficiary(orgId: string, data: BeneficiaryFormData): Promise<string> {

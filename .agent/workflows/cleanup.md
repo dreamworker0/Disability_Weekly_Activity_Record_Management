@@ -9,10 +9,10 @@ npm run lint
 ```
 Working directory: `.`
 
-2. Check for unused dependencies (depcheck):
+2. Check for unused files and dependencies (knip):
 // turbo
 ```
-npx -y depcheck --ignores="@types/*,autoprefixer,postcss,tailwindcss,@eslint/*,globals,eslint-plugin-*"
+npm run check:dead-code
 ```
 Working directory: `.`
 

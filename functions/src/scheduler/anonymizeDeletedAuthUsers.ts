@@ -14,7 +14,7 @@
  *
  * ## 판정
  *
- * users 문서 ID 는 항상 Auth uid 다(`createUser(uid)`·`joinOrganization`·`restoreUser`).
+ * users 문서 ID 는 항상 Auth uid 다(`joinOrganization`·`restoreUser`).
  * 그래서 "문서는 있는데 `getUsers` 가 notFound 로 돌려준 uid" 가 곧 삭제된 계정이다.
  * 이미 익명화된 문서(`deletedAt` 있음)는 Auth 조회 대상에서 뺀다 — 매일 같은 문서를 다시 쓰지 않게.
  * 비활성(disabled) 계정은 Auth 에 **존재하므로** 건드리지 않는다.

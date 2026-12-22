@@ -26,7 +26,6 @@
   },
   "ignore": [
     "functions/lib/**",
-    "scripts/print-css-repro/**",
     "functions/src/utils/faqData.ts",
     "functions/src/utils/beneficiaryReferences.ts"
   ],
