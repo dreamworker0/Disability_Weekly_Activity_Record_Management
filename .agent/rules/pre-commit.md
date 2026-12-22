@@ -20,7 +20,7 @@ Git 커밋·푸시 전에 자동으로 실행되는 검증 게이트. `Husky` + 
 ```
 
 > 빌드(`npm run build`)는 속도를 위해 훅에서 실행하지 않는다 — CI(`ci.yml`)와 배포 전 검증에서 수행.
-> CI의 `paths-ignore`가 `.md` 전용 PR을 건너뛰므로, 문서 드리프트는 훅의 `check:agent-docs`가 로컬에서 잡는다.
+> CI가 문서 전용 PR에서 검사를 건너뛰므로(`ci.yml` 의 `changes` 잡), 문서 드리프트는 훅의 `check:agent-docs`가 로컬에서 잡는다.
 
 > **functions 는 별도 항목이 필요하다.** 루트 `tsconfig.json` 이 `functions` 를 제외하므로
 > 1번의 `type-check` 가 Cloud Functions 를 **건너뛴다**. `vitest related` 도 functions 파일에는
@@ -36,9 +36,9 @@ Git 커밋·푸시 전에 자동으로 실행되는 검증 게이트. `Husky` + 
 
 > pre-push의 빌드가 마지막 로컬 방어선이다 — **master 푸시 = 프로덕션 배포**(`deploy.yml`)이므로 pre-push 실패를 우회하지 않는다.
 >
-> **master 직접 푸시 차단**: 이 저장소에는 아직 GitHub 브랜치 보호가 없다(공개 저장소라 걸 수는 있다).
-> 즉 서버 쪽 그물이 없어, 실수로 master 에 푸시하면 PR 리뷰·CI 게이트를 건너뛴 코드가 그대로
-> 라이브로 나간다. 의도적인 직접 푸시는 `ALLOW_MASTER_PUSH=1 git push` 로 명시한다.
+> **master 직접 푸시 차단**: GitHub 브랜치 보호(2026-12-22~)가 관리자까지 포함해 직접 푸시·강제 푸시·
+> 브랜치 삭제를 거부한다. 훅은 그 전에 로컬에서 먼저 막는 그물이다. `ALLOW_MASTER_PUSH=1` 은 훅만
+> 통과시키고 서버는 여전히 거부하므로, 핫픽스와 롤백도 PR 로 올린다.
 > 판정은 **체크아웃된 브랜치가 아니라 푸시 대상 ref**(stdin 의 `<remote ref>`)로 한다 —
 > 그래서 기능 브랜치에서의 `git push origin HEAD:master` 도 막히고, master 를 체크아웃한 채
 > 머지된 브랜치를 지우는 `git push origin --delete feat/x` 는 통과한다. **삭제만 하는 푸시**는

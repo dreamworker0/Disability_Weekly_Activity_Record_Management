@@ -9,7 +9,7 @@
 
 | # | 사실 | 결과 |
 |---|---|---|
-| 0-1 | **master 푸시 = 프로덕션 배포**, 그런데 `CI` → `Deploy` **2단 체인**이다 (`deploy.yml` 은 CI *run 완료*에 걸려 있다) | revert 를 밀어도 **배포까지 10분 이상** 걸린다. 급하면 **Console 롤백이 훨씬 빠르다**(§1 방법 A) |
+| 0-1 | **master 푸시 = 프로덕션 배포**, 그런데 `CI` → `Deploy` **2단 체인**이다 (`deploy.yml` 은 CI *run 완료*에 걸려 있다) | revert 도 PR 로 올려야 해서(master 직접 푸시는 브랜치 보호가 거부) **배포까지 15분 이상** 걸린다. 급하면 **Console 롤백이 훨씬 빠르다**(§1 방법 A) |
 | 0-2 | 배포가 `--only functions,firestore:rules,firestore:indexes,storage --force` 다 | 파일에서 사라진 **함수·인덱스가 확인 없이 삭제**된다. 되돌리려면 revert + 재배포뿐 (§2-3, §4) |
 | 0-3 | **Cloud Firestore App Check enforce 가 켜져 있다** (2026-08-19, [ADR-0008](docs/decisions/0008-appcheck-auth-unknown-origin.md)) | App Check 가 죽으면 **앱 전체가 즉시 장애**다. 이건 코드 롤백으로 안 낫는다 → §5 |
 | 0-4 | `storage.rules` 도 **자동 배포된다** (`deploy.yml` 의 `--only` 에 `storage` 포함) | 코드 롤백(revert + 재배포)으로 Storage 규칙도 함께 되돌아간다. 급하면 §3 의 수동 배포 |
@@ -113,8 +113,11 @@ firebase deploy --only functions:ocrDocument,functions:joinOrganization
 (실사례: 2026-09-02 `sendBulkReminder`·`sendInactiveOrgAlimtalkScheduled`).
 
 ```bash
-git revert <삭제한-머지-커밋>   # revert 후 재배포만이 복구 경로다
-git push                        # → CI → Deploy (10분 이상)
+# revert 후 재배포만이 복구 경로다. master 는 직접 푸시가 거부되므로 PR 로 올린다.
+git switch -c revert/<이름> origin/master
+git revert -m 1 <삭제한-머지-커밋>
+git push -u origin HEAD
+gh pr create --base master --fill   # PR CI → 머지 → master CI → Deploy (15분 이상)
 ```
 
 Hosting 롤백·트래픽 전환으로는 **되살아나지 않는다.** 삭제된 함수는 배포로만 복구된다.

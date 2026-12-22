@@ -1,10 +1,10 @@
 # master 로 직접 푸시하는 것을 막는다.
 #
-# **master 푸시 = 프로덕션 배포**다(deploy.yml). 그런데 이 저장소에는 아직
-# GitHub 브랜치 보호 규칙이 없다 — 즉 서버 쪽 그물이 없다. 실수로 master 에 푸시하면
-# PR 리뷰·CI 게이트를 전부 건너뛴 코드가 그대로 라이브로 나간다.
+# **master 푸시 = 프로덕션 배포**다(deploy.yml). GitHub 브랜치 보호(2026-12-22~)도
+# 관리자까지 포함해 직접 푸시를 거부한다. 이 훅은 서버에 닿기 전에 이유와 함께 먼저 막고,
+# 보호가 꺼졌을 때의 두 번째 그물이 된다.
 #
-# 의도적인 직접 푸시(핫픽스 등)는 `ALLOW_MASTER_PUSH=1 git push` 로 명시한다.
+# `ALLOW_MASTER_PUSH=1` 은 이 훅만 통과시킨다 — 서버는 여전히 거부하므로 핫픽스도 PR 로 올린다.
 #
 # 판정은 **푸시 대상 ref** 로 한다. git 이 stdin 으로 한 줄에 하나씩
 # `<local ref> <local sha> <remote ref> <remote sha>` 를 넘긴다.
@@ -29,7 +29,7 @@ if [ -n "$to_master" ] && [ -z "$ALLOW_MASTER_PUSH" ]; then
   echo "⛔ master 로 직접 푸시하려 합니다 — master 푸시는 곧 프로덕션 배포입니다."
   echo ""
   echo "   정상 경로: 브랜치 → PR → CI 통과 → 머지"
-  echo "   의도한 것이라면: ALLOW_MASTER_PUSH=1 git push"
+  echo "   핫픽스도 PR 로 올리세요. ALLOW_MASTER_PUSH=1 은 이 훅만 통과시키고 서버는 거부합니다."
   echo ""
   exit 1
 fi
