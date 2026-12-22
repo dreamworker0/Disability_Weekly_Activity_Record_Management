@@ -118,7 +118,7 @@ Step 4: Test ────────── npm test (변경 파일 관련 테�
 | 훅 | 매처 | 막는 것 |
 |---|---|---|
 | [`pre-edit-guard.mjs`](../scripts/agent-hooks/pre-edit-guard.mjs) | Edit·Write·MultiEdit·NotebookEdit | **빌드가 덮어쓰는 사본**(`functions/src/utils/faqData.ts`·`beneficiaryReferences.ts`), 생성물(`public/firebase-messaging-sw.js` — D21), 산출물(`functions/lib/**`·`dist/**`·`coverage/**`) |
-| [`pre-bash-guard.mjs`](../scripts/agent-hooks/pre-bash-guard.mjs) | Bash·PowerShell (윈도우 데스크톱은 PowerShell 이 기본 셸 — 한때 Bash 만 걸려 PowerShell 명령이 가드를 우회했다) | **master 직접 푸시**(= 프로덕션 배포), **훅 우회**(`--no-verify`), **직접 배포**(`firebase deploy`) |
+| [`pre-bash-guard.mjs`](../scripts/agent-hooks/pre-bash-guard.mjs) | Bash·PowerShell (윈도우 데스크톱은 PowerShell 이 기본 셸 — 한때 Bash 만 걸려 PowerShell 명령이 가드를 우회했다) | **master 직접 푸시**(= 프로덕션 배포), **훅 우회**(`--no-verify`), **직접 배포**(`firebase deploy`, functions 의 `npm run deploy`) |
 
 두 훅 모두 **완전 차단이 아니다.** 정당한 예외가 있으므로(핫픽스, 자동 배포 경로 장애)
 환경변수로 명시하면 통과한다 — `ALLOW_MASTER_PUSH` · `ALLOW_NO_VERIFY` · `ALLOW_MANUAL_DEPLOY`.
