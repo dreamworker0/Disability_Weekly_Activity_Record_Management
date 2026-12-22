@@ -8,6 +8,7 @@ import { getCityHoursSettings } from '../lib/firestore/cityHoursSettings';
 import { getCityGroupTypeSettings } from '../lib/firestore/cityGroupTypeSettings';
 import { getApplicableGroupTypes } from '../types/cityGroupTypeSetting';
 import { getBeneficiaryHoursForMonth, isTerminatedAsOf } from '../lib/beneficiaryUtils';
+import { appendBeneficiaryHistory, createInitialHistory } from '../lib/beneficiaryHistory';
 import { toLocalDateStr } from '../lib/dateUtils';
 import type { Beneficiary, BeneficiaryFormData, BeneficiaryBasicFormData, BeneficiaryAdditionalFormData } from '../types/beneficiary';
 import type { Organization } from '../types/organization';
@@ -180,8 +181,6 @@ export function useBeneficiaryManager() {
         return;
       }
 
-      let newHistory = original.history || [];
-
       // 시비 미신청(cityHours null)이면 그룹형태도 저장하지 않는다.
       const cityGroupType = additionalFormData.cityHours
         ? (additionalFormData.cityGroupType || null)
@@ -210,10 +209,7 @@ export function useBeneficiaryManager() {
         reason: additionalFormData.changeReason || '정책 정보 변경'
       };
 
-      newHistory = [
-        ...newHistory.filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
-        historyItem
-      ];
+      const newHistory = appendBeneficiaryHistory(original, historyItem, additionalFormData.registrationDate);
 
       await updateBeneficiary(editingAdditionalId, {
         allottedHours: additionalFormData.allottedHours,
@@ -294,10 +290,9 @@ export function useBeneficiaryManager() {
             reason: formData.changeReason || '정책 정보 변경'
           };
 
-          newHistory = [
-            ...newHistory.filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
-            historyItem
-          ];
+          newHistory = original
+            ? appendBeneficiaryHistory(original, historyItem, formData.registrationDate)
+            : [historyItem];
         }
 
         await updateBeneficiary(editingId, {
@@ -306,22 +301,9 @@ export function useBeneficiaryManager() {
         });
         toast.success('수정되었습니다.');
       } else {
-        const firstYM = formData.registrationDate ? formData.registrationDate.substring(0, 7) : currentYM;
-        const initialHistory = [{
-          appliedYearMonth: firstYM,
-          allottedHours: formData.allottedHours,
-          cityHours: formData.cityHours || null,
-          // 최초 등록 이력에도 그룹형태를 남긴다. 예전에는 이 항목이 빠져 있어서, 시비를
-          // 신청한 채 등록된 당사자가 그룹형태 없는 이력 하나만 갖게 됐다(2026-06 김종호).
-          cityGroupType: formGroupType,
-          isActive: termination.isActive,
-          updatedAt: new Date().toISOString(),
-          reason: '최초 시스템 등록'
-        }];
-
         await addBeneficiary(userData.organizationId, {
           ...policyFields,
-          history: initialHistory
+          history: createInitialHistory(policyFields, currentYM)
         });
         toast.success('등록되었습니다.');
       }
@@ -431,10 +413,7 @@ export function useBeneficiaryManager() {
         reason: nextActive ? '당사자 이용 재개' : `당사자 종결 처리 (종결일자 ${nextTerminationDate})`
       };
 
-      const newHistory = [
-        ...(b.history || []).filter(h => h.appliedYearMonth !== historyItem.appliedYearMonth),
-        historyItem
-      ];
+      const newHistory = appendBeneficiaryHistory(b, historyItem);
 
       await updateBeneficiary(b.id, {
         isActive: nextActive,
