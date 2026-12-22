@@ -188,7 +188,7 @@ export function useBeneficiaryManager() {
 
       // 시비를 신청했는데 그룹형태가 없으면 저장을 막는다. select 에 required 를 걸어 두었지만
       // 설정에 그룹형태 이력이 없으면 select 자체가 렌더되지 않아 그대로 저장되고, 그 당사자는
-      // 단가를 정할 수 없어 통계 시비 정산표에서 조용히 빠진다(2026-06 김종호).
+      // 단가를 정할 수 없어 통계 시비 정산표에서 조용히 빠진다(2026-06 김보기).
       if (additionalFormData.cityHours && !cityGroupType) {
         toast.error(
           cityGroupTypeOptions.length === 0
@@ -245,7 +245,7 @@ export function useBeneficiaryManager() {
 
       // 시비 신청 + 그룹형태 없음 조합을 막는다. 이 폼에는 오랫동안 그룹형태 입력란이 없어
       // '시비 44시간 신청'만 체크된 채 등록된 당사자가 생겼고, 단가를 정할 수 없어 통계 시비
-      // 정산표에서 통째로 빠졌다(2026-06 김종호의 '최초 시스템 등록' 이력).
+      // 정산표에서 통째로 빠졌다(2026-06 김보기의 '최초 시스템 등록' 이력).
       const formGroupType = formData.cityHours ? (formData.cityGroupType || null) : null;
       if (formData.cityHours && !formGroupType) {
         toast.error(

@@ -3,7 +3,7 @@
  *
  * 이 테스트가 지키는 계약은 하나다: **기록지(computeReportData)와 카테고리별 시간이 같아야
  * 한다.** 통계가 활동기록만 단순 합산하던 시절 같은 달·같은 사람의 활동시간이 기록지와 갈렸고
- * (2026-06 김종호: 기록지 190.0h vs 통계 19h), 그 결과 시비 정산에서 통째로 빠졌다. 총합은
+ * (2026-06 김보기: 기록지 190.0h vs 통계 19h), 그 결과 시비 정산에서 통째로 빠졌다. 총합은
  * 이미 같은 함수로 통일했지만, 구성비는 카테고리별로 갈릴 수 있어 여기서 네 갈래를 모두 묶어
  * 비교한다.
  */
@@ -22,8 +22,8 @@ const days = [MON, TUE].map(d => new Date(`${d}T00:00:00`));
 const getSlotCategory = (p: string) =>
   p.includes('송영') ? '송영' : p.includes('(협)') ? '협력' : p.includes('외부') ? '외부' : '내부';
 
-const b1 = { id: 'b1', name: '김선영', isActive: true };
-const b2 = { id: 'b2', name: '주중호', isActive: true };
+const b1 = { id: 'b1', name: '김예시', isActive: true };
+const b2 = { id: 'b2', name: '이보기', isActive: true };
 const beneficiaries = [b1, b2] as never[];
 const classMatchings = [
   { beneficiaryId: 'b1', group: 'A반' },
@@ -84,7 +84,7 @@ function reportFor(selectedClient: string, group: string) {
     holidays: {},
     activeTemplate: DEFAULT_TEMPLATE,
     matching: { group, beneficiaryId: selectedClient },
-    assignedStaff: { name: '조아진' },
+    assignedStaff: { name: '조예시' },
     getSlotCategory,
     beneficiaries,
     dailyPlanTemplatesData: [],

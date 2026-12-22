@@ -103,7 +103,7 @@ function BeneficiaryTimeline({ selectedB, cityTimeline, onDeleteHistory }: Props
                           </span>
                         )}
                         {/* 그룹형태는 시비 금액 산정의 단가 키다. 배지에서 빼 두었더니 "시비 44시간"만
-                            보이는 이력이 그룹형태 없이 저장된 것을 화면에서 알 수 없었다(2026-06 김종호:
+                            보이는 이력이 그룹형태 없이 저장된 것을 화면에서 알 수 없었다(2026-06 김보기:
                             시비는 적용됐지만 그룹형태가 없어 통계 시비 표에서 빠졌다). */}
                         {h.cityHours ? (
                           h.cityGroupType ? (

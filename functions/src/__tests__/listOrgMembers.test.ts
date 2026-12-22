@@ -72,7 +72,7 @@ describe("listOrgMembers", () => {
                 {
                     id: "u1",
                     data: {
-                        name: "고관옥",
+                        name: "고예시",
                         role: "employee",
                         status: "active",
                         // 아래 값들이 응답에 새면 이 함수는 의미가 없다
@@ -87,7 +87,7 @@ describe("listOrgMembers", () => {
         const res = await call({ auth: { uid: "u1" }, data: { orgId: "org-1" } });
 
         expect(res.members).toEqual([
-            { id: "u1", uid: "u1", name: "고관옥", role: "employee", status: "active", disabledAtMs: null },
+            { id: "u1", uid: "u1", name: "고예시", role: "employee", status: "active", disabledAtMs: null },
         ]);
         expect(JSON.stringify(res)).not.toContain("kko915@example.com");
         expect(JSON.stringify(res)).not.toContain("010-0000-0000");

@@ -140,7 +140,7 @@ describe('excelExport - downloadMonthlyCityActivityRecordExcel', () => {
         monthLabel: '6월',
         month: '2026-06',
         todayStr: '2026. 06. 30.',
-        clientName: '손혜진',
+        clientName: '손예시',
         providerName: '김복지',
         organizationName: '사단법인인천장애인부모연대',
         allottedHours: 176,
@@ -177,7 +177,7 @@ describe('excelExport - downloadMonthlyCityActivityRecordExcel', () => {
     });
 
     it('요약·상세표·서명란을 담은 시트를 병합·서식과 함께 저장한다', async () => {
-        const result = await downloadMonthlyCityActivityRecordExcel(validData, '월별활동기록지_손혜진');
+        const result = await downloadMonthlyCityActivityRecordExcel(validData, '월별활동기록지_손예시');
         expect(result).toBe(true);
 
         // 제목 행이 첫 addRow 로 들어간다
@@ -192,7 +192,7 @@ describe('excelExport - downloadMonthlyCityActivityRecordExcel', () => {
         // 병합(제목/헤더/하루 슬롯 등)과 저장이 호출된다
         expect(mockMergeCells).toHaveBeenCalled();
         expect(mockWriteBuffer).toHaveBeenCalled();
-        expect(mockSaveAs).toHaveBeenCalledWith(expect.anything(), '월별활동기록지_손혜진.xlsx');
+        expect(mockSaveAs).toHaveBeenCalledWith(expect.anything(), '월별활동기록지_손예시.xlsx');
     });
 });
 
@@ -205,8 +205,8 @@ describe('excelExport - downloadMonthlyNationalActivityRecordExcel', () => {
         monthLabel: '2026년 06월',
         month: '2026-06',
         todayStr: '2026-07-01',
-        clientName: '강주원',
-        providerName: '손혜진',
+        clientName: '강예시',
+        providerName: '손예시',
         organizationName: '사단법인인천장애인부모연대',
         allottedHours: 132,
         totalInternalTime: 38,
@@ -219,7 +219,7 @@ describe('excelExport - downloadMonthlyNationalActivityRecordExcel', () => {
         reducedHoursReason: '',
         rows: [
             {
-                dayStr: '1', dayOfWeek: '월', provider: '손혜진',
+                dayStr: '1', dayOfWeek: '월', provider: '손예시',
                 planText: '08:30~09:00 오전송영\n12:30~13:30 공원산책',
                 recordText: '08:30~09:00 오전송영\n12:30~13:30 공원산책',
                 noteText: '',
@@ -239,7 +239,7 @@ describe('excelExport - downloadMonthlyNationalActivityRecordExcel', () => {
     });
 
     it('국비 요약표·상세표를 병합·서식과 함께 저장한다', async () => {
-        const result = await downloadMonthlyNationalActivityRecordExcel(validData, '월별활동기록지_강주원');
+        const result = await downloadMonthlyNationalActivityRecordExcel(validData, '월별활동기록지_강예시');
         expect(result).toBe(true);
 
         // 제목 행이 첫 addRow 로 들어간다
@@ -251,6 +251,6 @@ describe('excelExport - downloadMonthlyNationalActivityRecordExcel', () => {
 
         expect(mockMergeCells).toHaveBeenCalled();
         expect(mockWriteBuffer).toHaveBeenCalled();
-        expect(mockSaveAs).toHaveBeenCalledWith(expect.anything(), '월별활동기록지_강주원.xlsx');
+        expect(mockSaveAs).toHaveBeenCalledWith(expect.anything(), '월별활동기록지_강예시.xlsx');
     });
 });

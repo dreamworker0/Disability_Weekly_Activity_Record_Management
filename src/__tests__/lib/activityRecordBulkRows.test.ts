@@ -5,7 +5,7 @@ import {
   type BulkRecordRow,
 } from '../../lib/excel/activityRecordBulkRows';
 
-const BEN = { id: 'ben-1', name: '변승이' };
+const BEN = { id: 'ben-1', name: '변예시' };
 
 const row = (over: Partial<BulkRecordRow>): BulkRecordRow => ({
   beneficiaryId: BEN.id,
@@ -103,7 +103,7 @@ describe('buildActivityRecordsFromBulkRows', () => {
     const records = buildActivityRecordsFromBulkRows([
       row({ date: '2026-07-06', timeSlot: '오전', isNotParticipated: true }),
       row({ date: '2026-07-07', timeSlot: '오전', program: '산책활동' }),
-      row({ beneficiaryId: 'ben-2', beneficiaryName: '박경민', timeSlot: '오전', isNotParticipated: true }),
+      row({ beneficiaryId: 'ben-2', beneficiaryName: '박예시', timeSlot: '오전', isNotParticipated: true }),
     ]);
 
     expect(records).toHaveLength(3);
@@ -116,14 +116,14 @@ describe('buildActivityRecordsFromBulkRows', () => {
 
   it('대체인력은 슬롯 기록과 하루(기타) 기록에 모두 저장한다', () => {
     const records = buildActivityRecordsFromBulkRows([
-      row({ timeSlot: '오전', program: '음악활동', subIds: ['staff-1'], subNames: ['박경민'] }),
+      row({ timeSlot: '오전', program: '음악활동', subIds: ['staff-1'], subNames: ['박예시'] }),
       row({ timeSlot: '점심', isNotParticipated: true }),
     ]);
 
     expect(records).toHaveLength(3);
-    expect(records[0]).toMatchObject({ substituteStaffId: 'staff-1', substituteStaffName: '박경민' });
+    expect(records[0]).toMatchObject({ substituteStaffId: 'staff-1', substituteStaffName: '박예시' });
     expect(records[2]).toMatchObject({
-      timeSlot: '기타', substituteStaffId: 'staff-1', substituteStaffName: '박경민',
+      timeSlot: '기타', substituteStaffId: 'staff-1', substituteStaffName: '박예시',
     });
   });
 

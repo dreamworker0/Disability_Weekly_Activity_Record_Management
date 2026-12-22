@@ -100,7 +100,7 @@ describe('getOrgMemberDirectory', () => {
   it('직원 claims 면 users 를 읽지 않고 callable 로스터를 쓴다', async () => {
     signedInAs('employee');
     callable.mockResolvedValue({
-      data: { members: [{ id: 'u2', uid: 'u2', name: '고관옥', role: 'employee', status: 'active', disabledAtMs: null }] },
+      data: { members: [{ id: 'u2', uid: 'u2', name: '고예시', role: 'employee', status: 'active', disabledAtMs: null }] },
     });
 
     const members = await getOrgMemberDirectory(ORG);
@@ -108,7 +108,7 @@ describe('getOrgMemberDirectory', () => {
     expect(getDocs).not.toHaveBeenCalled();
     expect(callable).toHaveBeenCalledWith({ orgId: ORG });
     expect(members).toEqual([
-      expect.objectContaining({ id: 'u2', uid: 'u2', name: '고관옥', role: 'employee', email: '' }),
+      expect.objectContaining({ id: 'u2', uid: 'u2', name: '고예시', role: 'employee', email: '' }),
     ]);
   });
 

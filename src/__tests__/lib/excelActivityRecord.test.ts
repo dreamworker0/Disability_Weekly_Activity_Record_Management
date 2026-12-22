@@ -80,7 +80,7 @@ describe('cityRecordDayToCells', () => {
     const baseRow = (over: Partial<ExcelCityRecordRow> = {}): ExcelCityRecordRow => ({
         dayStr: '26',
         dayOfWeek: '금',
-        provider: '손혜진',
+        provider: '손예시',
         noteText: '',
         planSlots: [slot({})],
         recordSlots: [slot({})],
@@ -92,7 +92,7 @@ describe('cityRecordDayToCells', () => {
         expect(cells).toHaveLength(1);
         expect(cells[0]).toHaveLength(19);
         expect(cells[0]).toEqual([
-            '26', '금', '손혜진',
+            '26', '금', '손예시',
             '국', '내부', '10:00', '11:30', 'e스포츠',
             '국', '내부', '10:00', '11:30', 'e스포츠',
             '', 1.5, 0, 0, 0, 1.5,

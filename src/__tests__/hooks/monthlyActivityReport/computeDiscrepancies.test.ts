@@ -140,7 +140,7 @@ describe('computeDiscrepancies — match/mismatch 판정 (바우처 시간 대�
   });
 
   it('송영 결제 취소(금액 다른 취소)는 주간활동 정상결제 시간을 깎지 않는다', () => {
-    // 실데이터 회귀(2026-06-26 김기훈): 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영 취소).
+    // 실데이터 회귀(2026-06-26 김견본): 정상결제 6.5h(390분) + 승인취소 0.5h(30분, 송영 취소).
     // 30분과 같은 금액의 정상결제가 없어 취소는 무시 → 6.5h. 활동기록 6.5h(09:30~16:00)와 일치.
     // 단순 부호 합산이면 390-30=360분(6.0h)이 되어 거짓 시간다름이 발생했다.
     const stats = computeDiscrepancies(makeCtx({
@@ -199,7 +199,7 @@ describe('computeDiscrepancies — 계획미비(missingPlan)', () => {
   });
 
   it('미이용(hidden) 프로그램 슬롯이라도 비자동 슬롯 계획이 있으면 계획미비가 아니다 (송영만 이용한 날)', () => {
-    // 실사례(2026-01 정민지 반 장유진): 병원진료로 프로그램은 미이용(hidden)이고 송영만 완료 기록.
+    // 실사례(2026-01 가온반 장예시): 병원진료로 프로그램은 미이용(hidden)이고 송영만 완료 기록.
     // 계획(토탈공예/이색카페)은 존재하므로 계획미비가 아니어야 한다.
     // 과거엔 hidden 슬롯을 조기 return 해 hasNonAutoSlot 이 안 잡혀 거짓 계획미비가 떴다.
     const stats = computeDiscrepancies(makeCtx({
@@ -470,13 +470,13 @@ describe('computeVoucherComparisonHours — 취소 행 제외(하루치 대조 �
   });
 });
 
-describe('aggregateBeneficiarySettlement — 승인취소 반영 (2026-06 김종호 실사례)', () => {
-  // 사회보장정보원 '결제(승인/취소) 관리' 6월 김종호 39건:
+describe('aggregateBeneficiarySettlement — 승인취소 반영 (2026-06 김보기 실사례)', () => {
+  // 사회보장정보원 '결제(승인/취소) 관리' 6월 김보기 39건:
   //   전체 단순합 2,487,600원 / 180시간
   //   그중 06-29 4시간(55,280원) 1건이 승인취소 → 시스템 합계 2,432,320원 / 176시간
   //   ("합계에는 취소건이 포함되지 않습니다")
   const row = (paymentType: string, minutes: number, amount: number) => ({
-    beneficiaryName: '김종호', paymentType, serviceType: '주간활동',
+    beneficiaryName: '김보기', paymentType, serviceType: '주간활동',
     totalMinutes: minutes, amount,
   }) as any;
 

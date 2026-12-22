@@ -91,7 +91,7 @@ describe('useAnalyticsDashboard — 오류/빈 상태 구분', () => {
  * 통계 활동시간은 **월간 활동 기록지와 같은 계산기**(computeMonthlyActivityTotals)를 쓴다.
  *
  * 예전에는 activityRecords 를 단순 합산해서, 활동기록 입력이 비어 있고 계획만 있는 달에
- * 기록지와 크게 갈렸다 — 2026-06 김종호는 기록지 총 활동시간 190.0h 인데 통계는 19h 였고,
+ * 기록지와 크게 갈렸다 — 2026-06 김보기는 기록지 총 활동시간 190.0h 인데 통계는 19h 였고,
  * 국비 배정 176h 를 넘지 못해 시비 정산표에서 통째로 빠졌다.
  */
 describe('useAnalyticsDashboard — 기록지 기준 활동시간 집계', () => {
@@ -126,7 +126,7 @@ describe('useAnalyticsDashboard — 기록지 기준 활동시간 집계', () =>
         expect(result.current.monthStats.activityHours).toBe(2);
     });
 
-    it('활동기록이 없고 계획만 있는 날도 기록지처럼 가산한다 (김종호 190h vs 19h 회귀 방지)', async () => {
+    it('활동기록이 없고 계획만 있는 날도 기록지처럼 가산한다 (김보기 190h vs 19h 회귀 방지)', async () => {
         mockFetchMonthlyOrgData.mockResolvedValue(orgData({
             beneficiaries: [beneficiary],
             // 이틀치 계획(각 2h), 활동기록은 하나도 없다

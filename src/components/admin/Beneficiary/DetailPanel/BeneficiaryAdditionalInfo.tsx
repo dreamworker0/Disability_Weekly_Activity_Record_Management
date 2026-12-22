@@ -224,7 +224,7 @@ function BeneficiaryAdditionalInfo({
                 <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 border border-orange-200/50 dark:border-orange-800/30 align-middle">{effectiveGroupType}</span>
               )}
               {/* 시비는 신청됐는데 그룹형태가 없으면 단가를 못 정해 통계 시비 정산표에서 빠진다.
-                  배지를 '있을 때만' 띄우던 탓에 이 상태가 화면에서 침묵했다(2026-06 김종호). */}
+                  배지를 '있을 때만' 띄우던 탓에 이 상태가 화면에서 침묵했다(2026-06 김보기). */}
               {hasCityHours && !effectiveGroupType && (
                 <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-900/25 dark:text-amber-400 border border-amber-300/60 dark:border-amber-700/50 align-middle">⚠ 그룹형태 미지정</span>
               )}

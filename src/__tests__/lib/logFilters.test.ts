@@ -15,7 +15,7 @@ import type { ProgramChangeLog } from '../../schemas/programChangeLog';
 import type { AccessLog } from '../../schemas/accessLog';
 
 const row = (o: Partial<ActivityLogRow>): ActivityLogRow => ({
-    id: 'r', beneficiaryName: '곽준용', date: '2026-10-02', startTime: '09:30', endTime: '12:00',
+    id: 'r', beneficiaryName: '곽예시', date: '2026-10-02', startTime: '09:30', endTime: '12:00',
     program: '점핑', isAbsent: false, staffName: '홍길동', content: '', ...o,
 });
 const pcl = (o: Partial<ProgramChangeLog>) => ({
@@ -25,9 +25,9 @@ const alog = (o: Partial<AccessLog>) => ({ id: 'a', actorUid: 'u1', action: 'rea
 
 describe('matchesQuery·uniqueSorted', () => {
     it('검색어는 공백·대소문자를 무시하고 부분 일치, 비면 항상 참', () => {
-        expect(matchesQuery('  준용 ', '곽준용')).toBe(true);
+        expect(matchesQuery('  예시 ', '곽예시')).toBe(true);
         expect(matchesQuery('ABC', 'xabcx')).toBe(true);
-        expect(matchesQuery('없음', '곽준용', null, undefined)).toBe(false);
+        expect(matchesQuery('없음', '곽예시', null, undefined)).toBe(false);
         expect(matchesQuery('', '아무거나')).toBe(true);
     });
     it('보기 목록은 빈 값을 빼고 중복 없이 가나다순', () => {
@@ -38,21 +38,21 @@ describe('matchesQuery·uniqueSorted', () => {
 describe('filterActivityLogRows', () => {
     const rows = [
         row({ id: '1' }),
-        row({ id: '2', beneficiaryName: '김용선', program: '티타임', content: '차 마시기' }),
+        row({ id: '2', beneficiaryName: '김견본', program: '티타임', content: '차 마시기' }),
         row({ id: '3', staffName: '대체A', program: '' }),
     ];
     it('필터가 비면 전부', () => {
         expect(filterActivityLogRows(rows, EMPTY_ACTIVITY_FILTER)).toHaveLength(3);
     });
     it('이용자·프로그램·제공인력은 정확히 일치, 검색어는 내용까지 본다', () => {
-        expect(filterActivityLogRows(rows, { ...EMPTY_ACTIVITY_FILTER, beneficiary: '곽준용' }).map(r => r.id)).toEqual(['1', '3']);
+        expect(filterActivityLogRows(rows, { ...EMPTY_ACTIVITY_FILTER, beneficiary: '곽예시' }).map(r => r.id)).toEqual(['1', '3']);
         expect(filterActivityLogRows(rows, { ...EMPTY_ACTIVITY_FILTER, program: '점핑', staff: '홍길동' }).map(r => r.id)).toEqual(['1']);
         expect(filterActivityLogRows(rows, { ...EMPTY_ACTIVITY_FILTER, query: '마시기' }).map(r => r.id)).toEqual(['2']);
     });
 });
 
 describe('filterProgramChangeLogs', () => {
-    const logs = [pcl({ id: '1' }), pcl({ id: '2', group: '2반', reason: '우천', changedByName: '김해경' })];
+    const logs = [pcl({ id: '1' }), pcl({ id: '2', group: '2반', reason: '우천', changedByName: '김예시' })];
     it('반·변경자 일치와 사유 검색', () => {
         expect(filterProgramChangeLogs(logs, { ...EMPTY_PROGRAM_CHANGE_FILTER, group: '2반' }).map(l => l.id)).toEqual(['2']);
         expect(filterProgramChangeLogs(logs, { ...EMPTY_PROGRAM_CHANGE_FILTER, changedBy: '가가멜' }).map(l => l.id)).toEqual(['1']);

@@ -59,7 +59,7 @@ describe('sendAlimtalk 재시도 금지 (중복 발송 방지)', () => {
 
     // 알리고 등록 템플릿과 글자 단위로 일치해야 발송이 통과한다 — 본문·강조표기 문구를 고정한다.
     it('sendRejectionAlimtalk 은 UJ_9012 템플릿 형식대로 본문을 구성한다', async () => {
-        await sendRejectionAlimtalk('010-1234-5678', '이예림', '화성시아르딤복지관', '2026.07.28', '서류상 기관명 불일치');
+        await sendRejectionAlimtalk('010-1234-5678', '이예시', '화성시아르딤복지관', '2026.07.28', '서류상 기관명 불일치');
 
         const body = JSON.parse((mockFetchWithRetry.mock.calls[0][1] as { body: string }).body);
         const p = body.aligo_params as Record<string, string>;
@@ -69,7 +69,7 @@ describe('sendAlimtalk 재시도 금지 (중복 발송 방지)', () => {
         expect(p.subject_1).toBe('장애인 주간활동 기록관리');
         expect(p.emtitle_1).toBe('기관 신청 결과 안내');
         expect(p.message_1).toBe(
-            '안녕하세요, 이예림님.\n' +
+            '안녕하세요, 이예시님.\n' +
             '장애인 주간활동기록관리 프로그램에 신청하신 기관 등록이 아래와 같은 사유로 반려되었습니다.\n' +
             '내용을 확인하신 후 정보를 수정하여 다시 신청해 주시기 바랍니다.\n' +
             '■ 신청 기관: 화성시아르딤복지관\n' +

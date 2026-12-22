@@ -361,7 +361,7 @@ export default function ActivityAnalysisTab() {
                             </div>
                         )}
                         {/* 표가 비었든 채워졌든 '빠진 당사자'는 항상 알린다 — 한 명이라도 통과하면 위의 빈 표
-                            안내가 사라져 남은 누락이 조용히 감춰졌다(2026-08: 주중호는 떴고 김종호는 사라짐). */}
+                            안내가 사라져 남은 누락이 조용히 감춰졌다(2026-08: 이보기는 떴고 김보기는 사라짐). */}
                         {citySettlementGap.excludedNoGroupType.length > 0 && (
                             <p className="mt-3 text-xs text-orange-600 dark:text-orange-400 leading-relaxed" role="status">
                                 국비 배정시간을 초과했는데 <strong>시비 그룹형태가 없어 이 표에서 빠진 당사자</strong>가 있습니다 —{' '}

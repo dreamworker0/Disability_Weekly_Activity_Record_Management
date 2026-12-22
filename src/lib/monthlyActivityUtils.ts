@@ -11,7 +11,7 @@ import type { BeneficiaryMonthlyActivity } from '../types/beneficiaryMonthlyActi
  *    `cityHoursEnabled: false` 와 빈 문자열들을 함께 쓴다.
  *
  * 그 껍데기가 이용자 삭제 가드에 "월별 활동 1건"으로 잡혀, **월별 활동 기록을 한 번도 작성한
- * 적 없는 종결 이용자를 지울 수 없는** 문제가 있었다(조미선1·조후재 제보).
+ * 적 없는 종결 이용자를 지울 수 없는** 문제가 있었다(조보기1·조예시 제보).
  *
  * 계획틀·특이사항·축소사유·시비 중 하나라도 있으면 사람이 남긴 정보이므로 삭제를 막는다.
  * 식별 필드(orgId·beneficiaryId·yearMonth)와 `updatedAt` 은 내용이 아니므로 세지 않고,

@@ -20,7 +20,7 @@ const anomalies = new Map<string, AnomalyKind[]>([
     ['3', ['nightAccess']],
     ['4', ['permissionChange']],
 ]);
-const names: Record<string, string> = { jang: '장유진', kim: '김해경' };
+const names: Record<string, string> = { jang: '장예시', kim: '김예시' };
 const nameOf = (uid: string) => names[uid] ?? uid;
 
 describe('정상 패턴 판정', () => {
@@ -59,15 +59,15 @@ describe('점검 초안', () => {
     it('모든 징후가 정상 패턴이면 패턴 메모를 담아 바로 남길 수 있다', () => {
         const onlyJang = new Map<string, AnomalyKind[]>([['1', ['nightAccess']], ['2', ['nightAccess']]]);
         const d = buildReviewDraft({ ...base, anomalies: onlyJang, patterns: [pattern('jang')] });
-        expect(d.note).toContain('심야 접속 2건 — 장유진 2건(정상 패턴: 야간 계획 작업)');
+        expect(d.note).toContain('심야 접속 2건 — 장예시 2건(정상 패턴: 야간 계획 작업)');
         expect(d.needsInput).toBe(false);
     });
 
     it('새로 확인할 징후는 자리표시를 남긴다 — 확인 없이 저장되지 않게', () => {
         const d = buildReviewDraft({ ...base, anomalies, patterns: [pattern('jang')] });
         expect(d.needsInput).toBe(true);
-        expect(d.note).toContain(`김해경 1건 ${CONFIRM_PLACEHOLDER}`);
+        expect(d.note).toContain(`김예시 1건 ${CONFIRM_PLACEHOLDER}`);
         expect(d.note).toContain('권한 변경 1건');
-        expect(d.note).toContain('장유진 2건(정상 패턴');
+        expect(d.note).toContain('장예시 2건(정상 패턴');
     });
 });

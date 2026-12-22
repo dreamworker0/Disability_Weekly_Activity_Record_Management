@@ -67,7 +67,7 @@ export interface ReviewDraftInput {
 
 /**
  * 점검 소견 초안. 예)
- *   2026-10 접속기록 13,238건 점검. 심야 접속 259건 — 장유진 259건(정상 패턴: 야간 계획 작업).
+ *   2026-10 접속기록 13,238건 점검. 심야 접속 259건 — 장예시 259건(정상 패턴: 야간 계획 작업).
  *   권한 변경 3건 — (확인 결과를 적어 주세요). 그 외 특이사항 없음.
  */
 export function buildReviewDraft(input: ReviewDraftInput): { note: string; actionTaken: string; needsInput: boolean } {

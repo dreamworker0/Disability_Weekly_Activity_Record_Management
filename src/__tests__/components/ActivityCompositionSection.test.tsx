@@ -29,7 +29,7 @@ function hours(internal: number, external: number, coop: number, trans: number):
 }
 
 /** 당사자 한 명분 구성비 결과 */
-function monthResult(h: ActivityCompositionHours, name = '김선영') {
+function monthResult(h: ActivityCompositionHours, name = '김예시') {
     return buildActivityCompositionResult(
         [{ yearMonth: '2026-08', hours: h }],
         [{ beneficiaryId: 'b1', beneficiaryName: name, hours: h }],
@@ -98,8 +98,8 @@ describe('ActivityCompositionSection — 기관 전체 구성비', () => {
         const result = buildActivityCompositionResult(
             [{ yearMonth: '2026-08', hours: hours(160, 25, 15, 0) }],
             [
-                { beneficiaryId: 'b1', beneficiaryName: '김선영', hours: hours(90, 5, 5, 0) },   // 10% 미달
-                { beneficiaryId: 'b2', beneficiaryName: '주중호', hours: hours(70, 20, 10, 0) }, // 30% 충족
+                { beneficiaryId: 'b1', beneficiaryName: '김예시', hours: hours(90, 5, 5, 0) },   // 10% 미달
+                { beneficiaryId: 'b2', beneficiaryName: '이보기', hours: hours(70, 20, 10, 0) }, // 30% 충족
             ],
         );
         renderSection(result);
@@ -108,8 +108,8 @@ describe('ActivityCompositionSection — 기관 전체 구성비', () => {
         // 미달인 사람이 위로 온다 (점검 대상 우선)
         const table = screen.getByLabelText('당사자별 활동 구성비 및 외부활동 기준 충족 여부');
         const bodyRows = within(table).getAllByRole('row').slice(1, 3);
-        expect(within(bodyRows[0]).getByText('김선영')).toBeInTheDocument();
-        expect(within(bodyRows[1]).getByText('주중호')).toBeInTheDocument();
+        expect(within(bodyRows[0]).getByText('김예시')).toBeInTheDocument();
+        expect(within(bodyRows[1]).getByText('이보기')).toBeInTheDocument();
     });
 });
 

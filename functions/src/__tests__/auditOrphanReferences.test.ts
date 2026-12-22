@@ -131,7 +131,7 @@ describe("auditOrphanReferences", () => {
                 doc("wqo3FTbwQSi6BI9RPX0h", {
                     orgId: "org1",
                     beneficiaryId: "gone1",
-                    beneficiaryName: "김상운",
+                    beneficiaryName: "김시험",
                 }),
             ],
         });
@@ -139,7 +139,7 @@ describe("auditOrphanReferences", () => {
         await runAudit();
 
         const payload = JSON.stringify(mockSendDiscordAlert.mock.calls[0][0]);
-        expect(payload).not.toContain("김상운");
+        expect(payload).not.toContain("김시험");
         expect(payload).not.toContain("gone1");
         expect(payload).not.toContain("wqo3FTbwQSi6BI9RPX0h");
     });
