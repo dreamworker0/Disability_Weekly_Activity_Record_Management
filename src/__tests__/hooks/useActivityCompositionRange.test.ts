@@ -23,7 +23,7 @@ vi.mock('../../lib/logger', () => ({
 
 import { useActivityCompositionRange, MAX_COMPOSITION_MONTHS } from '../../hooks/useActivityCompositionRange';
 
-const b1 = { id: 'b1', name: '김선영', isActive: true };
+const b1 = { id: 'b1', name: '김예시', isActive: true };
 
 /**
  * 그 달 **첫 평일** 날짜. 기록지는 완료 기록 없는 주말을 집계에서 빼므로(filterReportDays),

@@ -15,7 +15,7 @@ export function formatAt(iso: string): string {
     return `${p(kst.getUTCMonth() + 1)}/${p(kst.getUTCDate())} ${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())}`;
 }
 
-/** 이름 목록을 '곽준용, 김용선 외 3명' 꼴로 */
+/** 이름 목록을 '곽예시, 김견본 외 3명' 꼴로 */
 export function summarizeNames(list: string[]): string {
     if (list.length <= 2) return list.join(', ');
     return `${list.slice(0, 2).join(', ')} 외 ${fmt(list.length - 2)}명`;

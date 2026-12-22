@@ -5,7 +5,7 @@ import type { ClassMatching } from '../../types/classMatching';
 import type { User } from '../../types/user';
 
 const rec = (o: Partial<ActivityRecord>): ActivityRecord => ({
-  id: 'r', orgId: 'o', beneficiaryId: 'b1', beneficiaryName: '곽준용', date: '2026-08-03',
+  id: 'r', orgId: 'o', beneficiaryId: 'b1', beneficiaryName: '곽예시', date: '2026-08-03',
   timeSlot: '오전', startTime: '09:30', endTime: '12:00', programCategory: '점핑', supportContent: '',
   paymentApproved: false, paymentModified: false, createdBy: '', createdAt: '', updatedAt: '',
   status: 'completed',
@@ -29,7 +29,7 @@ describe('buildActivityLogRows', () => {
     const rows = buildActivityLogRows([
       rec({ id: 'c', startTime: '15:00' }),
       rec({ id: 'a', startTime: '09:30' }),
-      rec({ id: 'other', beneficiaryName: '김용선', startTime: '08:00' }),
+      rec({ id: 'other', beneficiaryName: '김견본', startTime: '08:00' }),
       rec({ id: 'b', startTime: '12:00' }),
     ], [], []);
     expect(rows.map(r => r.id)).toEqual(['a', 'b', 'c', 'other']);

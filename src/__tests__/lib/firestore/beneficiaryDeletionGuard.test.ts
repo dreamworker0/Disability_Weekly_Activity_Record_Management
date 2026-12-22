@@ -79,20 +79,20 @@ describe('beneficiaryDeletionGuard', () => {
 
   it('참조가 하나도 없으면 삭제를 통과시킨다', async () => {
     mockCounts({});
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).resolves.toEqual([]);
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).resolves.toEqual([]);
   });
 
   it('활동기록이 남아 있으면 삭제를 막는다', async () => {
     mockCounts({ activityRecords: 6 });
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toBeInstanceOf(
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).rejects.toBeInstanceOf(
       BeneficiaryHasReferencesError,
     );
   });
 
   it('막을 때 무엇이 몇 건인지와 종결 처리 대안을 문구에 담는다', async () => {
     mockCounts({ activityRecords: 6, activityPlans: 2 });
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toThrow(
-      /김상운.*활동기록 6건.*활동계획 2건.*종결 처리/s,
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).rejects.toThrow(
+      /김시험.*활동기록 6건.*활동계획 2건.*종결 처리/s,
     );
   });
 
@@ -105,7 +105,7 @@ describe('beneficiaryDeletionGuard', () => {
   it('실제로 반에 배정된 매칭이 남아 있으면 막는다', async () => {
     mockCounts({});
     mockClassMatchings([{ id: 'cm1', data: { ...ASSIGNED, yearMonth: '2026-07' } }]);
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toThrow(/반 매칭 1건/);
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).rejects.toThrow(/반 매칭 1건/);
   });
 
   it('반·담당인력이 빈 매칭은 삭제를 막지 않고 함께 지울 목록으로 돌려준다', async () => {
@@ -116,7 +116,7 @@ describe('beneficiaryDeletionGuard', () => {
       { id: 'cm-empty1', data: { ...EMPTY, yearMonth: '2026-07' } },
       { id: 'cm-empty2', data: { ...EMPTY, yearMonth: '2026-08' } },
     ]);
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김예진')).resolves.toEqual([
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김예시')).resolves.toEqual([
       { col: 'classMatchings', id: 'cm-empty1' },
       { col: 'classMatchings', id: 'cm-empty2' },
     ]);
@@ -125,7 +125,7 @@ describe('beneficiaryDeletionGuard', () => {
   it('담당자명만 적힌 매칭은 정보가 있으므로 막는다', async () => {
     mockCounts({});
     mockClassMatchings([{ id: 'cm1', data: { ...EMPTY, staffNameOverride: '퇴사한 김선생' } }]);
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toThrow(/반 매칭 1건/);
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).rejects.toThrow(/반 매칭 1건/);
   });
 
   it('빈 매칭과 배정된 매칭이 섞여 있으면 배정된 것만 세어 막는다', async () => {
@@ -134,7 +134,7 @@ describe('beneficiaryDeletionGuard', () => {
       { id: 'cm-empty', data: { ...EMPTY } },
       { id: 'cm-assigned', data: { ...ASSIGNED } },
     ]);
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toThrow(/반 매칭 1건/);
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).rejects.toThrow(/반 매칭 1건/);
   });
 
   it('컬렉션마다 올바른 기관 격리 필드로 조회한다', async () => {
@@ -166,13 +166,13 @@ describe('beneficiaryDeletionGuard', () => {
 
   it('내용 없는 월별활동 문서는 삭제를 막지 않고 함께 지울 목록으로 돌려준다', async () => {
     // 계획틀을 지정했다 해제하거나 당사자 패널을 그냥 저장하면 식별 필드만 남은 문서가 생긴다.
-    // 월별 활동 기록을 쓴 적 없는 종결 이용자가 "월별 활동 2건" 으로 막히던 문제(조미선1·조후재).
+    // 월별 활동 기록을 쓴 적 없는 종결 이용자가 "월별 활동 2건" 으로 막히던 문제(조보기1·조예시).
     mockCounts({});
     mockMonthlyActivities([
       { id: 'ma-empty1', data: { ...EMPTY_MONTHLY, yearMonth: '2026-07' } },
       { id: 'ma-empty2', data: { ...EMPTY_MONTHLY, yearMonth: '2026-08' } },
     ]);
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '조미선1')).resolves.toEqual([
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '조보기1')).resolves.toEqual([
       { col: 'beneficiaryMonthlyActivities', id: 'ma-empty1' },
       { col: 'beneficiaryMonthlyActivities', id: 'ma-empty2' },
     ]);
@@ -186,13 +186,13 @@ describe('beneficiaryDeletionGuard', () => {
   ])('월별활동에 %s 이(가) 있으면 삭제를 막는다', async (_label, content) => {
     mockCounts({});
     mockMonthlyActivities([{ id: 'ma1', data: { ...EMPTY_MONTHLY, ...content } }]);
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toThrow(/월별 활동 1건/);
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).rejects.toThrow(/월별 활동 1건/);
   });
 
   it('공백만 적힌 특이사항은 내용으로 보지 않는다', async () => {
     mockCounts({});
     mockMonthlyActivities([{ id: 'ma-blank', data: { ...EMPTY_MONTHLY, note: '   ' } }]);
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).resolves.toEqual([
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).resolves.toEqual([
       { col: 'beneficiaryMonthlyActivities', id: 'ma-blank' },
     ]);
   });
@@ -203,7 +203,7 @@ describe('beneficiaryDeletionGuard', () => {
       classMatchings: [{ id: 'cm-empty', data: { ...EMPTY } }],
       beneficiaryMonthlyActivities: [{ id: 'ma-empty', data: { ...EMPTY_MONTHLY } }],
     });
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '조후재')).resolves.toEqual(
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '조예시')).resolves.toEqual(
       expect.arrayContaining([
         { col: 'classMatchings', id: 'cm-empty' },
         { col: 'beneficiaryMonthlyActivities', id: 'ma-empty' },
@@ -213,7 +213,7 @@ describe('beneficiaryDeletionGuard', () => {
 
   it('확인이 실패하면 통과시키지 않고 막는다 (fail-closed)', async () => {
     mockGetCountFromServer.mockRejectedValue(new Error('permission-denied'));
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toBeInstanceOf(
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).rejects.toBeInstanceOf(
       BeneficiaryDeletionCheckFailedError,
     );
   });
@@ -221,7 +221,7 @@ describe('beneficiaryDeletionGuard', () => {
   it('일부만 실패해도 "참조 없음"으로 판정하지 않는다', async () => {
     mockCounts({});
     mockGetDocs.mockRejectedValue(new Error('unavailable'));   // 반 매칭 조회만 실패
-    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김상운')).rejects.toBeInstanceOf(
+    await expect(assertBeneficiaryDeletable('org1', 'ben1', '김시험')).rejects.toBeInstanceOf(
       BeneficiaryDeletionCheckFailedError,
     );
   });

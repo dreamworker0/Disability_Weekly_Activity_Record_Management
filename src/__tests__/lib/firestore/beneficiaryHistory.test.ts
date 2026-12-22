@@ -76,7 +76,7 @@ function beneficiaryDoc(history: HistoryItem[]) {
     id: 'ben1',
     data: () => ({
       orgId: 'org1',
-      name: '김종호',
+      name: '김보기',
       birthDate: '2002-08-28',
       gender: '남',
       allottedHours: 176,

@@ -145,7 +145,7 @@ export default function BeneficiaryFormFields({
       </div>
 
       {/* 시비 신청 시 그룹형태(단가 키) — 이 폼에 입력란이 없던 탓에 '시비 신청'만 켜진 채
-          등록된 당사자가 통계 시비 정산표에서 통째로 빠졌다(2026-06 김종호). 시비를 켜면
+          등록된 당사자가 통계 시비 정산표에서 통째로 빠졌다(2026-06 김보기). 시비를 켜면
           반드시 고르게 한다. */}
       {formData.cityHours != null && (
         <div className="space-y-1 p-2.5 bg-orange-50/40 dark:bg-orange-900/10 rounded-lg border border-orange-100 dark:border-orange-900/30">

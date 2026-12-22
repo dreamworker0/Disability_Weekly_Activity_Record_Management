@@ -109,8 +109,8 @@ describe('buildActivityCompositionResult', () => {
 
     it('활동시간이 0 인 당사자는 표에서 제외한다', () => {
         const result = buildActivityCompositionResult(monthlyHours, [
-            { beneficiaryId: 'b1', beneficiaryName: '김선영', hours: hours(50, 20, 10, 0) },
-            { beneficiaryId: 'b2', beneficiaryName: '주중호', hours: emptyActivityCompositionHours() },
+            { beneficiaryId: 'b1', beneficiaryName: '김예시', hours: hours(50, 20, 10, 0) },
+            { beneficiaryId: 'b2', beneficiaryName: '이보기', hours: emptyActivityCompositionHours() },
         ]);
         expect(result.byBeneficiary.map(b => b.beneficiaryId)).toEqual(['b1']);
     });
