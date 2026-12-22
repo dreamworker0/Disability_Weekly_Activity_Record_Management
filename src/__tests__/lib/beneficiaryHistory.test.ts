@@ -62,9 +62,22 @@ describe('appendBeneficiaryHistory', () => {
     expect(getBeneficiaryHoursForMonth(after, '2026-12')).toMatchObject({ cityHours: null, cityGroupType: null });
   });
 
-  it('그룹형태가 없으면 null 로 확정하지 않아 나중에 지정한 값을 이어받을 수 있다', () => {
-    const history = appendBeneficiaryHistory(ben({ cityGroupType: null }), item('2026-12'));
+  it('시비를 처음 신청해도 지난달에는 그룹형태가 생기지 않는다', () => {
+    const after = saved(ben(), item('2026-12', { cityHours: 44, cityGroupType: '2인 그룹' }));
+    expect(getBeneficiaryHoursForMonth(after, '2026-11')).toMatchObject({ cityHours: null, cityGroupType: null });
+    expect(getBeneficiaryHoursForMonth(after, '2026-12')).toMatchObject({ cityHours: 44, cityGroupType: '2인 그룹' });
+  });
+
+  it('시비는 있는데 그룹형태만 빠진 당사자는 나중에 지정한 값을 이어받는다', () => {
+    const history = appendBeneficiaryHistory(ben({ cityHours: 44, cityGroupType: null }), item('2026-12'));
     expect(history[0]).not.toHaveProperty('cityGroupType');
+  });
+
+  it('종결된 당사자를 이용 재개해도 종결 전 기간은 이용 중으로 남는다', () => {
+    const closed = ben({ isActive: false, terminationDate: '2026-06-30' });
+    expect(appendBeneficiaryHistory(closed, item('2026-12'))[0].isActive).toBe(true);
+    // 종결일자가 없는 옛 비활성 문서는 근거가 없으므로 값을 그대로 둔다
+    expect(appendBeneficiaryHistory(ben({ isActive: false }), item('2026-12'))[0].isActive).toBe(false);
   });
 
   it('등록월을 덮는 이력이 이미 있으면 추가하지 않고, 같은 월은 교체한다', () => {

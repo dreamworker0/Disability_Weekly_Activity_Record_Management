@@ -1,4 +1,5 @@
 import type { Beneficiary, BeneficiaryHistory } from '../types/beneficiary';
+import { getTerminationYearMonth } from './beneficiaryUtils';
 
 /**
  * 당사자 변경 이력(`history`)을 **쓰는** 규칙. 읽는 쪽은 `beneficiaryUtils.getBeneficiaryHoursForMonth`.
@@ -83,10 +84,14 @@ export function appendBeneficiaryHistory(
     appliedYearMonth: startYM,
     allottedHours: original.allottedHours,
     cityHours: original.cityHours ?? null,
-    // 그룹형태가 없으면 키를 넣지 않는다. null 은 "시비 미신청"이라는 확정 값이라, 뒤에
-    // 그룹형태를 기록하지 않은 이력이 오면 그 달이 시비 정산에서 빠진다(resolveCityGroupType).
-    ...(original.cityGroupType ? { cityGroupType: original.cityGroupType } : {}),
-    isActive: original.isActive,
+    // 시비 미신청이었으면 null 로 확정한다. 키를 빼면 조회가 문서의 **새** 그룹형태를 가져와
+    // 지난달이 시비 정산표에 나타난다. 시비는 있는데 그룹형태만 빠진 옛 데이터는 "기록되지
+    // 않음"이므로 키를 빼서, 나중에 지정한 값을 이어받게 둔다(resolveCityGroupType).
+    ...(original.cityGroupType || !original.cityHours
+      ? { cityGroupType: original.cityGroupType || null }
+      : {}),
+    // 종결된 당사자라도 종결월까지는 이용 중이었다(이용 재개 때 과거가 종결로 남지 않게).
+    isActive: original.isActive || startYM <= (getTerminationYearMonth(original) ?? ''),
     updatedAt: new Date().toISOString(),
     reason: BASELINE_HISTORY_REASON,
   };
