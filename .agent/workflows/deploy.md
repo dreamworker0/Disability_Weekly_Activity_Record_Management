@@ -26,9 +26,10 @@ npm run lint
 npm run build
 ```
 
-2. master에 머지/푸시 (PR 머지 권장):
+2. PR 을 열고 CI 통과 후 머지 (브랜치 보호로 master 직접 푸시는 거부된다):
 ```bash
-git push origin master
+gh pr create --base master
+gh pr merge <PR번호> --merge   # 머지 = 프로덕션 배포. 사용자 승인 후에만
 ```
 
 3. Actions 감시 — 사용자에게 결과를 묻지 말고 직접 확인:
