@@ -143,6 +143,13 @@ describe('pre-bash-guard — 직접 배포', () => {
         'npx firebase-tools@16.0.1 deploy --only hosting',
         'npx -y firebase-tools@latest deploy',
         'npx --yes firebase-tools deploy',
+        'npx -p firebase-tools firebase deploy',
+        'npx -y --package=firebase-tools@16.0.1 firebase deploy --only hosting',
+        'npm exec --package firebase-tools -- firebase deploy',
+        'firebase --project disability-record-app deploy',
+        'npx firebase --debug -P prod deploy --only functions',
+        'npm --prefix functions run deploy',
+        'cd functions && npm run deploy',
     ])('%s 를 막는다', (cmd) => {
         expect(checkBash(cmd, {}).blocked).toBe(true);
     });
@@ -158,6 +165,10 @@ describe('pre-bash-guard — 직접 배포', () => {
             'npx -y firebase-tools@16.0.1 emulators:start',
             'firebase functions:log',
             'firebase projects:list',
+            'firebase --project demo-project emulators:start',
+            'npx -p firebase-tools firebase emulators:start',
+            'npm --prefix functions run build',
+            'npm run deploy-notes',
         ]) {
             expect(checkBash(cmd, {}).blocked).toBe(false);
         }
@@ -193,6 +204,26 @@ describe('pre-bash-guard — 일반 명령', () => {
         expect(checkBash('CI=1 firebase deploy --only hosting', {}).blocked).toBe(true);
         expect(checkBash('npx firebase deploy', {}).blocked).toBe(true);
         expect(checkBash('CI=1 npx firebase-tools deploy', {}).blocked).toBe(true);
+    });
+});
+
+// `npx firebase *` 를 통째로 허용하면 firestore:delete·functions:delete 같은 운영 명령이 확인 없이 돈다.
+// `emulators:exec` 도 넣지 않는다 — 뒤에 붙인 임의 명령을 실행하므로 배포를 그 안에 숨길 수 있다.
+// 에뮬레이터 테스트는 이미 허용된 npm 스크립트(test:rules:ci · test:e2e:emulator)로 돌린다.
+describe('settings.json — firebase 자동 허용 범위', () => {
+    it('에뮬레이터 기동과 버전 확인만 확인 없이 실행된다', () => {
+        const settings = JSON.parse(readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8')) as {
+            permissions: { allow: string[] };
+        };
+        const firebaseRules = settings.permissions.allow.filter((r) => /firebase/.test(r)).sort();
+        expect(firebaseRules).toEqual([
+            'Bash(npx firebase --version)',
+            'Bash(npx firebase emulators:start*)',
+            'PowerShell(npx firebase --version)',
+            'PowerShell(npx firebase emulators:start*)',
+        ]);
+        expect(settings.permissions.allow).not.toContain('Bash(npx *)');
+        expect(settings.permissions.allow).not.toContain('PowerShell(npx *)');
     });
 });
 

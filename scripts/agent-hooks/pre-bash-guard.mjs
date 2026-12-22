@@ -50,7 +50,9 @@ function stripPrefix(segment) {
         .replace(/^&\s*/, '')
         .replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*/, '')
         .replace(/^(npx|npm)\.(?:exe|cmd)\b/i, '$1')
-        .replace(/^(?:npx|npm\s+exec)\s+(?:(?:--yes|-y|--)\s+)*/, '')
+        // 옵션은 종류를 가리지 않고 벗긴다. `-p`/`--package` 만 값을 하나 더 먹는다
+        // (`npx -p firebase-tools firebase deploy`).
+        .replace(/^(?:npx|npm\s+exec)\s+(?:(?:(?:-p|--package)\s+\S+|-\S+)\s+)*/, '')
         .replace(/^(git|firebase|firebase-tools)\.(?:exe|cmd)\b/i, '$1');
 }
 
@@ -79,8 +81,10 @@ export const RULES = [
     },
     {
         name: '직접 배포',
-        // `firebase deploy`, `npx firebase-tools deploy`, `npx -y firebase-tools@16.0.1 deploy`. 에뮬레이터·조회 명령은 잡지 않는다.
-        re: /^(?:firebase|firebase-tools)(?:@\S+)?\s+deploy\b/,
+        // `firebase deploy`, `npx -y firebase-tools@16.0.1 deploy`, `firebase --project X deploy`(전역 옵션이
+        // 앞에 오는 꼴), `npm --prefix functions run deploy`(functions/package.json 의 배포 스크립트).
+        // 에뮬레이터·조회 명령은 잡지 않는다.
+        re: /^(?:(?:firebase|firebase-tools)(?:@\S+)?(?:\s+-\S+(?:\s+(?!deploy\b)[^-\s]\S*)?)*\s+deploy\b|npm(?:\s+-\S+(?:\s+(?!run\b)[^-\s]\S*)?)*\s+run(?:-script)?\s+(?:-\S+\s+)*deploy(?=\s|$))/,
         escape: 'ALLOW_MANUAL_DEPLOY',
         why: '정식 배포 경로는 PR → master 머지 → GitHub Actions 입니다. 손으로 배포하면 CI 가 검증하지 않은 산출물이 라이브로 나가고, 무엇이 배포됐는지 기록도 남지 않습니다.',
         instead: '자동 경로가 막혔을 때만 `ALLOW_MANUAL_DEPLOY=1` 로 명시하고, OPERATIONS.md 의 수동 배포 절차를 따르세요.',
