@@ -208,7 +208,10 @@ jobs:
 
       # ── Firestore Rules 테스트 (멀티테넌트 격리의 유일한 자동 검증) ──
       # 이건 코드 변경마다 검증할 가치가 커서 PR 단계에도 유지
-      # firebase-tools 는 npx 로 최신판을 받는다. 2026-12 판부터 Java 25 미만이면 에뮬레이터를 띄우지 않는다
+      # firebase-tools 는 정확한 버전으로 고정한다(2026-12-22). 고정하지 않으면 새 판이 나온 날 아무 변경
+      # 없이 CI·배포가 깨지거나, 검증하지 않은 판이 운영 배포 권한으로 돈다. Dependabot 은 이 버전을 올려 주지
+      # 않는다 — 올릴 때는 ci.yml·deploy.yml 을 함께 바꾼다(src/__tests__/config/firebaseToolsPin.test.ts).
+      # 2026-12 판부터 Java 25 미만이면 에뮬레이터를 띄우지 않는다
       # ("firebase-tools no longer supports Java version before 25"). 예전 기준은 21 이었다.
       - name: Setup Java (Firebase emulator)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -231,7 +234,7 @@ jobs:
         # 포트를 28000번대로 옮긴 설정으로 띄운다 — scripts/ci-emulator-config.mjs 참고.
         run: |
           node scripts/ci-emulator-config.mjs
-          npx firebase-tools emulators:exec --config firebase.ci.json --only firestore,storage "npm run test:rules"
+          npx firebase-tools@16.0.1 emulators:exec --config firebase.ci.json --only firestore,storage "npm run test:rules"
 
       # Cloud Functions 에뮬레이터 통합 테스트(*.emulator.test.ts) — 실제 Firestore·Auth 왕복으로 파기·결제·
       # 권한 회수를 본다. 2026-11 전에는 jest 기본 설정이 제외하고 CI 도 따로 돌리지 않아 한 번도
@@ -240,7 +243,7 @@ jobs:
       - name: Functions emulator tests
         run: |
           node scripts/ci-emulator-config.mjs
-          npx firebase-tools emulators:exec --config firebase.ci.json --only firestore,auth --project demo-functions-emulator "npm --prefix functions run test:emulator"
+          npx firebase-tools@16.0.1 emulators:exec --config firebase.ci.json --only firestore,auth --project demo-functions-emulator "npm --prefix functions run test:emulator"
 
       # ══════════════════════════════════════════════════════════════
       # 아래부터는 master push(=머지 완료 시점)에서만 실행.
@@ -277,7 +280,7 @@ jobs:
       # npm run test:e2e:emulator 스크립트와 동일한 인자.
       - name: Authed E2E (emulator)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
+        run: npx firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
         env:
           CI: true
 
@@ -384,6 +387,6 @@ jobs:
       # master push 의 "Authed E2E (emulator)" 스텝과 같은 명령이다(--project 이유는 그쪽 주석).
       - name: Authed E2E (emulator)
         if: steps.paths.outputs.run == 'true'
-        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
+        run: npx firebase-tools@16.0.1 emulators:exec --only auth,firestore --project demo-e2e-disability "npx playwright test --config playwright.emulator.config.ts"
         env:
           CI: true

@@ -50,7 +50,7 @@ function stripPrefix(segment) {
         .replace(/^&\s*/, '')
         .replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*/, '')
         .replace(/^(npx|npm)\.(?:exe|cmd)\b/i, '$1')
-        .replace(/^(?:npx|npm\s+exec)\s+(?:--\s+)?/, '')
+        .replace(/^(?:npx|npm\s+exec)\s+(?:(?:--yes|-y|--)\s+)*/, '')
         .replace(/^(git|firebase|firebase-tools)\.(?:exe|cmd)\b/i, '$1');
 }
 
@@ -79,8 +79,8 @@ export const RULES = [
     },
     {
         name: '직접 배포',
-        // `firebase deploy`, `npx firebase-tools deploy`. 에뮬레이터·조회 명령은 잡지 않는다.
-        re: /^(?:firebase|firebase-tools)\s+deploy\b/,
+        // `firebase deploy`, `npx firebase-tools deploy`, `npx -y firebase-tools@16.0.1 deploy`. 에뮬레이터·조회 명령은 잡지 않는다.
+        re: /^(?:firebase|firebase-tools)(?:@\S+)?\s+deploy\b/,
         escape: 'ALLOW_MANUAL_DEPLOY',
         why: '정식 배포 경로는 PR → master 머지 → GitHub Actions 입니다. 손으로 배포하면 CI 가 검증하지 않은 산출물이 라이브로 나가고, 무엇이 배포됐는지 기록도 남지 않습니다.',
         instead: '자동 경로가 막혔을 때만 `ALLOW_MANUAL_DEPLOY=1` 로 명시하고, OPERATIONS.md 의 수동 배포 절차를 따르세요.',

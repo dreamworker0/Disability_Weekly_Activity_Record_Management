@@ -140,6 +140,9 @@ describe('pre-bash-guard — 직접 배포', () => {
         'firebase deploy',
         'firebase deploy --only hosting',
         'npx firebase-tools deploy --only functions',
+        'npx firebase-tools@16.0.1 deploy --only hosting',
+        'npx -y firebase-tools@latest deploy',
+        'npx --yes firebase-tools deploy',
     ])('%s 를 막는다', (cmd) => {
         expect(checkBash(cmd, {}).blocked).toBe(true);
     });
@@ -152,6 +155,7 @@ describe('pre-bash-guard — 직접 배포', () => {
         for (const cmd of [
             'firebase emulators:exec --only firestore "npm run test:rules"',
             'npx firebase emulators:start',
+            'npx -y firebase-tools@16.0.1 emulators:start',
             'firebase functions:log',
             'firebase projects:list',
         ]) {
