@@ -42,7 +42,8 @@ npm run test:e2e:emulator
 
 ## 특정 스펙/플로우만 구동 (빠른 반복)
 
-스크립트를 거치지 않고 직접 호출하면서 grep을 붙인다:
+스크립트를 거치지 않고 직접 호출하면서 grep을 붙인다. 자동 허용 대상이 아니라 실행 전에 승인을 묻는다
+(`emulators:exec`은 임의 명령을 실행한다). 승인받을 수 없으면 위의 전체 스위트를 돌린다:
 
 ```bash
 npx firebase emulators:exec --only auth,firestore --project demo-e2e-disability \

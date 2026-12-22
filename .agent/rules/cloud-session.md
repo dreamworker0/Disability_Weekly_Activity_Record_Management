@@ -114,6 +114,9 @@ npx firebase emulators:exec --only auth,firestore --project demo-e2e-disability 
   "npx playwright test --config playwright.emulator.config.ts --retries=2 --grep <테스트명>"
 ```
 
+- 위 명령은 자동 허용 대상이 아니라 실행 전에 승인을 묻는다(`emulators:exec` 은 임의 명령을 실행하므로
+  `.claude/settings.json` 에서 뺐다). 승인할 사람이 없는 자율 세션에서는 자동 허용된
+  `npm run test:e2e:emulator` 로 전체를 한 번 더 돌려 같은 스펙이 또 실패하는지 본다.
 - `npm run test:e2e:emulator -- --retries=2` 는 통하지 않는다 — `--` 뒤 인자가 Playwright 가 아니라 `firebase` 로 전달된다.
 - CI(ubuntu-latest)는 `retries: 2` 라서 같은 flake 가 초록으로 지나간다. **로컬 빨강 ≠ CI 빨강**임을 감안할 것.
 

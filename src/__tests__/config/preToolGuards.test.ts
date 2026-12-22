@@ -150,6 +150,14 @@ describe('pre-bash-guard — 직접 배포', () => {
         'npx firebase --debug -P prod deploy --only functions',
         'npm --prefix functions run deploy',
         'cd functions && npm run deploy',
+        'npm run --prefix functions deploy',
+        'npm run --silent deploy',
+        'npm run -s --prefix functions deploy',
+        'npx --registry https://registry.npmjs.org firebase deploy',
+        'npx --cache /tmp/npx --yes firebase-tools@16.0.1 deploy --only hosting',
+        'npx --yes firebase.cmd deploy',
+        'npx -y npm run deploy',
+        'npm exec -- npm run deploy',
     ])('%s 를 막는다', (cmd) => {
         expect(checkBash(cmd, {}).blocked).toBe(true);
     });
@@ -169,6 +177,9 @@ describe('pre-bash-guard — 직접 배포', () => {
             'npx -p firebase-tools firebase emulators:start',
             'npm --prefix functions run build',
             'npm run deploy-notes',
+            'npm run --prefix functions build',
+            'npx --registry https://registry.npmjs.org firebase emulators:start',
+            'npx --yes vitest run src/deploy.test.ts',
         ]) {
             expect(checkBash(cmd, {}).blocked).toBe(false);
         }
