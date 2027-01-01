@@ -25,6 +25,7 @@ jest.mock("../utils/fetchWithRetry", () => ({ fetchWithRetry: jest.fn() }));
 
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { log } from "../utils/helpers";
+import { toKstYearMonth } from "../utils/billingDate";
 import { fetchWithRetry } from "../utils/fetchWithRetry";
 import {
     FETCH_RETRIES,
@@ -208,7 +209,7 @@ describe("evaluateFailure — 실패를 언제 사람에게 알릴지", () => {
  * 이 앱은 내년분 실패가 `lastFullSyncAt` 을 묶어 두어 7일 뒤부터 매일 ERROR 가 날 상태였다.
  */
 describe("runSyncHolidays — 경보는 올해 공휴일만 본다", () => {
-    const CURRENT = new Date().getFullYear();
+    const CURRENT = Number(toKstYearMonth().slice(0, 4));
     const NEXT = CURRENT + 1;
     const set = jest.fn();
 
@@ -248,5 +249,19 @@ describe("runSyncHolidays — 경보는 올해 공휴일만 본다", () => {
 
         expect(severities().filter((s) => s === "ERROR")).toHaveLength(1);
         expect(set.mock.calls[0][0]).not.toHaveProperty("lastFullSyncAt");
+    });
+
+    it("1월 1일 00:05 KST 실행은 새해를 올해로 본다 (UTC 로는 아직 전날)", async () => {
+        const now = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2028-01-01T00:05:00+09:00"));
+        try {
+            setup([], {});
+            await runSyncHolidays();
+        } finally {
+            now.mockRestore();
+        }
+
+        const errors = (log as jest.Mock).mock.calls.filter(([severity]) => severity === "ERROR");
+        expect(errors).toHaveLength(1);
+        expect(errors[0][2]).toContain("2028년");
     });
 });

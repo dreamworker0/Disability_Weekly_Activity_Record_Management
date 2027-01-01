@@ -15,6 +15,7 @@ import { defineString } from "firebase-functions/params";
 import { getFirestore, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
 import { fetchWithRetry } from "../utils/fetchWithRetry";
 import { log } from "../utils/helpers";
+import { toKstYearMonth } from "../utils/billingDate";
 
 const HOLIDAY_API_KEY = defineString("HOLIDAY_API_KEY");
 
@@ -159,7 +160,8 @@ export async function runSyncHolidays(): Promise<void> {
         try {
             const db = getFirestore();
             const apiKey = HOLIDAY_API_KEY.value();
-            const currentYear = new Date().getFullYear();
+            // 런타임은 UTC 다. 00:05 KST 실행은 UTC 로 전날이라, 그냥 구하면 1월 1일에 지난해가 나온다.
+            const currentYear = Number(toKstYearMonth().slice(0, 4));
             const yearsToFetch = [currentYear, currentYear + 1];
             const docRef = db.collection("system").doc("holidays");
 
