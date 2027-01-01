@@ -360,7 +360,7 @@
 | **설명** | 공공데이터 포털 공휴일 정보를 가져와 Firestore `system/holidays` 문서에 캐싱 (현재 연도 + 내년) |
 | **응답 형식** | (반환값 없음) |
 | **권한 요구사항** | (스케줄러 — 권한 검사 없음) |
-| **비고** | 러너 `retryCount: 0`. params: `HOLIDAY_API_KEY`(`defineString` — 시크릿 아님). 외부 API 실패는 **다음 날 실행이 재시도**한다(즉시 재시도 없음). 두 연도를 병렬 요청하고 연도당 15s × 3회 = 최악 48s로 타임아웃 안에 들어온다. 전 연도 성공 시에만 `lastFullSyncAt` 갱신 — 올해 캐시가 비었거나 7일 이상 못 받으면 ERROR, 그 외 실패는 WARNING |
+| **비고** | 러너 `retryCount: 0`. params: `HOLIDAY_API_KEY`(`defineString` — 시크릿 아님). 외부 API 실패는 **다음 날 실행이 재시도**한다(즉시 재시도 없음). 두 연도를 병렬 요청하고 연도당 15s × 3회 = 최악 48s로 타임아웃 안에 들어온다. 올해 공휴일을 받으면 `lastFullSyncAt` 갱신 — 올해 캐시가 비었거나 올해분을 7일 이상 못 받으면 ERROR, 그 외 올해 실패는 WARNING. 내년분 실패는 고시 전이면 정상이므로 INFO |
 
 ---
 

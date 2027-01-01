@@ -7,6 +7,9 @@
  * 공휴일은 하루 사이에 바뀌는 정보가 아니고 캐시도 이미 채워져 있다.
  * 그래서 외부 API가 응답하지 않는 날은 **그냥 넘기고 다음 날 다시 부른다** — 즉각 재시도로
  * 밀어붙이지 않는다. 대신 "며칠째 못 받아오고 있다"는 상태만 알림으로 드러낸다.
+ *
+ * 경보는 **올해** 공휴일만 본다. 내년 공휴일은 포털에 아직 없을 수 있어(고시 전) 못 받아도
+ * 기록만 남긴다 — 함께 세면 새해마다 7일 뒤부터 내년 자료가 올라올 때까지 매일 ERROR 가 나간다.
  */
 import { defineString } from "firebase-functions/params";
 import { getFirestore, Timestamp, type DocumentSnapshot } from "firebase-admin/firestore";
@@ -26,7 +29,7 @@ export const FETCH_RETRIES = 2;         // 첫 시도 + 2회 = 연도당 최대 
 export const FETCH_BASE_DELAY_MS = 1_000;
 export const FUNCTION_TIMEOUT_SEC = 60;
 
-/** 마지막 완전 성공이 이만큼 지나도록 갱신되지 않으면 사람이 봐야 할 문제로 본다. */
+/** 올해 공휴일의 마지막 성공이 이만큼 지나도록 갱신되지 않으면 사람이 봐야 할 문제로 본다. */
 export const STALE_ALERT_DAYS = 7;
 
 /**
@@ -101,9 +104,9 @@ export function interpretBody(data: unknown): { map?: Record<string, string>; er
 }
 
 /**
- * 오늘 실패가 "내일 다시 부르면 그만"인지, 사람이 봐야 할 상태인지 가른다.
+ * 올해 공휴일 조회 실패가 "내일 다시 부르면 그만"인지, 사람이 봐야 할 상태인지 가른다.
  * 캐시에 올해 공휴일이 아예 없으면 앱이 당장 공휴일을 모르는 상태라 미룰 수 없고,
- * 마지막 완전 성공이 STALE_ALERT_DAYS 넘게 지났다면 하루 이틀 문제가 아니다.
+ * 올해 공휴일의 마지막 성공이 STALE_ALERT_DAYS 넘게 지났다면 하루 이틀 문제가 아니다.
  */
 export function evaluateFailure(
     cached: { years: string[]; lastFullSyncAtMs: number | null },
@@ -170,26 +173,31 @@ export async function runSyncHolidays(): Promise<void> {
                 log("INFO", "syncHolidays", `${result.year}년 공휴일 ${Object.keys(result.map).length}개 조회 완료`);
             }
 
-            const failed = results.filter((result) => !result.map);
+            const currentFailure = results.find((result) => result.year === currentYear && !result.map);
+            const nextFailure = results.find((result) => result.year !== currentYear && !result.map);
 
-            // 전부 성공한 날만 시계를 되감는다 — 한 해라도 놓쳤다면 "며칠째 못 받는 중"으로 계속 세야 한다.
-            if (failed.length === 0) holidaysData.lastFullSyncAt = Timestamp.now();
+            // 올해를 받은 날만 시계를 되감는다. 내년은 세지 않는다(파일 머리 주석의 경보 기준).
+            if (!currentFailure) holidaysData.lastFullSyncAt = Timestamp.now();
 
             if (Object.keys(holidaysData).length > 0) {
                 await docRef.set(holidaysData, { merge: true });
                 log("INFO", "syncHolidays", "Firestore 공휴일 캐시 갱신 완료");
             }
 
-            if (failed.length === 0) return;
+            if (nextFailure) {
+                log("INFO", "syncHolidays", `${nextFailure.year}년 공휴일을 아직 받지 못했습니다 (고시 전이면 정상)`, {
+                    detail: nextFailure.error,
+                });
+            }
 
-            // 실패는 연도별로 쪼개지 않고 실행당 1건으로 묶는다.
-            const detail = failed.map((result) => `${result.year}년: ${result.error}`).join(" / ");
+            if (!currentFailure) return;
+
             const { severity, reason } = evaluateFailure(readCachedState(await docRef.get()), currentYear, Date.now());
             log(
                 severity,
                 "syncHolidays",
-                `공휴일 API 호출 실패 (${failed.length}/${yearsToFetch.length}개 연도) — ${reason}`,
-                { detail },
+                `${currentYear}년 공휴일 API 호출 실패 — ${reason}`,
+                { detail: currentFailure.error },
             );
         } catch (error: unknown) {
             log("ERROR", "syncHolidays", "공휴일 동기화 실패", { error: (error as Error).message });
