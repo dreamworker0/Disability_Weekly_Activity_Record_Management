@@ -21,8 +21,12 @@ jest.mock("firebase-functions/params", () => ({
     defineString: () => ({ value: () => "TEST_KEY" }),
 }));
 jest.mock("../utils/helpers", () => ({ log: jest.fn() }));
+jest.mock("../utils/fetchWithRetry", () => ({ fetchWithRetry: jest.fn() }));
 
-import { Timestamp } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { log } from "../utils/helpers";
+import { toKstYearMonth } from "../utils/billingDate";
+import { fetchWithRetry } from "../utils/fetchWithRetry";
 import {
     FETCH_RETRIES,
     FETCH_TIMEOUT_MS,
@@ -33,6 +37,7 @@ import {
     interpretBody,
     parseHolidayItems,
     readCachedState,
+    runSyncHolidays,
     worstCaseDurationMs,
 } from "../scheduler/syncHolidays";
 
@@ -196,5 +201,67 @@ describe("evaluateFailure — 실패를 언제 사람에게 알릴지", () => {
     it("lastFullSyncAt 이 없는 예전 캐시라도 올해 데이터가 있으면 WARNING", () => {
         const { severity } = evaluateFailure(cached(["2026"], null), 2026, NOW);
         expect(severity).toBe("WARNING");
+    });
+});
+
+/**
+ * 2027-01-01 사고: 형제 앱이 새해 첫날 2028년을 못 받았다고 ERROR 를 보냈다.
+ * 이 앱은 내년분 실패가 `lastFullSyncAt` 을 묶어 두어 7일 뒤부터 매일 ERROR 가 날 상태였다.
+ */
+describe("runSyncHolidays — 경보는 올해 공휴일만 본다", () => {
+    const CURRENT = Number(toKstYearMonth().slice(0, 4));
+    const NEXT = CURRENT + 1;
+    const set = jest.fn();
+
+    /** ok 에 든 연도만 공휴일을 돌려주고, 나머지는 빈 응답(고시 전)을 준다. */
+    const setup = (ok: number[], cachedDoc: Record<string, unknown>) => {
+        (fetchWithRetry as jest.Mock).mockImplementation(async (url: string) => {
+            const year = Number(/solYear=(\d{4})/.exec(url)?.[1]);
+            const item = { isHoliday: "Y", locdate: `${year}0101`, dateName: "1월1일" };
+            const items = ok.includes(year) ? { item } : "";
+            return { ok: true, json: async () => ({ response: { header: { resultCode: "00" }, body: { items } } }) };
+        });
+        (getFirestore as jest.Mock).mockReturnValue({
+            collection: () => ({
+                doc: () => ({ set, get: async () => ({ exists: true, data: () => cachedDoc }) }),
+            }),
+        });
+    };
+    const severities = () => (log as jest.Mock).mock.calls.map(([severity]) => severity);
+    const stale = () => Timestamp.fromMillis(Date.now() - (STALE_ALERT_DAYS + 1) * DAY_MS);
+
+    beforeEach(() => jest.clearAllMocks());
+
+    it("내년분만 못 받으면 마지막 성공이 오래됐어도 INFO 로만 남기고 시계를 되감는다", async () => {
+        setup([CURRENT], { [CURRENT]: {}, lastFullSyncAt: stale() });
+        await runSyncHolidays();
+
+        expect(new Set(severities())).toEqual(new Set(["INFO"]));
+        const saved = set.mock.calls[0][0];
+        expect(saved).toHaveProperty("lastFullSyncAt");
+        // 못 받은 해의 키를 쓰면 기존 캐시가 지워진다
+        expect(saved).not.toHaveProperty(String(NEXT));
+    });
+
+    it("올해분을 오래 못 받으면 내년분을 받았어도 ERROR 를 1건 보낸다", async () => {
+        setup([NEXT], { [CURRENT]: {}, lastFullSyncAt: stale() });
+        await runSyncHolidays();
+
+        expect(severities().filter((s) => s === "ERROR")).toHaveLength(1);
+        expect(set.mock.calls[0][0]).not.toHaveProperty("lastFullSyncAt");
+    });
+
+    it("1월 1일 00:05 KST 실행은 새해를 올해로 본다 (UTC 로는 아직 전날)", async () => {
+        const now = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2028-01-01T00:05:00+09:00"));
+        try {
+            setup([], {});
+            await runSyncHolidays();
+        } finally {
+            now.mockRestore();
+        }
+
+        const errors = (log as jest.Mock).mock.calls.filter(([severity]) => severity === "ERROR");
+        expect(errors).toHaveLength(1);
+        expect(errors[0][2]).toContain("2028년");
     });
 });
