@@ -17,11 +17,21 @@ const DURING_FREE_PERIOD = Date.UTC(2027, 7, 9);
 
 describe("Integration Test: createOrder API", () => {
     let db: FirebaseFirestore.Firestore;
-    let nowSpy: jest.SpyInstance<number, []> | undefined;
 
-    /** Date.now 만 고정한다. 가짜 타이머를 쓰면 Firestore 클라이언트의 비동기 처리가 멈춘다. */
+    /**
+     * 시계(Date)만 고정하고 타이머는 진짜를 쓴다 — 타이머까지 가짜면 Firestore 클라이언트의 비동기 처리가 멈춘다.
+     *
+     * `Date.now` 만 바꾸면 안 된다. `new Date()` 는 실제 시각으로 남아, 제한 시각은 `new Date()` 로 정하고
+     * 남은 시간은 `Date.now()` 로 재는 grpc-js 1.14.6+ 가 모든 요청을 즉시 DEADLINE_EXCEEDED 로 끊는다.
+     */
     const freezeNow = (epochMs: number) => {
-        nowSpy = jest.spyOn(Date, "now").mockReturnValue(epochMs);
+        jest.useFakeTimers({
+            now: epochMs,
+            doNotFake: [
+                "hrtime", "nextTick", "performance", "queueMicrotask",
+                "setImmediate", "clearImmediate", "setInterval", "clearInterval", "setTimeout", "clearTimeout",
+            ],
+        });
     };
 
     beforeAll(() => {
@@ -36,8 +46,7 @@ describe("Integration Test: createOrder API", () => {
     });
 
     afterEach(() => {
-        nowSpy?.mockRestore();
-        nowSpy = undefined;
+        jest.useRealTimers();
     });
 
     afterAll(async () => {
@@ -183,7 +192,7 @@ describe("Integration Test: createOrder API", () => {
 
     describe("무료 이용 기간 게이트", () => {
         beforeEach(() => {
-            nowSpy?.mockRestore();
+            jest.useRealTimers();
             freezeNow(DURING_FREE_PERIOD);
         });
 
