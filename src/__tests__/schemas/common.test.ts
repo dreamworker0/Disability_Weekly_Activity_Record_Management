@@ -16,7 +16,6 @@ vi.mock('@sentry/react', () => ({
   captureMessage: vi.fn(),
   setUser: vi.fn(),
   setTag: vi.fn(),
-  setMeasurement: vi.fn(),
   browserTracingIntegration: vi.fn(),
 }));
 

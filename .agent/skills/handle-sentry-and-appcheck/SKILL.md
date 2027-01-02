@@ -16,20 +16,21 @@ Sentry 에러 리포팅과 Firebase App Check는 **이미 구현되어 있다**.
 | 파일 | 역할 |
 |------|------|
 | `src/lib/sentryLazy.ts` | `withSentry(fn)` 파사드. `sentryApi`를 **동적 import**해 콜백에 넘긴다. SDK 로드 실패 시 리포팅만 조용히 생략. |
-| `src/lib/sentryApi.ts` | **`@sentry/react`를 import하는 유일한 파일.** 앱이 실제 쓰는 심볼만 재수출(`init`, `captureException`, `captureMessage`, `setUser`, `setTag`, `setMeasurement`, `browserTracingIntegration`). |
-| `src/lib/sentry.ts` | `initSentry()`(DSN·`ignoreErrors`·`denyUrls`·`beforeSend`·Web Vitals), `setSentryUser()`, `captureError()`. 앱 경로는 `src/appEntry.tsx`가 부팅 직후 `initSentry`를 호출. |
+| `src/lib/sentryApi.ts` | **`@sentry/react`를 import하는 유일한 파일.** 앱이 실제 쓰는 심볼만 재수출(`init`, `captureException`, `captureMessage`, `setUser`, `setTag`, `browserTracingIntegration`). |
+| `src/lib/sentry.ts` | `initSentry()`(DSN·`dataCollection`·`ignoreErrors`·`denyUrls`·`beforeSend`), `setSentryUser()`, `captureError()`. 앱 경로는 `src/appEntry.tsx`가 부팅 직후 `initSentry`를 호출. |
 
 ### 절대 규칙
 
 - **`@sentry/react`를 `sentryApi.ts` 밖에서 import(정적/동적 모두)하지 않는다.**
 - 새 Sentry 심볼이 필요하면 → `sentryApi.ts`의 재수출 목록에 추가한 뒤 `withSentry(Sentry => Sentry.심볼(...))`로 사용한다.
 - 스킬/문서의 `Sentry.init({...})` 정적 예시를 그대로 넣으면 이 구조가 깨진다. init 설정 변경은 `sentry.ts`의 기존 `initSentry` 내부를 수정한다.
+- **`dataCollection`(`SENTRY_DATA_COLLECTION`)을 지우거나 비우지 않는다.** Sentry 11 은 비워 두면 사용자 IP·쿠키·요청/응답 본문까지 기본으로 수집한다(개인정보 국외 이전). `functions/src/utils/sentry.ts` 에도 같은 설정이 있으니 함께 바꾼다.
 
 ### 앱 코드에서 에러를 보고하는 방법 (우선순위 순)
 
 1. **`logger.error(msg, err)`** (`src/lib/logger.ts`) — 표준 경로. 콘솔 출력 + `withSentry`로 `captureException`(Error 객체가 있으면) 또는 `captureMessage`. `logger.warn`은 warning 레벨 메시지, `logger.info`는 콘솔만.
 2. **`captureError(error, context)`** (`src/lib/sentry.ts`) — 콘솔 + 컨텍스트 포함 단일 보고 + 사용자 토스트까지 한 번에. ⚠️ `logger.error`와 함께 쓰면 같은 에러가 **2건 중복 보고**된다 — 하나만 쓴다.
-3. **`withSentry(Sentry => ...)`** (`src/lib/sentryLazy.ts`) — 태그·측정치 등 저수준 접근이 필요할 때만.
+3. **`withSentry(Sentry => ...)`** (`src/lib/sentryLazy.ts`) — 태그 등 저수준 접근이 필요할 때만.
 
 ---
 
