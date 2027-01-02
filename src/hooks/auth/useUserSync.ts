@@ -98,9 +98,16 @@ export function useUserSync(firebaseUser: FirebaseUser | null) {
                         // 단, createdAt 의 Timestamp 는 아래 신규가입 판정에 쓰이므로 원본을 따로 보존한다.
                         const raw = docSnap.data();
                         const parsed = userSchema.safeParse({ id: docSnap.id, ...raw });
-                        const data: UserDoc = (parsed.success
-                            ? { ...parsed.data, createdAt: raw.createdAt }
-                            : { id: docSnap.id, ...raw }) as UserDoc;
+                        // uid 는 **문서 ID 로 채운다.** users 문서를 만드는 경로(joinOrganization·restoreUser)는
+                        // uid 필드를 저장하지 않으므로, 문서 값을 그대로 쓰면 로그인 사용자의 uid 가 비어
+                        // 행위자를 토큰과 대조하는 규칙(employeeStatusLogs.changedByUid·activityRecords.createdBy
+                        // 등)이 쓰기를 거부한다. 맨 뒤에 두어 문서에 다른 값이 있어도 문서 ID 가 이긴다.
+                        const data: UserDoc = {
+                            ...(parsed.success
+                                ? { ...parsed.data, createdAt: raw.createdAt }
+                                : { id: docSnap.id, ...raw }),
+                            uid: docSnap.id,
+                        } as UserDoc;
                         setUserData(data);
                         
                         // Sentry 사용자 컨텍스트 설정 (에러 추적 시 역할/기관 파악)

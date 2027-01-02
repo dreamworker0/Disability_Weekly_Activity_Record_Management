@@ -164,6 +164,26 @@ describe('useUserSync', () => {
             expect(result.current.userData?.id).toBe('uid-001');
         });
 
+        // 가입·복원 함수는 users 문서에 uid 필드를 저장하지 않는다. 비어 있으면 행위자를 토큰과
+        // 대조하는 규칙(재직 상태 기록·활동기록 작성자)이 쓰기를 거부한다.
+        it.each([
+            ['uid 필드가 없어도', {}],
+            ['uid 필드에 다른 값이 있어도', { uid: 'someone-else' }],
+        ])('%s userData.uid 는 문서 ID 다', async (_label, extra) => {
+            const user = makeFirebaseUser('uid-doc');
+            const { result } = renderHook(() => useUserSync(user as never));
+
+            await act(async () => {
+                captureUserCallback(
+                    makeSnap(true, { name: '김관리', role: 'admin', organizationId: null, ...extra }, 'uid-doc')
+                );
+                await mockRefreshTokenSilently.mock.results[0]?.value;
+            });
+
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            expect(result.current.userData?.uid).toBe('uid-doc');
+        });
+
         it('organizationId가 있는 유저는 기관 감시 onSnapshot도 추가로 구독한다', async () => {
             const user = makeFirebaseUser('uid-002');
             const { result: _result } = renderHook(() => useUserSync(user as never));
