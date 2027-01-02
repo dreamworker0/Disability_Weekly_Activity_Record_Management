@@ -36,10 +36,10 @@
 | Styling | TailwindCSS | v4 | CSS-first, `@theme` in `index.css` |
 | State | Zustand | v5 | 전역 UI 상태만, 도메인 데이터는 훅 |
 | Routing | React Router | v7 | — |
-| Backend | Firebase JS SDK | v12 (Modular) | Auth, Firestore, Functions, Storage |
+| Backend | Firebase JS SDK | v13 (Modular) | Auth, Firestore, Functions, Storage |
 | Functions | Cloud Functions | v7 (2nd gen 만 — Gen1 금지, R21) | Node 24, 리전 `asia-northeast3`, **CommonJS 빌드** |
 | Build | Vite | — | HMR, ESM, 분할 엔트리 (`build`가 `npx cap copy` 포함) |
-| Native | Capacitor | v8 | Android/iOS 래퍼 (`capacitor.config.ts`) |
+| Native | Capacitor | v9 | Android/iOS 래퍼 (`capacitor.config.ts`). **미배포** — npm 패키지만 v9 이고 `android/`·`ios/` 프로젝트는 v8 기준이라, 네이티브를 빌드하려면 먼저 `npx cap migrate` 가 필요하다 |
 | Test | Vitest + Playwright | — | jsdom, E2E emulator 지원 |
 
 ---

@@ -5,6 +5,26 @@ import { isExpectedUserErrorName } from './expectedUserError';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
 
+const PII_HEADER_DENY = ['forwarded', '-ip', 'remote-', 'via', '-user'];
+
+/**
+ * Sentry(국외 수탁자)로 보내는 데이터 범위 — **비워 두면 안 된다.**
+ * Sentry 11 부터 이 옵션을 비우면 사용자 정보(IP)·쿠키·HTTP 요청/응답 본문까지 기본으로 수집한다
+ * (v10 은 비워 두면 수집하지 않았다). 그래서 v10 범위를 명시한다.
+ * functions/src/utils/sentry.ts 도 같은 이유로 같은 값을 쓴다 — 바꿀 때 함께 바꿀 것.
+ */
+export const SENTRY_DATA_COLLECTION = {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: { request: { deny: PII_HEADER_DENY }, response: { deny: PII_HEADER_DENY } },
+    httpBodies: [],
+    urlQueryParams: { deny: PII_HEADER_DENY },
+    genAI: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    graphQL: { document: false, variables: false },
+} satisfies NonNullable<NonNullable<Parameters<SentryApi['init']>[0]>['dataCollection']>;
+
 export function initSentry() {
     if (!SENTRY_DSN) return;
 
@@ -12,11 +32,12 @@ export function initSentry() {
     Sentry.init({
         dsn: SENTRY_DSN,
         environment: import.meta.env.MODE,
+        dataCollection: SENTRY_DATA_COLLECTION,
         // 프로덕션에서만 100% 샘플링, 개발 시 0%
         // 프로덕션 100% 수집은 이 규모에서 불필요하게 쿼터를 태운다(성능 추이는 표본으로 충분).
         // 에러는 이 값과 무관하게 전건 전송되므로, 낮춰도 놓치는 오류는 없다.
         tracesSampleRate: import.meta.env.PROD ? 0.2 : 0,
-        // 브라우저 성능 및 라우팅 트레이싱 활성화
+        // 브라우저 성능 및 라우팅 트레이싱 활성화 (Web Vitals 도 이 통합이 자동으로 수집한다)
         integrations: [
             Sentry.browserTracingIntegration(),
         ],
@@ -137,11 +158,6 @@ export function initSentry() {
             return scrubSentryEvent(event);
         },
     });
-
-    // 프로덕션에서 Web Vitals 수집
-    if (import.meta.env.PROD) {
-        reportWebVitals(Sentry);
-    }
     });
 }
 
@@ -178,22 +194,4 @@ export function captureError(error: unknown, context: Record<string, unknown> = 
         withSentry(Sentry => Sentry.captureException(error, { extra: context }));
     }
     toast.error('오류가 발생했습니다.');
-}
-
-/**
- * Web Vitals(LCP, FID, CLS, FCP, TTFB) 수집 → Sentry Custom Measurements
- */
-function reportWebVitals(Sentry: SentryApi) {
-    import('web-vitals').then(({ onCLS, onFCP, onLCP, onTTFB, onINP }) => {
-        const sendToSentry = (metric: { name: string; value: number }) => {
-            Sentry.setMeasurement(metric.name, metric.value, metric.name === 'CLS' ? '' : 'millisecond');
-        };
-        onCLS(sendToSentry);
-        onFCP(sendToSentry);
-        onLCP(sendToSentry);
-        onTTFB(sendToSentry);
-        onINP(sendToSentry);
-    }).catch(() => {
-        // web-vitals 로드 실패 시 무시
-    });
 }

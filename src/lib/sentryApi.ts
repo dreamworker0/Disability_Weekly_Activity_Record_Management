@@ -11,6 +11,5 @@ export {
     captureMessage,
     setUser,
     setTag,
-    setMeasurement,
     browserTracingIntegration,
 } from '@sentry/react';
