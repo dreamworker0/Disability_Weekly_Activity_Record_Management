@@ -52,18 +52,26 @@ test.describe('퇴사 처리 — 담당 반 재배정 모달', () => {
         // 3. 저장
         await page.getByRole('button', { name: '저장', exact: true }).click();
 
-        // 4. 재배정 모달 등장 + 담당이던 인계반과 퇴사자명 표시
+        // 4. 저장이 끝까지 성공해야 초대코드 안내가 뜬다 — 재직 상태 기록(employeeStatusLogs)이 규칙에
+        //    거부되면 상태만 바뀌고 여기서 멈춘다(로그인 사용자의 uid 가 비어 실제로 그랬다).
+        await expect(page.getByText('재직 상태를 저장했습니다.')).toBeVisible({ timeout: 15000 });
+        const invitePrompt = page.getByRole('dialog', { name: '초대 코드를 재발급할까요?' });
+        await expect(invitePrompt).toBeVisible({ timeout: 15000 });
+        // 공유 기관의 코드를 바꾸지 않도록 재발급하지 않는다
+        await invitePrompt.getByRole('button', { name: '취소' }).click();
+
+        // 5. 재배정 모달 등장 + 담당이던 인계반과 퇴사자명 표시
         const modal = page.getByRole('dialog', { name: '담당 반 재배정' });
         await expect(modal).toBeVisible({ timeout: 15000 });
         await expect(modal.getByText(empName)).toBeVisible();
         await expect(modal.getByText(HANDOVER_GROUP)).toBeVisible();
 
-        // 5. 후임으로 admin(김관리) 지정
+        // 6. 후임으로 admin(김관리) 지정
         await modal.getByRole('button', { name: '담당인력 추가' }).click();
         await modal.getByRole('button', { name: adminName }).click();
         await expect(modal.getByText(adminName)).toBeVisible();
 
-        // 6. 재배정 저장 → 성공 토스트 + 모달 닫힘
+        // 7. 재배정 저장 → 성공 토스트 + 모달 닫힘
         await modal.getByRole('button', { name: '재배정 저장' }).click();
         await expect(page.getByText('담당 반이 재배정되었습니다.')).toBeVisible({ timeout: 15000 });
         await expect(modal).toBeHidden({ timeout: 15000 });
