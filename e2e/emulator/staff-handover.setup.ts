@@ -9,6 +9,7 @@ import {
     E2E_PROJECT_ID,
     AUTH_EMULATOR_HOST,
     FIRESTORE_EMULATOR_HOST,
+    DAILY_PLAN_TEMPLATES,
 } from './constants';
 import { HANDOVER_GROUP, handoverFixture } from './staff-handover.fixture';
 
@@ -53,7 +54,19 @@ async function main() {
         updatedAt: createdAt,
     });
 
-    // 3. 당월 반 매칭 — 재배정 모달은 이번 달 classMatchings 중 퇴사자가 담당인 것만 띄운다.
+    // 3. 당월 하루 계획틀 — 반별 매칭 화면의 '하루 계획틀 미지정 N명' 배너는 기관 반 목록으로 거르지 않고
+    //    이번 달 매칭을 모두 센다. 지정해 두지 않으면 동시에 도는 class-matching-template 의 인원 수가 어긋난다.
+    //    매칭보다 먼저 만들어야 '매칭은 있는데 계획틀은 없는' 순간이 생기지 않는다.
+    await db.doc(`beneficiaryMonthlyActivities/${ORG_ID}_${beneficiary.id}_${yearMonth}`).set({
+        orgId: ORG_ID,
+        beneficiaryId: beneficiary.id,
+        yearMonth,
+        dailyPlanTemplateId: DAILY_PLAN_TEMPLATES[0].id,
+        cityHoursEnabled: false,
+        updatedAt: createdAt,
+    });
+
+    // 4. 당월 반 매칭 — 재배정 모달은 이번 달 classMatchings 중 퇴사자가 담당인 것만 띄운다.
     await db.doc(`classMatchings/${matchingId}`).set({
         id: matchingId,
         organizationId: ORG_ID,

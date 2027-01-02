@@ -21,6 +21,9 @@ async function main() {
     await db.doc(`users/${staff.uid}`).delete();
     await db.doc(`beneficiaries/${beneficiary.id}`).delete();
     await db.doc(`classMatchings/${matchingId}`).delete();
+    // 월별 활동(하루 계획틀 지정)은 **일부러 남긴다.** 반별 매칭 화면의 저장은 화면이 들고 있던 그 달 매칭을
+    // 다시 쓰므로, 동시에 돌던 class-matching-template 이 방금 지운 매칭을 되살릴 수 있다. 계획틀까지 지우면
+    // 그 매칭이 '미지정 N명'에 잡힌다. 혼자 남은 이 문서는 어느 화면에도 나오지 않고 다음 시드가 덮어쓴다.
     const logs = await db
         .collection(`organizations/${ORG_ID}/employeeStatusLogs`)
         .where('employeeId', '==', staff.uid)
